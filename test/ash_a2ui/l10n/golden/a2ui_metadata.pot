@@ -480,6 +480,10 @@ msgstr ""
 msgid "Count"
 msgstr ""
 
+#: test/support/word_report_ui.ex:121
+msgid "Counts"
+msgstr ""
+
 #: test/support/canvas.ex:172
 #: test/support/masked_canvas.ex:59
 msgid "Create"
@@ -911,6 +915,7 @@ msgstr ""
 
 #: test/support/word_report_ui.ex:1
 #: test/support/word_report_ui.ex:100
+#: test/support/word_report_ui.ex:121
 #: test/support/word_report_ui.ex:23
 msgid "Length"
 msgstr ""
@@ -1984,6 +1989,10 @@ msgctxt "one_of:outcome"
 msgid "Unmeasured"
 msgstr ""
 
+#: test/support/word_report_ui.ex:121
+msgid "Up to"
+msgstr ""
+
 #: test/support/canvas.ex:172
 #: test/support/kitchen_sink.ex:1
 #: test/support/kitchen_sink_v1_ui.ex:1
@@ -2098,6 +2107,7 @@ msgstr ""
 #: test/support/labelled_report_ui.ex:1
 #: test/support/word_report_ui.ex:1
 #: test/support/word_report_ui.ex:100
+#: test/support/word_report_ui.ex:121
 #: test/support/word_report_ui.ex:23
 #: test/support/word_report_ui.ex:48
 msgid "Word"

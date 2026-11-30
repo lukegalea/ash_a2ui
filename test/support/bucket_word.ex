@@ -70,6 +70,16 @@ defmodule AshA2ui.Test.BucketWord do
       end
     end
 
+    # Rows computed from the argument alone, so a report run in another
+    # process (a LiveView's) needs none of this table's private rows.
+    action :count_report, {:array, :map} do
+      argument :up_to, :integer, allow_nil?: false, constraints: [min: 0, max: 10]
+
+      run fn input, _context ->
+        {:ok, for(n <- 1..input.arguments.up_to//1, do: %{word: "w#{n}", length: n})}
+      end
+    end
+
     action :broken_report, {:array, :map} do
       run fn _input, _context ->
         {:error, "report exploded"}

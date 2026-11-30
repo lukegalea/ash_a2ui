@@ -10,6 +10,17 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 Requires Elixir 1.20 or later.
 
+### Added: a report deep link (`?report[<report>][<param>]=<value>`)
+
+`AshA2ui.LiveRenderer` reads `?report[<report>][<param>]=<value>` on the
+connected mount. Once the main surface is built, each report the surface
+declares that the URL names has those of its declared params filled in
+(`/report/<report>/params/<param>`) and is run through the action handler,
+as a Run click with those values: the same param allowlist, the same cast
+against the action's arguments, as the actor. Unknown reports and params
+and blank values are dropped. A URL without `report` params builds the same
+surface as before. No catalog or wire change.
+
 ### Changed: `AshA2ui.Manifest` format 3 names forms, steps, the page header, sections, search and primary actions (admin catalog 3.19.0)
 
 The manifest's `version` is now 3. Format 3 adds keys and changes none of

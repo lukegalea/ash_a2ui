@@ -448,6 +448,15 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       data_model_fn: &Stubs.document_data_model/2
   end
 
+  defmodule AshA2ui.Test.ReportDeepLinkLive do
+    @moduledoc false
+
+    # Unstubbed: the real Info build and ActionHandler over the report
+    # fixture, so a `?report[...]` deep link fills in and runs the report the
+    # way a Run click does.
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.CountReportUI
+  end
+
   defmodule AshA2ui.Test.OpenSurfaceCallbackLive do
     @moduledoc false
 

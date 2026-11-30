@@ -79,6 +79,18 @@ of the resource, `params` must name its arguments, `fields` is required
 (report columns are row-map keys and cannot be inferred), and reports
 cannot carry table/form options.
 
+### A link to a report's answer
+
+On a page served by `AshA2ui.LiveRenderer`,
+`?report[<report>][<param>]=<value>` opens the report already answered:
+once the surface is built, the params the report declares are filled in
+from the URL and the `"report"` action above runs, exactly as a Run click
+with those values would. Unknown report names and params, and blank values,
+are dropped; a value that does not cast is the Run click's error. The call
+is the server's own, so the trust model above holds: the URL names a
+declared report and its declared params, nothing else. A URL runs the
+action, so keep report actions free of writes.
+
 ## `export` — CSV file export
 
 An `export` block on a `:table` or `:report` component renders an **Export
