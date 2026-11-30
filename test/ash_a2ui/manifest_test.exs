@@ -8,8 +8,20 @@ defmodule AshA2ui.ManifestTest do
   # never touched (every build passes `:catalog`).
   use ExUnit.Case, async: true
 
+  alias AshA2ui.ActionHandler
   alias AshA2ui.Manifest
-  alias AshA2ui.Test.{ManifestTask, Minimal, PseudoLocale, Referral}
+
+  alias AshA2ui.Test.{
+    Dossier,
+    DossierPageUI,
+    Enrollment,
+    ManifestNote,
+    ManifestTask,
+    Messages,
+    Minimal,
+    PseudoLocale,
+    Referral
+  }
 
   @catalogs [:basic, :admin_v1]
   @pseudo [gettext_fn: {PseudoLocale, :translate}, locale: "pseudo"]
@@ -43,7 +55,7 @@ defmodule AshA2ui.ManifestTest do
     test "describes each table: resource, read, columns, query and presets" do
       manifest = Manifest.for_surface(ManifestTask, catalog: :admin_v1)
 
-      assert %{version: 2, surface_id: "manifest_tasks", resource: ManifestTask} = manifest
+      assert %{version: 3, surface_id: "manifest_tasks", resource: ManifestTask} = manifest
       assert manifest.version == Manifest.version()
       assert manifest.catalog == :admin_v1
 
@@ -176,7 +188,8 @@ defmodule AshA2ui.ManifestTest do
                  widget: :text_field,
                  required: true,
                  options: nil,
-                 relationship: nil
+                 relationship: nil,
+                 selector: ~s([data-a2ui-field="/prompt/values/annotate/note"])
                },
                %{
                  name: :priority,
@@ -185,7 +198,8 @@ defmodule AshA2ui.ManifestTest do
                  widget: :choice_picker,
                  required: true,
                  options: [%{value: "low", label: "Low"}, %{value: "high", label: "High"}],
-                 relationship: nil
+                 relationship: nil,
+                 selector: ~s([data-a2ui-field="/prompt/values/annotate/priority"])
                },
                %{
                  name: :urgent,
@@ -194,7 +208,8 @@ defmodule AshA2ui.ManifestTest do
                  widget: :check_box,
                  required: false,
                  options: nil,
-                 relationship: nil
+                 relationship: nil,
+                 selector: ~s([data-a2ui-field="/prompt/values/annotate/urgent"])
                }
              ]
     end
@@ -506,9 +521,361 @@ defmodule AshA2ui.ManifestTest do
       refute AshA2ui.Test.Domain in surfaces
 
       for catalog <- @catalogs, module <- surfaces do
-        assert %{version: 2} = Manifest.for_surface(module, catalog: catalog)
+        assert %{version: 3} = Manifest.for_surface(module, catalog: catalog)
       end
     end
+  end
+
+  describe "forms, steps, search and primary actions are the rendered ones" do
+    # Each label is read off the payload the encoder builds for the same
+    # surface, or off the server's reply to the control that shows it.
+    for catalog <- @catalogs, {variant, l10n} <- [plain: [], translated: @pseudo] do
+      @tag catalog: catalog, l10n: l10n
+      test "a create and an edit form, #{catalog}, #{variant}", %{catalog: catalog, l10n: l10n} do
+        note = seed_notes()
+        opts = [catalog: catalog] ++ l10n
+        manifest = Manifest.for_surface(ManifestNote, opts)
+
+        rendered =
+          components(AshA2ui.Info.build_surface(ManifestNote, [authorize?: false] ++ opts))
+
+        assert [%{mode: :create} = create, %{mode: :update} = update] = manifest.forms
+
+        assert %{id: "form.create", ash_action: :create, table: "table", resource: ManifestNote} =
+                 create
+
+        assert %{id: "form.update", ash_action: :update, table: "table"} = update
+
+        for form <- manifest.forms do
+          assert Enum.map(form.fields, & &1.name) == [:title, :kind, :pinned, :due_on]
+          assert form.steps == []
+          assert form.submit_selector == ~s([data-a2ui-action="submit_form"])
+
+          for field <- form.fields do
+            input = rendered["form_input_#{field.name}"]
+            assert input["label"] == field.label
+            assert input["value"] == %{"@path" => "/form/#{field.name}"}
+            assert field.selector == ~s([data-a2ui-field="/form/#{field.name}"])
+            assert_options(input, field)
+          end
+        end
+
+        assert Enum.map(create.fields, &{&1.widget, &1.required}) == [
+                 text_field: true,
+                 choice_picker: false,
+                 check_box: false,
+                 date_time_input: false
+               ]
+
+        assert create.open_label == rendered["create_text"]["text"]
+        assert create.open_selector == ~s([data-a2ui-action="start_create"])
+        assert update.open_selector == ~s([data-a2ui-action="start_edit"])
+
+        case catalog do
+          :basic ->
+            assert update.open_label == rendered["edit_button_text"]["text"]
+
+          :admin_v1 ->
+            entry =
+              Enum.find(rendered["data_grid"]["rowActions"], &(&1["action"] == "start_edit"))
+
+            assert update.open_label == entry["label"]
+        end
+
+        opened = reply(ManifestNote, "manifest_notes", "start_create", %{}, opts)
+        assert create.submit_label == model_value(opened, "/ui/panel")["primary_label"]
+
+        editing =
+          reply(ManifestNote, "manifest_notes", "start_edit", %{"recordId" => note.id}, opts)
+
+        assert update.submit_label == model_value(editing, "/ui/panel")["primary_label"]
+      end
+
+      @tag catalog: catalog, l10n: l10n
+      test "a stepped form, #{catalog}, #{variant}", %{catalog: catalog, l10n: l10n} do
+        opts = [catalog: catalog] ++ l10n
+        manifest = Manifest.for_surface(Enrollment, opts)
+        rendered = components(AshA2ui.Info.build_surface(Enrollment, [authorize?: false] ++ opts))
+        create = Enum.find(manifest.forms, &(&1.mode == :create))
+
+        assert [%{id: "who"} = who, %{id: "what"} = what, %{id: "confirm"} = confirm] =
+                 create.steps
+
+        assert {who.fields, what.fields, confirm.fields} == {[:name, :email], [:role, :team], []}
+        assert {who.review, confirm.review} == {false, true}
+
+        assert %{
+                 back_label: nil,
+                 back_selector: nil,
+                 next_selector: ~s([data-a2ui-step="who.next"])
+               } =
+                 who
+
+        assert %{
+                 next_label: nil,
+                 next_selector: nil,
+                 back_selector: ~s([data-a2ui-step="confirm.back"])
+               } =
+                 confirm
+
+        for step <- create.steps do
+          assert step.selector == ~s([data-a2ui-step="#{step.id}"])
+          assert Map.has_key?(rendered, "form_step_#{step.id}")
+          assert rendered["form_step_#{step.id}_heading"]["text"] == "### " <> step.title
+
+          if step.back_label,
+            do: assert(rendered["form_wizard_back_text"]["text"] == step.back_label)
+        end
+
+        values = %{
+          "name" => "Grace",
+          "email" => "grace@example.com",
+          "role" => "Lead",
+          "team" => "Ops"
+        }
+
+        opened = reply(Enrollment, "enrollments", "start_create", %{}, opts)
+
+        assert Enum.map(model_value(opened, "/ui/wizard")["steps"], & &1["label"]) ==
+                 Enum.map(create.steps, & &1.title)
+
+        assert model_value(opened, "/ui/panel")["primary_label"] == who.next_label
+
+        after_who = wizard_next(values, 0, opts)
+        assert model_value(after_who, "/ui/panel/primary_label") == what.next_label
+
+        after_what = wizard_next(values, 1, opts)
+        assert model_value(after_what, "/ui/panel/primary_label") == create.submit_label
+      end
+
+      @tag catalog: catalog, l10n: l10n
+      test "search and the primary action, #{catalog}, #{variant}", %{
+        catalog: catalog,
+        l10n: l10n
+      } do
+        seed_notes()
+        opts = [catalog: catalog] ++ l10n
+        manifest = Manifest.for_surface(ManifestNote, opts)
+        messages = AshA2ui.Info.build_surface(ManifestNote, [authorize?: false] ++ opts)
+        rendered = components(messages)
+        [table] = manifest.tables
+
+        assert %{fields: [:title], selector: ~s([data-a2ui-field="/query/search"])} = table.search
+        assert rendered["query_search_input"]["label"] == table.search.label
+        assert rendered["query_search_input"]["value"] == %{"@path" => "/query/search"}
+
+        case catalog do
+          :basic ->
+            assert table.primary_action == nil
+
+          :admin_v1 ->
+            action = table.primary_action
+
+            assert %{
+                     label_from: :stage,
+                     select_context: nil,
+                     selector: "[data-a2ui-primary-action]"
+                   } =
+                     action
+
+            assert action.label == rendered["data_grid"]["rowClick"]["label"]
+            labels = Map.new(action.labels, &{&1.value, &1.label})
+
+            rows = at(data_model(messages), table.records_path)
+            assert Enum.map(rows, & &1["_values"]["stage"]) |> Enum.sort() == ["done", "draft"]
+
+            for row <- rows do
+              assert row["_primary_label"] ==
+                       Map.get(labels, row["_values"]["stage"], action.label)
+            end
+        end
+      end
+    end
+
+    test "translated form labels are the translator's" do
+      [create, update] = Manifest.for_surface(ManifestNote, [catalog: :admin_v1] ++ @pseudo).forms
+
+      assert hd(create.fields).label == "⟦Note⟧"
+      assert update.open_label == "⟦Edit⟧"
+      assert update.submit_label == "⟦Save changes⟧"
+
+      [table] = Manifest.for_surface(ManifestNote, [catalog: :admin_v1] ++ @pseudo).tables
+      assert table.search.label == "⟦Search⟧"
+      assert table.primary_action.labels == [%{value: "draft", label: "⟦Finish⟧"}]
+    end
+
+    test "a surface without a form has no forms" do
+      for catalog <- @catalogs do
+        assert Manifest.for_surface(Referral, catalog: catalog).forms == []
+      end
+    end
+  end
+
+  describe "page header and sections are the rendered ones" do
+    for {variant, l10n} <- [plain: [], translated: @pseudo] do
+      @tag l10n: l10n
+      test "admin catalog, #{variant}", %{l10n: l10n} do
+        dossier =
+          Ash.create!(Dossier, %{name: "Harbour lease", owner: "Ana", file_url: "/files/7"},
+            authorize?: false
+          )
+
+        opts = [catalog: :admin_v1] ++ l10n
+        manifest = Manifest.for_surface(DossierPageUI, opts)
+
+        page =
+          DossierPageUI
+          |> AshA2ui.Info.build_surface(
+            [
+              actor: %{id: "m1", role: :manager},
+              context_state: %{
+                "dossier" => %{"search" => "", "value" => dossier.id, "label" => dossier.name}
+              }
+            ] ++ opts
+          )
+          |> components()
+          |> Map.values()
+          |> Enum.find(&(&1["component"] == "entityPage"))
+
+        header = manifest.page_header
+
+        assert %{context: :dossier, title_field: :name, primary_action: :close} = header
+        assert header.selector == "[data-a2ui-page-header]"
+
+        assert Enum.map(header.actions, &{to_string(&1.name), &1.label}) ==
+                 Enum.map(page["header"]["actions"], &{&1["name"], &1["label"]})
+
+        assert [
+                 %{name: :open_file, ash_action: nil, href_field: :file_url, variant: :secondary},
+                 %{name: :close, ash_action: :close, href_field: nil, variant: :primary}
+               ] = header.actions
+
+        for action <- header.actions do
+          assert action.selector ==
+                   ~s([data-a2ui-page-header] [data-a2ui-action="#{action.name}"])
+        end
+
+        assert Enum.map(manifest.sections, &{&1.id, &1.label, "section_#{&1.component}"}) ==
+                 Enum.map(page["nav"]["items"], &{&1["anchor"], &1["label"], &1["target"]})
+
+        assert [%{id: "facts", fields: facts}, %{id: "notes", fields: notes}] = manifest.sections
+        assert Enum.map(facts, & &1.name) == [:name, :owner]
+        assert Enum.map(notes, & &1.name) == [:notes]
+
+        for section <- manifest.sections do
+          assert section.selector == ~s([data-a2ui-section="#{section.id}"])
+        end
+      end
+    end
+
+    test "the basic catalog draws neither, so the manifest lists neither" do
+      manifest = Manifest.for_surface(DossierPageUI, catalog: :basic)
+      assert manifest.page_header == nil
+      assert manifest.sections == []
+    end
+  end
+
+  describe "locators" do
+    test "name every anchor each catalog draws, none in a shadow root" do
+      basic = Manifest.for_surface(ManifestNote, catalog: :basic).locators
+      admin = Manifest.for_surface(ManifestNote, catalog: :admin_v1).locators
+
+      assert Map.keys(basic) |> Enum.sort() == [:action, :component, :field, :row_id, :step]
+
+      assert Map.keys(admin) |> Enum.sort() ==
+               [
+                 :action,
+                 :column,
+                 :component,
+                 :field,
+                 :page_header,
+                 :primary_action,
+                 :row_id,
+                 :section,
+                 :step
+               ]
+
+      assert admin.field == %{attribute: "data-a2ui-field", shadow: false}
+      assert admin.step.attribute == "data-a2ui-step"
+      assert admin.primary_action.attribute == "data-a2ui-primary-action"
+      assert admin.section.attribute == "data-a2ui-section"
+      assert admin.page_header.attribute == "data-a2ui-page-header"
+
+      for locators <- [basic, admin], {name, locator} <- locators do
+        refute locator.shadow
+
+        if attribute = Manifest.for_surface(ManifestNote, catalog: :admin_v1).attributes[name],
+          do: assert(locator.attribute == attribute)
+      end
+    end
+  end
+
+  describe "format 3 adds keys to format 2 and changes none" do
+    # Format 2 manifests recorded before format 3 (test/fixtures/manifest_v2):
+    # dropping the keys format 3 adds gives them back, key for key.
+    @pins Path.expand("../fixtures/manifest_v2", __DIR__)
+
+    for {pin, module, opts} <- [
+          {"tasks_basic", ManifestTask, [catalog: :basic]},
+          {"tasks_admin", ManifestTask, [catalog: :admin_v1]},
+          {"tasks_admin_pseudo", ManifestTask, [catalog: :admin_v1] ++ @pseudo},
+          {"referrals_basic", Referral, [catalog: :basic]},
+          {"referrals_admin", Referral, [catalog: :admin_v1]},
+          {"enrollments_basic", Enrollment, [catalog: :basic]},
+          {"enrollments_admin", Enrollment, [catalog: :admin_v1]},
+          {"dossier_admin", DossierPageUI, [catalog: :admin_v1]},
+          {"dossier_admin_pseudo", DossierPageUI, [catalog: :admin_v1] ++ @pseudo}
+        ] do
+      @tag pin: pin, surface: module, opts: opts
+      test pin, %{pin: pin, surface: module, opts: opts} do
+        v2 = @pins |> Path.join(pin <> ".json") |> File.read!() |> Jason.decode!()
+        v3 = module |> Manifest.for_surface(opts) |> Jason.encode!() |> Jason.decode!()
+
+        assert v2["version"] == 2
+        assert Map.keys(v3) -- Map.keys(v2) == ~w(forms locators page_header sections)
+        assert as_format_2(v3) == v2
+      end
+    end
+  end
+
+  defp as_format_2(manifest) do
+    manifest
+    |> Map.drop(~w(forms page_header sections locators))
+    |> Map.put("version", 2)
+    |> Map.update!("tables", fn tables ->
+      Enum.map(tables, &Map.drop(&1, ~w(primary_action search)))
+    end)
+    |> Map.update!("row_actions", fn actions -> Enum.map(actions, &without_field_selectors/1) end)
+  end
+
+  defp without_field_selectors(action) do
+    Map.update!(action, "prompt_fields", fn fields ->
+      Enum.map(fields, &Map.delete(&1, "selector"))
+    end)
+  end
+
+  defp seed_notes do
+    Ash.Seed.seed!(ManifestNote, %{title: "Paint the fence", kind: :idea, stage: :done})
+    Ash.create!(ManifestNote, %{title: "Call the vet", kind: :task}, authorize?: false)
+  end
+
+  defp reply(ui, surface, name, context, opts) do
+    {:ok, messages} =
+      ActionHandler.handle(ui, Messages.call(name, surface, context), [authorize?: false] ++ opts)
+
+    messages
+  end
+
+  defp wizard_next(values, index, opts) do
+    context = %{"values" => values, "recordId" => nil, "index" => index}
+    reply(Enrollment, "enrollments", "wizard_next", context, opts)
+  end
+
+  defp model_value(messages, path) do
+    Enum.find_value(messages, fn
+      %{"updateDataModel" => %{"path" => ^path, "value" => value}} -> value
+      _other -> nil
+    end)
   end
 
   defp ids(records), do: records |> Enum.map(& &1.id) |> Enum.sort()

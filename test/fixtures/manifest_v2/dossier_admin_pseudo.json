@@ -1,0 +1,16 @@
+{
+  "attributes": {
+    "column": "data-a2ui-column",
+    "action": "data-a2ui-action",
+    "component": "data-a2ui-id",
+    "row_id": "data-a2ui-row-id"
+  },
+  "module": "Elixir.AshA2ui.Test.DossierPageUI",
+  "version": 2,
+  "title": "⟦Dossier⟧",
+  "resource": "Elixir.AshA2ui.Test.Dossier",
+  "tables": [],
+  "surface_id": "dossier_page",
+  "row_actions": [],
+  "catalog": "admin_v1"
+}

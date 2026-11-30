@@ -1435,7 +1435,11 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  defp row_click(view, table) do
+  @doc false
+  # The row click's rowActions entry (the select_context entry, else View
+  # when the surface has a record panel), or nil. Shared with
+  # `AshA2ui.Manifest`, whose primary action reads its label.
+  def row_click(view, table) do
     case select_context_entries(view, table) do
       [entry | _] ->
         entry
@@ -2748,7 +2752,10 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  defp create_affordance?(view, table),
+  @doc false
+  # Whether `table` draws the surface's create button. Shared with
+  # `AshA2ui.Manifest`.
+  def create_affordance?(view, table),
     do: not is_nil(view.create_action) and not related_table?(view, table)
 
   # A related table (`resource` on the component) is a read-only view of
@@ -3946,7 +3953,10 @@ defmodule AshA2ui.Encoder do
 
   # Whether a table's rows get the View/Edit task controls: a panel to open
   # them in, over the surface's own resource.
-  defp record_controls?(view, table), do: form_target?(view) and not related_table?(view, table)
+  @doc false
+  # Whether `table`'s rows carry the View (and Edit) record controls.
+  # Shared with `AshA2ui.Manifest`.
+  def record_controls?(view, table), do: form_target?(view) and not related_table?(view, table)
 
   # One record control: a Button dispatching `event` with the row's
   # recordId binding, plus its label Text.
@@ -4878,7 +4888,10 @@ defmodule AshA2ui.Encoder do
   defp wizard_components(view, form),
     do: AshA2ui.Wizard.components(view, form, &field_anchor_ids(view, &1))
 
-  defp searchable_select?(view, field_name) do
+  @doc false
+  # Whether a form field renders the searchable-select composite. Shared
+  # with `AshA2ui.Manifest`.
+  def searchable_select?(view, field_name) do
     match?(%{search_fields: [_ | _]}, view.selects[field_name])
   end
 

@@ -10,6 +10,36 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 Requires Elixir 1.20 or later.
 
+### Changed: `AshA2ui.Manifest` format 3 names forms, steps, the page header, sections, search and primary actions (admin catalog 3.19.0)
+
+The manifest's `version` is now 3. Format 3 adds keys and changes none of
+format 2's: a reader that checks `version == 2` must accept 3, and a reader
+that ignores unknown keys needs nothing else.
+
+- `forms`: the surface's create and edit forms, each with its action, the
+  label and selector of the control that opens it and of its submit
+  control, its fields (label, type, widget, required, options, selector)
+  and, for a stepped form, its `steps` (title, fields, and the labels and
+  selectors of Next and Back).
+- `page_header` (title field, actions with their label, action or link and
+  selector, and the primary one) and `sections` (one per `section_nav`
+  entry: label, selector and the fields it shows), on the admin catalog.
+- A table's `search` (fields, label, selector) and `primary_action`
+  (label, `label_from`, `labels`, `select_context`, selector; admin
+  catalog).
+- A prompt field's `selector`.
+- `locators`: every attribute the catalog draws, with `shadow` saying
+  whether its elements sit in a shadow root (neither catalog does).
+
+Additive in the catalogs, under the same catalog id: both mark form,
+prompt and search inputs with `data-a2ui-field` (the path they bind),
+wizard steps and their Next and Back buttons with `data-a2ui-step`, and the
+create, View, Edit and submit controls with `data-a2ui-action`; the admin
+grid marks its inline primary action with `data-a2ui-primary-action`, and
+the record page marks each section with `data-a2ui-section`. Existing
+attributes keep their names and placement. A host that draws its own grid,
+page or inputs adds the same attributes.
+
 ### Added: the grid's English chrome in the reader's language (admin catalog 3.18.0)
 
 Additive, under the same catalog id.
