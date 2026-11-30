@@ -1439,7 +1439,6 @@ defmodule AshA2ui.Encoder do
   # The row click's rowActions entry (the select_context entry, else View
   # when the surface has a record panel), or nil. Shared with
   # `AshA2ui.Manifest`, whose primary action reads its label.
-  @spec row_click(ResolvedView.t(), ResolvedView.table()) :: map | nil
   def row_click(view, table) do
     case select_context_entries(view, table) do
       [entry | _] ->
@@ -2756,7 +2755,6 @@ defmodule AshA2ui.Encoder do
   @doc false
   # Whether `table` draws the surface's create button. Shared with
   # `AshA2ui.Manifest`.
-  @spec create_affordance?(ResolvedView.t(), ResolvedView.table()) :: boolean
   def create_affordance?(view, table),
     do: not is_nil(view.create_action) and not related_table?(view, table)
 
@@ -3958,7 +3956,6 @@ defmodule AshA2ui.Encoder do
   @doc false
   # Whether `table`'s rows carry the View (and Edit) record controls.
   # Shared with `AshA2ui.Manifest`.
-  @spec record_controls?(ResolvedView.t(), ResolvedView.table()) :: boolean
   def record_controls?(view, table), do: form_target?(view) and not related_table?(view, table)
 
   # One record control: a Button dispatching `event` with the row's
@@ -4894,7 +4891,6 @@ defmodule AshA2ui.Encoder do
   @doc false
   # Whether a form field renders the searchable-select composite. Shared
   # with `AshA2ui.Manifest`.
-  @spec searchable_select?(ResolvedView.t(), atom) :: boolean
   def searchable_select?(view, field_name) do
     match?(%{search_fields: [_ | _]}, view.selects[field_name])
   end

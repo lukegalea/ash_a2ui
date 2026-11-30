@@ -845,12 +845,12 @@ defmodule AshA2ui.ManifestTest do
     |> Map.update!("tables", fn tables ->
       Enum.map(tables, &Map.drop(&1, ~w(primary_action search)))
     end)
-    |> Map.update!("row_actions", fn actions ->
-      Enum.map(actions, fn action ->
-        Map.update!(action, "prompt_fields", fn fields ->
-          Enum.map(fields, &Map.delete(&1, "selector"))
-        end)
-      end)
+    |> Map.update!("row_actions", fn actions -> Enum.map(actions, &without_field_selectors/1) end)
+  end
+
+  defp without_field_selectors(action) do
+    Map.update!(action, "prompt_fields", fn fields ->
+      Enum.map(fields, &Map.delete(&1, "selector"))
     end)
   end
 
