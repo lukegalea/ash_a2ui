@@ -10,13 +10,36 @@
  *     `data-a2ui-action` whose button's accessible name is the manifest's
  *     `label`;
  *   - clicking it dispatches for that row: directly, or (`confirm`) through
- *     a prompt whose inputs are labelled with the `prompt_fields` labels, or
+ *     a prompt whose inputs are labelled with the `prompt_fields` labels and
+ *     found by their `selector`, or
  *     a destructive confirmation, whose confirm button's accessible name is
  *     the manifest's `confirm_label`;
  *   - roles: the admin grid's rows are `row`s of a table named by the
  *     table's `label`; the basic composition has no `row` at all (why the
  *     attributes exist);
  *   - no console errors.
+ *
+ * And per form, page and wizard case (format 3), every selector the
+ * manifest lists is found, after the interaction that draws it:
+ *
+ *   - a form's `open_selector` holds a button named `open_label`; clicking
+ *     it sends the open event, and once the recorded reply is fed every
+ *     field's `selector` and label are found, and `submit_selector` holds a
+ *     button named `submit_label` that sends `submit_form` (create and
+ *     edit);
+ *   - a stepped form's steps: each step's `selector` while it is current,
+ *     its `next_selector` and `back_selector` holding buttons named
+ *     `next_label` and `back_label`, Next sending `wizard_next`, and the
+ *     last step's submit;
+ *   - a table's `search` input and its label, and its `primary_action` on
+ *     every row, named by `labels` for the row's `label_from` value;
+ *   - the `page_header`, each header action by its `selector` and label,
+ *     and each `sections` entry with its nav entry and its fields' labels;
+ *   - every `locators` entry is found in at least one case of its catalog,
+ *     and its `shadow` flag says whether each element found sits in a
+ *     shadow root (true) or the document (false).
+ *
+ * A selector the manifest lists that is not found fails the probe.
  *
  * Fixtures are recorded wire payloads plus manifests (synthetic data):
  *
@@ -123,6 +146,61 @@ async function openCase(browser, base, name, viewport = {width: 1280, height: 90
 const manifestOf = (page) => page.evaluate(() => window.__manifest);
 const rowsOf = (page, path) => page.evaluate((p) => window.__surface.dataModel.get(p) || [], path);
 const dispatched = (page) => page.evaluate(() => window.__dispatched.splice(0));
+const settle = (page) => page.waitForTimeout(300);
+
+// Feed one of the case's recorded server replies (the probe has no server).
+async function reply(page, name) {
+  const fed = await page.evaluate((key) => {
+    const messages = window.__replies[key];
+    if (!messages) return false;
+    window.__feed(messages);
+    return true;
+  }, name);
+  if (!fed) throw new Error(`no recorded reply "${name}"`);
+  await settle(page);
+}
+
+// Where every anchor was found, per catalog and locator name: whether each
+// element sits in a shadow root. Checked against `locators` at the end.
+const seen = {};
+const locatorByAttribute = {};
+
+async function note(page, manifest, name, locator) {
+  const roots = await locator.evaluateAll((els) => els.map((el) => el.getRootNode() instanceof ShadowRoot));
+  const byName = (seen[manifest.catalog] ??= {});
+  const entry = (byName[name] ??= new Set());
+  for (const shadow of roots) entry.add(shadow);
+  return roots.length;
+}
+
+// The visible elements a manifest selector matches, recorded under the
+// locator whose attribute the selector's last step names.
+async function find(page, manifest, selector) {
+  for (const [name, locator] of Object.entries(manifest.locators)) locatorByAttribute[locator.attribute] = name;
+  const attribute = [...selector.matchAll(/\[(data-a2ui-[a-z-]+)/g)].pop()?.[1];
+  const name = locatorByAttribute[attribute];
+  if (!name) throw new Error(`${selector}: no locators entry names ${attribute}`);
+  const locator = page.locator(selector).filter({visible: true});
+  await note(page, manifest, name, locator);
+  return locator;
+}
+
+async function expectFound(page, manifest, selector, count = 1) {
+  const locator = await find(page, manifest, selector);
+  const found = await locator.count();
+  if (count === "some" ? found === 0 : found !== count) {
+    throw new Error(`${selector}: expected ${count === "some" ? "at least one" : count} visible, found ${found}`);
+  }
+  return locator;
+}
+
+// The control a selector marks holds a button (or link) with this name.
+async function expectNamed(locator, label, role = "button") {
+  const named = locator.getByRole(role, {name: label, exact: true});
+  const self = await locator.first().evaluate((el, want) => el.getAttribute("aria-label") === want || el.textContent.trim() === want, label);
+  if ((await named.count()) === 0 && !self) throw new Error(`no ${role} named "${label}"`);
+  return (await named.count()) > 0 ? named.first() : locator.first();
+}
 
 // The rendered row of `record` in `table`: the element carrying both the
 // table's component id and the row id (basic), or a row inside the element
@@ -144,6 +222,16 @@ const offered = (row, action) => {
 
 async function checkRowsAndActions(page, caseName, {narrow = false} = {}) {
   const manifest = await manifestOf(page);
+
+  // The format 2 anchors keep their names: record where they were found.
+  await check(`${caseName}: the row anchors are where the locators say`, async () => {
+    for (const name of ["component", "row_id", "action", "column"]) {
+      if (!manifest.locators[name]) continue;
+      const found = await note(page, manifest, name, page.locator(`[${manifest.locators[name].attribute}]`));
+      if (found === 0) throw new Error(`no ${manifest.locators[name].attribute}`);
+      expect(manifest.attributes[name], manifest.locators[name].attribute, `${name} attribute`);
+    }
+  });
 
   for (const table of manifest.tables) {
     const rows = await rowsOf(page, table.records_path);
@@ -190,6 +278,7 @@ async function checkRowsAndActions(page, caseName, {narrow = false} = {}) {
           for (const field of action.prompt_fields) {
             const input = page.getByLabel(field.label, {exact: true}).filter({visible: true});
             expect(await input.count(), 1, `prompt input "${field.label}"`);
+            if (field.selector) await expectFound(page, manifest, field.selector);
           }
           await page.getByRole("button", {name: action.confirm_label, exact: true}).filter({visible: true}).click();
           await page.waitForTimeout(200);
@@ -202,9 +291,10 @@ async function checkRowsAndActions(page, caseName, {narrow = false} = {}) {
         expect(invoke.map((event) => [event.context.action, event.context.recordId]), [[action.ash_action, row.id]]);
       });
 
-      // Close a prompt still open (the probe has no server to answer).
+      // Close a prompt still open (the probe has no server to answer); the
+      // dialogs' Cancel is in the reader's language.
       await page.keyboard.press("Escape");
-      for (const close of await page.getByRole("button", {name: /^(Cancel|Close|×)$/}).filter({visible: true}).all()) {
+      for (const close of await page.getByRole("button", {name: /^⟦?(Cancel|Close|×)⟧?$/}).filter({visible: true}).all()) {
         await close.click().catch(() => {});
       }
     }
@@ -260,6 +350,147 @@ async function checkRowsAndActions(page, caseName, {narrow = false} = {}) {
   await check(`${caseName}: no console errors`, async () => expect(page.__errors, []));
 }
 
+async function checkFields(page, manifest, form, fields, label) {
+  for (const field of form.fields.filter((candidate) => fields.includes(candidate.name))) {
+    await expectFound(page, manifest, field.selector);
+    const labelled = page.getByLabel(field.label, {exact: true}).filter({visible: true});
+    if ((await labelled.count()) === 0) throw new Error(`${label}: no input labelled "${field.label}"`);
+  }
+}
+
+async function checkSubmit(page, manifest, form) {
+  const submit = await expectFound(page, manifest, form.submit_selector);
+  await dispatched(page);
+  await (await expectNamed(submit, form.submit_label)).click();
+  await settle(page);
+  expect((await dispatched(page)).map((event) => event.name), ["submit_form"], "submit");
+}
+
+async function openForm(page, manifest, form) {
+  const opener = await expectFound(page, manifest, form.open_selector, "some");
+  await dispatched(page);
+  await (await expectNamed(opener.first(), form.open_label)).click();
+  await settle(page);
+  const event = form.mode === "create" ? "start_create" : "start_edit";
+  expect((await dispatched(page)).map((sent) => sent.name), [event], "open");
+  await reply(page, event);
+}
+
+async function checkForms(page, caseName) {
+  const manifest = await manifestOf(page);
+  if (manifest.forms.length === 0) throw new Error("the case has no forms");
+
+  for (const form of manifest.forms) {
+    await check(`${caseName}: ${form.id}: opened by "${form.open_label}", fields and submit found`, async () => {
+      await openForm(page, manifest, form);
+
+      if (form.steps.length === 0) {
+        await checkFields(page, manifest, form, form.fields.map((field) => field.name), form.id);
+        await checkSubmit(page, manifest, form);
+        return;
+      }
+
+      for (const [index, step] of form.steps.entries()) {
+        const current = await expectFound(page, manifest, step.selector);
+        const heading = await current.evaluate((el) => el.textContent);
+        if (!heading.includes(step.title)) throw new Error(`${step.id}: no "${step.title}" heading`);
+        await checkFields(page, manifest, form, step.fields, step.id);
+        for (const other of form.steps.filter((candidate) => candidate !== step)) {
+          expect(await page.locator(other.selector).filter({visible: true}).count(), 0, `${other.id} hidden on ${step.id}`);
+        }
+        if (step.back_selector) await expectNamed(await expectFound(page, manifest, step.back_selector), step.back_label);
+
+        if (step.next_selector) {
+          const next = await expectNamed(await expectFound(page, manifest, step.next_selector), step.next_label);
+          await dispatched(page);
+          await next.click();
+          await settle(page);
+          expect((await dispatched(page)).map((event) => [event.name, event.context.index]), [["wizard_next", index]], "next");
+          await reply(page, `wizard_next_${index}`);
+        } else {
+          await checkSubmit(page, manifest, form);
+        }
+      }
+    });
+  }
+}
+
+async function checkTableExtras(page, caseName) {
+  const manifest = await manifestOf(page);
+
+  for (const table of manifest.tables) {
+    if (table.search) {
+      await check(`${caseName}: ${table.id}: search found by its selector and label`, async () => {
+        await expectFound(page, manifest, table.search.selector);
+        expect(await page.getByLabel(table.search.label, {exact: true}).filter({visible: true}).count(), 1, "search label");
+      });
+    }
+
+    if (table.primary_action) {
+      await check(`${caseName}: ${table.id}: the primary action is on every row, named per label_from`, async () => {
+        const action = table.primary_action;
+        const rows = await rowsOf(page, table.records_path);
+        if (rows.length === 0) throw new Error("no rows recorded");
+        await find(page, manifest, action.selector);
+        for (const row of rows) {
+          const value = row._values?.[action.label_from];
+          const label = action.labels.find((entry) => entry.value === value)?.label ?? action.label;
+          const control = rowLocator(page, table, row.id).locator(action.selector);
+          await note(page, manifest, "primary_action", control);
+          expect(await control.count(), 1, `primary action on ${row.id}`);
+          await expectNamed(control, label);
+        }
+      });
+    }
+  }
+}
+
+async function checkPage(page, caseName) {
+  const manifest = await manifestOf(page);
+  const header = manifest.page_header;
+
+  await check(`${caseName}: page header and its actions found by selector and label`, async () => {
+    if (!header) throw new Error("no page_header");
+    await expectFound(page, manifest, header.selector);
+    for (const action of header.actions) {
+      const control = await expectFound(page, manifest, action.selector);
+      await expectNamed(control, action.label, action.href_field ? "link" : "button");
+    }
+    if (!header.actions.some((action) => action.name === header.primary_action)) throw new Error("primary_action is not an action");
+  });
+
+  await check(`${caseName}: sections found by selector, named in the nav, with their fields`, async () => {
+    if (manifest.sections.length === 0) throw new Error("no sections");
+    for (const section of manifest.sections) {
+      const element = await expectFound(page, manifest, section.selector);
+      const text = await element.evaluate((el) => {
+        const walk = (node) =>
+          node.nodeType === Node.TEXT_NODE
+            ? node.textContent
+            : [...(node.shadowRoot ? [node.shadowRoot] : []), ...node.childNodes].map(walk).join(" ");
+        return walk(el);
+      });
+      for (const field of section.fields) {
+        if (!text.includes(field.label)) throw new Error(`${section.id}: no "${field.label}"`);
+      }
+      const entry = page.getByRole("link", {name: section.label, exact: true}).or(page.getByRole("button", {name: section.label, exact: true}));
+      if ((await entry.filter({visible: true}).count()) === 0) throw new Error(`no nav entry "${section.label}"`);
+    }
+  });
+}
+
+async function checkLocators(manifests) {
+  for (const manifest of manifests) {
+    await check(`${manifest.catalog}: every locator is found, in a shadow root exactly when it says`, async () => {
+      for (const [name, locator] of Object.entries(manifest.locators)) {
+        const roots = seen[manifest.catalog]?.[name];
+        if (!roots || roots.size === 0) throw new Error(`${name} (${locator.attribute}) never found`);
+        expect([...roots], [locator.shadow], `${name} shadow`);
+      }
+    });
+  }
+}
+
 async function main() {
   const {base, stop} = await serve();
   const browser = await chromium.launch({executablePath});
@@ -276,6 +507,37 @@ async function main() {
       await checkRowsAndActions(page, name);
       await page.close();
     }
+
+    const lastManifest = {};
+
+    for (const name of ["manifest_notes_admin", "manifest_notes_admin_pseudo", "manifest_notes_basic"]) {
+      const page = await openCase(browser, base, name);
+      lastManifest[(await manifestOf(page)).catalog] = await manifestOf(page);
+      await checkTableExtras(page, name);
+      await checkForms(page, name);
+      await check(`${name}: no console errors`, async () => expect(page.__errors, []));
+      await page.close();
+    }
+
+    for (const name of ["manifest_enrollments_admin", "manifest_enrollments_basic"]) {
+      const page = await openCase(browser, base, name);
+      const manifest = await manifestOf(page);
+      // The stepped create form; its edit form draws the same steps.
+      manifest.forms = manifest.forms.filter((form) => form.mode === "create");
+      await page.evaluate((m) => (window.__manifest = m), manifest);
+      await checkForms(page, name);
+      await check(`${name}: no console errors`, async () => expect(page.__errors, []));
+      await page.close();
+    }
+
+    for (const name of ["manifest_dossier_admin", "manifest_dossier_admin_pseudo"]) {
+      const page = await openCase(browser, base, name);
+      await checkPage(page, name);
+      await check(`${name}: no console errors`, async () => expect(page.__errors, []));
+      await page.close();
+    }
+
+    await checkLocators(Object.values(lastManifest));
 
     // The admin grid's narrow layout: cards, not table rows.
     const narrow = await openCase(browser, base, "manifest_referrals_admin", {width: 420, height: 900});

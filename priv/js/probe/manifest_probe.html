@@ -39,8 +39,14 @@
           "zod/": "./nm/zod/",
           "@preact/signals-core": "./nm/@preact/signals-core/dist/signals-core.mjs",
           "signal-utils": "./nm/signal-utils/dist/index.ts.js",
+          "signal-utils/array": "./nm/signal-utils/dist/array.ts.js",
+          "signal-utils/map": "./nm/signal-utils/dist/map.ts.js",
+          "signal-utils/object": "./nm/signal-utils/dist/object.ts.js",
+          "signal-utils/set": "./nm/signal-utils/dist/set.ts.js",
           "signal-utils/": "./nm/signal-utils/dist/",
           "@lit-labs/signals": "./nm/@lit-labs/signals/index.js",
+          "redos-detector": "./nm/redos-detector/dist/redos-detector.mjs",
+          "signal-polyfill": "./nm/signal-polyfill/dist/index.js",
           "zod-to-json-schema": "./nm/zod-to-json-schema/dist/esm/index.js",
           "date-fns": "./nm/date-fns/index.js",
           "@a2ui/web_core": "./nm/@a2ui/web_core/src/index.js",
@@ -68,6 +74,11 @@
           "@a2ui/lit/ui": "./nm/@a2ui/lit/src/0.8/ui/ui.js",
           "@a2ui/web_core/catalogs/basic/v1": "./nm/@a2ui/web_core/src/catalogs/basic/v1/index.js",
           "@a2ui/web_core/universal": "./nm/@a2ui/web_core/src/universal/index.js",
+          "@a2ui/web_core/data/guards": "./nm/@a2ui/web_core/src/v0_8/data/guards.js",
+          "@a2ui/web_core/data/model-processor": "./nm/@a2ui/web_core/src/v0_8/data/model-processor.js",
+          "@a2ui/web_core/styles/index": "./nm/@a2ui/web_core/src/v0_8/styles/index.js",
+          "@a2ui/web_core/types/primitives": "./nm/@a2ui/web_core/src/v0_8/types/primitives.js",
+          "@a2ui/web_core/types/types": "./nm/@a2ui/web_core/src/v0_8/types/types.js",
           "validate-color": "./catalog/probe/shims/validate_color.js"
         }
       }
@@ -129,6 +140,7 @@
       window.__feedFixture = async (name) => {
         const payload = await (await fetch(`./fixtures/${name}_payload.json`)).json();
         window.__manifest = payload.manifest;
+        window.__replies = payload.replies || {};
         processor.processMessages(payload.messages);
       };
 

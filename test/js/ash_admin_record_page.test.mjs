@@ -258,6 +258,19 @@ test("the nav lists its sections and marks the first on arrival", async () => {
   pageEl.stopNav();
 });
 
+test("each section an entry reaches carries its anchor in data-a2ui-section", async () => {
+  const {pageEl} = await mountPage();
+  const sections = [...root(pageEl).querySelectorAll("[data-a2ui-section]")];
+  assert.deepEqual(
+    sections.map((el) => el.getAttribute("data-a2ui-section")),
+    ["facts", "notes"],
+  );
+  // "Later" names a section that is not drawn: nothing carries its anchor.
+  assert.equal(root(pageEl).querySelector("[data-a2ui-section='later']"), null);
+  assert.ok(root(pageEl).querySelector("[data-a2ui-page-header]"), "the header is marked");
+  pageEl.stopNav();
+});
+
 test("choosing an entry goes to its section, outlines it and puts its anchor in the address", async () => {
   const {pageEl} = await mountPage();
   const target = pageEl.section(1);

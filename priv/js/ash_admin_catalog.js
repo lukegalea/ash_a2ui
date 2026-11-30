@@ -139,6 +139,7 @@ import {
   actionSpec,
   bindingPath,
   dispatchActionSpec,
+  markField,
   resolveEventContext,
   promptModalComponent,
   retagged,
@@ -560,7 +561,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.18.0";
+export const ADMIN_CATALOG_VERSION = "3.19.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1905,12 +1906,40 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       updated(changedProperties) {
         super.updated?.(changedProperties);
         if (this.controller?.props?.nav && !this._amNavStarted) this.startNav();
+        this.markSections();
       }
 
       disconnectedCallback() {
         super.disconnectedCallback();
         this.unwatchPaths();
         this.stopNav();
+        if (this._amSectionFrame) cancelAnimationFrame(this._amSectionFrame);
+        this._amSectionFrame = null;
+      }
+
+      /**
+       * Marks each section a nav entry reaches with `data-a2ui-section`, its
+       * entry's anchor (see AshA2ui.Manifest). A section the surface is
+       * still drawing is marked on a later frame (a few, then it gives up
+       * until the next update).
+       */
+      markSections(attempt = 0) {
+        const items = this.controller?.props?.nav?.items || [];
+        let missing = false;
+        for (const item of items) {
+          const section = item?.target ? this.findSection(item.target) : null;
+          if (section) {
+            section.setAttribute("data-a2ui-section", str(item.anchor));
+          } else {
+            missing = true;
+          }
+        }
+        if (missing && attempt < 10 && !this._amSectionFrame) {
+          this._amSectionFrame = requestAnimationFrame(() => {
+            this._amSectionFrame = null;
+            this.markSections(attempt + 1);
+          });
+        }
       }
 
       // --- the record, the host page's values and the lead gates ----------
@@ -2713,7 +2742,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           /* The per-action wrapper carrying data-a2ui-action takes no box:
            * its button stays a flex item of .row-actions. */
-          .row-action {
+          .row-action,
+          .primary-action {
             display: contents;
           }
           /* Prompt dialog (prompt_fields row actions). */
@@ -3590,7 +3620,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           this._amBusyRowAction !== null &&
           this._amBusyRowAction.row === this.rowIdentity(row, index) &&
           this._amBusyRowAction.label === label;
-        return renderActionButton({
+        // The wrapper (display: contents) carries data-a2ui-primary-action,
+        // naming what the click sends, whatever draws the button.
+        return html`<span class="primary-action" data-a2ui-primary-action=${rowClick.action}>${renderActionButton({
           label,
           tone: variant,
           size: "sm",
@@ -3600,7 +3632,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             event.stopPropagation();
             this.onRowAction(action, index);
           },
-        });
+        })}</span>`;
       }
 
       rowClickable() {
@@ -5516,6 +5548,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             flex-wrap: wrap;
             margin-top: var(--am-space-l);
           }
+          /* The wrapper naming the submit (data-a2ui-action) takes no box. */
+          .bar-primary {
+            display: contents;
+          }
           /* Quiet secondaries: custom properties pierce the basic Button's
            * shadow boundary, so its default chrome softens without touching
            * the basic catalog. */
@@ -5565,13 +5601,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return html`
           <div class="bar" role="group" aria-label="Record actions">
             ${label !== ""
-              ? renderActionButton({
+              ? html`<span class="bar-primary" data-a2ui-action="submit_form">${renderActionButton({
                   label,
                   tone: "primary",
                   destructive,
                   busy,
                   onClick: () => this.submit(),
-                })
+                })}</span>`
               : nothing}
             ${children.length > 0
               ? html`<div class="bar-secondary">
@@ -6939,6 +6975,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
         syncFieldError(this);
+        markField(this);
       }
 
       disconnectedCallback() {
@@ -7008,6 +7045,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
         syncFieldError(this);
+        markField(this);
       }
 
       disconnectedCallback() {
@@ -7087,6 +7125,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
         syncFieldError(this);
+        markField(this);
       }
 
       disconnectedCallback() {
@@ -7297,6 +7336,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
         syncFieldError(this);
+        markField(this);
       }
 
       disconnectedCallback() {

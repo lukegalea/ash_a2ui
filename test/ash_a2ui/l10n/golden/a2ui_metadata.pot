@@ -568,6 +568,11 @@ msgstr ""
 msgid "Display title"
 msgstr ""
 
+#: test/support/manifest_note.ex:1
+msgctxt "one_of:stage"
+msgid "Done"
+msgstr ""
+
 #: test/support/review_item.ex:1
 msgctxt "one_of:state"
 msgid "Done"
@@ -609,6 +614,11 @@ msgstr ""
 msgid "Dossiers"
 msgstr ""
 
+#: test/support/manifest_note.ex:1
+msgctxt "one_of:stage"
+msgid "Draft"
+msgstr ""
+
 #: test/support/submission.ex:1
 msgctxt "one_of:state"
 msgid "Draft"
@@ -626,6 +636,7 @@ msgstr ""
 
 #: test/support/captioned_task.ex:1
 #: test/support/column_task.ex:1
+#: test/support/manifest_note.ex:1
 msgid "Due on"
 msgstr ""
 
@@ -755,6 +766,7 @@ msgid "Finding"
 msgstr ""
 
 #: test/support/adoption.ex:243
+#: test/support/manifest_note.ex:1
 #: test/support/submission.ex:1
 msgid "Finish"
 msgstr ""
@@ -823,6 +835,11 @@ msgstr ""
 msgid "Hub contract"
 msgstr ""
 
+#: test/support/manifest_note.ex:1
+msgctxt "one_of:kind"
+msgid "Idea"
+msgstr ""
+
 #: test/support/table_displays.ex:101
 #: test/support/table_displays.ex:132
 msgctxt "one_of:outcome"
@@ -867,6 +884,7 @@ msgstr ""
 msgid "Job card"
 msgstr ""
 
+#: test/support/manifest_note.ex:1
 #: test/support/statement_edit_ui.ex:1
 msgid "Kind"
 msgstr ""
@@ -955,6 +973,10 @@ msgstr ""
 #: test/support/manifest_task.ex:1
 msgctxt "one_of:priority"
 msgid "Low"
+msgstr ""
+
+#: test/support/manifest_note.ex:1
+msgid "Manifest note"
 msgstr ""
 
 #: test/support/export_contract.ex:103
@@ -1101,6 +1123,7 @@ msgstr ""
 #: test/support/links.ex:267
 #: test/support/links.ex:333
 #: test/support/locked_note_edit_ui.ex:1
+#: test/support/manifest_note.ex:1
 #: test/support/manifest_task.ex:1
 #: test/support/secured_lease.ex:117
 #: test/support/statement_edit_ui.ex:1
@@ -1282,6 +1305,10 @@ msgstr ""
 
 #: test/support/links.ex:230
 msgid "Person name"
+msgstr ""
+
+#: test/support/manifest_note.ex:1
+msgid "Pinned"
 msgstr ""
 
 #: test/support/shared_owner_visits_ui.ex:1
@@ -1655,6 +1682,7 @@ msgid "Soft delete"
 msgstr ""
 
 #: test/support/enum_types.ex:15
+#: test/support/manifest_note.ex:1
 msgid "Stage"
 msgstr ""
 
@@ -1817,6 +1845,11 @@ msgstr ""
 msgid "Task"
 msgstr ""
 
+#: test/support/manifest_note.ex:1
+msgctxt "one_of:kind"
+msgid "Task"
+msgstr ""
+
 #: test/support/enrollment.ex:1
 #: test/support/enrollment.ex:79
 msgid "Team"
@@ -1896,6 +1929,7 @@ msgstr ""
 #: test/support/links.ex:333
 #: test/support/live_filters_ui.ex:1
 #: test/support/locked_note_edit_ui.ex:1
+#: test/support/manifest_note.ex:1
 #: test/support/manifest_task.ex:1
 #: test/support/owner_overview_ui.ex:1
 #: test/support/owner_visits_ui.ex:1

@@ -118,6 +118,8 @@ const BUTTON_TAG = "ash-a2ui-button";
 const ROW_TAG = "ash-a2ui-row";
 const MODAL_TAG = "ash-a2ui-modal";
 const TEXTFIELD_TAG = "ash-a2ui-textfield";
+const CHECKBOX_TAG = "ash-a2ui-checkbox";
+const DATETIMEINPUT_TAG = "ash-a2ui-datetimeinput";
 
 /**
  * Builds the merged catalog. See the module docs for the `deps` contract.
@@ -156,6 +158,8 @@ export function createAshA2uiCatalog(deps) {
     ["Button", BUTTON_TAG],
     ["Row", ROW_TAG],
     ["TextField", TEXTFIELD_TAG],
+    ["CheckBox", CHECKBOX_TAG],
+    ["DateTimeInput", DATETIMEINPUT_TAG],
   ]) {
     const api = basicCatalog.components.get(type);
     if (api && customElements.get(tag)) overrides.set(type, retagged(api, tag));
@@ -436,6 +440,11 @@ function defineChoicePickerElement({A2uiLitElement, A2uiController, ChoicePicker
         this.style.removeProperty("flex");
       }
     }
+
+    updated(changedProperties) {
+      super.updated(changedProperties);
+      markField(this);
+    }
   }
 
   customElements.define(CHOICEPICKER_TAG, AshA2uiChoicePickerElement);
@@ -583,23 +592,97 @@ function unmarkRecordRow(element) {
 
 // A row action's button (`row_action_<action>_button`, with the table's
 // suffix; not the prompt's confirm or search buttons) carries
-// `data-a2ui-action`, the name of the action it invokes or prompts for.
+// `data-a2ui-action`, the name of the action it invokes or prompts for. The
+// buttons that open and submit the record task panel carry the event they
+// send, as the admin grid's row controls do: the create button
+// `start_create`, a row's View `view_record` and Edit `start_edit`, and the
+// form's submit `submit_form`.
+const FORM_CONTROL_EVENTS = new Set(["start_create", "view_record", "start_edit", "submit_form"]);
+
 function markRowAction(element) {
   const id = componentIdOf(element);
   let name = null;
-  if (/(^|_)row_action_.*_button$/.test(id) && !id.endsWith("_confirm_button") && !id.includes("_prompt_")) {
-    try {
-      const action = componentActionSpec(element.context?.componentModel)?.context?.action;
+  try {
+    const spec = componentActionSpec(element.context?.componentModel);
+    if (/(^|_)row_action_.*_button$/.test(id) && !id.endsWith("_confirm_button") && !id.includes("_prompt_")) {
+      const action = spec?.context?.action;
       if (typeof action === "string" && action !== "") name = action;
-    } catch {
-      // No component model yet.
+    } else if (FORM_CONTROL_EVENTS.has(spec?.name)) {
+      name = spec.name;
     }
+  } catch {
+    // No component model yet.
   }
   if (name === null) {
     element.removeAttribute("data-a2ui-action");
   } else {
     element.setAttribute("data-a2ui-action", name);
   }
+}
+
+/**
+ * Marks an input with `data-a2ui-field`: the absolute data-model path its
+ * `value` binds (`/form/<field>`, `/prompt/values/<action>/<field>`,
+ * `/query/search`, ...), so a tool finds a form field, a prompt field or a
+ * search box by what it edits (see AshA2ui.Manifest). An input bound to a
+ * row-relative path, or to no path, carries none. Shared with
+ * `createAshAdminCatalog`, whose inputs carry it too.
+ */
+export function markField(element) {
+  let path = null;
+  try {
+    path = bindingPath(element.context?.componentModel?.properties?.value);
+  } catch {
+    // No component model yet.
+  }
+  if (typeof path === "string" && path.startsWith("/")) {
+    element.setAttribute("data-a2ui-field", path);
+  } else {
+    element.removeAttribute("data-a2ui-field");
+  }
+}
+
+// A wizard step's page (`form_step_<step>`, the only Column under that
+// prefix) carries `data-a2ui-step="<step>"`.
+const WIZARD_STEP_PAGE = /^form_step_(.+)$/;
+
+function markStep(element) {
+  const match = WIZARD_STEP_PAGE.exec(componentIdOf(element));
+  if (match) {
+    element.setAttribute("data-a2ui-step", match[1]);
+  } else {
+    element.removeAttribute("data-a2ui-step");
+  }
+}
+
+// The wizard's Back and Next buttons carry `data-a2ui-step="<step>.back"`
+// and `"<step>.next"`, naming the step they leave: the one current at
+// `/ui/wizard/index`, followed as it changes.
+const WIZARD_NAV_BUTTON = /^form_wizard_(next|back)_button$/;
+
+function markStepControl(element) {
+  const match = WIZARD_NAV_BUTTON.exec(componentIdOf(element));
+  if (!match) return;
+  let step = null;
+  try {
+    const dataModel = element.context.dataContext.surface.dataModel;
+    if (!element._a2uiStepSubscription) {
+      element._a2uiStepSubscription = dataModel.subscribe("/ui/wizard/index", () => element.requestUpdate());
+    }
+    step = dataModel.get(`/ui/wizard/steps/${dataModel.get("/ui/wizard/index")}/name`);
+  } catch {
+    // No surface yet: the next update marks the control.
+  }
+  if (typeof step === "string" && step !== "") {
+    element.setAttribute("data-a2ui-step", `${step}.${match[1]}`);
+  } else {
+    element.removeAttribute("data-a2ui-step");
+  }
+}
+
+function unmarkStepControl(element) {
+  element._a2uiStepSubscription?.unsubscribe();
+  element._a2uiStepSubscription = null;
 }
 
 // Defines a subclass of a basic-catalog element under its own tag. The
@@ -1145,11 +1228,13 @@ function defineAnatomyElements({lit, basicCatalog}) {
       watchAutoApply(this);
       hideAutoApplyHost(this);
       markRowAction(this);
+      markStepControl(this);
     }
 
     disconnectedCallback() {
       super.disconnectedCallback();
       unwatchAutoApply(this);
+      unmarkStepControl(this);
     }
 
     // A reference link: the encoder's `<value id>_link` borderless Button
@@ -1181,6 +1266,8 @@ function defineAnatomyElements({lit, basicCatalog}) {
 
   defineRowElement(basicCatalog);
   defineTextFieldElement(basicCatalog);
+  defineMarkedInputElement(basicCatalog, "CheckBox", CHECKBOX_TAG);
+  defineMarkedInputElement(basicCatalog, "DateTimeInput", DATETIMEINPUT_TAG);
 }
 
 // A table's query controls Row (`query_controls_body`, or
@@ -1228,6 +1315,7 @@ function defineTextFieldElement(basicCatalog) {
   class AshA2uiTextFieldElement extends A2uiBasicTextFieldElement {
     updated(changedProperties) {
       super.updated(changedProperties);
+      markField(this);
       const input = (this.renderRoot || this).querySelector("input, textarea");
       if (!input) return;
       const label = this.controller?.props?.label;
@@ -1238,6 +1326,23 @@ function defineTextFieldElement(basicCatalog) {
   }
 
   defineSubclassElement(TEXTFIELD_TAG, AshA2uiTextFieldElement);
+}
+
+// The CheckBox and DateTimeInput render as upstream's; they only carry the
+// field anchor (markField).
+function defineMarkedInputElement(basicCatalog, type, tag) {
+  if (customElements.get(tag)) return;
+  const A2uiBasicInputElement = upstreamElementClass(basicCatalog, type);
+  if (!A2uiBasicInputElement) return;
+
+  class AshA2uiMarkedInputElement extends A2uiBasicInputElement {
+    updated(changedProperties) {
+      super.updated(changedProperties);
+      markField(this);
+    }
+  }
+
+  defineSubclassElement(tag, AshA2uiMarkedInputElement);
 }
 
 // --- Apply on change -----------------------------------------------------------
@@ -1957,6 +2062,7 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
       super.updated(changedProperties);
       if (this.picker) return;
       markRecordRow(this);
+      markStep(this);
       const props = this.controller?.props;
       if (props) {
         this.style.justifyContent = JUSTIFY_MAP[props.justify ?? ""] ?? "flex-start";
