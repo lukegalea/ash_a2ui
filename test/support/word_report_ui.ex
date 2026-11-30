@@ -117,3 +117,24 @@ defmodule AshA2ui.Test.WordReportPlaceholderUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.CountReportUI do
+  @moduledoc """
+  Fixture surface for report deep links: one `:report` over
+  `AshA2ui.Test.BucketWord`'s `:count_report`, whose rows come from its
+  required `up_to` param alone.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.BucketWord
+    surface_id "count_report"
+
+    component :report, :counts do
+      action :count_report
+      params [:up_to]
+      fields [:word, :length]
+    end
+  end
+end

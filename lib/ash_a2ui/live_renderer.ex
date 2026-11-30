@@ -221,6 +221,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         — the `/query` state (on multi-table surfaces keyed by table:
         `?q[<table>][page]=2`), validated against the query allowlist like
         any client input (invalid state falls back to the defaults).
+      * `?report[<report>][<param>]=<value>` — a `:report` component's
+        params. Once the surface is built, the named params of a report the
+        surface declares are filled in and the report is run, as a Run click
+        with those values would run it: the same param allowlist, the same
+        cast against the action's arguments, as the actor. Unknown report
+        names and params are dropped silently; a value that does not cast
+        comes back as the Run click's error would.
 
     With `deep_link: true` the LiveView also writes context changes back:
     after an action changes `/context` (e.g. a master/detail row select),
@@ -449,6 +456,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           ash_a2ui_uri: nil,
           ash_a2ui_url_ctx: url_state.ctx,
           ash_a2ui_document_state: url_state.documents,
+          ash_a2ui_url_reports: url_state.reports,
           ash_a2ui_document_present: %{},
           ash_a2ui_pending_calls: %{},
           ash_a2ui_surfaces: %{},
@@ -565,11 +573,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       %{
         ctx: string_map(Map.get(params, "ctx")),
         query: params |> Map.get("q") |> query_params(),
-        documents: AshA2ui.DocumentPane.url_state(ui, params)
+        documents: AshA2ui.DocumentPane.url_state(ui, params),
+        reports: params |> Map.get("report") |> report_params()
       }
     end
 
-    defp url_state(_ui, _not_mounted_at_router), do: %{ctx: %{}, query: nil, documents: %{}}
+    defp url_state(_ui, _not_mounted_at_router),
+      do: %{ctx: %{}, query: nil, documents: %{}, reports: %{}}
 
     # time_travel: the URL's ?as_of= instant, nil (now) otherwise.
     defp url_as_of(%{time_travel: true}, params), do: AshA2ui.AsOf.from_params(params)
@@ -582,6 +592,20 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     defp string_map(_other), do: %{}
+
+    # `?report[<report>][<param>]=<value>`: string values only, blanks dropped,
+    # and a report with no value left out.
+    defp report_params(map) when is_map(map) do
+      for {name, params} <- map,
+          is_binary(name),
+          values = string_map(params),
+          values != %{},
+          into: %{} do
+        {name, values}
+      end
+    end
+
+    defp report_params(_other), do: %{}
 
     # URL values are strings; the /query state's page/pageSize are integers.
     defp query_params(map) when is_map(map) and map_size(map) > 0 do
@@ -619,6 +643,61 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp page_opts(page), do: [page: page]
 
     # The host page's values a build carried (`nil` for a surface with none).
+    # Deep links: each report the URL names, among the reports the built
+    # surface declares, gets the URL's values for its declared params and is
+    # run once, through the action handler, exactly as a Run click with those
+    # values. The call is the server's own, so its closing
+    # agentFunctionResponse is not pushed (no renderer is waiting on it).
+    defp run_url_reports(socket, config, messages) do
+      declared = built_reports(messages)
+
+      socket.assigns.ash_a2ui_url_reports
+      |> Enum.sort()
+      |> Enum.reduce(socket, fn {name, values}, socket ->
+        params = Map.take(values, Map.get(declared, name, []))
+
+        if params == %{},
+          do: socket,
+          else: run_url_report(socket, config, name, params)
+      end)
+    end
+
+    defp run_url_report(socket, config, name, params) do
+      surface_id = AshA2ui.ResolvedView.surface_id(config.ui)
+
+      filled =
+        for {param, value} <- Enum.sort(params) do
+          AshA2ui.Encoder.update_data_model(surface_id, "/report/#{name}/params/#{param}", value)
+        end
+
+      call =
+        AshA2ui.ActionHandler.ash_action_call(config.ui, "report", %{
+          "component" => name,
+          "params" => params
+        })
+
+      {_outcome, follow_ups} = config.action_fn.(config.ui, call, call_opts(socket))
+
+      push_messages(
+        socket,
+        filled ++ Enum.reject(follow_ups, &AshA2ui.ActionHandler.agent_function_response?/1)
+      )
+    end
+
+    # The reports a built surface declares, with their params: the keys of
+    # its `/report` state.
+    defp built_reports(messages) do
+      Enum.find_value(messages, %{}, fn
+        %{"createSurface" => %{"dataModel" => %{"report" => reports}}} when is_map(reports) ->
+          Map.new(reports, fn {name, state} ->
+            {name, state |> Map.get("params", %{}) |> Map.keys()}
+          end)
+
+        _other ->
+          nil
+      end)
+    end
+
     defp built_page(messages) do
       Enum.find_value(messages, fn
         %{"createSurface" => %{"dataModel" => %{"page" => page}}} -> page
@@ -1096,6 +1175,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         |> track_documents(config, messages)
         |> push_messages(messages)
         |> assign(:ash_a2ui_page_sent, built_page(messages))
+        |> run_url_reports(config, messages)
 
       {:noreply, push_page(socket, config)}
     end
