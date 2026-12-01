@@ -24,7 +24,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       * `:id` (required) — the DOM id. The input, list and rows derive theirs.
       * `:host` (required) — a module implementing `AshA2ui.Shell.Host`.
       * `:context` — passed to the host's callbacks; usually the actor. A
-        changed context drops the entries the shell had read.
+        changed context drops the entries the shell had read. A host that
+        offers surfaces for where the person is (`here`) passes that place
+        in it too, so another page reads them again.
       * `:keys` — the key table, default `AshA2ui.Shell.keys/0`.
 
     ## Events
@@ -36,6 +38,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         `"query"` to start from;
       * `"shell:move"` `%{"by" => 1 | -1}` — the arrow keys;
       * `"shell:close"` — escape.
+
+    ## DOM ids
+
+    The input, list and rows take theirs from `:id` (`<id>-input`,
+    `<id>-list`, `<id>-item-<n>`). The heading of the host's `here` group
+    (`t:AshA2ui.Shell.entries/0`) is `<id>-here`, in whatever language the host
+    wrote it; there is no such element when the host offers nothing here.
 
     The input posts `"shell:filter"` as it changes and `"shell:run"` on
     enter, which runs the highlighted row; clicking a row posts
@@ -264,6 +273,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               <%= for row <- @rows do %>
                 <li
                   :if={row.header}
+                  id={row.item[:section] && "#{@id}-#{row.item.section}"}
+                  data-shell-section={row.item[:section]}
                   role="presentation"
                   style="padding:0.5rem 0.625rem 0.25rem;font-size:var(--a2ui-font-size-xs, 0.75rem);font-weight:700;text-transform:uppercase;letter-spacing:0.04em;opacity:0.7;"
                 >

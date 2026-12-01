@@ -21,6 +21,11 @@ defmodule AshA2ui.Shell do
       them: `%{"id" => "calendar", "title" => "Calendar", "group" => "My day",
       "description" => "..."}`.
 
+  It may add a third, `here`: surfaces it offers for where the person is
+  now, under a heading it names, `%{title: "...", surfaces: [...]}` (the
+  same `SurfaceEntry` maps). The palette lists them first, as one group
+  with that heading. With no `here`, or none in it, there is no such group.
+
   Both lists are what the person may use. The shell filters and routes; it
   never widens. A host that lists a surface the person cannot open has a
   bug the shell cannot fix, so build the lists from the same doors and
@@ -55,8 +60,21 @@ defmodule AshA2ui.Shell do
   @typedoc "A `SurfaceEntry` map (`_ash/surfaces/list`)."
   @type surface :: %{required(String.t()) => term()}
 
-  @typedoc "What the shell offers: the host's commands and surfaces."
-  @type entries :: %{commands: [command()], surfaces: [surface()]}
+  @typedoc """
+  Surfaces the host offers for where the person is now, under a heading the
+  host names (and translates): the palette lists them first, as one group.
+  """
+  @type here :: %{title: String.t(), surfaces: [surface()]}
+
+  @typedoc """
+  What the shell offers: the host's commands and surfaces, and optionally
+  `here`, the surfaces it offers for where the person is.
+  """
+  @type entries :: %{
+          required(:commands) => [command()],
+          required(:surfaces) => [surface()],
+          optional(:here) => here()
+        }
 
   @type target :: nil | {:nth, pos_integer()} | {:record, String.t()}
 
@@ -71,7 +89,8 @@ defmodule AshA2ui.Shell do
   @typedoc """
   One row in the palette or launcher. `action` is what choosing it does:
   hand the host an invocation, put text in the input to finish, switch
-  mode, or nothing (an explanation).
+  mode, or nothing (an explanation). `section` is set on the rows of a
+  group the component gives a DOM id (`"here"`).
   """
   @type item :: %{
           required(:label) => String.t(),
@@ -79,7 +98,8 @@ defmodule AshA2ui.Shell do
           required(:action) =>
             {:invoke, invocation()} | {:complete, String.t()} | {:mode, mode()} | :none,
           optional(:detail) => String.t() | nil,
-          optional(:hint) => String.t() | nil
+          optional(:hint) => String.t() | nil,
+          optional(:section) => String.t()
         }
 
   @keys %{"ctrl+p" => :palette, "ctrl+k" => :launcher}
@@ -273,9 +293,10 @@ defmodule AshA2ui.Shell do
 
     * **launcher** — the surfaces matching the query, grouped by their
       `group`. A slash line is routed as in the palette.
-    * **palette**, plain text — the matching commands, then the matching
+    * **palette**, plain text — the matching `here` surfaces, under the
+      host's heading, then the matching commands, then the matching
       surfaces, then *Ask the agent* with the text. With no text, the
-      launcher's own row leads.
+      launcher's own row leads, then all of `here`.
     * **palette**, a slash line — what the line runs, when it routes, then
       the slash names it could be completing.
   """
@@ -299,10 +320,12 @@ defmodule AshA2ui.Shell do
         slash_items(line, entries)
 
       "" ->
-        [launcher_item() | command_items(commands(entries))] ++ surface_items(surfaces(entries))
+        [launcher_item() | here_items(entries, "")] ++
+          command_items(commands(entries)) ++ surface_items(surfaces(entries))
 
       text ->
-        command_items(filter_commands(commands(entries), text)) ++
+        here_items(entries, text) ++
+          command_items(filter_commands(commands(entries), text)) ++
           surface_items(filter_surfaces(surfaces(entries), text)) ++ [prompt_item(text)]
     end
   end
@@ -399,6 +422,16 @@ defmodule AshA2ui.Shell do
   end
 
   defp surface_items(surfaces), do: Enum.map(surfaces, &surface_item(&1, "Surfaces"))
+
+  # The host's surfaces for where the person is, under its heading. `section`
+  # names the group for the component's DOM ids, whatever the heading's language.
+  defp here_items(%{here: %{title: title, surfaces: surfaces}}, text)
+       when is_binary(title) and is_list(surfaces) do
+    for surface <- filter_surfaces(surfaces, text),
+        do: Map.put(surface_item(surface, title), :section, "here")
+  end
+
+  defp here_items(_entries, _text), do: []
 
   defp surface_item(surface, group) do
     %{

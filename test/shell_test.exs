@@ -127,6 +127,38 @@ defmodule AshA2ui.ShellTest do
                  ["Calendar", "People", "Time travel", "Agent", "Action items"]
     end
 
+    test "the host's here surfaces lead the palette, under its heading" do
+      guide = %{"id" => "guide_plan", "title" => "Plan a week", "group" => "Guides"}
+      entries = Map.put(@entries, :here, %{title: "How do I…", surfaces: [guide]})
+
+      [launcher, here | rest] = Shell.items(:palette, "", entries)
+      assert launcher.action == {:mode, :launcher}
+
+      assert here == %{
+               label: "Plan a week",
+               detail: nil,
+               group: "How do I…",
+               section: "here",
+               action: {:invoke, {:open_surface, guide, nil}}
+             }
+
+      assert Enum.map(rest, & &1.label) ==
+               Enum.map(tl(Shell.items(:palette, "", @entries)), & &1.label)
+
+      # Typed text filters them with the rest; the launcher does not list them.
+      assert [%{label: "Plan a week", group: "How do I…"} | _] =
+               Shell.items(:palette, "plan", entries)
+
+      refute Enum.any?(Shell.items(:palette, "calendar", entries), &(&1.group == "How do I…"))
+      assert Shell.items(:launcher, "", entries) == Shell.items(:launcher, "", @entries)
+    end
+
+    test "with nothing here there is no here group" do
+      entries = Map.put(@entries, :here, %{title: "How do I…", surfaces: []})
+      assert Shell.items(:palette, "", entries) == Shell.items(:palette, "", @entries)
+      assert Shell.items(:palette, "cal", entries) == Shell.items(:palette, "cal", @entries)
+    end
+
     test "a command that takes an argument is completed, not run" do
       assert [
                %{

@@ -10,6 +10,19 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 Requires Elixir 1.20 or later.
 
+### Added: the shell's `here` group (`AshA2ui.Shell`)
+
+A host's `entries/1` may return `here: %{title: String.t(), surfaces: [...]}`
+beside `commands` and `surfaces`: surfaces it offers for where the person
+is, under a heading it names and translates. The palette lists them first
+(after the launcher row when the input is empty), as one group, and typed
+text filters them with the rest. The launcher and slash lines do not change.
+With no `here`, or none in it, there is no group, not an empty one.
+`AshA2ui.Shell.Component` gives the group's heading the DOM id `<id>-here`
+and `data-shell-section="here"`. Additive: a host that returns only
+`commands` and `surfaces` gets the same rows as before. No catalog or wire
+change.
+
 ### Added: a report deep link (`?report[<report>][<param>]=<value>`)
 
 `AshA2ui.LiveRenderer` reads `?report[<report>][<param>]=<value>` on the
