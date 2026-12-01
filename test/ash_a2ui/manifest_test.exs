@@ -664,6 +664,11 @@ defmodule AshA2ui.ManifestTest do
         assert rendered["query_search_input"]["label"] == table.search.label
         assert rendered["query_search_input"]["value"] == %{"@path" => "/query/search"}
 
+        # Typing applies nothing: the Apply button the catalog marks applies it.
+        assert table.search.apply_selector == ~s([data-a2ui-apply="/query"])
+
+        assert %{"component" => "Button"} = rendered["query_apply_button"]
+
         case catalog do
           :basic ->
             assert table.primary_action == nil
@@ -775,16 +780,29 @@ defmodule AshA2ui.ManifestTest do
     end
   end
 
+  test "an apply_on_change query's search names no apply control: it applies itself" do
+    [table] = Manifest.for_surface(AshA2ui.Test.LiveFiltersUI, catalog: :admin_v1).tables
+    assert %{selector: ~s([data-a2ui-field="/query/search"]), apply_selector: nil} = table.search
+  end
+
   describe "locators" do
     test "name every anchor each catalog draws, none in a shadow root" do
       basic = Manifest.for_surface(ManifestNote, catalog: :basic).locators
       admin = Manifest.for_surface(ManifestNote, catalog: :admin_v1).locators
 
-      assert Map.keys(basic) |> Enum.sort() == [:action, :component, :field, :row_id, :step]
+      assert Map.keys(basic) |> Enum.sort() == [
+               :action,
+               :apply,
+               :component,
+               :field,
+               :row_id,
+               :step
+             ]
 
       assert Map.keys(admin) |> Enum.sort() ==
                [
                  :action,
+                 :apply,
                  :column,
                  :component,
                  :field,
@@ -800,6 +818,7 @@ defmodule AshA2ui.ManifestTest do
       assert admin.primary_action.attribute == "data-a2ui-primary-action"
       assert admin.section.attribute == "data-a2ui-section"
       assert admin.page_header.attribute == "data-a2ui-page-header"
+      assert basic.apply == %{attribute: "data-a2ui-apply", shadow: false}
 
       for locators <- [basic, admin], {name, locator} <- locators do
         refute locator.shadow

@@ -10,6 +10,18 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 Requires Elixir 1.20 or later.
 
+### Added: a table search names the control that applies it (admin catalog 3.20.0)
+
+Typing in a query's search box applies nothing by itself: the query's Apply
+button applies it, or, on an `apply_on_change` query, a pause in typing.
+`AshA2ui.Manifest` now says which: a table's `search` gains
+`apply_selector`, `~s([data-a2ui-apply="<query path>"])`, or `nil` on an
+`apply_on_change` query. `locators` gains `apply`.
+
+Additive in the catalogs, under the same catalog id: both mark a query's
+Apply button with `data-a2ui-apply`, its value the query's data-model path.
+A host that draws its own query controls adds the same attribute.
+
 ### Added: a report deep link (`?report[<report>][<param>]=<value>`)
 
 `AshA2ui.LiveRenderer` reads `?report[<report>][<param>]=<value>` on the
