@@ -154,7 +154,7 @@ msgstr ""
 msgid "As of %{instant}"
 msgstr ""
 
-#: lib/ash_a2ui/manifest.ex:764
+#: lib/ash_a2ui/manifest.ex:785
 #: lib/ash_a2ui/wizard.ex:350
 msgid "Back"
 msgstr ""
@@ -181,7 +181,7 @@ msgstr ""
 
 #: lib/ash_a2ui/encoder.ex:1993
 #: lib/ash_a2ui/encoder.ex:4496
-#: lib/ash_a2ui/manifest.ex:932
+#: lib/ash_a2ui/manifest.ex:953
 msgid "Confirm"
 msgstr ""
 
@@ -211,7 +211,7 @@ msgstr ""
 
 #: lib/ash_a2ui/encoder.ex:1903
 #: lib/ash_a2ui/encoder.ex:3938
-#: lib/ash_a2ui/manifest.ex:701
+#: lib/ash_a2ui/manifest.ex:722
 msgid "Edit"
 msgstr ""
 
@@ -367,7 +367,7 @@ msgstr ""
 #: lib/ash_a2ui/encoder.ex:5061
 #: lib/ash_a2ui/encoder.ex:5175
 #: lib/ash_a2ui/encoder.ex:5196
-#: lib/ash_a2ui/manifest.ex:636
+#: lib/ash_a2ui/manifest.ex:652
 msgid "Search"
 msgstr ""
 
@@ -472,7 +472,7 @@ msgstr ""
 #: lib/ash_a2ui/encoder.ex:1899
 #: lib/ash_a2ui/encoder.ex:3592
 #: lib/ash_a2ui/encoder.ex:3933
-#: lib/ash_a2ui/manifest.ex:873
+#: lib/ash_a2ui/manifest.ex:894
 msgid "View"
 msgstr ""
 
