@@ -151,3 +151,30 @@ test("admin: inputs, the grid's primary action and the action bar's submit carry
   assert.ok(primary.every((el) => el.closest("[data-a2ui-row-id]")?.getAttribute("data-a2ui-row-id") === "r1"));
   assert.ok(deepAll(element, "[data-a2ui-action='submit_form'] button").length === 1, "the action bar's primary button");
 });
+
+test("basic and admin: a query's Apply button carries the query path it applies, no other button does", async () => {
+  for (const catalogId of [mergedCatalog.id, admin.id]) {
+    const components = [
+      {id: "root", component: "Column", children: ["query_search_input", "query_apply_button", "query_next_button"]},
+      {id: "query_search_input", component: "TextField", label: "Search", value: {"@path": "/query/search"}},
+      {
+        id: "query_apply_button",
+        component: "Button",
+        child: "apply_text",
+        action: ashAction("query", {page: 1, query: {"@path": "/query"}}),
+      },
+      text("apply_text", "Apply"),
+      {
+        id: "query_next_button",
+        component: "Button",
+        child: "next_text",
+        action: ashAction("query", {pageDelta: 1, query: {"@path": "/query"}}),
+      },
+      text("next_text", "Next"),
+    ];
+    const {element} = await mount(catalogId, components, {query: {search: "", page: 1}});
+
+    assert.deepEqual(attributeOf(element, "[data-a2ui-apply]", "data-a2ui-apply"), ["/query"], catalogId);
+    assert.ok(deepAll(element, '[data-a2ui-apply="/query"]')[0].textContent.includes("Apply"), catalogId);
+  }
+});

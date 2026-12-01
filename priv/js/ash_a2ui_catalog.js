@@ -1227,6 +1227,7 @@ function defineAnatomyElements({lit, basicCatalog}) {
       super.updated(changedProperties);
       watchAutoApply(this);
       hideAutoApplyHost(this);
+      markQueryApply(this);
       markRowAction(this);
       markStepControl(this);
     }
@@ -1434,6 +1435,18 @@ export function watchAutoApply(element) {
   });
   watch.active = autoApplyConfig(element) !== null;
   element._autoApply = watch;
+}
+
+// A query's Apply button carries `data-a2ui-apply="<query path>"` (see
+// AshA2ui.Manifest), so a tool finds the control that applies a table's
+// search; any other button carries none.
+function markQueryApply(element) {
+  const path = autoApplyQueryPath(element);
+  if (path) {
+    element.setAttribute("data-a2ui-apply", path);
+  } else {
+    element.removeAttribute("data-a2ui-apply");
+  }
 }
 
 // An apply_on_change query's Apply button is hidden on its host, from

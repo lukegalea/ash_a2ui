@@ -71,7 +71,8 @@ defmodule AshA2ui.Manifest do
         require_context: [:user],
         row_actions: ["table.approve"],   # ids of this table's row actions
         search: %{fields: [:code], label: "Search",
-                  selector: ~s([data-a2ui-field="/query/search"])} | nil,
+                  selector: ~s([data-a2ui-field="/query/search"]),
+                  apply_selector: ~s([data-a2ui-apply="/query"])} | nil,
         primary_action: %{label: "View", label_from: :status,
                           labels: [%{value: "pending", label: "Review"}],
                           select_context: nil,
@@ -80,6 +81,10 @@ defmodule AshA2ui.Manifest do
 
   A table's `search` is its query's search box (`nil` without
   `search_fields`, or on a sectioned table); `label` is the box's label.
+  Typing in the box applies nothing by itself: `apply_selector` finds the
+  control that applies the query (its Apply button), and is `nil` when the
+  query is `apply_on_change`, which applies the search itself after a pause
+  in typing.
   Its `primary_action` is the inline row-click button the admin grid draws
   on every row (`nil` on the basic catalog, which draws the row click as
   its View or Select button, and without a declared `primary_action`): a
@@ -246,6 +251,9 @@ defmodule AshA2ui.Manifest do
       `<query path>/search` on a search box, and `/select/<field>/search`
       (or `/prompt/select/<action>/<field>/search`) on a searchable
       select's search box.
+    * `data-a2ui-apply="<query path>"` on the button that applies a table's
+      query (its Apply button, both catalogs), hidden but still marked on
+      an `apply_on_change` query.
     * `data-a2ui-step="<step>"` on a stepped form's page, and
       `data-a2ui-step="<step>.next"` / `"<step>.back"` on its Next and Back
       buttons, following the current step.
@@ -296,12 +304,13 @@ defmodule AshA2ui.Manifest do
   # Every anchor each catalog draws. Both catalogs' elements render into the
   # light DOM (@a2ui/lit's A2uiLitElement after 0.15.0), so none is inside a
   # shadow root; priv/js/probe/manifest_probe.mjs checks where each is found.
-  @basic_locators [:component, :row_id, :action, :field, :step]
+  @basic_locators [:component, :row_id, :action, :field, :step, :apply]
   @admin_locators @basic_locators ++ [:column, :primary_action, :section, :page_header]
 
   @locator_attributes Map.merge(@attributes, %{
                         field: "data-a2ui-field",
                         step: "data-a2ui-step",
+                        apply: "data-a2ui-apply",
                         primary_action: "data-a2ui-primary-action",
                         section: "data-a2ui-section",
                         page_header: "data-a2ui-page-header"
@@ -368,7 +377,14 @@ defmodule AshA2ui.Manifest do
           require_context: [atom],
           row_actions: [String.t()],
           primary_action: primary_action | nil,
-          search: %{fields: [atom | [atom]], label: String.t(), selector: String.t()} | nil
+          search:
+            %{
+              fields: [atom | [atom]],
+              label: String.t(),
+              selector: String.t(),
+              apply_selector: String.t() | nil
+            }
+            | nil
         }
 
   @type primary_action :: %{
@@ -634,7 +650,12 @@ defmodule AshA2ui.Manifest do
     %{
       fields: fields,
       label: L10n.t(view.l10n, msg("Search")),
-      selector: field_selector("#{table.query_path}/search")
+      selector: field_selector("#{table.query_path}/search"),
+      apply_selector:
+        if(table.query.apply_on_change,
+          do: nil,
+          else: ~s([data-a2ui-apply="#{table.query_path}"])
+        )
     }
   end
 
