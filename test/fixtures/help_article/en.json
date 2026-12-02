@@ -1,0 +1,41 @@
+{
+  "id": "root",
+  "component": "helpArticle",
+  "title": "Archive a project",
+  "goal": "Close a finished project so it leaves the active list.",
+  "showMe": {
+    "label": "Show me",
+    "action": {"name": "show_tour", "context": {"guide": "archive_project", "surface": {"@path": "/page/surface"}}}
+  },
+  "steps": [
+    {
+      "number": 1,
+      "actor": "Project lead",
+      "text": [[{"text": "Open "}, {"text": "Projects", "strong": true}, {"text": " and pick the project."}]],
+      "figures": [
+        {
+          "src": "/figures/archive-project-1.png",
+          "alt": "The projects table, one project picked",
+          "width": 640,
+          "height": 360,
+          "caption": "The project to archive, picked."
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "actor": "Project lead",
+      "text": [
+        [{"text": "Press "}, {"text": "Archive", "strong": true}, {"text": "."}],
+        [{"text": "Confirm in the dialog."}]
+      ],
+      "notes": [
+        {"kind": "warning", "label": "Warning", "text": "An archived project takes no new tasks."},
+        {"kind": "tip", "label": "Tip", "text": "You can restore it from the archive."},
+        {"kind": "info", "text": "The project keeps its history."}
+      ]
+    }
+  ],
+  "outcome": "The project is archived and leaves the active list.",
+  "proof": "Checked against run 4242 at commit 0123456789ab."
+}

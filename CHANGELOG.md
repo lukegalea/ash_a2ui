@@ -10,6 +10,27 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 Requires Elixir 1.20 or later.
 
+### Added: `helpArticle` in the admin catalog (3.21.0)
+
+A help article: the steps of one task, in order. Its props are `title`, an
+optional `goal`, `steps` (each with a `number`, an optional `actor`, its
+`text` as paragraphs of runs, a run `strong` where it names a control, its
+`figures` with `src`, `alt`, `width`, `height` and an optional `caption`,
+and its `notes` of kind `info`, `tip` or `warning` with their `text` and an
+optional `label`), an optional `outcome`, an optional `proof` line and an
+optional `showMe` (`{label, action}`). The definition refuses a figure
+without alt text, a step without a number and a note of another kind.
+
+The Lit renderer draws an article over an ordered list (each item keeps its
+number), each figure as a `figure` with its `figcaption`, and each note as
+an aside marked with its kind. It draws no words of its own: every word is
+the server's, in the reader's language. `showMe` draws a button that carries
+`data-a2ui-action=<action name>`; a click sends its action as the ash_a2ui
+catalog's `ashAction` and does nothing else.
+
+The encoder does not emit it. Additive under the same catalog id: no
+existing component, prop or function changes.
+
 ### Added: a table search names the control that applies it (admin catalog 3.20.0)
 
 Typing in a query's search box applies nothing by itself: the query's Apply

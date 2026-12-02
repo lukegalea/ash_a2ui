@@ -20,7 +20,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
   # Kinds added after 1.0, each additive within the catalog id.
   @additive_kinds ~w(calendarView liveDiagram filterPicker documentPane documentViewer alertBanner
-                     saveBar)
+                     saveBar helpArticle)
 
   # The pinned property names per kind, straight from the contract.
   @pinned_props %{
@@ -218,8 +218,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.20.0"
-    assert Experience.admin_catalog_version() == "3.20.0"
+    assert contract(catalog)["version"] == "3.21.0"
+    assert Experience.admin_catalog_version() == "3.21.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -243,7 +243,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.20.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.21.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -315,6 +315,63 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert entry["properties"]["prompt"]["properties"]["cancelLabel"]["type"] == "string"
     assert catalog["components"]["dataGrid"]["properties"]["actionsLabel"]["type"] == "string"
     refute "confirmCancelLabel" in (entry["required"] || [])
+  end
+
+  test "catalog 3.21 adds helpArticle, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.21.0"] =~ "Additive: helpArticle"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+    assert %{"$ref" => "#/components/helpArticle"} in catalog["$defs"]["anyComponent"]["oneOf"]
+
+    article = catalog["components"]["helpArticle"]
+    assert article["required"] == ~w(component title steps)
+    assert article["properties"]["component"]["const"] == "helpArticle"
+
+    assert Map.keys(article["properties"]) |> Enum.sort() ==
+             ~w(component goal outcome proof showMe steps title)
+
+    assert article["properties"]["steps"] == %{
+             "type" => "array",
+             "minItems" => 1,
+             "items" => %{"$ref" => "#/$defs/helpStep"},
+             "description" => "The steps, in the order they are done."
+           }
+
+    show_me = article["properties"]["showMe"]
+    assert show_me["required"] == ~w(label action)
+    assert show_me["properties"]["action"] == %{"$ref" => "#/$defs/actionEvent"}
+    assert show_me["additionalProperties"] == false
+
+    defs = catalog["$defs"]
+    step = defs["helpStep"]
+    assert step["required"] == ~w(number text)
+    assert Map.keys(step["properties"]) |> Enum.sort() == ~w(actor figures notes number text)
+
+    assert step["properties"]["number"] |> Map.take(~w(type minimum)) == %{
+             "type" => "integer",
+             "minimum" => 1
+           }
+
+    assert step["properties"]["text"]["items"]["items"] == %{"$ref" => "#/$defs/helpRun"}
+
+    assert defs["helpRun"]["required"] == ["text"]
+    assert Map.keys(defs["helpRun"]["properties"]) |> Enum.sort() == ~w(strong text)
+
+    figure = defs["helpFigure"]
+    assert figure["required"] == ~w(src alt width height)
+    assert Map.keys(figure["properties"]) |> Enum.sort() == ~w(alt caption height src width)
+    assert figure["properties"]["alt"]["pattern"] == "\\S"
+
+    note = defs["helpNote"]
+    assert note["required"] == ~w(kind text)
+    assert note["properties"]["kind"]["enum"] == ~w(info tip warning)
+
+    for name <- ~w(helpStep helpRun helpFigure helpNote),
+        do: assert(defs[name]["additionalProperties"] == false, name)
+
+    source = File.read!(@renderer_asset_path)
+    assert source =~ ~s(helpArticle: "ash-admin-help-article")
   end
 
   test "catalog 3.20 marks the control that applies a query, under the same id" do

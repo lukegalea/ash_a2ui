@@ -26,7 +26,8 @@
  *
  *   entityPage, dataGrid, emptyState, pagination, recordPanel, fieldDisplay,
  *   formSection, actionBar, statusBanner, confirmDialog, calendarView,
- *   liveDiagram, filterPicker, documentPane, documentViewer
+ *   liveDiagram, filterPicker, documentPane, documentViewer, saveBar,
+ *   helpArticle
  *
  * and the basic kinds it renders itself (ADMIN_BASIC_KINDS): TextField,
  * CheckBox, ChoicePicker and DateTimeInput (the a11y-hardened inputs below)
@@ -561,7 +562,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.20.0";
+export const ADMIN_CATALOG_VERSION = "3.21.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -657,6 +658,7 @@ const TAGS = {
   documentPane: "ash-admin-document-pane",
   documentViewer: "ash-admin-document-viewer",
   saveBar: "ash-admin-save-bar",
+  helpArticle: "ash-admin-help-article",
 };
 
 /** Basic input kinds this catalog replaces with a11y-hardened elements. */
@@ -1147,6 +1149,18 @@ export function buildSchemas(basicCatalog = null) {
       confirm: RecordAny.optional(),
       domId: Str.optional(),
       weight: Num.optional(),
+    }),
+
+    // 3.21: a help article. Every prop is static (the server's words in the
+    // reader's language); showMe is the bare {label, action} the element
+    // sends as an ashAction on a click.
+    helpArticle: EmptyObject.extend({
+      title: Str,
+      goal: Str.optional(),
+      steps: ArrayOf(RecordAny),
+      outcome: Str.optional(),
+      proof: Str.optional(),
+      showMe: RecordAny.optional(),
     }),
 
     formSection: EmptyObject.extend({
@@ -1718,6 +1732,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   defineCalendarView();
   defineLiveDiagram();
   defineSaveBar();
+  defineHelpArticle();
   defineDocumentElements({
     A2uiLitElement,
     A2uiController,
@@ -2585,6 +2600,216 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     }
 
     customElements.define(tag, AshAdminAlertBanner);
+  }
+
+  // --- HelpArticle: a help article (3.21) -------------------------------------
+  //
+  // The steps of one task: an article over an ordered list, each item keeping
+  // its number, each figure a <figure> with its alt text (and its caption as
+  // the <figcaption>), each note an aside marked with its kind. Every word is
+  // the server's, in the reader's language: nothing here draws a word of its
+  // own. A figure without alt text, or a note of an unknown kind, is not drawn
+  // (the definition refuses both; a renderer never guesses an alt). showMe
+  // sends its action as an ashAction and does nothing else: what "show me"
+  // means is the server's.
+
+  function defineHelpArticle() {
+    const tag = TAGS.helpArticle;
+    if (customElements.get(tag)) return;
+
+    const NOTE_KINDS = ["info", "tip", "warning"];
+
+    class AshAdminHelpArticle extends A2uiLitElement {
+      static styles = [
+        shared,
+        buttons,
+        css`
+          :host {
+            display: block;
+          }
+          .help {
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-l);
+            max-width: 48rem;
+            color: var(--am-text);
+            font-size: var(--am-font-size-m);
+            line-height: var(--am-line-height-body);
+          }
+          .help-head {
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-s);
+          }
+          .help-title {
+            margin: 0;
+            font-size: var(--am-font-size-xl);
+            font-weight: var(--am-font-weight-semibold);
+            line-height: var(--am-line-height-tight);
+          }
+          .help-goal,
+          .help-outcome,
+          .help-text p {
+            margin: 0;
+          }
+          .help-goal {
+            color: var(--am-text-muted);
+          }
+          .help-show-me {
+            width: fit-content;
+          }
+          .help-steps {
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-xl);
+            margin: 0;
+            padding-inline-start: var(--am-space-xl);
+          }
+          .help-step {
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-s);
+          }
+          .help-step::marker {
+            font-weight: var(--am-font-weight-semibold);
+          }
+          .help-actor {
+            margin: 0;
+            color: var(--am-text-muted);
+            font-size: var(--am-font-size-s);
+            font-weight: var(--am-font-weight-medium);
+          }
+          .help-text {
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-s);
+          }
+          .help-figure {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-xs);
+          }
+          .help-figure img {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            border: var(--am-border-width) solid var(--am-border);
+            border-radius: var(--am-radius-m);
+            background: var(--am-surface);
+          }
+          .help-figure figcaption {
+            color: var(--am-text-muted);
+            font-size: var(--am-font-size-s);
+          }
+          .help-note {
+            margin: 0;
+            padding: var(--am-space-s) var(--am-space-m);
+            border-inline-start: 3px solid var(--am-border-strong);
+            border-radius: var(--am-radius-s);
+            background: var(--am-hover-tint);
+          }
+          .help-note[data-kind="tip"] {
+            border-inline-start-color: var(--am-success);
+            background: var(--am-success-subtle);
+          }
+          .help-note[data-kind="warning"] {
+            border-inline-start-color: var(--am-warning);
+            background: var(--am-warning-subtle);
+          }
+          .help-proof {
+            margin: 0;
+            color: var(--am-text-faint);
+            font-size: var(--am-font-size-xs);
+          }
+        `,
+      ];
+
+      createController() {
+        return new A2uiController(this, adminApis.helpArticle);
+      }
+
+      render() {
+        const props = this.controller?.props;
+        if (!props) return nothing;
+        const steps = Array.isArray(props.steps) ? props.steps : [];
+        const goal = str(props.goal);
+        const outcome = str(props.outcome);
+        const proof = str(props.proof);
+        return html`<article class="help">
+          <header class="help-head">
+            <h2 class="help-title">${str(props.title)}</h2>
+            ${goal ? html`<p class="help-goal">${goal}</p>` : nothing}
+            ${this.renderShowMe(props.showMe)}
+          </header>
+          <ol class="help-steps">
+            ${steps.map((step) => this.renderStep(step))}
+          </ol>
+          ${outcome ? html`<p class="help-outcome">${outcome}</p>` : nothing}
+          ${proof ? html`<p class="help-proof">${proof}</p>` : nothing}
+        </article>`;
+      }
+
+      renderStep(step) {
+        if (!step || typeof step !== "object") return nothing;
+        const number = Number.isInteger(step.number) && step.number > 0 ? step.number : nothing;
+        const actor = str(step.actor);
+        const paragraphs = Array.isArray(step.text) ? step.text : [];
+        const figures = Array.isArray(step.figures) ? step.figures : [];
+        const notes = Array.isArray(step.notes) ? step.notes : [];
+        return html`<li class="help-step" value=${number}>
+          ${actor ? html`<p class="help-actor">${actor}</p>` : nothing}
+          <div class="help-text">
+            ${paragraphs.map((runs) => html`<p>${(Array.isArray(runs) ? runs : []).map(renderRun)}</p>`)}
+          </div>
+          ${figures.map(renderFigure)}
+          ${notes.map(renderNote)}
+        </li>`;
+      }
+
+      renderShowMe(showMe) {
+        const name = showMe?.action?.name;
+        if (typeof name !== "string" || name === "" || !str(showMe.label).trim()) return nothing;
+        return html`<span class="help-show-me" data-a2ui-action=${name}>${renderActionButton({
+          label: str(showMe.label),
+          onClick: () => this.showMe(),
+        })}</span>`;
+      }
+
+      /** Sends showMe's action as an ashAction, and nothing else. */
+      showMe() {
+        const spec = adminActionSpec(this.controller?.props?.showMe?.action);
+        if (!spec || !this.context?.componentModel) return;
+        dispatchActionSpec(this.context, spec);
+      }
+    }
+
+    function renderRun(run) {
+      const text = str(run?.text);
+      return run?.strong === true ? html`<strong>${text}</strong>` : text;
+    }
+
+    function renderFigure(figure) {
+      const src = str(figure?.src);
+      const alt = str(figure?.alt);
+      if (!src.trim() || !alt.trim()) return nothing;
+      const caption = str(figure.caption);
+      const size = (value) => (Number.isInteger(value) && value > 0 ? value : nothing);
+      return html`<figure class="help-figure">
+        <img src=${src} alt=${alt} width=${size(figure.width)} height=${size(figure.height)} loading="lazy" decoding="async" />
+        ${caption ? html`<figcaption>${caption}</figcaption>` : nothing}
+      </figure>`;
+    }
+
+    function renderNote(note) {
+      if (!NOTE_KINDS.includes(note?.kind) || !str(note.text).trim()) return nothing;
+      const label = str(note.label);
+      return html`<aside class="help-note" role="note" data-kind=${note.kind}>
+        ${label ? html`<strong>${label}</strong> ` : nothing}${str(note.text)}
+      </aside>`;
+    }
+
+    customElements.define(tag, AshAdminHelpArticle);
   }
 
   // --- DataGrid: table / card collection -----------------------------------

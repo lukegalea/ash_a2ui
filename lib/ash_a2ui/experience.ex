@@ -198,10 +198,12 @@ defmodule AshA2ui.Experience do
   `pairs` column), with those items counted by review summaries; 3.11 the
   fieldDisplay `edit` keys (editing a detail card's value in place) and the
   `saveBar` that saves the changes; 3.15 the fieldDisplay and saveBar
-  `preview` (values recalculated from the unsaved changes).
+  `preview` (values recalculated from the unsaved changes); 3.21 the
+  `helpArticle` component (a help article's numbered steps, figures and
+  notes, and an optional `showMe` action).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.20.0"
+  def admin_catalog_version, do: "3.21.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders
