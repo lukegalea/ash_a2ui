@@ -1,3 +1,11 @@
 {
-  "type": "module"
+  "type": "module",
+  "peerDependencies": {
+    "driver.js": "1.4.0"
+  },
+  "peerDependenciesMeta": {
+    "driver.js": {
+      "optional": true
+    }
+  }
 }

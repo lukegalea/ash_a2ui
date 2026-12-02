@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>tour probe</title>
+  <link rel="stylesheet" href="/nm/driver.js/dist/driver.css">
+  <script type="importmap">
+    {"imports": {
+      "lit": "/nm/lit/index.js",
+      "lit/": "/nm/lit/",
+      "@lit/reactive-element": "/nm/@lit/reactive-element/reactive-element.js",
+      "@lit/reactive-element/": "/nm/@lit/reactive-element/",
+      "lit-html": "/nm/lit-html/lit-html.js",
+      "lit-html/": "/nm/lit-html/",
+      "lit-element/": "/nm/lit-element/",
+      "driver.js": "/nm/driver.js/dist/driver.js.mjs"
+    }}
+  </script>
+</head>
+<body>
+  <!-- Pushes the anchors below the fold, so a highlight has to scroll to them. -->
+  <div style="height: 1400px">top</div>
+  <probe-card id="card"></probe-card>
+  <script type="module">
+    import {LitElement, html} from "lit";
+    import {playTour} from "/catalog/ash_a2ui_tour.js";
+
+    // Two Lit elements, one inside the other's shadow root, each holding a control.
+    class ProbeInner extends LitElement {
+      render() { return html`<button data-a2ui-field="/form/deep">Deep</button>`; }
+    }
+    class ProbeCard extends LitElement {
+      render() {
+        return html`<section>
+          <button data-a2ui-field="/form/name">Name</button>
+          <probe-inner></probe-inner>
+          <div data-a2ui-row-id="hidden" hidden><button data-a2ui-action="archive">Archive</button></div>
+          <div data-a2ui-row-id="r1"><button data-a2ui-action="archive">Archive</button></div>
+          <div data-a2ui-row-id="r2"><button data-a2ui-action="archive">Archive</button></div>
+        </section>`;
+      }
+    }
+    customElements.define("probe-inner", ProbeInner);
+    customElements.define("probe-card", ProbeCard);
+    const card = document.getElementById("card");
+    await card.updateComplete;
+    await card.shadowRoot.querySelector("probe-inner").updateComplete;
+
+    const toggle = document.createElement("button");
+    toggle.setAttribute("data-a2ui-action", "create");
+    document.body.append(toggle);
+
+    window.playTour = playTour;
+    window.ready = true;
+  </script>
+</body>
+</html>
