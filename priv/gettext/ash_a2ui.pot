@@ -90,7 +90,7 @@ msgstr ""
 msgid "%{first}; %{rest}"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:537
+#: lib/ash_a2ui/experience.ex:539
 msgid "%{first}–%{last} of %{total}"
 msgstr ""
 
@@ -185,7 +185,7 @@ msgstr ""
 msgid "Confirm"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:277
+#: lib/ash_a2ui/experience.ex:279
 msgid "Create %{resource}"
 msgstr ""
 
@@ -215,7 +215,7 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:297
+#: lib/ash_a2ui/experience.ex:299
 msgid "Edit %{resource}"
 msgstr ""
 
@@ -279,7 +279,7 @@ msgstr ""
 msgid "Next page"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:340
+#: lib/ash_a2ui/experience.ex:342
 msgid "No %{resource} records yet."
 msgstr ""
 
@@ -358,7 +358,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:284
+#: lib/ash_a2ui/experience.ex:286
 msgid "Save changes"
 msgstr ""
 
@@ -397,7 +397,7 @@ msgstr[1] ""
 msgid "Show document"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:540
+#: lib/ash_a2ui/experience.ex:542
 msgid "Showing %{first}–%{last}"
 msgstr ""
 
@@ -426,7 +426,7 @@ msgstr ""
 msgid "This document can't be shown here."
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:251
+#: lib/ash_a2ui/experience.ex:253
 msgid "This is taking longer than usual. Still working…"
 msgstr ""
 
@@ -476,7 +476,7 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:294
+#: lib/ash_a2ui/experience.ex:296
 msgid "View %{resource}"
 msgstr ""
 
@@ -488,7 +488,7 @@ msgstr ""
 msgid "Week"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:249
+#: lib/ash_a2ui/experience.ex:251
 msgid "Working…"
 msgstr ""
 
