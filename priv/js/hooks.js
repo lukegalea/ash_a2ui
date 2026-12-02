@@ -17,4 +17,9 @@ export const hooks = {
         import("./ash_canvas_graph.js"), // registers <ash-canvas-graph> as a side effect
       ]).then(([hook]) => hook.AshCanvas),
   },
+  // Needs the host's `driver.js` dependency (see README, "Tours").
+  AshA2uiTour: {
+    events: ["a2ui:tour"],
+    load: () => import("./ash_a2ui_tour.js").then((hook) => hook.AshA2uiTour),
+  },
 };

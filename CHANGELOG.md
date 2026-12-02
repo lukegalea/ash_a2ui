@@ -10,6 +10,19 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 Requires Elixir 1.20 or later.
 
+### Added: a tour player on manifest anchors (Driver.js)
+
+`priv/js/ash_a2ui_tour.js` plays a tour of one surface with Driver.js (MIT,
+pinned at 1.4.0, a peer dependency the host installs). It resolves each step's
+anchor (a manifest locator selector, its `shadow` flag, optionally on a table
+row) to an element, including inside nested shadow roots, and gives Driver.js
+the element. An anchor that matches nothing or several elements stops the
+tour with a visible message marked `data-a2ui-tour-error`; no step is
+skipped. Driver.js options pass through. A host registers the `AshA2uiTour`
+hook (listed in `hooks.js`) and pushes `"a2ui:tour"`; see the README, Tours.
+Additive and lazy: nothing existing imports the module, and the catalogs and
+their version are unchanged.
+
 ### Added: `helpArticle` in the admin catalog (3.21.0)
 
 A help article: the steps of one task, in order. Its props are `title`, an
