@@ -472,7 +472,11 @@ create/edit), and a `statusBanner` bound to `/ui/feedback` — declared in
 `priv/a2ui/admin_v1/catalog.json`. A `display :calendar` table is a
 `calendarView` (catalog 1.3) wrapping its `dataGrid`; see the Calendars
 topic. A `diagram` is a `liveDiagram` (catalog 1.4) that loads mermaid
-only when it appears; see the Live Diagrams topic. Advanced-feature
+only when it appears; see the Live Diagrams topic. A `helpArticle`
+(catalog 3.21) is a help article: a title and goal, numbered steps (who
+does each, its words with strong labels, its figures and notes), an
+outcome, a proof line and an optional `showMe` action. The encoder does not
+emit it; a host or package writes the node itself. Advanced-feature
 subtrees (sections,
 reports, editable, nested forms, bulk actions, wizard steps,
 boards) stay basic-composed (a table's `export` keeps its `dataGrid`, its

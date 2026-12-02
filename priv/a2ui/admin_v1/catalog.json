@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.20.0",
+        "version": "3.21.0",
         "changelog": {
+          "3.21.0": "Additive: helpArticle, a help article: a title, an optional goal, numbered steps (who does each, its words as paragraphs of runs with strong labels, its figures with alt text, width, height and an optional caption, its notes of kind info, tip or warning), an optional outcome and proof line, and an optional showMe button whose action is sent as ashAction and nothing else. Drawn as an article over an ordered list, with figure and figcaption; the renderer draws no words of its own. Leaf definitions helpStep, helpRun, helpFigure and helpNote. No existing component changes; the catalogId is unchanged.",
           "3.20.0": "Additive: the control that applies a table's query is marked. The Apply button of a query carries data-a2ui-apply, its value the query's data-model path (/query, or /query/<table> on a multi-table surface), as an attribute only (no prop, no wire change); it stays marked, hidden, on an apply_on_change query. AshA2ui.Manifest names it as a table search's apply_selector. Typing in the search box still applies nothing by itself. The catalogId is unchanged.",
           "3.19.0": "Additive: selection anchors for AshA2ui.Manifest (format 3). The renderer marks, as attributes only (no prop, no wire change): data-a2ui-field on every input, its value the absolute data-model path it binds (form and prompt inputs, the search box, filter pickers); data-a2ui-primary-action on the wrapper of a dataGrid's inline row-click button, its value the action the click sends; data-a2ui-section on each section an entityPage nav entry reaches, its value the entry's anchor; and data-a2ui-action=\"submit_form\" on the wrapper of the actionBar's primary button. The basic composition also marks its wizard step pages and Back/Next buttons (data-a2ui-step) and its create, View, Edit and submit buttons (data-a2ui-action). Existing anchors keep their names and placement. A host that draws its own grid, page or inputs adds the same attributes to keep them findable. The catalogId is unchanged.",
           "3.18.0": "Additive: the grid's English chrome in the reader's language. A destructive rowActions entry gains an optional confirmCancelLabel and a prompt an optional cancelLabel (translated: \"Cancel\"), and a dataGrid with row actions gains an optional actionsLabel (the row actions column's accessible name, translated: \"Actions\"); the renderer draws them, falling back to its own English when absent.",
@@ -976,6 +977,29 @@
         }
       ]
     },
+    "helpArticle": {
+      "type": "object",
+      "description": "Additive (3.21): a help article, the steps of one task in order. A title and an optional goal; each step numbered, with who does it, its words (paragraphs of runs, a run strong where it names a control), its figures and its notes; then an optional outcome, an optional proof line and an optional showMe button. Every word is the server's, in the reader's language: the renderer draws no words of its own. It draws an article whose steps are an ordered list (each item keeps its number), each figure a figure element with its alt text and, when given, its caption as the figcaption, and each note an aside marked with its kind. showMe draws a button carrying data-a2ui-action=<its action's name>; a click sends the action as the ash_a2ui catalog's ashAction and does nothing else.",
+      "properties": {
+        "component": {"const": "helpArticle"},
+        "title": {"type": "string", "pattern": "\\S", "description": "The article's heading: the task, in the reader's language."},
+        "goal": {"type": "string", "pattern": "\\S", "description": "Optional: what the reader will have done, drawn under the heading."},
+        "steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/helpStep"}, "description": "The steps, in the order they are done."},
+        "outcome": {"type": "string", "pattern": "\\S", "description": "Optional: what is true once the steps are done, drawn after them."},
+        "proof": {"type": "string", "pattern": "\\S", "description": "Optional: the line that says what the article was checked against (a run, a version), drawn last and small."},
+        "showMe": {
+          "type": "object",
+          "description": "Optional: a button that asks the server to show the steps on the page. action is the envelope {name, context} sent as the ash_a2ui catalog's ashAction, its context's bindings resolved; the server decides what happens.",
+          "properties": {
+            "label": {"type": "string", "pattern": "\\S", "description": "The button's words."},
+            "action": {"$ref": "#/$defs/actionEvent"}
+          },
+          "required": ["label", "action"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["component", "title", "steps"]
+    },
     "TextField": {
       "type": "object",
       "allOf": [
@@ -1140,12 +1164,64 @@
       "required": ["name"],
       "additionalProperties": false
     },
+    "helpStep": {
+      "type": "object",
+      "description": "One step of a helpArticle (3.21).",
+      "properties": {
+        "number": {"type": "integer", "minimum": 1, "description": "The step's number, the ordered list item's value."},
+        "actor": {"type": "string", "pattern": "\\S", "description": "Optional: who does the step, a role's or persona's label."},
+        "text": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The step's words: paragraphs in order, each a list of runs.",
+          "items": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/helpRun"}}
+        },
+        "figures": {"type": "array", "items": {"$ref": "#/$defs/helpFigure"}, "description": "Optional: the step's figures, in order."},
+        "notes": {"type": "array", "items": {"$ref": "#/$defs/helpNote"}, "description": "Optional: the step's notes, in order, after its figures."}
+      },
+      "required": ["number", "text"],
+      "additionalProperties": false
+    },
+    "helpRun": {
+      "type": "object",
+      "description": "A run of a helpArticle step's words (3.21): its text, drawn strong when strong is true (a control's label, say).",
+      "properties": {
+        "text": {"type": "string", "minLength": 1},
+        "strong": {"type": "boolean"}
+      },
+      "required": ["text"],
+      "additionalProperties": false
+    },
+    "helpFigure": {
+      "type": "object",
+      "description": "A figure of a helpArticle step (3.21): the image at src, drawn at its width and height (scaled down to the column, never up), with its alt text, and its caption when given.",
+      "properties": {
+        "src": {"type": "string", "pattern": "\\S", "description": "The image's address."},
+        "alt": {"type": "string", "pattern": "\\S", "description": "Required: the image's alt text, what it shows."},
+        "width": {"type": "integer", "minimum": 1, "description": "The image's width in CSS pixels."},
+        "height": {"type": "integer", "minimum": 1, "description": "The image's height in CSS pixels."},
+        "caption": {"type": "string", "pattern": "\\S", "description": "Optional: the figcaption."}
+      },
+      "required": ["src", "alt", "width", "height"],
+      "additionalProperties": false
+    },
+    "helpNote": {
+      "type": "object",
+      "description": "A note of a helpArticle step (3.21): an aside of one kind, its text, and the kind's word when given (drawn strong before the text).",
+      "properties": {
+        "kind": {"type": "string", "enum": ["info", "tip", "warning"], "description": "The kind of note."},
+        "text": {"type": "string", "pattern": "\\S", "description": "The note's words."},
+        "label": {"type": "string", "pattern": "\\S", "description": "Optional: the kind's word in the reader's language."}
+      },
+      "required": ["kind", "text"],
+      "additionalProperties": false
+    },
     "Weight": {
       "type": "number",
       "description": "The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column."
     },
     "anyComponent": {
-      "oneOf": [{"$ref": "#/components/entityPage"}, {"$ref": "#/components/dataGrid"}, {"$ref": "#/components/emptyState"}, {"$ref": "#/components/pagination"}, {"$ref": "#/components/recordPanel"}, {"$ref": "#/components/fieldDisplay"}, {"$ref": "#/components/formSection"}, {"$ref": "#/components/actionBar"}, {"$ref": "#/components/statusBanner"}, {"$ref": "#/components/alertBanner"}, {"$ref": "#/components/confirmDialog"}, {"$ref": "#/components/calendarView"}, {"$ref": "#/components/liveDiagram"}, {"$ref": "#/components/documentPane"}, {"$ref": "#/components/documentViewer"}, {"$ref": "#/components/filterPicker"}, {"$ref": "#/components/saveBar"}, {"$ref": "#/components/TextField"}, {"$ref": "#/components/CheckBox"}, {"$ref": "#/components/ChoicePicker"}, {"$ref": "#/components/DateTimeInput"}, {"$ref": "#/components/Modal"}]
+      "oneOf": [{"$ref": "#/components/entityPage"}, {"$ref": "#/components/dataGrid"}, {"$ref": "#/components/emptyState"}, {"$ref": "#/components/pagination"}, {"$ref": "#/components/recordPanel"}, {"$ref": "#/components/fieldDisplay"}, {"$ref": "#/components/formSection"}, {"$ref": "#/components/actionBar"}, {"$ref": "#/components/statusBanner"}, {"$ref": "#/components/alertBanner"}, {"$ref": "#/components/confirmDialog"}, {"$ref": "#/components/calendarView"}, {"$ref": "#/components/liveDiagram"}, {"$ref": "#/components/documentPane"}, {"$ref": "#/components/documentViewer"}, {"$ref": "#/components/filterPicker"}, {"$ref": "#/components/saveBar"}, {"$ref": "#/components/helpArticle"}, {"$ref": "#/components/TextField"}, {"$ref": "#/components/CheckBox"}, {"$ref": "#/components/ChoicePicker"}, {"$ref": "#/components/DateTimeInput"}, {"$ref": "#/components/Modal"}]
     },
     "anyFunction": {
       "oneOf": [{"$ref": "#/functions/openSurface"}]
