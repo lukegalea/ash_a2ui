@@ -76,22 +76,24 @@ defmodule AshA2ui.JsHooksTest do
   defp bare_imports(path, seen) do
     file = Path.expand(path, @js_dir)
 
-    if MapSet.member?(seen, file) do
-      []
-    else
-      seen = MapSet.put(seen, file)
-
-      file
-      |> File.read!()
-      |> then(&Regex.scan(@any_import_re, &1, capture: :all_but_first))
-      |> Enum.map(&(&1 |> Enum.reject(fn part -> part == "" end) |> hd()))
-      |> Enum.flat_map(fn specifier ->
-        if String.starts_with?(specifier, "."),
-          do: bare_imports(Path.join(Path.dirname(file), specifier), seen),
-          else: [{Path.relative_to(file, @js_dir), specifier}]
-      end)
-    end
+    if MapSet.member?(seen, file),
+      do: [],
+      else: file_imports(file, MapSet.put(seen, file))
   end
+
+  defp file_imports(file, seen) do
+    file
+    |> File.read!()
+    |> then(&Regex.scan(@any_import_re, &1, capture: :all_but_first))
+    |> Enum.map(&(&1 |> Enum.reject(fn part -> part == "" end) |> hd()))
+    |> Enum.flat_map(&specifier_imports(&1, file, seen))
+  end
+
+  defp specifier_imports("." <> _rest = specifier, file, seen),
+    do: bare_imports(Path.join(Path.dirname(file), specifier), seen)
+
+  defp specifier_imports(specifier, file, _seen),
+    do: [{Path.relative_to(file, @js_dir), specifier}]
 
   defp hooks_source, do: File.read!(Path.join(@js_dir, "hooks.js"))
 
