@@ -69,6 +69,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       * `:time_travel` (optional, default `false`) — read the surface as of
         the URL's `?as_of=` instant (see "Time travel" below). Requires the
         LiveView to be mounted at the router (it injects `handle_params/3`).
+      * `:query_in_url` (optional, default `false`) — keep the URL's `q`
+        params in step with the surface's `/query` state (see "Deep links"
+        below), so going back to the page restores its preset, filters,
+        search, sort and page. Requires the LiveView to be mounted at the
+        router (it injects `handle_params/3`).
       * `:open_surface` (optional) — a 2-arity function `(args, socket) ->
         {:noreply, socket}` handling reference-link navigation (the
         `"a2ui:open_surface"` event, `args = %{"surface" => _, "recordId" =>
@@ -235,6 +240,16 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     params kept), and browser back/forward re-applies the URL's selections —
     so a detail view is a shareable, back-button-friendly URL.
 
+    With `query_in_url: true` the LiveView writes the `/query` state the same
+    way: after an action changes a table's preset, filters, ranges, search,
+    sort or page, it `push_patch`es the current path with those values as
+    `q` params (other params kept; blank values left out; a multi-table
+    surface's state keyed by table). It replaces the current history entry
+    rather than adding one, so the browser's Back button still leaves the
+    page, and going back to the page mounts it with the `q` it was left
+    with. The `/query` state's derived keys (`pageSize`, `totalCount`,
+    `hasMore` and the `_`-prefixed visibility keys) never go in the URL.
+
     ## Document panes
 
     A surface declaring a `document_pane` (see `AshA2ui.DocumentPane`) keeps
@@ -362,7 +377,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         end
 
         unquote(
-          if Keyword.get(opts, :deep_link, false) or Keyword.get(opts, :time_travel, false) do
+          if Keyword.get(opts, :deep_link, false) or Keyword.get(opts, :time_travel, false) or
+               Keyword.get(opts, :query_in_url, false) do
             quote do
               @impl true
               def handle_params(params, uri, socket) do
@@ -418,6 +434,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         refresh_debounce_ms: Keyword.get(opts, :refresh_debounce_ms, @default_debounce_ms),
         deep_link: Keyword.get(opts, :deep_link, false),
         time_travel: Keyword.get(opts, :time_travel, false),
+        query_in_url: Keyword.get(opts, :query_in_url, false),
         open_surface: Keyword.get(opts, :open_surface),
         open_surface_url: Keyword.get(opts, :open_surface_url),
         on_function_response: Keyword.get(opts, :on_function_response),
@@ -1003,6 +1020,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
         _action_call_or_refusal ->
           previous_context = socket.assigns.ash_a2ui_context_state
+          previous_query = socket.assigns.ash_a2ui_query_state
 
           socket =
             socket
@@ -1011,6 +1029,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
             |> track_documents(config, messages)
             |> push_messages(messages)
             |> maybe_patch_context(config, previous_context)
+            |> maybe_patch_query(config, previous_query)
             |> maybe_patch_document(config, outcome, message)
 
           maybe_open_surface(config, outcome, message, socket)
@@ -1092,6 +1111,64 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     defp maybe_patch_context(socket, _config, _previous), do: socket
+
+    # query_in_url: a changed /query state is written to the URL's q params,
+    # replacing the history entry, so going back to the page restores it.
+    defp maybe_patch_query(socket, %{query_in_url: true}, previous) do
+      uri = socket.assigns[:ash_a2ui_uri]
+      current = url_query(socket.assigns.ash_a2ui_query_state)
+
+      if is_binary(uri) and current != url_query(previous) do
+        push_patch(socket, to: query_path(uri, current), replace: true)
+      else
+        socket
+      end
+    end
+
+    defp maybe_patch_query(socket, _config, _previous), do: socket
+
+    @url_query_keys ~w(preset filters ranges search sort page)
+
+    # The part of a /query state the URL carries: what a person chose, not
+    # what the query derived. A single table's state has a "page"; a
+    # multi-table surface's is keyed by table.
+    defp url_query(state) when is_map(state) do
+      if Map.has_key?(state, "page") do
+        state |> Map.take(@url_query_keys) |> compact()
+      else
+        for {table, table_state} <- state, is_map(table_state), into: %{} do
+          {table, table_state |> Map.take(@url_query_keys) |> compact()}
+        end
+        |> compact()
+      end
+    end
+
+    defp url_query(_none), do: %{}
+
+    defp compact(map) do
+      map
+      |> Enum.map(fn
+        {key, value} when is_map(value) -> {key, compact(value)}
+        pair -> pair
+      end)
+      |> Enum.reject(fn {_key, value} -> value in [nil, "", %{}] end)
+      |> Map.new()
+    end
+
+    defp query_path(uri, query) do
+      %URI{path: path, query: params} = URI.parse(uri)
+
+      params =
+        (params || "")
+        |> Query.decode()
+        |> Map.delete("q")
+        |> then(&if(query == %{}, do: &1, else: Map.put(&1, "q", query)))
+
+      case Query.encode(params) do
+        "" -> path || "/"
+        encoded -> (path || "/") <> "?" <> encoded
+      end
+    end
 
     # An accepted "document_pane" (the pane's switch): the address keeps it,
     # `?<url_param>=shown` while open and no parameter while closed.

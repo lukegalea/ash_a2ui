@@ -492,6 +492,105 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         refute_push_event(view, "a2ui:messages", %{messages: _messages}, 100)
       end
 
+      test "query_in_url: a query writes what was chosen to the q params, other params kept",
+           %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url?tab=all")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call(
+            "query",
+            "paginated",
+            %{
+              "query" => %{"search" => "a", "sort" => %{"field" => "name", "dir" => "desc"}},
+              "page" => 2
+            },
+            source: "query_apply_button"
+          )
+        )
+
+        %URI{path: "/live-renderer/query-url", query: query} =
+          view |> assert_patch() |> URI.parse()
+
+        params = Query.decode(query)
+        assert params["tab"] == "all"
+
+        # Blank filters and the derived keys (pageSize, totalCount, hasMore,
+        # the _-prefixed visibility keys) stay out of the address.
+        assert params["q"] == %{
+                 "search" => "a",
+                 "sort" => %{"field" => "name", "dir" => "desc"},
+                 "page" => "2"
+               }
+      end
+
+      test "query_in_url: the address it writes mounts the page as it was left", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call(
+            "query",
+            "paginated",
+            %{"query" => %{"sort" => %{"field" => "name", "dir" => "desc"}}, "page" => 1},
+            source: "query_apply_button"
+          )
+        )
+
+        path = assert_patch(view)
+        left = :sys.get_state(view.pid).socket.assigns.ash_a2ui_query_state
+
+        {:ok, again, _html} = live(Plug.Test.init_test_session(build_conn(), %{}), path)
+        assert_push_event(again, "a2ui:messages", %{messages: _initial}, 1_000)
+        restored = :sys.get_state(again.pid).socket.assigns.ash_a2ui_query_state
+
+        assert Map.take(restored, ~w(sort page search filters)) ==
+                 Map.take(left, ~w(sort page search filters))
+
+        assert restored["sort"] == %{"field" => "name", "dir" => "desc"}
+      end
+
+      test "query_in_url: a query that leaves the state as it was, or fails, writes nothing",
+           %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        call = fn query ->
+          Messages.call("query", "paginated", %{"query" => query, "page" => 1},
+            source: "query_apply_button"
+          )
+        end
+
+        render_hook(view, "a2ui:message", call.(%{"search" => "a"}))
+        assert_patch(view)
+
+        render_hook(view, "a2ui:message", call.(%{"search" => "a"}))
+        assert_raise ArgumentError, ~r/to patch, but got none/, fn -> assert_patch(view, 200) end
+
+        render_hook(view, "a2ui:message", call.(%{"search" => 7}))
+        assert_raise ArgumentError, ~r/to patch, but got none/, fn -> assert_patch(view, 200) end
+      end
+
+      test "without query_in_url a query leaves the address alone", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("query", "paginated", %{"query" => %{"search" => "a"}, "page" => 1},
+            source: "query_apply_button"
+          )
+        )
+
+        assert_push_event(view, "a2ui:messages", %{messages: _messages})
+        assert_raise ArgumentError, ~r/to patch, but got none/, fn -> assert_patch(view, 200) end
+      end
+
       test "a PubSub refresh re-runs the client's last query state, not the defaults", %{
         conn: conn
       } do

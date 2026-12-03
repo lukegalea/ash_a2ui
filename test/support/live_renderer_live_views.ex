@@ -360,6 +360,14 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     use AshA2ui.LiveRenderer, ui: AshA2ui.Test.Paginated
   end
 
+  defmodule AshA2ui.Test.QueryUrlLive do
+    @moduledoc false
+
+    # Real defaults against the query-enabled fixture, keeping the URL's q
+    # params in step with the /query state.
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.Paginated, query_in_url: true
+  end
+
   defmodule AshA2ui.Test.QueryPubsubLive do
     @moduledoc false
 
