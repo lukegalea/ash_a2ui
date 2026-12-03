@@ -10,6 +10,15 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 Requires Elixir 1.20 or later.
 
+### Changed: `hooks.js` no longer lists `AshA2uiTour`
+
+A bundler resolves every literal `import()` in `priv/js/hooks.js` at build
+time, lazy or not, so the `AshA2uiTour` entry made Driver.js, an optional
+peer dependency, a build requirement of every host that imports `hooks.js`.
+The entry is gone; a host that plays tours imports `AshA2uiTour` from
+`priv/js/ash_a2ui_tour.js` and registers it. `test/js_hooks_test.exs` now
+fails when a `hooks.js` entry loads an optional peer dependency.
+
 ### Added: `query_in_url`, a table's query state in the address
 
 `use AshA2ui.LiveRenderer, query_in_url: true` writes a table's `/query`
@@ -64,8 +73,9 @@ anchor (a manifest locator selector, its `shadow` flag, optionally on a table
 row) to an element, including inside nested shadow roots, and gives Driver.js
 the element. An anchor that matches nothing or several elements stops the
 tour with a visible message marked `data-a2ui-tour-error`; no step is
-skipped. Driver.js options pass through. A host registers the `AshA2uiTour`
-hook (listed in `hooks.js`) and pushes `"a2ui:tour"`; see the README, Tours.
+skipped. Driver.js options pass through. A host imports the `AshA2uiTour`
+hook from `ash_a2ui_tour.js`, registers it and pushes `"a2ui:tour"`; see the
+README, Tours.
 Additive and lazy: nothing existing imports the module, and the catalogs and
 their version are unchanged.
 
