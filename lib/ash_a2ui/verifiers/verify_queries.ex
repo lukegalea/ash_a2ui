@@ -970,12 +970,14 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
          card_error(query, name, module, "duplicate card name: card names must be unique")}
 
       nil ->
-        Enum.reduce_while(query.cards, :ok, fn card, :ok ->
-          case verify_card(query, card, names, module) do
-            :ok -> {:cont, :ok}
-            {:error, error} -> {:halt, {:error, error}}
-          end
-        end)
+        Enum.reduce_while(query.cards, :ok, &verify_card_step(query, &1, names, module, &2))
+    end
+  end
+
+  defp verify_card_step(query, card, names, module, :ok) do
+    case verify_card(query, card, names, module) do
+      :ok -> {:cont, :ok}
+      {:error, error} -> {:halt, {:error, error}}
     end
   end
 
