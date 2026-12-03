@@ -514,9 +514,10 @@ See the
 [Getting Started tutorial](documentation/tutorials/getting-started-with-ash-a2ui.md)
 for the router and JS wiring, and
 [Rendering Clients](documentation/topics/rendering-clients.md) for the full
-hook contract. Every shipped LiveView hook is also listed in
-`priv/js/hooks.js` — each hook's registered name mapped to `{events, load}`
-(the events it handles, and a loader for eager or lazy registration).
+hook contract. The shipped LiveView hooks that need no
+setup and no optional dependency are also listed in `priv/js/hooks.js` — each
+hook's registered name mapped to `{events, load}` (the events it handles, and a
+loader for eager or lazy registration).
 
 Making the surface match your app's design system is covered in
 [Theming](documentation/topics/theming.md): the package ships a neutral
@@ -563,9 +564,12 @@ half: the tour is data the host builds (for example from a proven journey with
 push_event(socket, "a2ui:tour", %{tour: tour, options: %{}})
 ```
 
-Register the hook from `priv/js/hooks.js` (`AshA2uiTour`, event `"a2ui:tour"`),
-once per page, on any element. The host owns the `driver.js` dependency and its
-stylesheet (`driver.js/dist/driver.css`), as it owns `lit` and `mermaid`.
+Import the hook from `priv/js/ash_a2ui_tour.js` (`AshA2uiTour`, event
+`"a2ui:tour"`) and register it once per page, on any element. It is not in
+`priv/js/hooks.js`: a bundler resolves every import there at build time, so
+listing it would make every host that imports `hooks.js` install Driver.js.
+The host owns the `driver.js` dependency and its stylesheet
+(`driver.js/dist/driver.css`), as it owns `lit` and `mermaid`.
 Nothing else in the package imports the tour module, so a surface that never
 starts a tour loads none of it. Bundled and minified, the player and Driver.js
 come to about 25 KB (8 KB gzipped), with 4 KB of Driver.js CSS.

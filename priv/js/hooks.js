@@ -7,7 +7,11 @@
 // pull in a hook's dependencies. AshA2ui and AshA2uiShell are not in here —
 // hosts import them directly (ash_a2ui_hook.js / ash_a2ui_shell_hook.js)
 // because they need configureAshA2ui first; see
-// documentation/topics/rendering-clients.md.
+// documentation/topics/rendering-clients.md. AshA2uiTour is not in here
+// either: a bundler resolves every literal import() below at build time, and
+// the tour player imports the optional peer `driver.js`, so listing it would
+// make every host that imports this file install Driver.js. Hosts that play
+// tours import ash_a2ui_tour.js directly (README, "Tours").
 export const hooks = {
   AshCanvas: {
     events: ["canvas:graph"],
@@ -16,10 +20,5 @@ export const hooks = {
         import("./ash_canvas_hook.js"),
         import("./ash_canvas_graph.js"), // registers <ash-canvas-graph> as a side effect
       ]).then(([hook]) => hook.AshCanvas),
-  },
-  // Needs the host's `driver.js` dependency (see README, "Tours").
-  AshA2uiTour: {
-    events: ["a2ui:tour"],
-    load: () => import("./ash_a2ui_tour.js").then((hook) => hook.AshA2uiTour),
   },
 };

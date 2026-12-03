@@ -18,6 +18,7 @@ defmodule AshA2ui.JsHooksTest do
   @string_re ~r/"([^"]+)"|'([^']+)'/
   @handle_event_re ~r/handleEvent\(\s*("[^"]*"|'[^']*'|[A-Za-z_$][A-Za-z0-9_$]*)/
   @const_re ~r/^const\s+(\w+)\s*=\s*("[^"]*"|'[^']*')/m
+  @any_import_re ~r/^\s*import\b[^"';]*?["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/m
 
   test "hooks.js declares exactly the events each hook handles" do
     hooks = hook_blocks!(hooks_source())
@@ -39,6 +40,56 @@ defmodule AshA2ui.JsHooksTest do
              "hooks.js drift for #{name}: declared but not handled " <>
                "#{inspect(declared -- handled)}, handled but not declared " <>
                "#{inspect(handled -- declared)}"
+    end
+  end
+
+  # A host bundles hooks.js whole, and a bundler resolves every literal
+  # `import("...")` in it at build time, lazy or not. So an entry whose
+  # modules import an optional peer dependency (`peerDependenciesMeta` in
+  # priv/js/package.json) makes that dependency required for every host that
+  # imports hooks.js. Such a hook is imported directly by the hosts that use it.
+  test "no hooks.js entry loads an optional peer dependency" do
+    optional = optional_peers()
+
+    for {name, block} <- hook_blocks!(hooks_source()),
+        path <- import_paths!(name, block),
+        {file, dependency} <- bare_imports(path, MapSet.new()),
+        dependency in optional do
+      flunk(
+        "hooks.js: #{name} loads #{file}, which imports #{inspect(dependency)}, an optional " <>
+          "peer dependency: every host that imports hooks.js would have to install it"
+      )
+    end
+  end
+
+  defp optional_peers do
+    Path.join(@js_dir, "package.json")
+    |> File.read!()
+    |> Jason.decode!()
+    |> Map.get("peerDependenciesMeta", %{})
+    |> Enum.filter(fn {_name, meta} -> meta["optional"] end)
+    |> Enum.map(fn {name, _meta} -> name end)
+  end
+
+  # Every bare specifier `path` imports, statically or dynamically, through the
+  # package's own modules it imports, as `{file, specifier}`.
+  defp bare_imports(path, seen) do
+    file = Path.expand(path, @js_dir)
+
+    if MapSet.member?(seen, file) do
+      []
+    else
+      seen = MapSet.put(seen, file)
+
+      file
+      |> File.read!()
+      |> then(&Regex.scan(@any_import_re, &1, capture: :all_but_first))
+      |> Enum.map(&(&1 |> Enum.reject(fn part -> part == "" end) |> hd()))
+      |> Enum.flat_map(fn specifier ->
+        if String.starts_with?(specifier, "."),
+          do: bare_imports(Path.join(Path.dirname(file), specifier), seen),
+          else: [{Path.relative_to(file, @js_dir), specifier}]
+      end)
     end
   end
 
