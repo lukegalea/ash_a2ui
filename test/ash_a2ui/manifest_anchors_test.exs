@@ -8,7 +8,9 @@ defmodule AshA2ui.ManifestAnchorsTest do
   commit before them).
   """
 
-  use ExUnit.Case, async: true
+  # Not async: the card fixtures print their refusals to standard error, which
+  # the async tests that capture it to prove a clean compile would read.
+  use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
 
@@ -228,36 +230,47 @@ defmodule AshA2ui.ManifestAnchorsTest do
 
   defp canonical(other), do: other
 
+  # What compiling a fixture with `card` warned about it. Standard error is
+  # shared with the other async tests, so only the warnings that name this
+  # fixture are its own.
   defp define_card(card) do
-    capture_io(:stderr, fn ->
-      Module.create(
-        Module.concat(__MODULE__, :"Fixture#{System.unique_integer([:positive])}"),
-        quote do
-          use Ash.Resource, domain: nil, extensions: [AshA2ui]
+    fixture = Module.concat(__MODULE__, :"Fixture#{System.unique_integer([:positive])}")
 
-          attributes do
-            uuid_primary_key :id
-            attribute :status, :atom, public?: true
+    :stderr
+    |> capture_io(fn -> define_card(fixture, card) end)
+    |> String.split(~r/(?=warning: )/)
+    |> Enum.filter(&String.contains?(&1, inspect(fixture)))
+    |> Enum.join()
+  end
+
+  defp define_card(fixture, card) do
+    Module.create(
+      fixture,
+      quote do
+        use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+        attributes do
+          uuid_primary_key :id
+          attribute :status, :atom, public?: true
+        end
+
+        actions do
+          defaults [:read]
+        end
+
+        a2ui do
+          query :default do
+            filters [:status]
+            unquote(card)
           end
 
-          actions do
-            defaults [:read]
+          component :table do
+            fields [:status]
+            query :default
           end
-
-          a2ui do
-            query :default do
-              filters [:status]
-              unquote(card)
-            end
-
-            component :table do
-              fields [:status]
-              query :default
-            end
-          end
-        end,
-        Macro.Env.location(__ENV__)
-      )
-    end)
+        end
+      end,
+      Macro.Env.location(__ENV__)
+    )
   end
 end

@@ -10,6 +10,17 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 Requires Elixir 1.20 or later.
 
+### Added: `query_in_url`, a table's query state in the address
+
+`use AshA2ui.LiveRenderer, query_in_url: true` writes a table's `/query`
+state to the URL's `q` params whenever a query changes it: the preset,
+filters, ranges, search, sort and page, with blank values and the derived
+keys (`pageSize`, `totalCount`, `hasMore`, the visibility keys) left out.
+The patch replaces the current history entry, so Back still leaves the
+page, and going back to it mounts it with the query it was left with (the
+mount already read `?q[...]`). Off by default: a LiveView that does not set
+it keeps its address as before.
+
 ### Added: the manifest's `anchors`, and a query's `card`
 
 `AshA2ui.Manifest` lists, under a new `anchors` key, what a person can do to
