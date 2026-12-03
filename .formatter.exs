@@ -19,6 +19,8 @@ spark_locals_without_parens = [
   cancel_label: 1,
   caption: 1,
   caption_text: 1,
+  card: 1,
+  card: 2,
   cell_field: 1,
   column: 1,
   column: 2,

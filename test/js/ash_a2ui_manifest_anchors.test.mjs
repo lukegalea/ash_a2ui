@@ -178,3 +178,94 @@ test("basic and admin: a query's Apply button carries the query path it applies,
     assert.ok(deepAll(element, '[data-a2ui-apply="/query"]')[0].textContent.includes("Apply"), catalogId);
   }
 });
+
+// The manifest's `anchors` the admin catalog draws: a sortable header's
+// button carries data-a2ui-sort, the pager its component id and its turn
+// controls data-a2ui-page, and a "+N more" tag that lists its values
+// data-a2ui-reveal, revealing data-a2ui-revealed on a click.
+test("admin: sort headers, the pager and a revealing +N more tag carry their anchors", async () => {
+  const components = [
+    {id: "root", component: "Column", children: ["data_grid", "pagination"]},
+    {
+      id: "data_grid",
+      component: "dataGrid",
+      columns: [
+        {label: "Title", path: "title", sortable: true},
+        {
+          label: "Site",
+          path: "site",
+          more: {path: "site_count", textPath: "_more_text_site", valuesPath: "_more_values_site"},
+        },
+        {label: "Tag", path: "tag", more: {path: "tag_count"}},
+      ],
+      rows: {"@path": "/records"},
+      rowId: "id",
+      sort: {path: "/query/sort", action: {name: "query", context: {}}},
+    },
+    {
+      id: "pagination",
+      component: "pagination",
+      page: {"@path": "/query/page"},
+      pageSize: {"@path": "/query/pageSize"},
+      total: {"@path": "/query/totalCount"},
+      hasNext: {"@path": "/query/hasMore"},
+      visible: {"@path": "/query/paginationVisible"},
+      previousVisible: {"@path": "/query/previousVisible"},
+      nextVisible: {"@path": "/query/nextVisible"},
+      previousAction: {name: "query", context: {pageDelta: -1}},
+      nextAction: {name: "query", context: {pageDelta: 1}},
+    },
+  ];
+  const {element} = await mount(admin.id, components, {
+    records: [
+      {
+        id: "r1",
+        title: "One",
+        site: "North",
+        site_count: 3,
+        _more_text_site: "+2 more",
+        _more_values_site: ["North", "East", "West"],
+        tag: "a",
+        tag_count: 2,
+      },
+    ],
+    query: {
+      page: 2,
+      pageSize: 1,
+      totalCount: 3,
+      hasMore: true,
+      paginationVisible: true,
+      previousVisible: true,
+      nextVisible: true,
+      sort: null,
+    },
+  });
+
+  assert.deepEqual(attributeOf(element, "[data-a2ui-sort]", "data-a2ui-sort"), ["title"]);
+  assert.equal(deepAll(element, '[data-a2ui-id="data_grid"]').length, 1, "the grid names its component");
+  assert.equal(deepAll(element, '[data-a2ui-pager="pagination"]').length, 1, "the pager names its component");
+  assert.deepEqual(attributeOf(element, "[data-a2ui-page]", "data-a2ui-page"), ["previous", "next"]);
+  assert.ok(deepAll(element, '[data-a2ui-page="next"] button').length === 1, "the turn control wraps the button");
+
+  // Only the tag that lists its values reveals them; the plain tag is a tag.
+  const tags = deepAll(element, "[data-a2ui-reveal]");
+  assert.ok(tags.length >= 1);
+  assert.deepEqual([...new Set(tags.map((el) => el.getAttribute("data-a2ui-reveal")))], ["site"]);
+  assert.equal(deepAll(element, "[data-a2ui-revealed]").length, 0, "nothing is revealed before a click");
+  assert.equal(tags[0].getAttribute("aria-expanded"), "false");
+
+  tags[0].click();
+  await settle();
+
+  const lists = deepAll(element, '[data-a2ui-revealed="site"]');
+  assert.ok(lists.length >= 1, "the click reveals the list");
+  assert.deepEqual(
+    [...lists[0].querySelectorAll("li")].map((li) => li.textContent.trim()),
+    ["North", "East", "West"],
+  );
+  assert.equal(deepAll(element, "[data-a2ui-reveal]")[0].getAttribute("aria-expanded"), "true");
+
+  deepAll(element, "[data-a2ui-reveal]")[0].click();
+  await settle();
+  assert.equal(deepAll(element, "[data-a2ui-revealed]").length, 0, "a second click hides it");
+});

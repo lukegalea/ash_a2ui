@@ -3408,6 +3408,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             type="button"
             class="sort-button"
             data-sort=${ariaSort}
+            data-a2ui-sort=${column.path || nothing}
             @click=${() => this.sortBy(column)}
           >
             <span>${label}</span><span class="sort-mark" aria-hidden="true">${mark}</span>
@@ -3666,6 +3667,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           (Array.isArray(moreValues) ? `${moreValues.length} ${str(column.moreNoun) || "values"}` : "");
         const moreTitle = Array.isArray(moreValues) ? `${moreCaption}: ${moreValues.join(", ")}` : "";
         const moreLabel = rowText(column.more?.labelPath);
+        // A tag whose values the row carries reveals them on a click
+        // (data-a2ui-reveal, see AshA2ui.Manifest): a list under the line.
+        const revealKey =
+          Array.isArray(moreValues) && moreValues.length > 0 && typeof column.path === "string"
+            ? `${this.rowIdentity(row, 0)}\u0000${column.path}`
+            : null;
+        const revealed = revealKey !== null && this._amRevealed?.has(revealKey) === true;
         const subtitle = at(column.subtitle);
         const detail = column.detail
           ? detailText(at(column.detail), column.detail.datePath ? getByPath(row, column.detail.datePath) : null)
@@ -3715,16 +3723,37 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               : nothing}
             <span class="am-cell-value" data-review=${review ? review.state : nothing}>${value}</span>
             ${renderCellReview(review)} ${this.renderCellAction(row, column)}
-            ${more > 0
+            ${more > 0 && revealKey !== null
               ? html`<span
                   class="am-badge"
                   data-tone="neutral"
+                  role="button"
+                  tabindex="0"
+                  aria-expanded=${revealed ? "true" : "false"}
+                  data-a2ui-reveal=${column.path}
                   title=${moreTitle || nothing}
                   aria-label=${moreLabel || nothing}
+                  @click=${(event) => this.toggleReveal(event, revealKey)}
+                  @keydown=${(event) => {
+                    if (event.key === "Enter" || event.key === " ") this.toggleReveal(event, revealKey);
+                  }}
                   >${moreText}</span
                 >`
-              : nothing}
+              : more > 0
+                ? html`<span
+                    class="am-badge"
+                    data-tone="neutral"
+                    title=${moreTitle || nothing}
+                    aria-label=${moreLabel || nothing}
+                    >${moreText}</span
+                  >`
+                : nothing}
           </span>
+          ${revealed
+            ? html`<ul class="am-more-list" data-a2ui-revealed=${column.path} aria-label=${moreCaption || nothing}>
+                ${moreValues.map((value) => html`<li>${str(value)}</li>`)}
+              </ul>`
+            : nothing}
           ${subtitle === null || subtitle === undefined || subtitle === ""
             ? nothing
             : subtitleReview
@@ -4053,6 +4082,18 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return formatDisplayValue(value);
       }
 
+      /** Shows or hides the values behind a row's "+N more" tag. The click
+       * stays on the tag: it never selects the row. */
+      toggleReveal(event, key) {
+        event.preventDefault();
+        event.stopPropagation();
+        const revealed = new Set(this._amRevealed || []);
+        if (revealed.has(key)) revealed.delete(key);
+        else revealed.add(key);
+        this._amRevealed = revealed;
+        this.requestUpdate();
+      }
+
       rowIdentity(row, index) {
         const rowIdProp = this.controller?.props?.rowId || "id";
         const value = getByPath(row, rowIdProp);
@@ -4370,6 +4411,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             color: var(--am-text-muted);
             padding: 0 var(--am-space-2xs);
           }
+          /* The wrapper naming a turn control (see AshA2ui.Manifest). */
+          .page-turn {
+            display: contents;
+          }
           /* 1.10: the rows-per-page select. */
           .pager-size {
             display: inline-flex;
@@ -4396,6 +4441,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       willUpdate(changedProperties) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
+      }
+
+      updated(changedProperties) {
+        super.updated(changedProperties);
+        // The pager anchor (see AshA2ui.Manifest): the host carries its
+        // component id, its turn controls data-a2ui-page.
+        const componentId = this.context?.componentModel?.id;
+        if (componentId) this.setAttribute("data-a2ui-pager", componentId);
       }
 
       render() {
@@ -4460,6 +4513,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       /** The Previous (direction -1) or Next (1) button. */
       renderTurn(direction, enabled) {
         const previous = direction < 0;
+        // The wrapper (display: contents) names the control, whatever draws
+        // the button (renderActionButton's host seam).
+        return html`<span class="page-turn" data-a2ui-page=${previous ? "previous" : "next"}>${this.renderTurnButton(previous, enabled, direction)}</span>`;
+      }
+
+      renderTurnButton(previous, enabled, direction) {
         return renderActionButton({
           label: previous
             ? html`<span class="pager-chevron" aria-hidden="true">‹</span> Previous`

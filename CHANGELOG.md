@@ -10,6 +10,34 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 Requires Elixir 1.20 or later.
 
+### Added: the manifest's `anchors`, and a query's `card`
+
+`AshA2ui.Manifest` lists, under a new `anchors` key, what a person can do to
+a table besides its row actions, forms and search: its row's primary action,
+a "+N more" tag that reveals its values, a sortable header, the pager, a
+preset tab, a declared card, and browser history over its query. Each has an
+id unique on the surface (`"<table>.<kind>[.<name>]"`), a `kind`
+(`Manifest.anchor_kinds/0`), who draws it (`:catalog`, `:host`, `:browser`),
+the selector that finds it, and the data-model path it changes. Additive
+within version 3: the version, every other manifest key and every surface's
+payload are unchanged (`test/ash_a2ui/manifest_anchors_test.exs` pins them
+for every test surface and both catalogs).
+
+The admin catalog marks what the anchors find: `data-a2ui-sort` on a
+sortable header's button, `data-a2ui-pager` on the pager and
+`data-a2ui-page` on its Previous and Next controls (a `display: contents`
+wrapper), and `data-a2ui-reveal` on a "+N more" tag whose column lists its
+values (`more_values`). That tag is now a button: a click, or Enter or
+Space, shows the values in a list under the line (`data-a2ui-revealed`) and
+hides it again, without selecting the row. Nothing changes on screen until
+it is clicked.
+
+A query may declare `card` entities (`AshA2ui.Card`): a summary card the
+page draws over the table, naming the filter values it selects. Neither
+catalog draws one (the page does, marked `data-a2ui-card`), and the encoder
+emits nothing for it. Presets of a query whose page selects them itself
+(`preset_picker false`) are tab anchors the page marks `data-a2ui-tab`.
+
 ### Fixed: the numbers of a `helpArticle`'s steps
 
 A step was a flex container, which is no list item, and a host's list reset
