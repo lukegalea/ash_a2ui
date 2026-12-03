@@ -10,6 +10,13 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 Requires Elixir 1.20 or later.
 
+### Fixed: the numbers of a `helpArticle`'s steps
+
+A step was a flex container, which is no list item, and a host's list reset
+(Tailwind's preflight) reaches the light-DOM article, so the steps drew no
+numbers. The list is `list-style: decimal` and a step `display: list-item`. The
+catalog and its version are unchanged.
+
 ### Added: a tour player on manifest anchors (Driver.js)
 
 `priv/js/ash_a2ui_tour.js` plays a tour of one surface with Driver.js (MIT,

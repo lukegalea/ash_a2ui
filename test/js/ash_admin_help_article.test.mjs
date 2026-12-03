@@ -78,6 +78,16 @@ function drawnTexts(root) {
 
 const paragraphText = (p) => p.textContent.replace(/\s+/g, " ").trim();
 
+// A host's list reset reaches an article drawn in light DOM, and a flex item is no
+// list item: either one takes the step numbers away.
+test("a step stays a list item under a list reset, so its number is drawn", async () => {
+  const {element} = await mount(readJson("test/fixtures/help_article/en.json"));
+  const css = [element.constructor.styles].flat(Infinity).map((sheet) => sheet.cssText ?? "").join("\n");
+
+  assert.match(css, /\.help-steps\s*\{[^}]*list-style:\s*decimal/);
+  assert.match(css, /\.help-step\s*\{[^}]*display:\s*list-item/);
+});
+
 for (const locale of ["en", "fr"]) {
   const article = readJson(`test/fixtures/help_article/${locale}.json`);
 
