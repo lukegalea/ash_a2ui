@@ -8,7 +8,9 @@ defmodule AshA2ui.ManifestAnchorsTest do
   commit before them).
   """
 
-  use ExUnit.Case, async: true
+  # Not async: the card fixtures print their refusals to standard error, which
+  # the async tests that capture it to prove a clean compile would read.
+  use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
 
