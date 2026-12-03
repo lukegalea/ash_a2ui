@@ -214,6 +214,58 @@ defmodule AshA2ui.Manifest do
   `fields` are those of the components under the same `section` heading as
   the component the entry names.
 
+  ## Anchors
+
+  `anchors` (added within version 3: a manifest built before it has no such
+  key, and no other key changed with it) lists what a person can do to a
+  table besides its row actions, forms and search, each with an `id` unique
+  on the surface, `"<table>.<kind>[.<name>]"`, and a `kind`
+  (`anchor_kinds/0`):
+
+      %{
+        id: "contracts.sort.name",
+        kind: :sort,                      # see below
+        table: "contracts",               # the table's id
+        label: "Name",                    # what the control reads, nil when it reads nothing fixed
+        drawn_by: :catalog,               # :catalog | :host | :browser
+        row: false,                       # true: the selector is found inside one row's frame
+        selector: ~s([data-a2ui-id="data_grid"] [data-a2ui-sort="name"]),
+        state: "/query/sort"              # the data-model path the anchor changes, or nil
+      }
+
+  The kinds, and what each adds:
+
+    * `:primary_action` (`"<table>.primary_action"`): the admin grid's
+      inline primary action on each row (the table's `primary_action`);
+      `select_context` names the context a click selects, if any.
+    * `:reveal` (`"<table>.reveal.<column>"`): the admin grid's "+N more"
+      tag on a column that lists its values (`more` with `more_values`).
+      Clicking it shows them in the row: `revealed_selector` finds the
+      list, and `values_key` is the row's data-model key holding them.
+      `column` is the column's field.
+    * `:sort` (`"<table>.sort.<column>"`): a sortable header of the admin
+      grid. `sort_field` is the field `/query/sort` names when it sorts
+      (`sort_by`, else the column's), and `first` the direction of its
+      first click.
+    * `:page` (`"<table>.page"`): the admin catalog's pager, its
+      `previous_selector` and `next_selector` controls; `state` is the
+      query's page number.
+    * `:tab` (`"<table>.tab.<preset>"`): one of the query's presets on a
+      query whose page selects them itself (`preset_picker false`). The
+      page draws it, marked `data-a2ui-tab="<preset>"`; `preset` names it.
+    * `:card` (`"<table>.card.<card>"`): one of the query's declared cards
+      (`AshA2ui.Card`). The page draws it, marked `data-a2ui-card="<card>"`;
+      `filters` are the values it selects, by filter, as strings.
+    * `:history` (`"<table>.history"`): the browser's history over a table
+      with a query: going back restores the query state at `state` (its
+      preset, filters, search, sort and page) where the page keeps that
+      state in its address. Nothing is drawn (`selector` is `nil`).
+
+  A table that is sectioned, or not drawn as a list, has none. An anchor
+  `drawn_by: :host` is in the manifest because the surface declares it; the
+  catalog does not draw it, and a page that does not draw it has nothing
+  there to find.
+
   ## Selectors
 
   The AshA2ui catalogs mark what a test needs to find without relying on
@@ -263,6 +315,14 @@ defmodule AshA2ui.Manifest do
     * `data-a2ui-page-header` on the admin record page's header, and
       `data-a2ui-section="<anchor>"` on each section a `section_nav` entry
       scrolls to.
+    * `data-a2ui-sort="<field>"` on each sortable header's button of the
+      admin grid; `data-a2ui-pager="<component id>"` on the admin pager and
+      `data-a2ui-page="previous"` / `"next"` on its two turn controls (a
+      wrapper, so a host-drawn button is covered); `data-a2ui-reveal="<field>"`
+      on a "+N more" tag that lists its values, and
+      `data-a2ui-revealed="<field>"` on the list it reveals. A page that draws
+      a query's tabs or cards marks them `data-a2ui-tab="<preset>"` and
+      `data-a2ui-card="<card>"`.
 
   A table's `row_frame` says which element frames one of its rows:
   `selector` matches it (with `data-a2ui-row-id` set to the record id), and
@@ -293,6 +353,8 @@ defmodule AshA2ui.Manifest do
   alias AshA2ui.ResolvedView
 
   @version 3
+
+  @anchor_kinds [:primary_action, :reveal, :sort, :page, :tab, :card, :history]
 
   @attributes %{
     row_id: "data-a2ui-row-id",
@@ -477,7 +539,22 @@ defmodule AshA2ui.Manifest do
           forms: [form],
           page_header: page_header | nil,
           sections: [section],
-          locators: %{atom => locator}
+          locators: %{atom => locator},
+          anchors: [anchor]
+        }
+
+  @type anchor_kind :: :primary_action | :reveal | :sort | :page | :tab | :card | :history
+
+  @type anchor :: %{
+          required(:id) => String.t(),
+          required(:kind) => anchor_kind,
+          required(:table) => String.t(),
+          required(:label) => String.t() | nil,
+          required(:drawn_by) => :catalog | :host | :browser,
+          required(:row) => boolean,
+          required(:selector) => String.t() | nil,
+          required(:state) => String.t() | nil,
+          optional(atom) => term
         }
 
   @doc "The manifest format version, bumped on any incompatible change."
@@ -493,6 +570,7 @@ defmodule AshA2ui.Manifest do
   def for_surface(resource_or_ui_module, opts \\ []) do
     view = ResolvedView.resolve(resource_or_ui_module, Keyword.take(opts, @resolve_opts))
     tables = Enum.map(view.tables, &table(view, &1))
+    anchors = view.tables |> Enum.zip(tables) |> Enum.flat_map(&anchors(view, &1))
 
     %{
       version: @version,
@@ -507,7 +585,8 @@ defmodule AshA2ui.Manifest do
       forms: forms(view),
       page_header: page_header(view),
       sections: sections(view),
-      locators: locators(view)
+      locators: locators(view),
+      anchors: anchors
     }
   end
 
@@ -846,6 +925,207 @@ defmodule AshA2ui.Manifest do
     |> Enum.uniq()
     |> Enum.map(&%{name: &1, label: view.fields[&1].label})
   end
+
+  # --- anchors ------------------------------------------------------------------
+
+  @doc "The anchor kinds a manifest's `anchors` may hold, in the order they are listed."
+  @spec anchor_kinds() :: [anchor_kind]
+  def anchor_kinds, do: @anchor_kinds
+
+  # A table's anchors: what a person does to it, beyond its row actions and
+  # forms. Only a table whose rows and query live at static paths has them (a
+  # sectioned table's are known only at runtime).
+  defp anchors(view, {table, %{id: id} = described}) do
+    if table.sections || table.component.display not in [:list, :rows, :cards] do
+      []
+    else
+      primary_action_anchor(id, described) ++
+        reveal_anchors(view, table, id) ++
+        sort_anchors(view, table, id) ++
+        page_anchor(view, table, id) ++
+        tab_anchors(view, table, id) ++
+        card_anchors(view, table, id) ++
+        history_anchor(table, id)
+    end
+  end
+
+  defp primary_action_anchor(_id, %{primary_action: nil}), do: []
+
+  defp primary_action_anchor(id, %{primary_action: action}) do
+    [
+      %{
+        id: "#{id}.primary_action",
+        kind: :primary_action,
+        table: id,
+        label: action.label,
+        drawn_by: :catalog,
+        row: true,
+        selector: action.selector,
+        select_context: action.select_context,
+        state: nil
+      }
+    ]
+  end
+
+  # The admin grid's "+N more" tag on a column that lists its values
+  # (`more_values`): clicking it reveals them in the row.
+  defp reveal_anchors(view, table, id) do
+    if Experience.admin?(view) do
+      shown = Encoder.grid_column_fields(table)
+
+      for %{more: more, more_values: values} = column <- table.component.columns,
+          more && values,
+          column.name in shown do
+        name = to_string(column.name)
+
+        %{
+          id: "#{id}.reveal.#{name}",
+          kind: :reveal,
+          table: id,
+          column: column.name,
+          label: view.fields[column.name].label,
+          drawn_by: :catalog,
+          row: true,
+          selector: ~s([data-a2ui-column="#{name}"] [data-a2ui-reveal="#{name}"]),
+          revealed_selector: ~s([data-a2ui-column="#{name}"] [data-a2ui-revealed="#{name}"]),
+          values_key: "_more_values_#{name}",
+          state: nil
+        }
+      end
+    else
+      []
+    end
+  end
+
+  # The admin grid's sortable headers: a column the query lets sort, by its
+  # own field or its `sort_by`.
+  defp sort_anchors(view, %{query: %{sortable: [_ | _] = sortable}} = table, id) do
+    if Experience.admin?(view) do
+      columns = Map.new(table.component.columns, &{&1.name, &1})
+
+      for field <- Encoder.grid_column_fields(table),
+          sort_field = sort_field(columns[field], field),
+          sort_field in sortable do
+        name = to_string(field)
+
+        %{
+          id: "#{id}.sort.#{name}",
+          kind: :sort,
+          table: id,
+          column: field,
+          sort_field: sort_field,
+          first: first_direction(columns[field]),
+          label: view.fields[field].label,
+          drawn_by: :catalog,
+          row: false,
+          selector: ~s([data-a2ui-id="#{component_id(view, table)}"] [data-a2ui-sort="#{name}"]),
+          state: "#{table.query_path}/sort"
+        }
+      end
+    else
+      []
+    end
+  end
+
+  defp sort_anchors(_view, _table, _id), do: []
+
+  defp sort_field(%{sort_by: sort_by}, _field) when not is_nil(sort_by), do: sort_by
+  defp sort_field(_column, field), do: field
+
+  defp first_direction(%{sort_first: :desc}), do: :desc
+  defp first_direction(_column), do: :asc
+
+  # The admin catalog's pager: its Previous and Next controls.
+  defp page_anchor(view, %{query: %{}} = table, id) do
+    if Experience.admin?(view) do
+      pager = ~s([data-a2ui-pager="pagination#{table_suffix(view, table)}"])
+
+      [
+        %{
+          id: "#{id}.page",
+          kind: :page,
+          table: id,
+          label: nil,
+          drawn_by: :catalog,
+          row: false,
+          selector: pager,
+          previous_selector: ~s(#{pager} [data-a2ui-page="previous"]),
+          next_selector: ~s(#{pager} [data-a2ui-page="next"]),
+          state: "#{table.query_path}/page"
+        }
+      ]
+    else
+      []
+    end
+  end
+
+  defp page_anchor(_view, _table, _id), do: []
+
+  # A query whose page selects its presets itself (`preset_picker false`):
+  # each preset is a tab the page draws, marked `data-a2ui-tab`.
+  defp tab_anchors(view, %{query: %{presets: [_ | _], preset_picker: false}} = table, id) do
+    for preset <- table.query.presets do
+      name = to_string(preset.name)
+
+      %{
+        id: "#{id}.tab.#{name}",
+        kind: :tab,
+        table: id,
+        preset: preset.name,
+        label: Label.resolve(view.l10n, nil, preset.name),
+        drawn_by: :host,
+        row: false,
+        selector: ~s([data-a2ui-tab="#{name}"]),
+        state: "#{table.query_path}/preset"
+      }
+    end
+  end
+
+  defp tab_anchors(_view, _table, _id), do: []
+
+  # The query's declared cards (`AshA2ui.Card`), which the page draws.
+  defp card_anchors(view, %{query: %{cards: [_ | _] = cards}} = table, id) do
+    for card <- cards do
+      name = to_string(card.name)
+
+      %{
+        id: "#{id}.card.#{name}",
+        kind: :card,
+        table: id,
+        card: card.name,
+        filters:
+          Map.new(card.filters, fn {field, value} ->
+            {field, value |> List.wrap() |> Enum.map(&to_string/1)}
+          end),
+        label: Label.resolve(view.l10n, card.label, card.name),
+        drawn_by: :host,
+        row: false,
+        selector: ~s([data-a2ui-card="#{name}"]),
+        state: "#{table.query_path}/filters"
+      }
+    end
+  end
+
+  defp card_anchors(_view, _table, _id), do: []
+
+  # Browser history: the table's query state, which the page keeps in its
+  # address when it keeps it at all.
+  defp history_anchor(%{query: %{}} = table, id) do
+    [
+      %{
+        id: "#{id}.history",
+        kind: :history,
+        table: id,
+        label: nil,
+        drawn_by: :browser,
+        row: false,
+        selector: nil,
+        state: table.query_path
+      }
+    ]
+  end
+
+  defp history_anchor(_table, _id), do: []
 
   defp locators(view) do
     names = if Experience.admin?(view), do: @admin_locators, else: @basic_locators
