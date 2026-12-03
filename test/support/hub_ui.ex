@@ -4,7 +4,8 @@ defmodule AshA2ui.Test.HubUI do
   status options with counts and a hint, path filters over a to-many path
   and over a filtered aggregate, an aggregate search field, a placeholder,
   bare controls, page size options, column help, a detail line with help,
-  a column sorted by another field, and the fields' own column order.
+  a column sorted by another field, the fields' own column order, and two
+  cards (`AshA2ui.Card`) the page draws.
   """
 
   use AshA2ui.Standalone
@@ -50,6 +51,15 @@ defmodule AshA2ui.Test.HubUI do
       preset :archived do
         read_action :archived
         empty_state title: "No archived contracts", icon: :archive
+      end
+
+      card :expiring do
+        label "Expiring soon"
+        filters status: [:expiring_soon, :renewal_scheduled]
+      end
+
+      card :unverified do
+        filters verified: false
       end
     end
 

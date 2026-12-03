@@ -21,6 +21,8 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
       public expression calculations with castable values, and `read_action`
       must name a `:read` action of the resource,
     * `default_preset` must name a declared preset,
+    * `card` entities must have unique names, and each must set at least one
+      filter, every one a filter of the query (`filters` or `path_filters`),
     * `hidden_filters` must name entries of `filters` (or `path_filters`),
     * `path_filters` entries must be a relationship path to a public
       attribute, or a single public attribute, aggregate or expression
@@ -140,7 +142,8 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
          :ok <- verify_filter_groups(query, ctx),
          :ok <- verify_page_size_options(query, ctx.module),
          :ok <- verify_empty_states(query, ctx.module),
-         :ok <- verify_presets(query, ctx) do
+         :ok <- verify_presets(query, ctx),
+         :ok <- verify_cards(query, ctx.module) do
       verify_page_sizes(query, ctx.module)
     end
   end
@@ -949,6 +952,60 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
              "(declared: #{inspect(Enum.map(query.presets, & &1.name))})"
        )}
     end
+  end
+
+  # --- cards ------------------------------------------------------------------
+
+  defp verify_cards(query, module) do
+    names = AshA2ui.Query.filter_names(query)
+
+    duplicate =
+      query.cards
+      |> Enum.frequencies_by(& &1.name)
+      |> Enum.find(fn {_name, count} -> count > 1 end)
+
+    case duplicate do
+      {name, _count} ->
+        {:error,
+         card_error(query, name, module, "duplicate card name: card names must be unique")}
+
+      nil ->
+        Enum.reduce_while(query.cards, :ok, &verify_card_step(query, &1, names, module, &2))
+    end
+  end
+
+  defp verify_card_step(query, card, names, module, :ok) do
+    case verify_card(query, card, names, module) do
+      :ok -> {:cont, :ok}
+      {:error, error} -> {:halt, {:error, error}}
+    end
+  end
+
+  defp verify_card(query, %{filters: []} = card, _names, module),
+    do: {:error, card_error(query, card.name, module, "a card must set at least one filter")}
+
+  defp verify_card(query, card, names, module) do
+    case Enum.find(Keyword.keys(card.filters), &(&1 not in names)) do
+      nil ->
+        :ok
+
+      key ->
+        {:error,
+         card_error(
+           query,
+           card.name,
+           module,
+           "#{inspect(key)} is not a filter of the query (its filters are #{inspect(names)})"
+         )}
+    end
+  end
+
+  defp card_error(query, card_name, module, message) do
+    DslError.exception(
+      module: module,
+      path: [:a2ui, :query, query.name, :card, card_name],
+      message: "card #{inspect(card_name)} of query #{inspect(query.name)}: #{message}"
+    )
   end
 
   defp preset_error(query, preset_name, module, message) do

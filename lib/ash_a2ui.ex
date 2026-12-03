@@ -753,6 +753,41 @@ defmodule AshA2ui do
     ]
   }
 
+  @card %Spark.Dsl.Entity{
+    name: :card,
+    describe: """
+    A summary card the page draws over the query's table: selecting it sets
+    the filters it names and leaves the rest of the query as it was. Neither
+    catalog draws it; the page draws it, marked `data-a2ui-card="<name>"`,
+    and `AshA2ui.Manifest` lists it as an anchor (see `AshA2ui.Card`).
+    """,
+    examples: [
+      """
+      card :expiring_soon do
+        label "Expiring soon"
+        filters status: [:expiring, :notice_given]
+      end
+      """
+    ],
+    target: AshA2ui.Card,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true, doc: "The card's name, unique in the query."],
+      label: [
+        type: :string,
+        doc: "The card's heading, translated like a label. Defaults to the humanized name."
+      ],
+      filters: [
+        type: :keyword_list,
+        required: true,
+        doc: """
+        The filter values the card selects: each key a filter of the query
+        (`filters` or `path_filters`), each value one value or a list of them.
+        """
+      ]
+    ]
+  }
+
   @query %Spark.Dsl.Entity{
     name: :query,
     describe: """
@@ -779,7 +814,7 @@ defmodule AshA2ui do
     ],
     target: AshA2ui.Query,
     args: [:name],
-    entities: [presets: [@preset]],
+    entities: [presets: [@preset], cards: [@card]],
     schema: [
       name: [
         type: :atom,

@@ -48,6 +48,7 @@ for the resource named by `for_resource`).
  * [context](#a2ui-context)
  * [query](#a2ui-query)
    * preset
+   * card
  * [diagram](#a2ui-diagram)
  * [page_header](#a2ui-page_header)
    * crumb
@@ -200,6 +201,7 @@ declared here is rejected before Ash is called.
 
 ### Nested DSLs
  * [preset](#a2ui-query-preset)
+ * [card](#a2ui-query-card)
 
 
 ### Examples
@@ -320,6 +322,51 @@ end
 ### Introspection
 
 Target: `AshA2ui.Preset`
+
+### a2ui.query.card
+```elixir
+card name
+```
+
+
+A summary card the page draws over the query's table: selecting it sets
+the filters it names and leaves the rest of the query as it was. Neither
+catalog draws it; the page draws it, marked `data-a2ui-card="<name>"`,
+and `AshA2ui.Manifest` lists it as an anchor (see `AshA2ui.Card`).
+
+
+
+
+### Examples
+```
+card :expiring_soon do
+  label "Expiring soon"
+  filters status: [:expiring, :notice_given]
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-query-card-name){: #a2ui-query-card-name .spark-required} | `atom` |  | The card's name, unique in the query. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`filters`](#a2ui-query-card-filters){: #a2ui-query-card-filters .spark-required} | `keyword` |  | The filter values the card selects: each key a filter of the query (`filters` or `path_filters`), each value one value or a list of them. |
+| [`label`](#a2ui-query-card-label){: #a2ui-query-card-label } | `String.t` |  | The card's heading, translated like a label. Defaults to the humanized name. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.Card`
 
 
 

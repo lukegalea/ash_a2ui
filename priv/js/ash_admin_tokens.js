@@ -406,6 +406,16 @@ export function createAdminStyles(css) {
       flex: none;
       color: var(--am-text-muted);
     }
+    /* A "+N more" tag that reveals its values, and the list it reveals. */
+    .am-badge[data-a2ui-reveal] {
+      cursor: pointer;
+    }
+    .am-more-list {
+      margin: 0;
+      padding-inline-start: var(--am-space-l);
+      font-size: var(--am-font-size-s);
+      color: var(--am-text-muted);
+    }
     .am-cell-icon[data-tone="info"] {
       color: var(--am-primary);
     }

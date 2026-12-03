@@ -851,7 +851,8 @@ defmodule AshA2ui.ManifestTest do
         v3 = module |> Manifest.for_surface(opts) |> Jason.encode!() |> Jason.decode!()
 
         assert v2["version"] == 2
-        assert Map.keys(v3) -- Map.keys(v2) == ~w(forms locators page_header sections)
+        # `anchors` came within format 3 (manifest_anchors_test.exs).
+        assert Map.keys(v3) -- Map.keys(v2) == ~w(anchors forms locators page_header sections)
         assert as_format_2(v3) == v2
       end
     end
@@ -859,7 +860,7 @@ defmodule AshA2ui.ManifestTest do
 
   defp as_format_2(manifest) do
     manifest
-    |> Map.drop(~w(forms page_header sections locators))
+    |> Map.drop(~w(anchors forms page_header sections locators))
     |> Map.put("version", 2)
     |> Map.update!("tables", fn tables ->
       Enum.map(tables, &Map.drop(&1, ~w(primary_action search)))
