@@ -2664,11 +2664,15 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             gap: var(--am-space-xl);
             margin: 0;
             padding-inline-start: var(--am-space-xl);
+            /* Drawn in light DOM, so a host's list reset (Tailwind's preflight) reaches it. */
+            list-style: decimal;
           }
+          /* A list item keeps its number only while it is a list item: not a flex container. */
           .help-step {
-            display: flex;
-            flex-direction: column;
-            gap: var(--am-space-s);
+            display: list-item;
+          }
+          .help-step > * + * {
+            margin-block-start: var(--am-space-s);
           }
           .help-step::marker {
             font-weight: var(--am-font-weight-semibold);

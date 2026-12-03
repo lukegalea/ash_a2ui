@@ -38,6 +38,13 @@ catalog draws one (the page does, marked `data-a2ui-card`), and the encoder
 emits nothing for it. Presets of a query whose page selects them itself
 (`preset_picker false`) are tab anchors the page marks `data-a2ui-tab`.
 
+### Fixed: the numbers of a `helpArticle`'s steps
+
+A step was a flex container, which is no list item, and a host's list reset
+(Tailwind's preflight) reaches the light-DOM article, so the steps drew no
+numbers. The list is `list-style: decimal` and a step `display: list-item`. The
+catalog and its version are unchanged.
+
 ### Added: a tour player on manifest anchors (Driver.js)
 
 `priv/js/ash_a2ui_tour.js` plays a tour of one surface with Driver.js (MIT,
