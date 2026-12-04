@@ -17,8 +17,9 @@ sit, before anything is saved. The host's `source` returns the blocks (a
 title, headings, paragraphs whose `{field}` placeholders name the declared
 `fields`, a rows table, page breaks), the values to start from, which of
 them it filled in and from where, and the action's other `inputs`. Each
-value is filled (to review), reviewed, typed or empty; confirming a filled
-value reviews it and moves focus to the next one. A `rows` entity is a table
+value is filled (to review), missing (to fill: the system did not find it),
+reviewed, typed or empty; confirming a waiting value reviews it and moves
+focus to the next one. A `rows` entity is a table
 of unsaved rows filling an `{:array, _}` input, removable (and addable with
 `add_label`), with a `total` the server works out.
 

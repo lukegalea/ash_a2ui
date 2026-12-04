@@ -56,10 +56,13 @@ never saw is never taken from the client.
 
 ### 3. Drafts on the client, meaning on the server
 
-Each value is drafted as text with a state (`filled`, `reviewed`, `typed`, `empty`) at
+Each value is drafted as text with a state (`filled`, `missing`, `reviewed`, `typed`,
+`empty`) at
 `/ui/document/<name>`, written whole by the element and kept across a whole-model refresh (as
 `/ui/edits`); a surface created again starts over, since its template may be another.
-Confirming a filled value reviews it and moves focus to the next one; typing a value makes it
+A `missing` value is one the source was to fill and could not find: it waits like a filled
+one, drawn as its label. Confirming a waiting value reviews it (a missing one stays blank)
+and moves focus to the next one; typing a value makes it
 `typed`. The review states never reach the server: they are the person's progress, not data.
 
 The browser never parses. When a value is kept, the element sends `document_check` (quiet),

@@ -15,8 +15,9 @@
  *      rows: {<rows>: [{key, cells: {<column>: {text, state}}}]}}
  *
  * A value's state is `filled` (the system filled it in: waiting for a
- * review), `reviewed`, `typed` or `empty`. Confirming a filled value
- * reviews it and moves focus to the next filled one; keeping a changed text
+ * review), `missing` (the system could not find it: waiting too, drawn as
+ * its label), `reviewed`, `typed` or `empty`. Confirming a waiting value
+ * reviews it (a missing one stays blank) and moves focus to the next one; keeping a changed text
  * makes it typed (or empty) and sends the `checkAction` envelope
  * (document_check, quiet), for the server to write each value's message
  * and the rows' totals to the `check` binding. `submitAction`
@@ -33,7 +34,15 @@
  */
 
 /** The states a value can be in. */
-export const HOLE_STATES = Object.freeze(["filled", "reviewed", "typed", "empty"]);
+export const HOLE_STATES = Object.freeze(["filled", "missing", "reviewed", "typed", "empty"]);
+
+/** The states waiting for a person: filled in, or not found, by the system. */
+export const PENDING_STATES = Object.freeze(["filled", "missing"]);
+
+/** Whether a value waits for a person to review it. */
+export function pendingHole(hole) {
+  return PENDING_STATES.includes(hole?.state);
+}
 
 /** The attribute a drawn value carries: its address key (`holeKey`). */
 export const HOLE_ATTRIBUTE = "data-a2ui-hole";
@@ -125,9 +134,9 @@ export function holeOrder(document, draft) {
   return out;
 }
 
-/** How many values are still filled, waiting for a person to review them. */
+/** How many values still wait for a person (filled or missing). */
 export function pendingCount(document, draft) {
-  return holeOrder(document, draft).filter((address) => holeOf(draft, address).state === "filled").length;
+  return holeOrder(document, draft).filter((address) => pendingHole(holeOf(draft, address))).length;
 }
 
 /**
@@ -142,15 +151,18 @@ export function keepText(draft, address, text) {
   return withHole(draft, address, {text: kept, state: kept === "" ? "empty" : "typed"});
 }
 
-/** The draft with a filled value at `address` reviewed (the same object otherwise). */
+/**
+ * The draft with a waiting value at `address` reviewed (the same object
+ * otherwise): a filled one keeps its text, a missing one stays blank.
+ */
 export function reviewHole(draft, address) {
   const current = holeOf(draft, address);
-  if (current.state !== "filled") return draft;
+  if (!pendingHole(current)) return draft;
   return withHole(draft, address, {text: current.text, state: "reviewed"});
 }
 
 /**
- * The next filled value after `address` in document order, wrapping round
+ * The next waiting value after `address` in document order, wrapping round
  * to the first; null when none waits.
  */
 export function nextPending(document, draft, address) {
@@ -158,7 +170,7 @@ export function nextPending(document, draft, address) {
   const from = order.findIndex((candidate) => holeKey(candidate) === holeKey(address));
   for (let step = 1; step <= order.length; step++) {
     const candidate = order[(from + step) % order.length];
-    if (holeOf(draft, candidate).state === "filled") return candidate;
+    if (pendingHole(holeOf(draft, candidate))) return candidate;
   }
   return null;
 }
@@ -219,7 +231,7 @@ export function documentView(props, editing = null) {
       kind: str(meta.kind) || "text",
       text,
       state,
-      source: state === "filled" ? str(source) : "",
+      source: PENDING_STATES.includes(state) ? str(source) : "",
       error: holeError(check, draft, address),
       editing: editing === holeKey(address),
       placeholder: `[${label}]`,
@@ -355,8 +367,12 @@ export function defineEditableDocumentElement({
           text-decoration: underline;
           cursor: text;
         }
-        .hole[data-state="filled"] .hole-value {
+        .hole[data-state="filled"] .hole-value,
+        .hole[data-state="missing"] .hole-value {
           background: var(--am-warning-surface, #fef3c7);
+        }
+        .hole[data-state="missing"] .hole-value {
+          color: var(--am-text-muted, #6b7280);
         }
         .hole[data-state="reviewed"] .hole-value {
           background: var(--am-success-surface, #dcfce7);
@@ -575,7 +591,7 @@ export function defineEditableDocumentElement({
             @click=${() => this.startEdit(hole.address)}
           >${hole.text || hole.placeholder}</button>`;
       return html`<span class="hole" data-a2ui-hole=${hole.key} data-state=${hole.state}
-        >${control}${hole.state === "filled" && !hole.editing
+        >${control}${pendingHole(hole) && !hole.editing
           ? html`<button type="button" class="hole-confirm" aria-label=${`${view.confirmLabel}: ${hole.label}`}
               @click=${() => this.confirm(hole.address)}>✓</button>`
           : nothing}${hole.error

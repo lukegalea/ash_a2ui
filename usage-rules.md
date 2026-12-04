@@ -44,8 +44,8 @@ Sub-rules (addressable as `ash_a2ui:<name>`):
   document beside the surface's sections, its regions from the `:detail`
   fields' review citations, the switch kept in the address, and pdf.js
   loaded lazily by the host (`loadPdf`, `wasmUrl`); and `editable_document`
-  entities: a template's values edited in place (filled, reviewed, typed,
-  empty), with unsaved rows and a total, parsed and submitted on the server.
+  entities: a template's values edited in place (filled, missing,
+  reviewed, typed, empty), with unsaved rows and a total, parsed and submitted on the server.
 - `ash_a2ui:shell` — the command palette (ctrl+p), the surface launcher
   (ctrl+k) and `/open <surface> [id | n]`: `AshA2ui.Shell`'s key table and
   slash grammar, the `AshA2ui.Shell.Host` lists in ACP wire shapes, and

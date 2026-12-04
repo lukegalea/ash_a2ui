@@ -119,7 +119,9 @@ defmodule AshA2ui.EditableDocumentTest do
       assert values["client"] == %{"text" => "Northern Services", "state" => "filled"}
       # A value the source gives without saying it filled it is the host's own.
       assert values["ends_on"] == %{"text" => "Apr 15, 2027", "state" => "typed"}
-      assert values["renewal"] == %{"text" => "", "state" => "empty"}
+      # A value the source was to fill and did not find waits, blank.
+      assert values["renewal"] == %{"text" => "", "state" => "missing"}
+      assert values["notice_days"] == %{"text" => "", "state" => "empty"}
 
       [riverside, _plaza] = data["ui"]["document"]["agreement"]["rows"]["lines"]
       assert riverside["cells"]["price"] == %{"text" => "5,000", "state" => "filled"}

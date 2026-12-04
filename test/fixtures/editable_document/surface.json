@@ -157,7 +157,7 @@
               "Extend",
               "End"
             ],
-            "source": ""
+            "source": "From the quote request"
           },
           "sites": {
             "kind": "list",
@@ -261,7 +261,7 @@
               "text": ""
             },
             "renewal": {
-              "state": "empty",
+              "state": "missing",
               "text": ""
             },
             "sites": {

@@ -53,10 +53,11 @@ defmodule AshA2ui.EditableDocument do
       or `:page_break`. A placeholder naming no declared field stays text.
     * `values` — the values the document starts with, keyed by field (a
       rows field holds a list of maps keyed by column).
-    * `filled` — the values the system filled in, for the person to
+    * `filled` — the values the system was to fill in, for the person to
       review: a list of fields, or a map of field to the words saying
-      where the value came from (shown beside it). Only fields holding a
-      value count.
+      where the value came from (shown beside it). A field listed here
+      that holds no value is one the system could not find: it starts
+      `missing`.
     * `inputs` — the action's other inputs, which the document does not
       show and the client never sees or sends (the record the document
       was started from, say). Read again on submit, as the actor.
@@ -78,6 +79,9 @@ defmodule AshA2ui.EditableDocument do
     * `filled` — filled in by the system (`filled`), waiting for a person
       to review it. Confirming it marks it `reviewed`, and focus moves to
       the next value waiting;
+    * `missing` — one the system was to fill in and could not find: it
+      waits too, its label shown in its place, until a person types it or
+      confirms leaving it blank;
     * `reviewed` — confirmed by a person;
     * `typed` — typed by a person (a changed value: typing reviews it);
     * `empty` — no value: the field's label shows in its place.
@@ -148,7 +152,7 @@ defmodule AshA2ui.EditableDocument do
         }
 
   @block_kinds ~w(title heading paragraph rows page_break)a
-  @states ~w(filled reviewed typed empty)
+  @states ~w(filled missing reviewed typed empty)
 
   @doc "The block kinds a source may return."
   @spec block_kinds() :: [atom]
@@ -564,6 +568,7 @@ defmodule AshA2ui.EditableDocument do
 
     state =
       cond do
+        text == "" and filled? -> "missing"
         text == "" -> "empty"
         filled? -> "filled"
         true -> "typed"

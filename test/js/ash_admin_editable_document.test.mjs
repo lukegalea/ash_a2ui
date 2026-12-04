@@ -52,15 +52,18 @@ test("values are ordered as the document places them, rows cell by cell", () => 
   assert.deepEqual(order.slice(-3), ["rows:lines:r1:site", "rows:lines:r1:service", "rows:lines:r1:price"]);
 });
 
-test("the pending count is the values still filled", () => {
-  // the start date, the client and the six cells of the two rows
-  assert.equal(pendingCount(documentOf(), draftOf()), 8);
+test("the pending count is the values still filled or missing", () => {
+  // the start date, the client, the missing renewal and the six cells of the two rows
+  assert.equal(pendingCount(documentOf(), draftOf()), 9);
   const reviewed = reviewHole(draftOf(), {field: "client"});
-  assert.equal(pendingCount(documentOf(), reviewed), 7);
+  assert.equal(pendingCount(documentOf(), reviewed), 8);
   assert.equal(holeOf(reviewed, {field: "client"}).state, "reviewed");
-  // only a filled value is reviewed
+  // a missing value confirmed stays blank, reviewed
+  assert.deepEqual(holeOf(reviewHole(draftOf(), {field: "renewal"}), {field: "renewal"}), {text: "", state: "reviewed"});
+  // a typed or empty value is not reviewed
   const draft = draftOf();
   assert.equal(reviewHole(draft, {field: "ends_on"}), draft);
+  assert.equal(reviewHole(draft, {field: "notice_days"}), draft);
 });
 
 test("a kept text is typed, a blank one empty, an unchanged one nothing", () => {
@@ -75,7 +78,8 @@ test("a kept text is typed, a blank one empty, an unchanged one nothing", () => 
 test("the next value waiting follows the document, wrapping round", () => {
   const draft = draftOf();
   assert.deepEqual(nextPending(documentOf(), draft, {field: "starts_on"}), {field: "client"});
-  assert.deepEqual(nextPending(documentOf(), draft, {field: "client"}), {rows: "lines", key: "r0", column: "site"});
+  assert.deepEqual(nextPending(documentOf(), draft, {field: "client"}), {field: "renewal"});
+  assert.deepEqual(nextPending(documentOf(), draft, {field: "renewal"}), {rows: "lines", key: "r0", column: "site"});
   assert.deepEqual(nextPending(documentOf(), draft, {rows: "lines", key: "r1", column: "price"}), {field: "starts_on"});
 });
 
@@ -91,10 +95,14 @@ test("rows are removed and added by key", () => {
 test("the view: pages split at a page break, the pending tag counted, labels in brackets while empty", () => {
   const view = documentView({...fixture.component, document: documentOf(), draft: draftOf(), check: fixture.dataModel.ui.document_check.agreement});
   assert.equal(view.pages.length, 2);
-  assert.equal(view.pendingText, "8 pending review");
+  assert.equal(view.pendingText, "9 pending review");
   const renewal = view.pages[0][2].runs.find((run) => run.hole?.address.field === "renewal").hole;
-  assert.equal(renewal.state, "empty");
+  assert.equal(renewal.state, "missing");
   assert.equal(renewal.placeholder, "[Renewal]");
+  assert.equal(renewal.source, "From the quote request");
+  const notice = view.pages[0][2].runs.find((run) => run.hole?.address.field === "notice_days").hole;
+  assert.equal(notice.state, "empty");
+  assert.equal(notice.placeholder, "[Notice period]");
   const start = view.pages[0][1].runs.find((run) => run.hole?.address.field === "starts_on").hole;
   assert.equal(start.source, "From the quote request");
   const rows = view.pages[1].find((block) => block.kind === "rows").rows;
@@ -154,11 +162,14 @@ test("each value is drawn in its state, an empty one as its label in brackets", 
   const {root} = await mount();
   assert.equal(hole(root, "field:starts_on").dataset.state, "filled");
   assert.equal(hole(root, "field:ends_on").dataset.state, "typed");
-  assert.equal(hole(root, "field:renewal").dataset.state, "empty");
+  assert.equal(hole(root, "field:renewal").dataset.state, "missing");
   assert.match(hole(root, "field:renewal").textContent, /\[Renewal\]/);
+  assert.ok(hole(root, "field:renewal").querySelector(".hole-confirm"), "a missing value can be confirmed blank");
+  assert.equal(hole(root, "field:notice_days").dataset.state, "empty");
+  assert.equal(hole(root, "field:notice_days").querySelector(".hole-confirm"), null);
   assert.equal(root.querySelectorAll("article.page").length, 2);
   assert.match(root.querySelector("[data-total]").textContent, /5,850\.50/);
-  assert.match(root.textContent, /8 pending review/);
+  assert.match(root.textContent, /9 pending review/);
 });
 
 test("confirming a filled value reviews it and moves focus to the next one waiting", async () => {
@@ -169,7 +180,7 @@ test("confirming a filled value reviews it and moves focus to the next one waiti
   const next = hole(root, "field:client").querySelector("[data-a2ui-hole-value]");
   assert.ok(next, "the next value is drawn as a control");
   assert.equal(element.shadowRoot.activeElement, next);
-  assert.match(root.textContent, /7 pending review/);
+  assert.match(root.textContent, /8 pending review/);
 });
 
 test("a value kept with Enter is typed and checked by the server; Escape keeps nothing", async () => {
@@ -196,7 +207,7 @@ test("a value kept with Enter is typed and checked by the server; Escape keeps n
   input.value = "renew";
   input.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
   await settle();
-  assert.equal(dataModel.get("/ui/document/agreement").values.renewal.state, "empty");
+  assert.equal(dataModel.get("/ui/document/agreement").values.renewal.state, "missing");
   assert.equal(sent(hook).length, before + 1, "Escape sends nothing");
 });
 

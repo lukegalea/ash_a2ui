@@ -3,8 +3,8 @@ defmodule AshA2ui.Test.AgreementDocument do
   The source of the agreement fixture's editable document: a title, two
   paragraphs naming the values, a page break and the pricing rows. The
   start date, client and rows are filled in from "the quote request"; the
-  end date is the host's own value (typed); the renewal, notice period and
-  sites start empty. `origin` is an input the client never sees. An actor
+  renewal was to be filled from it but is not there (missing); the end date
+  is the host's own value (typed); the notice period and sites start empty. `origin` is an input the client never sees. An actor
   `%{unavailable: true}` gets `{:error, _}`.
   """
 
@@ -52,6 +52,7 @@ defmodule AshA2ui.Test.AgreementDocument do
        filled: %{
          starts_on: "From the quote request",
          client: "From the quote request",
+         renewal: "From the quote request",
          lines: "From the quote"
        },
        inputs: %{origin: "quote-request-7"},

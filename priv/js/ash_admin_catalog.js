@@ -177,6 +177,7 @@ export {
   HOLE_ATTRIBUTE,
   HOLE_STATES,
   HOLE_VALUE_ATTRIBUTE,
+  PENDING_STATES,
   addRow,
   copyDraft,
   documentSpec,
@@ -190,6 +191,7 @@ export {
   keepText,
   nextPending,
   pendingCount,
+  pendingHole,
   removeRow,
   reviewHole,
 } from "./ash_admin_editable_document.js";

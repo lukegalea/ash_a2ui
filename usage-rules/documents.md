@@ -145,18 +145,20 @@ of an action's inputs edited where they sit, submitted through that action
   (or `runs: ["text", %{field: :name}]`), `%{kind: :rows, field: :lines}`
   and `%{kind: :page_break}`. A `{placeholder}` naming no declared field
   stays text; a run naming one raises: it is a bug in the source.
-- `filled` lists the values the system filled in, for a person to review:
-  a list, or a map of field to where it came from ("From the quote
-  request"), shown beside the value. A value with no entry starts typed.
-  Fill in only what you hold; a value you do not hold stays out of
-  `values` and starts empty.
+- `filled` lists the values the system was to fill in, for a person to
+  review: a list, or a map of field to where it came from ("From the quote
+  request"), shown beside the value. One with a value starts `filled`; one
+  you could not find (left out of `values`) starts `missing`, waiting to be
+  typed or confirmed blank. A value with no entry starts typed, or empty.
+  Never guess a value to avoid `missing`.
 - `currency` is what an amount typed without one takes; `addable: false`
   turns adding rows off for this render.
 
 ## On the client
 
 - The drafts are `/ui/document/<name>` (`values` and `rows`, each value
-  `{text, state}`); states are `filled`, `reviewed`, `typed` and `empty`.
+  `{text, state}`); states are `filled`, `missing`, `reviewed`, `typed`
+  and `empty`; the first two wait for a person.
   A refresh of the whole data model keeps them; a surface created again
   starts from the source.
 - The browser never parses or totals: a kept value sends
