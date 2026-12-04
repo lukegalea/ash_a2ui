@@ -109,9 +109,12 @@ defmodule AshA2ui.Sections do
 
   @doc """
   Expands the view's sectioned tables without reading: a source-less set
-  expands to its enumerated values, exactly as `expand/2` does, and a
-  source-backed set to no sections (its headings are record data). For
-  tooling that walks a surface's shape without a data layer, such as
+  expands to its enumerated values, exactly as `expand/2` does, a
+  source-backed set to no sections (its headings are record data), and a
+  set grouped by its own rows (`from_rows? true`) to one group with no
+  value, so the table's columns, actions and prompts are still walked (its
+  headings are record data too, and are never translated). For tooling
+  that walks a surface's shape without a data layer, such as
   `mix ash_a2ui.gettext.extract_metadata`.
   """
   @spec expand_static(ResolvedView.t()) :: ResolvedView.t()
@@ -119,7 +122,8 @@ defmodule AshA2ui.Sections do
     {:ok, expanded} =
       do_expand(view, fn
         %{source: nil} = config -> read_sections(config, [], view.l10n)
-        _source_or_rows_backed -> {:ok, []}
+        %{source: :rows} -> {:ok, [%{value: nil, label: nil}]}
+        _source_backed -> {:ok, []}
       end)
 
     expanded

@@ -12,6 +12,13 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Fixed: a grouped list's labels are extracted
+
+`AshA2ui.Sections.expand_static/1` expands a set grouped by its own rows
+(`from_rows? true`) to one group with no value, so
+`mix ash_a2ui.gettext.extract_metadata` walks the table's columns, actions
+and prompts again; it expanded to no table, and a host's catalog lost them.
+
 ### Added: lists grouped by their own rows (`sections ... from_rows? true`)
 
 A source-less `sections` block with `from_rows? true` groups a list by the

@@ -47,6 +47,10 @@ msgctxt "one_of:status"
 msgid "Active"
 msgstr ""
 
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgid "Add a note to every selected task"
+msgstr ""
+
 #: test/support/manifest_task.ex:1
 msgid "Add note"
 msgstr ""
@@ -97,6 +101,7 @@ msgstr ""
 
 #: test/support/bucket_words_ui.ex:1
 #: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/referral.ex:1
 #: test/support/review_item.ex:1
 msgid "Approve"
@@ -114,6 +119,7 @@ msgstr ""
 #: test/support/bulk_cards_ui.ex:1
 #: test/support/bulk_presets_ui.ex:1
 #: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/linked_filters_ui.ex:1
 #: test/support/live_filters_ui.ex:1
 #: test/support/referral.ex:1
@@ -249,6 +255,7 @@ msgstr ""
 
 #: test/support/bulk_presets_ui.ex:1
 #: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/linked_filters_ui.ex:1
 #: test/support/live_filters_ui.ex:1
 #: test/support/sort_only_ui.ex:1
@@ -1189,6 +1196,7 @@ msgstr ""
 #: test/support/bulk_tasks_ui.ex:1
 #: test/support/captioned_task.ex:1
 #: test/support/column_task.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/linked_filters_ui.ex:1
 #: test/support/links.ex:135
 #: test/support/links.ex:267
@@ -1454,12 +1462,17 @@ msgstr ""
 #: test/support/bulk_cards_ui.ex:1
 #: test/support/bulk_presets_ui.ex:1
 #: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/linked_filters_ui.ex:1
 #: test/support/live_filters_ui.ex:1
 #: test/support/sort_only_ui.ex:1
 #: test/support/tabbed_presets_ui.ex:1
 msgctxt "one_of:status"
 msgid "Rejected"
+msgstr ""
+
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgid "Remark"
 msgstr ""
 
 #: test/support/statement_term_edit_ui.ex:1
@@ -1639,6 +1652,11 @@ msgstr ""
 #: test/support/links.ex:333
 msgctxt "select_context"
 msgid "Select person"
+msgstr ""
+
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgctxt "select_context"
+msgid "Select task"
 msgstr ""
 
 #: test/support/linked_visits_ui.ex:1

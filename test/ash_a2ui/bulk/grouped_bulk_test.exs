@@ -134,6 +134,18 @@ defmodule AshA2ui.Bulk.GroupedBulkTest do
     end
   end
 
+  describe "the extracted catalog" do
+    test "walks a grouped table's columns, actions and prompts, and no group heading" do
+      task!("b1", %{kind: "Morning brief"})
+      messages = AshA2ui.Gettext.Metadata.surface_messages(GroupedBulkTasksUI)
+
+      assert {nil, "Remark"} in messages
+      assert {nil, "Add a note to every selected task"} in messages
+      assert {nil, "Note"} in messages
+      refute Enum.any?(messages, &match?({_context, "Morning brief"}, &1))
+    end
+  end
+
   describe "a group whose rows are all gone" do
     test "a bulk event naming it empties it on the page, not an unknown-table error" do
       [brief] = for title <- ["b1"], do: task!(title, %{kind: "Morning brief"})
