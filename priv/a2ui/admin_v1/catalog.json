@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.21.0",
+        "version": "3.22.0",
         "changelog": {
+          "3.22.0": "Additive: editableDocument, a template's text with its values edited in place and submitted through one action. document binds /document/<name>: blocks (title, heading and paragraph blocks of runs, each {text} or {field}; rows blocks naming a rows field; page_break), fields (each field's label, kind, source and options), rows (each rows field's label, columns, total, totalLabel, totalNote, addable, addLabel, source) and error. draft binds /ui/document/<name>, the client's drafts: values {<field>: {text, state}} and rows {<rows>: [{key, cells: {<column>: {text, state}}}]}, state filled, reviewed, typed or empty. check binds /ui/document_check/<name>, the server's answer: errors, rowErrors (by row position) and totals. A value is drawn as its text, or its field label in brackets while empty; confirming a filled value marks it reviewed and moves focus to the next filled one; a changed text is typed (or empty), and the element then sends checkAction (document_check, quiet) with the drafts. Rows can be removed, and added while addable. submitAction (document_submit) sends the drafts; the server parses every text again and runs the action. pendingStatus and pendingStatusOne count the filled values with %{count} replaced. Every word is the server's. No existing component changes; the catalogId is unchanged.",
           "3.21.0": "Additive: helpArticle, a help article: a title, an optional goal, numbered steps (who does each, its words as paragraphs of runs with strong labels, its figures with alt text, width, height and an optional caption, its notes of kind info, tip or warning), an optional outcome and proof line, and an optional showMe button whose action is sent as ashAction and nothing else. Drawn as an article over an ordered list, with figure and figcaption; the renderer draws no words of its own. Leaf definitions helpStep, helpRun, helpFigure and helpNote. No existing component changes; the catalogId is unchanged.",
           "3.20.0": "Additive: the control that applies a table's query is marked. The Apply button of a query carries data-a2ui-apply, its value the query's data-model path (/query, or /query/<table> on a multi-table surface), as an attribute only (no prop, no wire change); it stays marked, hidden, on an apply_on_change query. AshA2ui.Manifest names it as a table search's apply_selector. Typing in the search box still applies nothing by itself. The catalogId is unchanged.",
           "3.19.0": "Additive: selection anchors for AshA2ui.Manifest (format 3). The renderer marks, as attributes only (no prop, no wire change): data-a2ui-field on every input, its value the absolute data-model path it binds (form and prompt inputs, the search box, filter pickers); data-a2ui-primary-action on the wrapper of a dataGrid's inline row-click button, its value the action the click sends; data-a2ui-section on each section an entityPage nav entry reaches, its value the entry's anchor; and data-a2ui-action=\"submit_form\" on the wrapper of the actionBar's primary button. The basic composition also marks its wizard step pages and Back/Next buttons (data-a2ui-step) and its create, View, Edit and submit buttons (data-a2ui-action). Existing anchors keep their names and placement. A host that draws its own grid, page or inputs adds the same attributes to keep them findable. The catalogId is unchanged.",
@@ -942,6 +943,28 @@
       },
       "required": ["component", "src", "regions"]
     },
+    "editableDocument": {
+      "type": "object",
+      "allowedParents": ["entityPage", "documentPane"],
+      "description": "3.22: an editable document. A template's text, from the host's source, with the values of an action's inputs edited where they sit, each filled (by the system, to review), reviewed, typed or empty, and a table of unsaved rows with a total. Nothing is stored on the client: the texts are drafts in the data model until submitAction runs the action on the server, which parses every text by its kind.",
+      "properties": {
+        "component": {"const": "editableDocument"},
+        "label": {"type": "string", "description": "The document's name, drawn above its pages. Translated."},
+        "hint": {"type": "string", "description": "Optional: a line under the document saying how to edit it. Translated."},
+        "document": {"$ref": "common_types.json#/$defs/DataBinding", "description": "Binding to /document/<name>: {blocks, fields, rows, error}. A non-empty error draws the message instead of the document."},
+        "draft": {"$ref": "common_types.json#/$defs/DataBinding", "description": "Binding to /ui/document/<name>, the drafts: {values: {<field>: {text, state}}, rows: {<rows>: [{key, cells: {<column>: {text, state}}}]}}. The element writes it whole."},
+        "check": {"$ref": "common_types.json#/$defs/DataBinding", "description": "Binding to /ui/document_check/<name>, the server's answer: {errors: {<field>: message}, rowErrors: {<rows>: [{<column>: message}]}, totals: {<rows>: text}}."},
+        "submitLabel": {"type": "string", "description": "The submit button, translated."},
+        "pendingStatus": {"type": "string", "description": "A tag counting the filled values still waiting for review; %{count} is replaced. Translated."},
+        "pendingStatusOne": {"type": "string", "description": "The tag when one value waits, translated."},
+        "confirmLabel": {"type": "string", "description": "The accessible name of a filled value's confirm button, translated."},
+        "removeRowLabel": {"type": "string", "description": "The accessible name of a row's remove button, translated."},
+        "checkAction": {"type": "object", "properties": {"action": {"type": "string"}, "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}}}, "required": ["action", "context"], "description": "The check envelope {action: document_check, context: {document, draft}}, sent quietly whenever a value is kept or a row removed or added."},
+        "submitAction": {"type": "object", "properties": {"action": {"type": "string"}, "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}}}, "required": ["action", "context"], "description": "The submit envelope {action: document_submit, context: {document, draft, contexts?}}."},
+        "weight": {"type": "number"}
+      },
+      "required": ["component", "label", "document", "draft", "check", "submitLabel", "checkAction", "submitAction"]
+    },
     "filterPicker": {
       "type": "object",
       "description": "A query filter's picker: the basic ChoicePicker plus what an admin filter carries. hint is a line of help under the picker; counts binds a value-to-count map (the filter's facet counts); dynamicOptions binds an option list from the query state (a path filter's options, shown after the static ones); an option may be a group (group: true) or a group's leaf (parent: the group's value). The value binds the query state's filter (a string list, or a scalar the renderer reads as a one-item list).",
@@ -1221,7 +1244,7 @@
       "description": "The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column."
     },
     "anyComponent": {
-      "oneOf": [{"$ref": "#/components/entityPage"}, {"$ref": "#/components/dataGrid"}, {"$ref": "#/components/emptyState"}, {"$ref": "#/components/pagination"}, {"$ref": "#/components/recordPanel"}, {"$ref": "#/components/fieldDisplay"}, {"$ref": "#/components/formSection"}, {"$ref": "#/components/actionBar"}, {"$ref": "#/components/statusBanner"}, {"$ref": "#/components/alertBanner"}, {"$ref": "#/components/confirmDialog"}, {"$ref": "#/components/calendarView"}, {"$ref": "#/components/liveDiagram"}, {"$ref": "#/components/documentPane"}, {"$ref": "#/components/documentViewer"}, {"$ref": "#/components/filterPicker"}, {"$ref": "#/components/saveBar"}, {"$ref": "#/components/helpArticle"}, {"$ref": "#/components/TextField"}, {"$ref": "#/components/CheckBox"}, {"$ref": "#/components/ChoicePicker"}, {"$ref": "#/components/DateTimeInput"}, {"$ref": "#/components/Modal"}]
+      "oneOf": [{"$ref": "#/components/entityPage"}, {"$ref": "#/components/dataGrid"}, {"$ref": "#/components/emptyState"}, {"$ref": "#/components/pagination"}, {"$ref": "#/components/recordPanel"}, {"$ref": "#/components/fieldDisplay"}, {"$ref": "#/components/formSection"}, {"$ref": "#/components/actionBar"}, {"$ref": "#/components/statusBanner"}, {"$ref": "#/components/alertBanner"}, {"$ref": "#/components/confirmDialog"}, {"$ref": "#/components/calendarView"}, {"$ref": "#/components/liveDiagram"}, {"$ref": "#/components/documentPane"}, {"$ref": "#/components/documentViewer"}, {"$ref": "#/components/filterPicker"}, {"$ref": "#/components/saveBar"}, {"$ref": "#/components/helpArticle"}, {"$ref": "#/components/editableDocument"}, {"$ref": "#/components/TextField"}, {"$ref": "#/components/CheckBox"}, {"$ref": "#/components/ChoicePicker"}, {"$ref": "#/components/DateTimeInput"}, {"$ref": "#/components/Modal"}]
     },
     "anyFunction": {
       "oneOf": [{"$ref": "#/functions/openSurface"}]

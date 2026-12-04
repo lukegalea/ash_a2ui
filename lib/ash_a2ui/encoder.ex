@@ -277,7 +277,7 @@ defmodule AshA2ui.Encoder do
   # The admin catalog's own components (priv/a2ui/admin_v1/catalog.json).
   # Every other component the encoder emits is a basic-catalog component.
   @admin_components ~w(actionBar alertBanner calendarView confirmDialog dataGrid documentPane
-                       documentViewer emptyState entityPage fieldDisplay filterPicker formSection
+                       documentViewer editableDocument emptyState entityPage fieldDisplay filterPicker formSection
                        liveDiagram pagination recordPanel saveBar statusBanner)
 
   @numeric_types [Ash.Type.Integer, Ash.Type.Decimal, Ash.Type.Float]
@@ -610,6 +610,7 @@ defmodule AshA2ui.Encoder do
     |> put_wizard_state(view)
     |> put_diagram_state(view, opts)
     |> put_document_state(view, opts)
+    |> put_editable_document_state(view, opts)
     |> put_page_values(view, opts)
   end
 
@@ -1013,7 +1014,10 @@ defmodule AshA2ui.Encoder do
 
     detail_sections = Enum.flat_map(view.details, &admin_detail_components(view, &1))
     report_sections = Enum.flat_map(view.reports, &report_components(view, &1))
-    diagram_sections = Enum.map(view.diagrams, &admin_diagram_component(view, &1))
+
+    diagram_sections =
+      Enum.map(view.diagrams, &admin_diagram_component(view, &1)) ++
+        Enum.map(view.editable_documents, &editable_document_component(view, &1))
 
     {form_sections, form_children} = admin_form_sections(view, form, options)
 
@@ -1022,7 +1026,10 @@ defmodule AshA2ui.Encoder do
     # 3.4: a document pane holds the surface's sections beside its document;
     # 3.5: the lead components sit above them, out of the pane.
     {body_children, pane_components} =
-      admin_document_pane(view, diagram_children(view) ++ (section_children -- lead))
+      admin_document_pane(
+        view,
+        diagram_children(view) ++ editable_document_children(view) ++ (section_children -- lead)
+      )
 
     root =
       %{
@@ -3348,6 +3355,77 @@ defmodule AshA2ui.Encoder do
       [_only] -> component
       sizes -> Map.put(component, "granularities", Enum.map(sizes, &Atom.to_string/1))
     end
+  end
+
+  # --- editable documents (see AshA2ui.EditableDocument) ---
+
+  # Catalog 3.22: each document's server state at /document/<name>, its
+  # drafts at /ui/document/<name> and its check at /ui/document_check/<name>,
+  # from the source called once per build (`:editable_document_values`).
+  # Omitted entirely on surfaces without documents.
+  defp put_editable_document_state(value, %{editable_documents: []}, _opts), do: value
+
+  defp put_editable_document_state(value, view, opts) do
+    loaded = Keyword.get(opts, :editable_document_values) || %{}
+
+    states =
+      Map.new(view.editable_documents, fn document ->
+        {to_string(document.name),
+         Map.get(loaded, document.name) ||
+           AshA2ui.EditableDocument.state(document, view, :error)}
+      end)
+
+    value
+    |> Map.put("document", Map.new(states, fn {name, state} -> {name, state.document} end))
+    |> Map.update!("ui", fn ui ->
+      Map.merge(ui, %{
+        "document" => Map.new(states, fn {name, state} -> {name, state.draft} end),
+        "document_check" => Map.new(states, fn {name, state} -> {name, state.check} end)
+      })
+    end)
+  end
+
+  defp editable_document_children(view),
+    do: Enum.map(view.editable_documents, &editable_document_id/1)
+
+  defp editable_document_id(document), do: "editable_document_#{document.name}"
+
+  # The admin catalog's editableDocument (catalog 3.22): the document, the
+  # drafts and the check as bindings, and the two envelopes the element
+  # sends: document_check (quiet) with the drafts whenever a value is kept,
+  # document_submit with the drafts and the surface's selections.
+  defp editable_document_component(view, document) do
+    name = to_string(document.name)
+    draft = %{"@path" => AshA2ui.EditableDocument.draft_path(document)}
+    l10n = view.l10n
+
+    %{
+      "id" => editable_document_id(document),
+      "component" => "editableDocument",
+      "label" => AshA2ui.EditableDocument.label(document, l10n),
+      "document" => %{"@path" => AshA2ui.EditableDocument.data_path(document)},
+      "draft" => draft,
+      "check" => %{"@path" => AshA2ui.EditableDocument.check_path(document)},
+      "submitLabel" =>
+        translate_declared(l10n, document.submit_label) || L10n.t(l10n, msg("Submit")),
+      "pendingStatus" =>
+        translate_declared(l10n, document.pending_status) ||
+          L10n.t(l10n, msg("%{count} to review")),
+      "pendingStatusOne" =>
+        translate_declared(l10n, document.pending_status_one) ||
+          L10n.t(l10n, msg("1 to review")),
+      "confirmLabel" => L10n.t(l10n, msg("Mark as reviewed")),
+      "removeRowLabel" => L10n.t(l10n, msg("Remove row")),
+      "checkAction" => %{
+        "action" => "document_check",
+        "context" => %{"document" => name, "draft" => draft}
+      },
+      "submitAction" => %{
+        "action" => "document_submit",
+        "context" => put_contexts_binding(%{"document" => name, "draft" => draft}, view)
+      }
+    }
+    |> maybe_put("hint", translate_declared(l10n, document.hint))
   end
 
   # --- live diagrams (see AshA2ui.Diagram) ---

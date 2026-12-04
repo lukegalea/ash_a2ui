@@ -89,3 +89,99 @@ drawn beside the surface's sections with each value boxed on its page
 - ❌ Stamping or editing a PDF in the browser.
 - ❌ Wiring hover or focus between values and regions in the host, or
   sending an action for it: the pane does it, in the browser only.
+
+# Editable documents
+
+Rules for `editable_document` entities: a template's text with the values
+of an action's inputs edited where they sit, submitted through that action
+(admin catalog 3.22). See `AshA2ui.EditableDocument` and ADR 0012.
+
+## Declaring
+
+- Reach for it when a person checks values in the text of a template
+  before a record is created from them. A record that exists already is
+  `editable` on a `:detail` card; a stored file to read is a
+  `document_pane`.
+
+  ```elixir
+  editable_document :agreement do
+    label "Service agreement"
+    hint "Click any highlighted or underlined value to edit it."
+    source {MyApp.AgreementDocument, :document, []}
+    action :generate                # a create or generic action
+    fields [:starts_on, :ends_on, :renewal, :client, :sites]
+    kinds fee: :money               # only where the type does not say
+    submit_label "Generate"
+    pending_status "%{count} pending review"
+    pending_status_one "1 pending review"
+
+    rows :lines do                  # an {:array, _} input of the action
+      columns [:site, :service, :price]
+      total :price
+      total_label "Total value"
+      add_label "Add line"          # omit: rows can only be removed
+    end
+  end
+  ```
+
+- `fields` and `rows` are the allowlist: only those inputs are read from
+  the client. Every other input the action needs (the record the document
+  was started from) comes from the source's `inputs`, read again on submit
+  as the actor. Never put it in a field.
+- A value's kind comes from the input's Ash type: `:date`, a number type,
+  AshMoney's money, a `one_of` atom or `Ash.Type.Enum` (a choice), an
+  `{:array, _}` (a comma-separated list), else text. Rows columns read the
+  item type: a map's `fields` constraint, or an embedded resource. Declare
+  `kinds` only where the type does not say (an amount kept as a map).
+- Labels (and the empty placeholder, `[Label]`) come from `field` entities
+  of the same name, else the humanized name.
+
+## The source
+
+- Return `{:ok, %{blocks: blocks, values: values, filled: filled, inputs:
+  inputs}}`, as the actor; `{:error, reason}` draws "This document is
+  unavailable." and refuses a submit.
+- Blocks are `%{kind: :title | :heading | :paragraph, text: "... {field} ..."}`
+  (or `runs: ["text", %{field: :name}]`), `%{kind: :rows, field: :lines}`
+  and `%{kind: :page_break}`. A `{placeholder}` naming no declared field
+  stays text; a run naming one raises: it is a bug in the source.
+- `filled` lists the values the system filled in, for a person to review:
+  a list, or a map of field to where it came from ("From the quote
+  request"), shown beside the value. A value with no entry starts typed.
+  Fill in only what you hold; a value you do not hold stays out of
+  `values` and starts empty.
+- `currency` is what an amount typed without one takes; `addable: false`
+  turns adding rows off for this render.
+
+## On the client
+
+- The drafts are `/ui/document/<name>` (`values` and `rows`, each value
+  `{text, state}`); states are `filled`, `reviewed`, `typed` and `empty`.
+  A refresh of the whole data model keeps them; a surface created again
+  starts from the source.
+- The browser never parses or totals: a kept value sends
+  `document_check` (quiet), and the server writes each value's message and
+  the rows' totals to `/ui/document_check/<name>`. `document_submit` parses
+  every text again and runs the action; the action's errors land on their
+  values (a row's at its row).
+- A success writes `/ui/feedback` with the `success_message` and, as its
+  `result`, the created record's `id` (or a generic action's map result).
+  Navigating to it is the host's.
+
+## Drawing it in a design system
+
+- Swap `editableDocument` (ADR 0001, section 6): subclass the stock
+  element, draw from `documentView(props, this.editing())` and call its
+  `startEdit`, `keepEdit`, `cancelEdit`, `confirm`, `removeRow`, `addRow`
+  and `submit`. Or override only its seams: `renderHole`, `renderRows`,
+  `renderBlock` and `renderBar`.
+- Put `data-a2ui-hole` (the value's `key`) on each drawn value and
+  `data-a2ui-hole-value` on its focusable control: confirming moves focus
+  through them.
+
+## Avoid
+
+- ❌ Parsing, formatting or totalling a value in the browser.
+- ❌ Sending a value the document does not show as a field, or reading the
+  review states on the server: they are the person's progress.
+- ❌ Saving drafts anywhere but the surface's data model.

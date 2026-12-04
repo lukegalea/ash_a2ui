@@ -332,6 +332,7 @@ defmodule AshA2ui.Info do
       |> Keyword.put(:options, load_options!(resolved_view, selected, opts))
       |> put_context_values(resolved_view, selected, fetched)
       |> put_diagram_values(resolved_view, selected)
+      |> put_editable_document_values(resolved_view, selected)
 
     {records, opts}
   end
@@ -396,6 +397,22 @@ defmodule AshA2ui.Info do
 
   defp put_diagram_values(opts, resolved_view, selected) do
     Keyword.put(opts, :diagram_values, AshA2ui.Diagram.load_all(resolved_view, selected, opts))
+  end
+
+  # Each editable document's source is called once per build, as the actor:
+  # the encoder writes its blocks, values and checks to its three paths.
+  defp put_editable_document_values(opts, %{editable_documents: []}, _selected), do: opts
+
+  defp put_editable_document_values(opts, resolved_view, selected) do
+    states =
+      Map.new(resolved_view.editable_documents, fn document ->
+        loaded =
+          AshA2ui.EditableDocument.call_source(document, resolved_view, selected, opts, :render)
+
+        {document.name, AshA2ui.EditableDocument.state(document, resolved_view, loaded)}
+      end)
+
+    Keyword.put(opts, :editable_document_values, states)
   end
 
   defp put_context_values(opts, %{contexts: contexts}, _selected, _fetched)

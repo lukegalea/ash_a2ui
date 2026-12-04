@@ -92,6 +92,7 @@ defmodule AshA2ui.Gettext.Metadata do
       Enum.each(view.reports, &collect_report(&1, view.l10n))
       Enum.each(view.details, &collect_detail(&1, view))
       Enum.each(view.document_panes, &collect_document_pane(&1, view.l10n))
+      Enum.each(view.editable_documents, &collect_editable_document(&1, view))
     end
 
     drain([]) |> Enum.reverse() |> Enum.uniq()
@@ -160,6 +161,33 @@ defmodule AshA2ui.Gettext.Metadata do
   defp collect_document_pane(pane, l10n) do
     AshA2ui.DocumentPane.label(pane, l10n)
     AshA2ui.DocumentPane.description(pane, l10n)
+  end
+
+  # An editable document's words: only the admin catalog draws it, and its
+  # field and column labels are written to the data model with a render, so
+  # the basic encoder run above never translates them. Where a value came
+  # from (the source's `filled`) is the host's data, not a declaration.
+  defp collect_editable_document(document, view) do
+    l10n = view.l10n
+    AshA2ui.EditableDocument.label(document, l10n)
+
+    declared =
+      [document.hint, document.submit_label, document.success_message] ++
+        [document.pending_status, document.pending_status_one] ++
+        Enum.flat_map(document.rows, &[&1.total_label || "Total", &1.total_note, &1.add_label])
+
+    for text <- declared, is_binary(text), do: Label.translate(l10n, text)
+
+    names = document.fields ++ Enum.flat_map(document.rows, & &1.columns)
+
+    for name <- names do
+      case view.fields do
+        %{^name => %{label: label}} when is_binary(label) -> Label.translate(l10n, label)
+        _undeclared -> Label.resolve(l10n, nil, name)
+      end
+    end
+
+    for rows <- document.rows, do: Label.resolve(l10n, rows.label, rows.name)
   end
 
   # A detail card's badge fields: their texts and help show only once a record

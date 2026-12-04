@@ -209,6 +209,26 @@ defmodule AshA2ui.ActionHandler do
       `/ui/preview`: the stored values show, and Save reports the refusal.
       Quiet: it leaves `/ui/feedback` alone.
 
+    * `"document_check"` — context `%{"document" => name, "draft" =>
+      drafts}`, the drafts of an `editable_document` (admin catalog 3.22,
+      `/ui/document/<name>`). Parses every value's text by its kind (see
+      `AshA2ui.EditableDocument.Value`), reading only the document's
+      declared fields and columns, and writes each value's message and the
+      rows' totals to `/ui/document_check/<name>`. Reads nothing, writes
+      nothing else; quiet.
+
+    * `"document_submit"` — context `%{"document" => name, "draft" =>
+      drafts, "contexts" => selections}`. Parses every text again (the
+      client's word is never taken for a value), and refuses the submit
+      with each value's message while any text does not parse. Otherwise
+      calls the document's source again as the actor (`phase: :submit`)
+      for its `inputs`, and runs the document's create or generic action
+      with the inputs and the parsed values. The action's errors land on
+      their values in `/ui/document_check/<name>` (a rows field's by row),
+      and the rest read in the outcome. A success clears the check and
+      reports the document's `success_message`, with the created record's
+      `id` (or a generic action's map result) as the feedback's `result`.
+
     * `"document_pane"` / `"document_region"` — a `document_pane` (admin
       catalog 3.4, see `AshA2ui.DocumentPane`) shown or hidden, and a region
       of it a person went to. Context `%{"pane" => name, "shown" =>
@@ -409,13 +429,14 @@ defmodule AshA2ui.ActionHandler do
   # handler leaves /ui/feedback as it was (see quiet_actions/0).
   @quiet_actions ~w(query option_search context_search option_select nested_add nested_remove
                     bulk_select prompt wizard_next wizard_back open_surface document_pane
-                    document_region preview_changes)
+                    document_region preview_changes document_check)
 
   # Actions that write, or open a form that would. On a surface pinned to an
   # instant (`:as_of`) every one is refused.
   @writes ~w(submit_form invoke field_action page_action save_changes preview_changes bulk_invoke
              prompt edit_cell
-             nested_add nested_remove start_create start_edit wizard_next wizard_back)
+             nested_add nested_remove start_create start_edit wizard_next wizard_back
+             document_submit)
 
   @pinned_refusal msg(
                     "This view shows an earlier moment, so nothing on it can be changed. Return to now to make changes."
@@ -426,7 +447,7 @@ defmodule AshA2ui.ActionHandler do
   pickers and panel steps (`query`, `option_search`, `context_search`,
   `option_select`, `nested_add`, `nested_remove`, `bulk_select`, `prompt`,
   `wizard_next`, `wizard_back`, `open_surface`, `document_pane`,
-  `document_region`, `preview_changes`).
+  `document_region`, `preview_changes`, `document_check`).
 
   A renderer writes no pending feedback for an `ashAction` call to one of
   them, and the handler leaves `/ui/feedback` as it was unless the action
@@ -923,6 +944,8 @@ defmodule AshA2ui.ActionHandler do
   defp dispatch("page_action", context, env), do: page_action(context, env)
 
   defp dispatch("save_changes", context, env), do: save_changes(context, env)
+  defp dispatch("document_check", context, env), do: document_check(context, env)
+  defp dispatch("document_submit", context, env), do: document_submit(context, env)
   defp dispatch("preview_changes", context, env), do: preview_changes(context, env)
 
   defp dispatch("bulk_invoke", context, env), do: bulk_invoke(context, env)
@@ -4515,6 +4538,159 @@ defmodule AshA2ui.ActionHandler do
 
   defp display_value(value) when is_binary(value), do: value
   defp display_value(value), do: Jason.encode!(value)
+
+  # --- editable documents (admin catalog 3.22, see AshA2ui.EditableDocument) ---
+
+  defp document_check(context, %{view: view}) do
+    with {:ok, document} <- editable_document(view, context, "document_check") do
+      check = AshA2ui.EditableDocument.check(document, view, context["draft"], nil)
+      path = AshA2ui.EditableDocument.check_path(document)
+      {:ok, [update_data_model(view, path, check.state)]}
+    end
+  end
+
+  defp document_submit(context, %{view: view, ash_opts: ash_opts, selected: selected}) do
+    with {:ok, document} <- editable_document(view, context, "document_submit") do
+      draft = context["draft"]
+      path = AshA2ui.EditableDocument.check_path(document)
+
+      case AshA2ui.EditableDocument.call_source(document, view, selected, ash_opts, :submit) do
+        :error ->
+          {:error, [status(view, t(view, msg("This document is unavailable.")), "ACTION_FAILED")]}
+
+        {:ok, loaded} ->
+          check = AshA2ui.EditableDocument.check(document, view, draft, loaded.currency)
+
+          if check.valid? do
+            params = Map.merge(check.params, loaded.inputs)
+
+            document
+            |> run_document_action(view, params, ash_opts)
+            |> document_outcome(document, view, draft, check.state)
+          else
+            {:error,
+             [
+               update_data_model(view, path, check.state),
+               status(
+                 view,
+                 t(view, msg("Validation failed. Please review the field errors.")),
+                 "VALIDATION_FAILED"
+               )
+             ]}
+          end
+      end
+    end
+  end
+
+  defp editable_document(view, context, name) do
+    requested = Map.get(context, "document")
+
+    case Enum.find(view.editable_documents, &(to_string(&1.name) == requested)) do
+      nil ->
+        {:error,
+         [status(view, ~s(Malformed #{name} action: "document" names no editable document.))]}
+
+      document ->
+        {:ok, document}
+    end
+  end
+
+  defp run_document_action(document, view, params, ash_opts) do
+    case ResourceInfo.action(view.resource, document.action) do
+      %{type: :create} ->
+        view.resource
+        |> Ash.Changeset.for_create(document.action, params, ash_opts)
+        |> Ash.create()
+
+      %{type: :action} ->
+        view.resource
+        |> Ash.ActionInput.for_action(document.action, params, ash_opts)
+        |> Ash.run_action()
+    end
+  end
+
+  defp document_outcome({:error, error}, document, view, draft, check) do
+    error = error_class(error)
+    path = AshA2ui.EditableDocument.check_path(document)
+    shown = document.fields ++ Enum.map(document.rows, & &1.name)
+
+    outcome =
+      Enum.reject(error_messages(view, error, shown), fn
+        %{"updateDataModel" => %{"path" => "/errors/" <> _field}} -> true
+        _message -> false
+      end)
+
+    check =
+      if match?(%Ash.Error.Forbidden{}, error),
+        do: check,
+        else: document_errors(document, check, draft, field_errors(view.l10n, error))
+
+    {:error, [update_data_model(view, path, check) | outcome]}
+  end
+
+  defp document_outcome(ok, document, view, _draft, check) do
+    result =
+      case ok do
+        {:ok, %{__struct__: _} = record} when is_map_key(record, :id) ->
+          %{"id" => to_string(record.id)}
+
+        {:ok, result} when is_map(result) ->
+          json_map(result)
+
+        _other ->
+          nil
+      end
+
+    text =
+      translate_declared(view, document.success_message) || t(view, msg("Saved."))
+
+    extra = if result, do: %{"result" => result}, else: %{}
+    cleared = %{check | "errors" => %{}, "rowErrors" => %{}}
+
+    {:ok,
+     [
+       update_data_model(view, AshA2ui.EditableDocument.check_path(document), cleared),
+       update_data_model(view, "/ui/feedback", Experience.feedback("success", text, extra))
+     ]}
+  end
+
+  # The action's field errors, on their values: a field's at its name, a
+  # rows field's at its row (the position among the rows the client sent,
+  # blank rows included) and column.
+  defp document_errors(document, check, draft, field_errors) do
+    Enum.reduce(field_errors, check, fn
+      {[field], text}, acc ->
+        if Enum.any?(document.fields, &(to_string(&1) == to_string(field))),
+          do: put_in(acc, ["errors", to_string(field)], text),
+          else: acc
+
+      {[rows, index, column], text}, acc when is_integer(index) ->
+        case AshA2ui.EditableDocument.rows_entity(document, rows) do
+          nil -> acc
+          entity -> put_row_error(acc, draft, entity.name, index, to_string(column), text)
+        end
+
+      _other, acc ->
+        acc
+    end)
+  end
+
+  defp put_row_error(check, draft, rows, index, column, text) do
+    case Enum.at(AshA2ui.EditableDocument.row_positions(draft, rows), index) do
+      nil ->
+        check
+
+      position ->
+        key = to_string(rows)
+        list = Map.get(check["rowErrors"], key) || []
+        list = list ++ List.duplicate(%{}, max(position + 1 - length(list), 0))
+        list = List.update_at(list, position, &Map.put(&1, column, text))
+        put_in(check, ["rowErrors", key], list)
+    end
+  end
+
+  defp translate_declared(_view, nil), do: nil
+  defp translate_declared(view, text), do: Label.translate(view.l10n, text)
 
   # --- Ash invocation helpers ------------------------------------------------
 

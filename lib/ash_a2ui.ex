@@ -531,6 +531,198 @@ defmodule AshA2ui do
     ]
   }
 
+  @editable_document_rows %Spark.Dsl.Entity{
+    name: :rows,
+    describe: """
+    A table of unsaved rows inside an editable document: the action input
+    `name` (a list of maps, or of an embedded resource) drawn as a table
+    whose every cell is a value edited in place, with its states. Each row
+    can be removed; rows can be added when `add_label` is set (and the
+    source does not turn adding off). The `total` column is summed by the
+    server whenever a value is kept, before anything is saved. Rows with
+    every cell empty are dropped on submit.
+    """,
+    examples: [
+      """
+      rows :lines do
+        columns [:site, :service, :price]
+        total :price
+        total_label "Total value"
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.Rows,
+    args: [:name],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: """
+        The input of the document's action the rows fill: an argument (or
+        accepted attribute) of type `{:array, _}`. A source block
+        `%{kind: :rows, field: name}` places the table.
+        """
+      ],
+      label: [
+        type: :string,
+        doc: "The table's accessible name. Defaults to the humanized name."
+      ],
+      columns: [
+        type: {:list, :atom},
+        required: true,
+        doc: """
+        The keys of each row, in column order. Each column's kind comes from
+        the item type: a map's `fields` constraint or an embedded resource's
+        attribute; otherwise text. Column headers are labelled by a `field`
+        entity of the same name, else by the humanized name.
+        """
+      ],
+      kinds: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        A kind per column overriding the inferred one, e.g.
+        `kinds price: :money` (see `AshA2ui.EditableDocument.Value`).
+        """
+      ],
+      total: [
+        type: :atom,
+        doc: "A number or money column the server sums under the rows."
+      ],
+      total_label: [
+        type: :string,
+        doc: ~s(The total's label. Defaults to "Total". Translated in the metadata domain.)
+      ],
+      total_note: [
+        type: :string,
+        doc: "A muted line under the total's label. Translated in the metadata domain."
+      ],
+      add_label: [
+        type: :string,
+        doc: """
+        The label of a button adding an empty row. Without it rows cannot be
+        added. Translated in the metadata domain.
+        """
+      ]
+    ]
+  }
+
+  @editable_document %Spark.Dsl.Entity{
+    name: :editable_document,
+    describe: """
+    An editable document: a template's text, returned by the host's
+    `source` for each render, with the values of `fields` edited in place
+    where they sit. Each value is filled (by the system, to review),
+    reviewed, typed or empty; confirming a filled value reviews it and moves
+    to the next one. Typed values are parsed by the server by the kind of
+    the action input they fill (date, number, money, choice, list, text)
+    and their messages shown at the value. Nothing is stored until the
+    submit runs `action` as the actor with every value, parsed again, and
+    the source's `inputs`. The admin catalog draws it (catalog 3.22); the
+    basic catalog leaves it out. See `AshA2ui.EditableDocument` and the
+    Editable Documents section of the documents usage rules.
+    """,
+    examples: [
+      """
+      editable_document :agreement do
+        label "Service agreement"
+        source {MyApp.AgreementDocument, :document, []}
+        action :generate
+        fields [:starts_on, :ends_on, :renewal, :client]
+        submit_label "Generate"
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument,
+    args: [:name],
+    entities: [rows: [@editable_document_rows]],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: """
+        The name of the document: the `<name>` of its `/document/<name>`,
+        `/ui/document/<name>` and `/ui/document_check/<name>` paths. A
+        lowercase identifier, unique across the surface's documents.
+        """
+      ],
+      label: [
+        type: :string,
+        doc: """
+        The document's name, drawn above its pages. Defaults to the
+        humanized name. Translated in the metadata domain.
+        """
+      ],
+      hint: [
+        type: :string,
+        doc: """
+        A line under the document saying how to edit it. Translated in the
+        metadata domain.
+        """
+      ],
+      source: [
+        type: {:or, [:atom, :mfa]},
+        required: true,
+        doc: """
+        The host callback returning the document: a module implementing
+        `AshA2ui.EditableDocument.Source` (`document/1`), or
+        `{module, function, args}` called as
+        `apply(module, function, [context | args])`. It returns
+        `{:ok, %{blocks: blocks, values: map, filled: list | map, inputs:
+        map}}` or `{:error, reason}`; see `AshA2ui.EditableDocument`.
+        """
+      ],
+      action: [
+        type: :atom,
+        required: true,
+        doc: """
+        The create or generic action of the surface's resource the submit
+        runs, as the actor, with the parsed values and the source's
+        `inputs`.
+        """
+      ],
+      fields: [
+        type: {:list, :atom},
+        default: [],
+        doc: """
+        The values the document edits in place: inputs of `action` (its
+        arguments, and a create action's accepted attributes). The source's
+        blocks place them; only these are read from the client. Labelled
+        (the empty placeholder) by a `field` entity of the same name, else
+        by the humanized name.
+        """
+      ],
+      kinds: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        A kind per field overriding the inferred one (`:date`, `:number`,
+        `:money`, `:choice`, `:list`, `:text`), e.g. `kinds fee: :money`.
+        """
+      ],
+      submit_label: [
+        type: :string,
+        doc: ~s(The submit button's label. Defaults to "Submit". Translated.)
+      ],
+      success_message: [
+        type: :string,
+        doc: "The feedback after a successful submit. Translated in the metadata domain."
+      ],
+      pending_status: [
+        type: :string,
+        doc: """
+        The status beside the submit while values wait for review, with
+        `%{count}`, e.g. `"%{count} pending review"`. Defaults to the
+        library's "%{count} to review". Translated in the metadata domain.
+        """
+      ],
+      pending_status_one: [
+        type: :string,
+        doc: "The status for one value waiting. Defaults to the library's."
+      ]
+    ]
+  }
+
   @context %Spark.Dsl.Entity{
     name: :context,
     describe: """
@@ -3400,6 +3592,7 @@ defmodule AshA2ui do
       @page_header,
       @section_nav,
       @document_pane,
+      @editable_document,
       @save_bar,
       @component,
       @field,
@@ -3436,7 +3629,8 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyBulkActions,
     AshA2ui.Verifiers.VerifyDiagrams,
     AshA2ui.Verifiers.VerifyPageLayout,
-    AshA2ui.Verifiers.VerifyDocumentPanes
+    AshA2ui.Verifiers.VerifyDocumentPanes,
+    AshA2ui.Verifiers.VerifyEditableDocuments
   ]
 
   @moduledoc """
