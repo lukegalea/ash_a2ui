@@ -3468,8 +3468,6 @@ defmodule AshA2ui.ActionHandler do
        do: component
   end
 
-  defp emptied_group(_context, _env), do: nil
-
   defp emptied_group_messages(view, component) do
     {:ok,
      [
