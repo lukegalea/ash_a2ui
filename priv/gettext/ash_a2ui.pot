@@ -81,7 +81,7 @@ msgid "%{field} to"
 msgstr ""
 
 #: lib/ash_a2ui/action_handler.ex:3646
-#: lib/ash_a2ui/action_handler.ex:4967
+#: lib/ash_a2ui/action_handler.ex:4971
 msgid "%{field}: %{message}"
 msgstr ""
 
@@ -90,7 +90,7 @@ msgid "%{first}, %{rest}"
 msgstr ""
 
 #: lib/ash_a2ui/action_handler.ex:3651
-#: lib/ash_a2ui/action_handler.ex:5150
+#: lib/ash_a2ui/action_handler.ex:5154
 msgid "%{first}; %{rest}"
 msgstr ""
 
@@ -383,7 +383,7 @@ msgstr ""
 msgid "Save changes"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:4780
+#: lib/ash_a2ui/action_handler.ex:4784
 msgid "Saved."
 msgstr ""
 
@@ -432,8 +432,8 @@ msgstr ""
 
 #: lib/ash_a2ui/action_handler.ex:671
 #: lib/ash_a2ui/action_handler.ex:707
-#: lib/ash_a2ui/action_handler.ex:5073
-#: lib/ash_a2ui/action_handler.ex:5097
+#: lib/ash_a2ui/action_handler.ex:5077
+#: lib/ash_a2ui/action_handler.ex:5101
 msgid "The action failed."
 msgstr ""
 
@@ -455,7 +455,7 @@ msgstr ""
 msgid "This document can't be shown here."
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:4694
+#: lib/ash_a2ui/action_handler.ex:4691
 #: lib/ash_a2ui/editable_document.ex:441
 msgid "This document is unavailable."
 msgstr ""
@@ -498,8 +498,8 @@ msgstr ""
 msgid "Updated successfully."
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:4711
-#: lib/ash_a2ui/action_handler.ex:5076
+#: lib/ash_a2ui/action_handler.ex:4717
+#: lib/ash_a2ui/action_handler.ex:5080
 msgid "Validation failed. Please review the field errors."
 msgstr ""
 
@@ -527,7 +527,7 @@ msgstr ""
 msgid "Working…"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:4951
+#: lib/ash_a2ui/action_handler.ex:4955
 msgid "You are not authorized to perform this action."
 msgstr ""
 

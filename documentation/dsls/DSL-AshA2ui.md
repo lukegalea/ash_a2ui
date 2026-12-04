@@ -855,8 +855,8 @@ editable_document name
 An editable document: a template's text, returned by the host's
 `source` for each render, with the values of `fields` edited in place
 where they sit. Each value is filled (by the system, to review),
-reviewed, typed or empty; confirming a filled value reviews it and moves
-to the next one. Typed values are parsed by the server by the kind of
+missing (the system did not find it, to fill), reviewed, typed or empty;
+confirming a waiting value reviews it and moves to the next one. Typed values are parsed by the server by the kind of
 the action input they fill (date, number, money, choice, list, text)
 and their messages shown at the value. Nothing is stored until the
 submit runs `action` as the actor with every value, parsed again, and

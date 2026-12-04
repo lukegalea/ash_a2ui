@@ -4686,34 +4686,38 @@ defmodule AshA2ui.ActionHandler do
 
   defp document_submit(context, %{view: view, ash_opts: ash_opts, selected: selected}) do
     with {:ok, document} <- editable_document(view, context, "document_submit") do
-      draft = context["draft"]
-      path = AshA2ui.EditableDocument.check_path(document)
-
       case AshA2ui.EditableDocument.call_source(document, view, selected, ash_opts, :submit) do
         :error ->
           {:error, [status(view, t(view, msg("This document is unavailable.")), "ACTION_FAILED")]}
 
         {:ok, loaded} ->
-          check = AshA2ui.EditableDocument.check(document, view, draft, loaded.currency)
-
-          if check.valid? do
-            params = Map.merge(check.params, loaded.inputs)
-
-            document
-            |> run_document_action(view, params, ash_opts)
-            |> document_outcome(document, view, draft, check.state)
-          else
-            {:error,
-             [
-               update_data_model(view, path, check.state),
-               status(
-                 view,
-                 t(view, msg("Validation failed. Please review the field errors.")),
-                 "VALIDATION_FAILED"
-               )
-             ]}
-          end
+          submit_checked_document(document, view, context["draft"], loaded, ash_opts)
       end
+    end
+  end
+
+  # The draft is parsed again against what the source returns at submit
+  # time; only a draft with no messages runs the action, with the source's
+  # `inputs` added. Otherwise the messages land at the document's check path.
+  defp submit_checked_document(document, view, draft, loaded, ash_opts) do
+    check = AshA2ui.EditableDocument.check(document, view, draft, loaded.currency)
+
+    if check.valid? do
+      params = Map.merge(check.params, loaded.inputs)
+
+      document
+      |> run_document_action(view, params, ash_opts)
+      |> document_outcome(document, view, draft, check.state)
+    else
+      {:error,
+       [
+         update_data_model(view, AshA2ui.EditableDocument.check_path(document), check.state),
+         status(
+           view,
+           t(view, msg("Validation failed. Please review the field errors.")),
+           "VALIDATION_FAILED"
+         )
+       ]}
     end
   end
 
