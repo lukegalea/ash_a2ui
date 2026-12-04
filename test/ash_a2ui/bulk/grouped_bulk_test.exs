@@ -15,6 +15,7 @@ defmodule AshA2ui.Bulk.GroupedBulkTest do
   import AshA2ui.Test.BulkHelpers
 
   alias AshA2ui.ActionHandler
+  alias AshA2ui.Gettext.Metadata
   alias AshA2ui.Test.{GroupedBulkTasksUI, Messages}
 
   setup do
@@ -137,7 +138,7 @@ defmodule AshA2ui.Bulk.GroupedBulkTest do
   describe "the extracted catalog" do
     test "walks a grouped table's columns, actions and prompts, and no group heading" do
       task!("b1", %{kind: "Morning brief"})
-      messages = AshA2ui.Gettext.Metadata.surface_messages(GroupedBulkTasksUI)
+      messages = Metadata.surface_messages(GroupedBulkTasksUI)
 
       assert {nil, "Remark"} in messages
       assert {nil, "Add a note to every selected task"} in messages
