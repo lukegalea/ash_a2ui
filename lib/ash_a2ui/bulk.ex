@@ -57,7 +57,8 @@ defmodule AshA2ui.Bulk do
   @default_cap 100
 
   @typedoc "One per-record outcome of a bulk run."
-  @type outcome :: :ok | :skipped | {:failed, String.t(), String.t()}
+  @type outcome ::
+          :ok | :skipped | {:failed, String.t(), String.t()} | {:refused, String.t(), String.t()}
 
   @doc "Whether `table` (a resolved table scope) declares bulk actions."
   @spec enabled?(map) :: boolean
@@ -321,19 +322,28 @@ defmodule AshA2ui.Bulk do
 
   @doc """
   The `/bulk/<table>/result` value of a run: `selected` ids were asked
-  for, `outcomes` are the per-record outcomes of the re-read records (ids
-  the re-read did not return count as refused).
+  for, `outcomes` are the per-record outcomes of the re-read records. Ids
+  the re-read did not return count as refused, and so does a record whose
+  action the actor's policies forbade (`{:refused, id, message}`); `errors`
+  lists every failed or forbidden record with its message, so a refusal is
+  reported, not only counted.
   """
   @spec result(non_neg_integer, [outcome]) :: map
   def result(selected, outcomes) do
-    failed = for {:failed, id, message} <- outcomes, do: %{"id" => id, "message" => message}
+    errors =
+      for {kind, id, message} <- outcomes,
+          kind in [:failed, :refused],
+          do: %{"id" => id, "message" => message}
+
+    failed = Enum.count(outcomes, &match?({:failed, _id, _message}, &1))
+    forbidden = Enum.count(outcomes, &match?({:refused, _id, _message}, &1))
 
     %{
       "ok" => Enum.count(outcomes, &(&1 == :ok)),
-      "failed" => length(failed),
-      "refused" => selected - length(outcomes),
+      "failed" => failed,
+      "refused" => selected - length(outcomes) + forbidden,
       "skipped" => Enum.count(outcomes, &(&1 == :skipped)),
-      "errors" => failed
+      "errors" => errors
     }
   end
 
@@ -399,21 +409,46 @@ defmodule AshA2ui.Bulk do
   surface's usual carried bindings (`"query"`, `"contexts"`) to a context;
   `label` names each action's button (the action's `label`).
   """
-  @spec toolbar_components(map, String.t(), (map -> map), (atom -> String.t()), L10n.t()) ::
-          [map]
-  def toolbar_components(table, sfx, bind, label \\ &Label.humanize/1, l10n \\ nil) do
+  @spec toolbar_components(
+          map,
+          String.t(),
+          (map -> map),
+          (atom -> String.t()),
+          L10n.t(),
+          (atom, String.t(), map -> {String.t(), [map]} | nil) | nil
+        ) :: [map]
+  def toolbar_components(
+        table,
+        sfx,
+        bind,
+        label \\ &Label.humanize/1,
+        l10n \\ nil,
+        prompt \\ nil
+      ) do
     base = "bulk#{sfx}"
     records = %{"@path" => table.records_path}
     component = to_string(table.name)
 
     # Action buttons are namespaced under "_action_" so an action named
-    # :select_page or :clear cannot collide with the fixed controls.
+    # :select_page or :clear cannot collide with the fixed controls. An
+    # action that prompts is the `prompt` callback's Modal instead (its
+    # trigger keeps the button's id): `{anchor id, components}`, or nil
+    # for a plain button.
     actions =
       Enum.map(table.bulk_actions, fn action ->
+        id = "#{base}_action_#{action}"
+
         context =
           bind.(%{"action" => to_string(action), "component" => component, "records" => records})
 
-        button("#{base}_action_#{action}", label.(action), "bulk_invoke", context)
+        case prompt && prompt.(action, id, context) do
+          {anchor, components} ->
+            {anchor, components}
+
+          nil ->
+            [button, text] = button(id, label.(action), "bulk_invoke", context)
+            {button["id"], [button, text]}
+        end
       end)
 
     selects =
@@ -424,19 +459,20 @@ defmodule AshA2ui.Bulk do
         context =
           bind.(%{"component" => component, "selected" => selected, "records" => records})
 
-        button("#{base}_#{id}", label, "bulk_select", context)
+        [button, text] = button("#{base}_#{id}", label, "bulk_select", context)
+        {button["id"], [button, text]}
       end
 
-    buttons = actions ++ selects
+    controls = actions ++ selects
 
     [
       %{
         "id" => toolbar_id(sfx),
         "component" => "Row",
         "align" => "center",
-        "children" => Enum.map(buttons, fn [button, _text] -> button["id"] end)
+        "children" => Enum.map(controls, fn {anchor, _components} -> anchor end)
       }
-      | List.flatten(buttons)
+      | Enum.flat_map(controls, fn {_anchor, components} -> components end)
     ]
   end
 

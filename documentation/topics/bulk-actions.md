@@ -47,8 +47,10 @@ Compile-time rules (`AshA2ui.Verifiers.VerifyBulkActions`):
   receives the id of the record it runs for; without the argument every
   call would run with the same empty input and never learn which record it
   is for.
-- A bulk action may not declare `prompt_fields`. One shared prompt for many
-  records is not supported.
+- A bulk action may declare `prompt_fields`: the run asks once, and every
+  selected record gets the same values (see "Asking once for the whole
+  run" below). None of its fields may be scoped per row with
+  `prompt_options`, since a bulk run has no single row to scope it to.
 - A related table (`resource` set to another resource) may not declare
   `bulk_actions`, for the same reason it may not declare `row_actions`.
 - The resource must have a single primary key, because the selection is a
@@ -83,12 +85,46 @@ Under `catalog: :admin_v1` a table with bulk actions stays basic-composed,
 like tables with sections or inline editing (see the admin catalog
 contract note). A selectable `DataGrid` is not part of this release.
 
+### Asking once for the whole run
+
+A bulk action whose `action` entity declares `prompt_fields` asks for its
+values once, before the run: a note to record on every task a person
+decides in bulk, say.
+
+```elixir
+component :table do
+  row_actions [:reject]
+  bulk_actions [:reject]
+end
+
+action :reject do
+  prompt_fields [:comment]
+  prompt_title "Reject — add a note for the record (optional)"
+end
+```
+
+Its toolbar entry is a `Modal` (`bulk<sfx>_action_<action>_modal`) instead
+of a plain button. The trigger keeps the button's id and sends `prompt`
+with `{"action", "component", "bulk": true}`: the server writes the
+prompt's fields empty at `/prompt/values/<action>` and clears `/errors`,
+and pre-fills nothing from any one row. The content holds the same inputs a
+row prompt has (`bulk<sfx>_action_<action>_prompt_input_<field>`, bound to
+`/prompt/values/<action>/<field>`) and a Confirm Button
+(`bulk<sfx>_action_<action>_confirm_button`) that sends `bulk_invoke` with
+the usual selection plus `"values": {"@path": "/prompt/values/<action>"}`.
+
+The handler keeps only the prompt's fields, casts them against the action
+as a single-row prompt's are, re-reads a relationship value as the actor
+once, and passes the same values to every record's call. The AshA2ui
+catalogs close the Modal when the run wrote every selected record; a
+partial run leaves it open with its status line.
+
 ## Data model
 
 | Path | Contains |
 |---|---|
 | row key `_selected` | `false` on every row the server writes (initial render, refreshes); the CheckBox toggles it on the client |
-| `/bulk/<table>/result` | The last outcome: `{"ok", "failed", "refused", "skipped", "errors"}`, where `errors` is a list of `{"id", "message"}` |
+| `/bulk/<table>/result` | The last outcome: `{"ok", "failed", "refused", "skipped", "errors"}`, where `errors` lists `{"id", "message"}` for every failed record and every record the action's policies forbade |
 
 Rows of tables without bulk actions carry no `_selected` key, and surfaces
 without bulk actions carry no `/bulk` state.
@@ -140,7 +176,10 @@ contexts, as on every write action. The handler then:
    generic action receives the record's id as its `:record_id` argument.
    Records do not share a transaction, so one failure does not roll back
    the others. Policies, changes, hooks and notifications behave exactly
-   as they do for a single click.
+   as they do for a single click. A record whose call the actor's policies
+   forbid (an `Ash.Error.Forbidden`) counts as `refused`, like an id the
+   re-read did not return, and is listed in `errors` with its message; any
+   other error counts as `failed`.
 6. Writes `/bulk/<table>/result` and a status line such as
    `"Approve: 4 of 5 selected records done; 1 refused."`. When at least one
    record was written it also sends the usual success follow-ups and
@@ -172,6 +211,7 @@ selection it leaves is one a bulk run accepts.
 
 - One page at a time. Selecting across pages, or "everything matching this
   filter", is not supported.
-- No prompt for bulk actions.
+- A bulk prompt is one set of values for every record. A field scoped per
+  row (`prompt_options`) cannot be asked in bulk.
 - Declared surfaces only: the dynamic surface spec has no `bulk_actions`
   vocabulary, so `AshA2ui.Dynamic` imports report it as a rejection.

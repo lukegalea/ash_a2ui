@@ -205,6 +205,15 @@ defmodule AshA2ui.Board do
   def lane?(%{component: %{display: :board}, section: %{}}), do: true
   def lane?(_table), do: false
 
+  @doc """
+  Whether an (expanded) resolved table carries a total at
+  `/_lane_total_<name>`: a board lane, or a group of a list grouped by its
+  own rows (`from_rows? true` sections, see `AshA2ui.Sections`).
+  """
+  @spec counted?(map) :: boolean
+  def counted?(%{section: %{rows?: true}}), do: true
+  def counted?(table), do: lane?(table)
+
   @doc "Whether an (expanded) resolved table is a cell of a swimlaned board."
   @spec cell?(map) :: boolean
   def cell?(%{component: %{display: :board}, section: %{swimlane: %{}}}), do: true

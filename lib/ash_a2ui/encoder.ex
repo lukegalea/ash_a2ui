@@ -2675,7 +2675,7 @@ defmodule AshA2ui.Encoder do
     table = Enum.find(view.tables, &(&1.component == component))
     sfx = table_suffix(view, table)
 
-    ["table_heading#{sfx}"] ++
+    [heading_id(table, sfx)] ++
       child_if(query_controls?(table), "query#{sfx}_controls") ++
       create_button_ids(view, table, sfx) ++
       child_if(AshA2ui.Bulk.enabled?(table), AshA2ui.Bulk.toolbar_id(sfx)) ++
@@ -2803,15 +2803,42 @@ defmodule AshA2ui.Encoder do
             else: Label.translate(view.l10n, Label.resource_name(view.resource))
       end
 
+    group_header_components(table, sfx) ++
+      [
+        %{
+          "id" => "table_heading#{sfx}",
+          "component" => "Text",
+          "text" => heading(2, heading)
+        }
+        | card_header_components(view, table.component, sfx) ++
+            collection_components(table, sfx)
+      ] ++ bulk_toolbar_components(view, table, sfx)
+  end
+
+  # A group of a list grouped by its own rows (`from_rows? true`) is headed
+  # by a Row: its heading and its total (`/_lane_total_<group>`), as a board
+  # lane is. Every other table's root child is its heading Text.
+  defp heading_id(%{section: %{rows?: true}}, sfx), do: "group#{sfx}_header"
+  defp heading_id(_table, sfx), do: "table_heading#{sfx}"
+
+  defp group_header_components(%{section: %{rows?: true}} = table, sfx) do
     [
       %{
-        "id" => "table_heading#{sfx}",
+        "id" => "group#{sfx}_header",
+        "component" => "Row",
+        "align" => "center",
+        "children" => ["table_heading#{sfx}", "group#{sfx}_total"]
+      },
+      %{
+        "id" => "group#{sfx}_total",
         "component" => "Text",
-        "text" => heading(2, heading)
+        "text" => %{"@path" => AshA2ui.Board.total_path(table)},
+        "variant" => "caption"
       }
-      | card_header_components(view, table.component, sfx) ++ collection_components(table, sfx)
-    ] ++ bulk_toolbar_components(view, table, sfx)
+    ]
   end
+
+  defp group_header_components(_table, _sfx), do: []
 
   # A table's collection: the templated records list, or a matrix's grid
   # (see AshA2ui.Matrix).
@@ -2839,10 +2866,89 @@ defmodule AshA2ui.Encoder do
         sfx,
         fn context -> context |> put_query_binding(view) |> put_contexts_binding(view) end,
         &ResolvedView.action_label(view, &1),
-        view.l10n
+        view.l10n,
+        &bulk_prompt_components(view, table, &1, &2, &3)
       )
     else
       []
+    end
+  end
+
+  # A bulk action with prompt_fields asks once for the whole run: a Modal
+  # (`<id>_modal`) whose trigger, the toolbar button, sends `prompt` with
+  # `"bulk": true` (the server clears /prompt/values/<action> and /errors),
+  # and whose content holds the prompt's inputs, bound to the same
+  # /prompt/values/<action>/<field> paths a row prompt uses, and a Confirm
+  # Button sending `bulk_invoke` with the selection and `"values"`. Every
+  # selected record gets the same values. nil for an action without a
+  # prompt (a plain toolbar button).
+  defp bulk_prompt_components(view, table, action, base, context) do
+    case Map.get(view.actions, action) do
+      %{prompt_fields: [_ | _]} = setting ->
+        {field_children, field_components} = prompt_field_components(view, action, base)
+        label = ResolvedView.action_label(view, action)
+
+        components =
+          [
+            %{
+              "id" => "#{base}_button",
+              "component" => "Button",
+              "child" => "#{base}_text",
+              "action" =>
+                ash_action(
+                  "prompt",
+                  %{
+                    "action" => to_string(action),
+                    "component" => to_string(table.name),
+                    "bulk" => true
+                  },
+                  "#{base}_button"
+                )
+            },
+            %{"id" => "#{base}_text", "component" => "Text", "text" => label},
+            %{
+              "id" => "#{base}_modal",
+              "component" => "Modal",
+              "trigger" => "#{base}_button",
+              "content" => "#{base}_prompt"
+            },
+            %{
+              "id" => "#{base}_prompt",
+              "component" => "Column",
+              "children" =>
+                ["#{base}_prompt_title" | field_children] ++ ["#{base}_confirm_button"]
+            },
+            %{
+              "id" => "#{base}_prompt_title",
+              "component" => "Text",
+              "text" => heading(3, prompt_title(view, action, setting))
+            }
+          ] ++
+            field_components ++
+            [
+              %{
+                "id" => "#{base}_confirm_button",
+                "component" => "Button",
+                "variant" => "primary",
+                "child" => "#{base}_confirm_text",
+                "action" =>
+                  ash_action(
+                    "bulk_invoke",
+                    Map.put(context, "values", %{"@path" => "/prompt/values/#{action}"}),
+                    "#{base}_confirm_button"
+                  )
+              },
+              %{
+                "id" => "#{base}_confirm_text",
+                "component" => "Text",
+                "text" => t(view, msg("Confirm"))
+              }
+            ]
+
+        {"#{base}_modal", components}
+
+      _no_prompt ->
+        nil
     end
   end
 
@@ -6083,12 +6189,13 @@ defmodule AshA2ui.Encoder do
     AshA2ui.Matrix.data(table, rows, labels, view.l10n)
   end
 
-  # Board lanes carry their total at the reserved /_lane_total_<lane> path
-  # (see AshA2ui.Board); a no-op on surfaces without boards.
+  # Board lanes, and groups over a table's own rows, carry their total at
+  # the reserved /_lane_total_<lane> path (see AshA2ui.Board); a no-op on
+  # surfaces without either.
   # A swimlaned board adds its swimlane-row and stage-column totals (sums of
   # their cells') and each swimlane's tone at /_swimlane_tone_<swimlane>.
   defp put_lane_totals(value, view) do
-    lanes = Enum.filter(view.tables, &AshA2ui.Board.lane?/1)
+    lanes = Enum.filter(view.tables, &AshA2ui.Board.counted?/1)
 
     totals =
       Map.new(lanes, fn table ->
