@@ -134,6 +134,37 @@ defmodule AshA2ui.Bulk.GroupedBulkTest do
     end
   end
 
+  describe "a group whose rows are all gone" do
+    test "a bulk event naming it empties it on the page, not an unknown-table error" do
+      [brief] = for title <- ["b1"], do: task!(title, %{kind: "Morning brief"})
+      task!("r1", %{kind: "Steward decision"})
+
+      # The brief leaves the read (archived), so its group no longer expands.
+      Ash.update!(brief, %{archived: true}, authorize?: false)
+
+      for {name, context} <- [
+            {"bulk_select", %{"selected" => true, "records" => []}},
+            {"bulk_invoke", %{"action" => "approve", "records" => rows([brief], [brief])}}
+          ] do
+        assert {:ok, messages} =
+                 call(name, Map.put(context, "component", "work_Morning_brief"))
+
+        Enum.each(messages, &assert_valid_agent_message/1)
+        assert value_at(messages, "/records/work_Morning_brief") == []
+        assert value_at(messages, "/_lane_total_work_Morning_brief") == "0"
+        assert Messages.feedback(messages)["message"] == "Nothing is left in this group."
+      end
+
+      assert reload!(brief).status == :open
+
+      # A name that is no group of a grouped table is still unknown.
+      assert {:error, messages} =
+               call("bulk_select", %{"component" => "elsewhere", "selected" => true})
+
+      assert Messages.feedback(messages)["message"] =~ "Unknown bulk table"
+    end
+  end
+
   describe "a bulk action with prompt_fields" do
     test "renders one prompt Modal on the toolbar, opened empty and confirmed with the selection" do
       task!("b1", %{kind: "Morning brief"})

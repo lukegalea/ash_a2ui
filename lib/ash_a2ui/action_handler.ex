@@ -608,20 +608,21 @@ defmodule AshA2ui.ActionHandler do
     settle(result, view, call_id, name)
   end
 
-  defp expand_and_dispatch(view, ash_opts, name, context) do
-    case AshA2ui.Sections.expand(view, ash_opts) do
+  defp expand_and_dispatch(unexpanded, ash_opts, name, context) do
+    case AshA2ui.Sections.expand(unexpanded, ash_opts) do
       {:ok, view} ->
         env = %{
           view: view,
           ash_opts: ash_opts,
           refresh: refresh_params(view, context),
-          selected: ContextRunner.selected(view, Map.get(context, "contexts"))
+          selected: ContextRunner.selected(view, Map.get(context, "contexts")),
+          row_groups: row_group_templates(unexpanded)
         }
 
         dispatch(name, context, env)
 
       {:error, error} ->
-        {:error, error_messages(view, error)}
+        {:error, error_messages(unexpanded, error)}
     end
   end
 
@@ -3448,7 +3449,48 @@ defmodule AshA2ui.ActionHandler do
   # `invoke` makes). Records do not share a transaction: one failure never
   # rolls back the others. The targets refresh once, as `invoke` does —
   # and not at all when no record was written.
-  defp bulk_invoke(context, %{view: view} = env) do
+  # The template names of the tables grouped by their own rows: a group the
+  # page still shows may have no rows left, so no longer expands.
+  defp row_group_templates(view) do
+    for %{sections: %{source: :rows}} = table <- view.tables, do: to_string(table.name)
+  end
+
+  # A group the page still shows whose rows are all gone (decided, moved
+  # to another group): it no longer expands, so a bulk event naming it is
+  # answered by emptying it on the page, instead of an unknown-table error.
+  # The group leaves the page when the surface is next built.
+  defp emptied_group(context, %{view: view, row_groups: templates}) do
+    component = Map.get(context, "component")
+
+    if is_binary(component) and templates != [] and
+         not Enum.any?(view.tables, &(to_string(&1.name) == component)) and
+         Enum.any?(templates, &String.starts_with?(component, &1 <> "_")),
+       do: component
+  end
+
+  defp emptied_group(_context, _env), do: nil
+
+  defp emptied_group_messages(view, component) do
+    {:ok,
+     [
+       update_data_model(view, "/records/#{component}", []),
+       update_data_model(view, AshA2ui.Board.total_path(%{name: component}), "0"),
+       update_data_model(
+         view,
+         "/ui/feedback",
+         Experience.feedback("warning", t(view, msg("Nothing is left in this group.")))
+       )
+     ]}
+  end
+
+  defp bulk_invoke(context, env) do
+    case emptied_group(context, env) do
+      nil -> run_bulk_invoke(context, env)
+      component -> emptied_group_messages(env.view, component)
+    end
+  end
+
+  defp run_bulk_invoke(context, %{view: view} = env) do
     with {:ok, action_name} <- Bulk.allowed_action(view, context),
          {:ok, table} <- Bulk.target_table(view, context, action_name, "bulk_invoke"),
          {:ok, ids} <- Bulk.selection(table, context, view.l10n) do
@@ -3622,7 +3664,14 @@ defmodule AshA2ui.ActionHandler do
   # would read it (carried query state, context scope, as the actor) and its
   # rows are rewritten with "_selected" set — the client's rows are never
   # echoed back.
-  defp bulk_select(context, %{view: view} = env) do
+  defp bulk_select(context, env) do
+    case emptied_group(context, env) do
+      nil -> run_bulk_select(context, env)
+      component -> emptied_group_messages(env.view, component)
+    end
+  end
+
+  defp run_bulk_select(context, %{view: view} = env) do
     selected = Map.get(context, "selected")
 
     with {:ok, table} <- Bulk.target_table(view, context, nil, "bulk_select"),

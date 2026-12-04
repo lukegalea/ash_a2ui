@@ -19,8 +19,9 @@ distinct non-nil values of `scope_by` (a public attribute) among the rows
 the table's `read_action` returns as the actor: one expanded table per
 value, ascending, each headed by a Row of its heading and its total
 (`/_lane_total_<group>`, rewritten on every refresh). Values that sanitize
-alike get `_2`, `_3`, ... It takes `select_context` and `bulk_actions` (per
-group); `context_filter`, `require_context`, `display :board`, `values`,
+alike get `_2`, `_3`, ... A Select page or bulk run naming a group whose
+rows are all gone empties it on the page instead of failing as an unknown
+table. It takes `select_context` and `bulk_actions` (per group); `context_filter`, `require_context`, `display :board`, `values`,
 `labels`, swimlanes and a source's options are refused at compile time. No
 dynamic-spec vocabulary (the importer rejects it).
 

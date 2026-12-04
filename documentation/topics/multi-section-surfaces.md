@@ -218,9 +218,11 @@ end
   declare `context_filter` or `require_context`; and `values`, `labels`,
   `swimlanes_*`, a `source`'s options and `display :board` do not apply
   (compile-time verified). `scope_by` must be a public attribute.
-- The set of groups is fixed when the surface is built: a group emptied by
-  an action stays, empty, until the surface is built again, and a new value
-  shows on the next build.
+- The set of groups is fixed when the surface is built: a new value shows
+  on the next build. A group emptied by an action stays on the page, with
+  its rows and total rewritten (`[]`, `"0"`), until the surface is built
+  again; a later Select page or bulk run naming it is answered the same way
+  (with "Nothing is left in this group."), not as an unknown table.
 - No dynamic-spec vocabulary: the importer rejects it.
 
 ## Boards: sections over an attribute's values
