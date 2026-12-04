@@ -26,7 +26,7 @@ defmodule AshA2ui.Test.GroupedBulkTasksUI do
 
       sections do
         scope_by :kind
-        from_rows?(true)
+        from_rows? true
       end
     end
 
