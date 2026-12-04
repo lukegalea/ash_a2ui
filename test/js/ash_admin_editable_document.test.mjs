@@ -1,0 +1,248 @@
+// The admin catalog's editableDocument (3.22), drawn from the encoder's own
+// output (test/fixtures/editable_document/surface.json, pinned by
+// editable_document_test.exs): the drafts' states, review-and-next, a
+// value kept as typed and checked by the server, rows removed and added,
+// and the submit. The element never works a value out: every value goes to
+// the server as text.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {admin, adminCatalog, mergedCatalog} from "./catalogs.mjs";
+import {mountHook, sent} from "./harness.mjs";
+import {readJson} from "./support.mjs";
+import {keepDocumentDrafts} from "../../priv/js/ash_a2ui_protocol.js";
+
+const {
+  addRow,
+  documentView,
+  holeKey,
+  holeOf,
+  holeOrder,
+  keepText,
+  nextPending,
+  pendingCount,
+  removeRow,
+  reviewHole,
+} = adminCatalog;
+
+const fixture = readJson("test/fixtures/editable_document/surface.json");
+const documentOf = () => structuredClone(fixture.dataModel.document.agreement);
+const draftOf = () => structuredClone(fixture.dataModel.ui.document.agreement);
+
+async function settle() {
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function deep(root, selector) {
+  const found = root.querySelector(selector);
+  if (found) return found;
+  for (const node of root.querySelectorAll("*")) {
+    const inner = node.shadowRoot && deep(node.shadowRoot, selector);
+    if (inner) return inner;
+  }
+  return null;
+}
+
+// --- the pure helpers -----------------------------------------------------------
+
+test("values are ordered as the document places them, rows cell by cell", () => {
+  const order = holeOrder(documentOf(), draftOf()).map(holeKey);
+  assert.deepEqual(order.slice(0, 4), ["field:starts_on", "field:client", "field:ends_on", "field:renewal"]);
+  assert.deepEqual(order.slice(-3), ["rows:lines:r1:site", "rows:lines:r1:service", "rows:lines:r1:price"]);
+});
+
+test("the pending count is the values still filled or missing", () => {
+  // the start date, the client, the missing renewal and the six cells of the two rows
+  assert.equal(pendingCount(documentOf(), draftOf()), 9);
+  const reviewed = reviewHole(draftOf(), {field: "client"});
+  assert.equal(pendingCount(documentOf(), reviewed), 8);
+  assert.equal(holeOf(reviewed, {field: "client"}).state, "reviewed");
+  // a missing value confirmed stays blank, reviewed
+  assert.deepEqual(holeOf(reviewHole(draftOf(), {field: "renewal"}), {field: "renewal"}), {text: "", state: "reviewed"});
+  // a typed or empty value is not reviewed
+  const draft = draftOf();
+  assert.equal(reviewHole(draft, {field: "ends_on"}), draft);
+  assert.equal(reviewHole(draft, {field: "notice_days"}), draft);
+});
+
+test("a kept text is typed, a blank one empty, an unchanged one nothing", () => {
+  const draft = draftOf();
+  assert.equal(keepText(draft, {field: "client"}, " Northern Services "), draft);
+  assert.deepEqual(holeOf(keepText(draft, {field: "client"}, "Acme"), {field: "client"}), {text: "Acme", state: "typed"});
+  assert.deepEqual(holeOf(keepText(draft, {field: "client"}, "  "), {field: "client"}), {text: "", state: "empty"});
+  const cell = {rows: "lines", key: "r1", column: "price"};
+  assert.deepEqual(holeOf(keepText(draft, cell, "900"), cell), {text: "900", state: "typed"});
+});
+
+test("the next value waiting follows the document, wrapping round", () => {
+  const draft = draftOf();
+  assert.deepEqual(nextPending(documentOf(), draft, {field: "starts_on"}), {field: "client"});
+  assert.deepEqual(nextPending(documentOf(), draft, {field: "client"}), {field: "renewal"});
+  assert.deepEqual(nextPending(documentOf(), draft, {field: "renewal"}), {rows: "lines", key: "r0", column: "site"});
+  assert.deepEqual(nextPending(documentOf(), draft, {rows: "lines", key: "r1", column: "price"}), {field: "starts_on"});
+});
+
+test("rows are removed and added by key", () => {
+  const removed = removeRow(draftOf(), "lines", "r0");
+  assert.deepEqual(removed.rows.lines.map((row) => row.key), ["r1"]);
+  const added = addRow(documentOf(), removed, "lines");
+  const row = added.rows.lines.at(-1);
+  assert.deepEqual(Object.keys(row.cells), ["site", "service", "price"]);
+  assert.equal(row.cells.site.state, "empty");
+});
+
+test("the view: pages split at a page break, the pending tag counted, labels in brackets while empty", () => {
+  const view = documentView({...fixture.component, document: documentOf(), draft: draftOf(), check: fixture.dataModel.ui.document_check.agreement});
+  assert.equal(view.pages.length, 2);
+  assert.equal(view.pendingText, "9 pending review");
+  const renewal = view.pages[0][2].runs.find((run) => run.hole?.address.field === "renewal").hole;
+  assert.equal(renewal.state, "missing");
+  assert.equal(renewal.placeholder, "[Renewal]");
+  assert.equal(renewal.source, "From the quote request");
+  const notice = view.pages[0][2].runs.find((run) => run.hole?.address.field === "notice_days").hole;
+  assert.equal(notice.state, "empty");
+  assert.equal(notice.placeholder, "[Notice period]");
+  const start = view.pages[0][1].runs.find((run) => run.hole?.address.field === "starts_on").hole;
+  assert.equal(start.source, "From the quote request");
+  const rows = view.pages[1].find((block) => block.kind === "rows").rows;
+  assert.equal(rows.total, "5,850.50");
+  assert.equal(rows.rows[0].cells[2].text, "5,000");
+});
+
+test("a refresh of the whole data model keeps the drafts; a surface created again does not", () => {
+  const drafts = {agreement: {values: {client: {text: "Acme", state: "typed"}}}};
+  const refreshed = keepDocumentDrafts(
+    [
+      {version: "1.0", updateDataModel: {surfaceId: "s", path: "/", value: {ui: {document: {agreement: {}}}, x: 1}}},
+      {version: "1.0", updateDataModel: {surfaceId: "s", path: "/ui", value: {feedback: {}}}},
+      {version: "1.0", updateDataModel: {surfaceId: "s", path: "/ui/document/agreement", value: {}}},
+      {version: "1.0", createSurface: {surfaceId: "s", dataModel: {ui: {document: {}}}}},
+    ],
+    () => drafts,
+  );
+  assert.deepEqual(refreshed[0].updateDataModel.value.ui.document, drafts);
+  assert.equal(refreshed[0].updateDataModel.value.x, 1);
+  assert.deepEqual(refreshed[1].updateDataModel.value.document, drafts);
+  assert.deepEqual(refreshed[2].updateDataModel.value, {});
+  assert.deepEqual(refreshed[3].createSurface.dataModel.ui.document, {});
+});
+
+// --- the element ----------------------------------------------------------------
+
+async function mount() {
+  const hook = mountHook({catalogs: [mergedCatalog, admin]});
+  hook.processMessages([
+    {
+      version: "1.0",
+      createSurface: {
+        surfaceId: "agreement_document",
+        catalogId: admin.id,
+        components: [
+          {id: "root", component: "Column", children: [fixture.component.id]},
+          fixture.component,
+        ],
+        dataModel: {...structuredClone(fixture.dataModel), ui: {...structuredClone(fixture.dataModel.ui), feedback: {kind: "", message: ""}}},
+      },
+    },
+  ]);
+  const surface = document.createElement("a2ui-surface");
+  document.body.replaceChildren(surface);
+  surface.surface = hook.processor.getSurface("agreement_document");
+  await settle();
+  const element = deep(surface, "ash-admin-editable-document");
+  assert.ok(element, "the document renders");
+  const dataModel = hook.processor.getSurface("agreement_document").dataModel;
+  return {hook, element, root: element.renderRoot, dataModel};
+}
+
+const hole = (root, key) => root.querySelector(`[data-a2ui-hole="${key}"]`);
+
+test("each value is drawn in its state, an empty one as its label in brackets", async () => {
+  const {root} = await mount();
+  assert.equal(hole(root, "field:starts_on").dataset.state, "filled");
+  assert.equal(hole(root, "field:ends_on").dataset.state, "typed");
+  assert.equal(hole(root, "field:renewal").dataset.state, "missing");
+  assert.match(hole(root, "field:renewal").textContent, /\[Renewal\]/);
+  assert.ok(hole(root, "field:renewal").querySelector(".hole-confirm"), "a missing value can be confirmed blank");
+  assert.equal(hole(root, "field:notice_days").dataset.state, "empty");
+  assert.equal(hole(root, "field:notice_days").querySelector(".hole-confirm"), null);
+  assert.equal(root.querySelectorAll("article.page").length, 2);
+  assert.match(root.querySelector("[data-total]").textContent, /5,850\.50/);
+  assert.match(root.textContent, /9 pending review/);
+});
+
+test("confirming a filled value reviews it and moves focus to the next one waiting", async () => {
+  const {element, root, dataModel} = await mount();
+  hole(root, "field:starts_on").querySelector(".hole-confirm").click();
+  await settle();
+  assert.equal(dataModel.get("/ui/document/agreement").values.starts_on.state, "reviewed");
+  const next = hole(root, "field:client").querySelector("[data-a2ui-hole-value]");
+  assert.ok(next, "the next value is drawn as a control");
+  assert.equal(element.shadowRoot.activeElement, next);
+  assert.match(root.textContent, /8 pending review/);
+});
+
+test("a value kept with Enter is typed and checked by the server; Escape keeps nothing", async () => {
+  const {hook, root, dataModel} = await mount();
+  const before = sent(hook).length;
+
+  hole(root, "field:client").querySelector("[data-a2ui-hole-value]").click();
+  await settle();
+  let input = hole(root, "field:client").querySelector("input");
+  input.value = "Acme";
+  input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+  await settle();
+
+  assert.deepEqual(dataModel.get("/ui/document/agreement").values.client, {text: "Acme", state: "typed"});
+  assert.equal(sent(hook).length, before + 1);
+  const call = sent(hook).at(-1).callAgentFunction.callFunction.args;
+  assert.equal(call.name, "document_check");
+  assert.equal(call.context.document, "agreement");
+  assert.equal(call.context.draft.values.client.text, "Acme");
+
+  hole(root, "field:renewal").querySelector("[data-a2ui-hole-value]").click();
+  await settle();
+  input = hole(root, "field:renewal").querySelector("input");
+  input.value = "renew";
+  input.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+  await settle();
+  assert.equal(dataModel.get("/ui/document/agreement").values.renewal.state, "missing");
+  assert.equal(sent(hook).length, before + 1, "Escape sends nothing");
+});
+
+test("the server's message shows at its value", async () => {
+  const {root, dataModel} = await mount();
+  dataModel.set("/ui/document_check/agreement", {errors: {notice_days: "is not a number"}, rowErrors: {lines: [{}, {price: "is not a number"}]}, totals: {lines: ""}});
+  await settle();
+  assert.match(hole(root, "field:notice_days").textContent, /is not a number/);
+  assert.equal(hole(root, "field:notice_days").querySelector("[data-a2ui-hole-value]").getAttribute("aria-invalid"), "true");
+  assert.match(hole(root, "rows:lines:r1:price").textContent, /is not a number/);
+});
+
+test("a row is removed, and checked", async () => {
+  const {hook, root, dataModel} = await mount();
+  root.querySelector('tr[data-row="r0"] [data-am-button]').click();
+  await settle();
+  assert.deepEqual(dataModel.get("/ui/document/agreement").rows.lines.map((row) => row.key), ["r1"]);
+  assert.equal(sent(hook).at(-1).callAgentFunction.callFunction.args.name, "document_check");
+});
+
+test("submit sends the drafts and is busy until the outcome", async () => {
+  const {hook, element, root} = await mount();
+  const button = [...root.querySelectorAll("[data-am-button]")].find((b) => b.textContent.includes("Generate"));
+  button.click();
+  await settle();
+  const call = sent(hook).at(-1).callAgentFunction.callFunction.args;
+  assert.equal(call.name, "document_submit");
+  assert.equal(call.context.draft.values.client.text, "Northern Services");
+  assert.equal(element.busy(), true);
+
+  const id = sent(hook).at(-1).callAgentFunction.functionCallId;
+  hook.processMessages([
+    {version: "1.0", updateDataModel: {surfaceId: "agreement_document", path: "/ui/feedback", value: {kind: "success", message: "Agreement generated.", functionCallId: id}}},
+    {version: "1.0", agentFunctionResponse: {functionCallId: id, value: {}}},
+  ]);
+  await settle();
+  assert.equal(element.busy(), false);
+});

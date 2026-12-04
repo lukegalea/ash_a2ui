@@ -15,6 +15,10 @@ msgstr ""
 msgid "%{count} checked"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:75
+msgid "%{count} pending review"
+msgstr ""
+
 #: test/support/dossier_lines_save_bar_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
 msgid "%{count} to check"
@@ -26,6 +30,10 @@ msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
 msgid "1 checked"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "1 pending review"
 msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
@@ -51,8 +59,16 @@ msgstr ""
 msgid "Add a note to every selected task"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:75
+msgid "Add line"
+msgstr ""
+
 #: test/support/manifest_task.ex:1
 msgid "Add note"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Agreement generated."
 msgstr ""
 
 #: test/support/calendar_event.ex:121
@@ -358,6 +374,15 @@ msgstr ""
 #: test/support/adoption.ex:356
 #: test/support/adoption_ui.ex:31
 msgid "Clerk id"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Click any highlighted or underlined value to edit it."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:117
+#: test/support/agreement_document_ui.ex:75
+msgid "Client"
 msgstr ""
 
 #: test/support/secured_lease.ex:117
@@ -681,6 +706,7 @@ msgstr ""
 msgid "Ends at"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:75
 #: test/support/calendar_event.ex:80
 msgid "Ends on"
 msgstr ""
@@ -772,6 +798,10 @@ msgctxt "one_of:category"
 msgid "Feature"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:75
+msgid "Fee"
+msgstr ""
+
 #: test/support/finding_fields_ui.ex:1
 msgid "Finding"
 msgstr ""
@@ -802,6 +832,10 @@ msgstr ""
 
 #: test/support/action_handler_fixtures.ex:67
 msgid "Gadget"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Generate"
 msgstr ""
 
 #: test/support/action_handler_fixtures.ex:67
@@ -944,6 +978,7 @@ msgstr ""
 msgid "Line count"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:75
 #: test/support/dossier_handed_lines_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_lines_save_bar_ui.ex:1
@@ -1170,6 +1205,10 @@ msgstr ""
 msgid "Notice by"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:75
+msgid "Notice period"
+msgstr ""
+
 #: test/support/diagram_flow.ex:138
 msgid "Offline"
 msgstr ""
@@ -1342,6 +1381,7 @@ msgstr ""
 msgid "Posts"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:75
 #: test/support/kitchen_sink.ex:1
 #: test/support/kitchen_sink_v1_ui.ex:1
 msgid "Price"
@@ -1420,6 +1460,10 @@ msgstr ""
 msgid "Purge"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:117
+msgid "Quote"
+msgstr ""
+
 #: test/support/secured_lease.ex:117
 msgid "Rate"
 msgstr ""
@@ -1475,6 +1519,7 @@ msgstr ""
 msgid "Remark"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:75
 #: test/support/statement_term_edit_ui.ex:1
 msgid "Renewal"
 msgstr ""
@@ -1664,6 +1709,14 @@ msgctxt "select_context"
 msgid "Select visit"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:75
+msgid "Service"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Service agreement"
+msgstr ""
+
 #: test/support/board_task_ui.ex:110
 #: test/support/board_task_ui.ex:132
 #: test/support/board_task_ui.ex:188
@@ -1690,6 +1743,14 @@ msgstr ""
 
 #: test/support/visit_document_ui.ex:1
 msgid "Show referral"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Site"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Sites"
 msgstr ""
 
 #: test/support/table_displays.ex:101
@@ -1719,11 +1780,16 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:75
+msgid "Start date"
+msgstr ""
+
 #: test/support/calendar_event.ex:121
 #: test/support/calendar_event.ex:151
 msgid "Starts at"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:117
 #: test/support/calendar_event.ex:180
 #: test/support/calendar_event.ex:216
 #: test/support/calendar_event.ex:80
@@ -1992,6 +2058,10 @@ msgstr ""
 #: test/support/board_task_ui.ex:1
 #: test/support/board_task_ui.ex:132
 msgid "To do"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Total contract value"
 msgstr ""
 
 #: test/support/action_handler_fixtures.ex:194

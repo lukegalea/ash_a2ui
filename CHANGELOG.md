@@ -12,6 +12,28 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: `editable_document`, a template's values edited in place (admin catalog 3.22.0)
+
+A template's text with the values of an action's inputs edited where they
+sit, before anything is saved. The host's `source` returns the blocks (a
+title, headings, paragraphs whose `{field}` placeholders name the declared
+`fields`, a rows table, page breaks), the values to start from, which of
+them it filled in and from where, and the action's other `inputs`. Each
+value is filled (to review), missing (to fill: the system did not find it),
+reviewed, typed or empty; confirming a waiting value reviews it and moves
+focus to the next one. A `rows` entity is a table
+of unsaved rows filling an `{:array, _}` input, removable (and addable with
+`add_label`), with a `total` the server works out.
+
+Drafts live at `/ui/document/<name>` (kept across a whole-model refresh).
+The browser never parses: a kept value sends `document_check` (quiet), and
+the server parses every text by its kind (date, number, money, choice, list,
+text, from the input's Ash type or `kinds`) and writes the messages and
+totals to `/ui/document_check/<name>`. `document_submit` parses again, adds
+the source's `inputs` and runs the create or generic action as the actor;
+its errors land on their values. The admin catalog's `editableDocument`
+draws it, with pure helpers exported for a host's swap. ADR 0012.
+
 ### Fixed: a grouped list's labels are extracted
 
 `AshA2ui.Sections.expand_static/1` expands a set grouped by its own rows
