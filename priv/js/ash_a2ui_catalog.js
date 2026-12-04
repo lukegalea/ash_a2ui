@@ -1550,8 +1550,14 @@ export function unsubscribeActionOutcomes(subscription) {
 // nothing. The server contract (`prompt`, `invoke` with `values`) is
 // unchanged, and the emitted tree stays basic catalog: a stock renderer
 // still shows the stock Modal.
+//
+// A bulk action's prompt (the toolbar's Modal) settles the same way on its
+// Confirm, which dispatches `bulk_invoke`: a run that wrote every selected
+// record closes it; a partial run ("4 of 5 done; 1 refused") leaves it
+// open with that line.
 
 const PROMPT_ERROR_CLASS = "ash-a2ui-prompt-error";
+const PROMPT_CONFIRM_ACTIONS = Object.freeze(["invoke", "bulk_invoke"]);
 
 function definePromptModalElement(basicCatalog) {
   if (customElements.get(MODAL_TAG)) return true;
@@ -1601,7 +1607,7 @@ function definePromptModalElement(basicCatalog) {
 
     onDialogClick(event) {
       const model = this.clickedButtonModel(event);
-      if (componentActionSpec(model)?.name !== "invoke") return;
+      if (!PROMPT_CONFIRM_ACTIONS.includes(componentActionSpec(model)?.name)) return;
       this.showPromptError("");
       this.awaitPromptOutcome();
     }

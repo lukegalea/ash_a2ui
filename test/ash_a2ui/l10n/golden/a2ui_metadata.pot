@@ -888,6 +888,7 @@ msgstr ""
 msgid "Job card"
 msgstr ""
 
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/manifest_note.ex:1
 #: test/support/statement_edit_ui.ex:1
 msgid "Kind"
@@ -1122,6 +1123,7 @@ msgstr ""
 #: test/support/adoption.ex:243
 #: test/support/adoption.ex:356
 #: test/support/finding_fields_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/links.ex:135
 #: test/support/links.ex:206
 #: test/support/links.ex:230
@@ -1750,6 +1752,7 @@ msgstr ""
 #: test/support/document_visits_ui.ex:1
 #: test/support/export_contract.ex:103
 #: test/support/export_contract.ex:164
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/grouped_visits_ui.ex:1
 #: test/support/headed_visits_ui.ex:1
 #: test/support/hub_ui.ex:1
@@ -1843,6 +1846,7 @@ msgstr ""
 
 #: test/support/canvas.ex:172
 #: test/support/experience_ui.ex:10
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/manifest_task.ex:1
 #: test/support/prompt_scope.ex:132
 #: test/support/prompt_scope.ex:161
@@ -1853,6 +1857,10 @@ msgstr ""
 #: test/support/manifest_note.ex:1
 msgctxt "one_of:kind"
 msgid "Task"
+msgstr ""
+
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgid "Task detail"
 msgstr ""
 
 #: test/support/enrollment.ex:1
@@ -1922,6 +1930,7 @@ msgstr ""
 #: test/support/document_visits_ui.ex:1
 #: test/support/dossier_notes_review_ui.ex:1
 #: test/support/finding_fields_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/grouped_visits_ui.ex:1
 #: test/support/headed_visits_ui.ex:1
 #: test/support/lease_edit_ui.ex:1

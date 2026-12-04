@@ -12,7 +12,11 @@ defmodule AshA2ui.Test.BulkTask do
       preset that swaps the read action),
     * `:stamp` is a generic action taking `:record_id` (sets that record's
       `score` to 7); `:ping` is a generic action without one (the verifier
-      rejects it as a bulk action).
+      rejects it as a bulk action),
+    * `:remark` records a `note` (a bulk action that prompts), and its
+      policy forbids it on a record with a negative `score` (a refused row
+      in a run that otherwise proceeds); `kind` groups rows
+      (`from_rows? true` sections).
   """
 
   use Ash.Resource,
@@ -37,6 +41,12 @@ defmodule AshA2ui.Test.BulkTask do
     attribute :score, :integer, public?: true, default: 0
     attribute :secret, :boolean, public?: true, default: false
     attribute :archived, :boolean, public?: true, default: false
+    attribute :note, :string, public?: true
+    attribute :kind, :string, public?: true
+  end
+
+  calculations do
+    calculate :kind_label, :string, expr(kind), public?: true
   end
 
   relationships do
@@ -60,6 +70,10 @@ defmodule AshA2ui.Test.BulkTask do
 
     update :flag do
       accept []
+    end
+
+    update :remark do
+      accept [:note]
     end
 
     # Named like the toolbar's fixed "Clear" control (component ids).
@@ -100,6 +114,10 @@ defmodule AshA2ui.Test.BulkTask do
 
     policy action_type([:create, :update, :destroy, :action]) do
       authorize_if actor_present()
+    end
+
+    policy action(:remark) do
+      authorize_if expr(score >= 0)
     end
   end
 end

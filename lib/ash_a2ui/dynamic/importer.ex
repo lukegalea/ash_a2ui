@@ -246,6 +246,23 @@ defmodule AshA2ui.Dynamic.Importer do
   # Declared component features with no spec vocabulary: rejected with the
   # reason, never dropped.
   defp component_rejections(component, path) do
+    from_rows_rejections(component, path) ++ feature_rejections(component, path)
+  end
+
+  defp from_rows_rejections(%{sections: %{from_rows?: true}}, path) do
+    [
+      Rejection.new(
+        "#{path}.sections.from_rows?",
+        "from_rows?",
+        "declared on this component — grouping a table by its own rows has no spec " <>
+          "vocabulary — keep it in the declared surface"
+      )
+    ]
+  end
+
+  defp from_rows_rejections(_component, _path), do: []
+
+  defp feature_rejections(component, path) do
     for {feature, note} <- [
           {:editable, "inline cell editing has no spec vocabulary"},
           {:export, "file export has no spec vocabulary — keep it in the declared surface"},
@@ -384,6 +401,10 @@ defmodule AshA2ui.Dynamic.Importer do
   # of tables, so a per-section unrolling cannot round-trip). The source is
   # named by its allowlist name; defaults (limit) stay unspoken.
   defp put_sections(spec, nil), do: spec
+
+  # Groups over the table's own rows have no spec vocabulary: rejected in
+  # `component_rejections/2`, never carried as a board.
+  defp put_sections(spec, %{from_rows?: true}), do: spec
 
   # Source-less sections (a board's enumerated lanes, optionally swimlaned).
   defp put_sections(spec, %{source: nil} = sections) do

@@ -147,8 +147,9 @@ defmodule AshA2ui.Verifiers.VerifyActions do
       |> Enum.flat_map(& &1.row_actions)
       |> MapSet.new()
 
-    # Bulk actions take visible_when and via per record (VerifyBulkActions
-    # refuses prompt_fields on them).
+    # Bulk actions take visible_when and via per record, and prompt_fields
+    # as one prompt for the whole run (VerifyBulkActions refuses a field
+    # scoped per row on them).
     per_record_names =
       dsl_state
       |> components()
@@ -184,7 +185,7 @@ defmodule AshA2ui.Verifiers.VerifyActions do
          {target, declared},
          module
        ) do
-    with :ok <- verify_row_action_only(setting, :prompt_fields, row_action_names, module),
+    with :ok <- verify_row_action_only(setting, :prompt_fields, per_record_names, module),
          :ok <- verify_row_action_only(setting, :visible_when, per_record_names, module),
          :ok <- verify_row_action_only(setting, :via, per_record_names, module),
          :ok <- verify_via_exclusivity(setting, module),

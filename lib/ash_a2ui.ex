@@ -1667,6 +1667,12 @@ defmodule AshA2ui do
     the table this renders a board: one lane per value, side by side (see the
     multi-section surfaces topic).
 
+    With `from_rows? true` (and no `source`), the sections are the distinct
+    values of `scope_by` among the rows the table's own read returns, as the
+    actor: one group per value, in ascending order, each headed by its value
+    and its row count (`/_lane_total_<runtime name>`). Use it to group a
+    list by a value with no enumeration of its own, such as a task's name.
+
     A board may split into **swimlanes** on a second enumerated attribute
     (`swimlanes_by`): the stage columns stay side by side and every
     swimlane is a row across them, one cell per (swimlane, lane), headed by
@@ -1685,6 +1691,12 @@ defmodule AshA2ui do
         scope_by :status
         values [:open, :claimed, :completed]
         labels open: "To do"
+      end
+      """,
+      """
+      sections do
+        scope_by :name
+        from_rows? true
       end
       """,
       """
@@ -1776,6 +1788,20 @@ defmodule AshA2ui do
         swimlanes are `:neutral`. Served at the reserved
         `/_swimlane_tone_<component_key>__<swimlane>` path; the AshA2ui
         merged catalog maps it onto the `--a2ui-swimlane-<tone>-*` tokens.
+        """
+      ],
+      from_rows?: [
+        type: :boolean,
+        default: false,
+        doc: """
+        Without a `source`: the sections are the distinct values of
+        `scope_by` among the rows the table's `read_action` returns, read as
+        the actor (no enumeration needed, so `scope_by` may be any public
+        attribute). Groups are ordered by value, ascending, and each heading
+        shows the value and the group's row count. Rows whose value is nil
+        are in no group. List display only; not with `values`, `labels`,
+        `swimlanes_by`, `context_filter` or `require_context`. `limit` caps
+        the groups.
         """
       ],
       label: [

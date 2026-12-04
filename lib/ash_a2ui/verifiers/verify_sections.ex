@@ -83,9 +83,90 @@ defmodule AshA2ui.Verifiers.VerifySections do
   end
 
   defp verify_mode(component, key, dsl_state, module) do
-    case component.sections.source do
-      nil -> verify_enumerated(component, key, dsl_state, module)
+    case component.sections do
+      %{from_rows?: true} -> verify_from_rows(component, key, dsl_state, module)
+      %{source: nil} -> verify_enumerated(component, key, dsl_state, module)
       _source -> verify_source(component, key, module)
+    end
+  end
+
+  # --- groups over the table's own rows (`from_rows? true`) ---
+
+  # The groups are whatever values the table's read returns: no source, no
+  # enumeration to pick from or relabel, no board or swimlanes, and no
+  # context scope (the groups are read once, before any context is
+  # selected).
+  defp verify_from_rows(component, key, dsl_state, module) do
+    sections = component.sections
+
+    cond do
+      not is_nil(sections.source) ->
+        sections_error(
+          module,
+          key,
+          :from_rows?,
+          "from_rows? applies only to sections without a source"
+        )
+
+      component.display == :board ->
+        sections_error(
+          module,
+          key,
+          :from_rows?,
+          "from_rows? groups a list: table #{inspect(key)} may not be a display :board"
+        )
+
+      option = Enum.find([:values, :swimlanes_by, :swimlane_values], &Map.fetch!(sections, &1)) ->
+        sections_error(
+          module,
+          key,
+          option,
+          "sections option #{option} does not apply with from_rows?"
+        )
+
+      option =
+          Enum.find(
+            [:labels, :swimlane_labels, :swimlane_tones],
+            &(Map.fetch!(sections, &1) != [])
+          ) ->
+        sections_error(
+          module,
+          key,
+          option,
+          "sections option #{option} does not apply with from_rows?"
+        )
+
+      option = Enum.find([:label, :value, :sort, :read_action], &Map.fetch!(sections, &1)) ->
+        sections_error(module, key, option, "sections option #{option} requires a source")
+
+      component.context_filter not in [nil, []] or component.require_context not in [nil, []] ->
+        sections_error(
+          module,
+          key,
+          :from_rows?,
+          "from_rows? reads the groups before any context is selected: table " <>
+            "#{inspect(key)} may not declare context_filter or require_context"
+        )
+
+      true ->
+        verify_rows_attribute(sections.scope_by, key, target_resource(dsl_state), module)
+    end
+  end
+
+  # The groups are read with a select on scope_by, so it is an attribute.
+  defp verify_rows_attribute(_scope_by, _key, nil, _module), do: :ok
+
+  defp verify_rows_attribute(scope_by, key, resource, module) do
+    if public_attribute?(resource, scope_by) do
+      :ok
+    else
+      sections_error(
+        module,
+        key,
+        :scope_by,
+        "from_rows? groups by an attribute: scope_by #{inspect(scope_by)} is not a public " <>
+          "attribute of #{inspect(resource_name(resource))}"
+      )
     end
   end
 
@@ -372,7 +453,8 @@ defmodule AshA2ui.Verifiers.VerifySections do
 
   defp do_verify_runtime_names(components, resource, module) do
     boards =
-      for %{name: :table, sections: %{source: nil}} = component <- components,
+      for %{name: :table, sections: %{source: nil, from_rows?: false}} = component <-
+            components,
           names <- List.wrap(board_names(component, resource)),
           do: {AshA2ui.Component.key(component), names}
 
@@ -505,6 +587,7 @@ defmodule AshA2ui.Verifiers.VerifySections do
 
   defp verify_no_select_context(%{select_context: nil}, _key, _module), do: :ok
   defp verify_no_select_context(%{display: :board}, _key, _module), do: :ok
+  defp verify_no_select_context(%{sections: %{from_rows?: true}}, _key, _module), do: :ok
 
   defp verify_no_select_context(_component, key, module) do
     {:error,

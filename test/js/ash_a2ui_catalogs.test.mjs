@@ -458,8 +458,9 @@ test("a calendar move stays in flight until its own window arrives", async () =>
   assert.notEqual(calendar.calendarElement()?.getAttribute("month"), "2026-12-01");
 });
 
-// A basic-catalog prompt: a Modal whose Confirm sends `invoke`.
-function promptSurface(hook) {
+// A basic-catalog prompt: a Modal whose Confirm sends `invoke` (a bulk
+// action's prompt sends `bulk_invoke`).
+function promptSurface(hook, confirmAction = "invoke") {
   hook.processMessages([
     {
       version: "1.0",
@@ -490,7 +491,7 @@ function promptSurface(hook) {
               functionCall: {
                 "@call": "ashAction",
                 catalogId: ASH_A2UI_CATALOG_ID,
-                args: {name: "invoke", sourceComponentId: "confirm", context: {action: "delegate"}},
+                args: {name: confirmAction, sourceComponentId: "confirm", context: {action: "delegate"}},
               },
             },
           },
@@ -525,6 +526,35 @@ test("the prompt Modal closes on its invoke's success", async () => {
   hook.processMessages(answer(functionCallId, "success", "Delegated"));
   await settle();
   assert.equal(modal.isOpen, false);
+});
+
+test("a bulk action's prompt Modal closes when the run wrote every record", async () => {
+  const hook = mountHook({catalogs: [mergedCatalog], actionTimeoutMs: 0});
+  promptSurface(hook, "bulk_invoke");
+  const modal = await openPrompt(hook);
+
+  modal.querySelector(".a2ui-modal-content button:not(.a2ui-modal-close)").click();
+  await settle();
+  const {functionCallId} = sent(hook)[0].callAgentFunction;
+  hook.processMessages(answer(functionCallId, "success", "Approve: 3 of 3 selected records done."));
+  await settle();
+  assert.equal(modal.isOpen, false);
+});
+
+test("a bulk action's prompt Modal stays open on a partial run, with its line", async () => {
+  const hook = mountHook({catalogs: [mergedCatalog], actionTimeoutMs: 0});
+  promptSurface(hook, "bulk_invoke");
+  const modal = await openPrompt(hook);
+
+  modal.querySelector(".a2ui-modal-content button:not(.a2ui-modal-close)").click();
+  await settle();
+  const {functionCallId} = sent(hook)[0].callAgentFunction;
+  const line = "Approve: 2 of 3 selected records done; 1 refused.";
+  hook.processMessages(answer(functionCallId, "warning", line));
+  await settle();
+
+  assert.equal(modal.isOpen, true);
+  assert.equal(modal.querySelector(".ash-a2ui-prompt-error").textContent, line);
 });
 
 test("the prompt Modal shows the outcome of a failed invoke", async () => {

@@ -12,6 +12,34 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: lists grouped by their own rows (`sections ... from_rows? true`)
+
+A source-less `sections` block with `from_rows? true` groups a list by the
+distinct non-nil values of `scope_by` (a public attribute) among the rows
+the table's `read_action` returns as the actor: one expanded table per
+value, ascending, each headed by a Row of its heading and its total
+(`/_lane_total_<group>`, rewritten on every refresh). Values that sanitize
+alike get `_2`, `_3`, ... It takes `select_context` and `bulk_actions` (per
+group); `context_filter`, `require_context`, `display :board`, `values`,
+`labels`, swimlanes and a source's options are refused at compile time. No
+dynamic-spec vocabulary (the importer rejects it).
+
+### Added: a bulk action may prompt once for the whole run
+
+A bulk action whose `action` entity declares `prompt_fields` is a Modal on
+the toolbar instead of a plain button: its trigger sends `prompt` with
+`"bulk": true` (the fields open empty), its Confirm sends `bulk_invoke`
+with `"values"`, and every selected record's call gets the same cast
+values. A field scoped per row (`prompt_options`) is refused on a bulk
+action. The catalogs' prompt Modal settles on `bulk_invoke` as it does on
+`invoke`.
+
+### Changed: a record a bulk run's policies forbid counts as refused
+
+A record whose action returns `Ash.Error.Forbidden` during a bulk run now
+counts in `refused` (it counted in `failed`) and is still listed in
+`errors` with its message, so a refusal is reported, not only counted.
+
 ### Changed: `hooks.js` no longer lists `AshA2uiTour`
 
 A bundler resolves every literal `import()` in `priv/js/hooks.js` at build
