@@ -31,29 +31,36 @@ defmodule AshA2ui.Bulk.BulkVerifierTest do
     assert read_action =~
              ~r/bulk action :read is a :read action: bulk_actions must name update, destroy or generic actions/
 
-    prompted =
+    # One prompt for the whole run: a field scoped per row has no row.
+    scoped =
       capture_io(:stderr, fn ->
-        defmodule BulkPromptedAction do
+        defmodule BulkScopedPrompt do
           @moduledoc false
           use AshA2ui.Standalone
 
           a2ui do
-            for_resource AshA2ui.Test.BulkTask
+            for_resource AshA2ui.Test.PromptScope.Task
 
             component :table do
               fields [:title]
-              row_actions [:update]
-              bulk_actions [:update]
+              row_actions [:delegate]
+              bulk_actions [:delegate]
             end
 
-            action :update do
-              prompt_fields [:title]
+            action :delegate do
+              prompt_fields [:principal_id]
+
+              prompt_options :principal_id do
+                read_action :candidates_for_task
+                record_argument :task_id
+              end
             end
           end
         end
       end)
 
-    assert prompted =~ ~r/bulk action :update declares prompt_fields: a bulk action cannot prompt/
+    assert scoped =~
+             ~r/bulk action :delegate scopes a prompt field per row \(prompt_options\)/
 
     related =
       capture_io(:stderr, fn ->

@@ -629,20 +629,21 @@ defmodule AshA2ui.ActionHandler do
     settle(result, view, call_id, name)
   end
 
-  defp expand_and_dispatch(view, ash_opts, name, context) do
-    case AshA2ui.Sections.expand(view, ash_opts) do
+  defp expand_and_dispatch(unexpanded, ash_opts, name, context) do
+    case AshA2ui.Sections.expand(unexpanded, ash_opts) do
       {:ok, view} ->
         env = %{
           view: view,
           ash_opts: ash_opts,
           refresh: refresh_params(view, context),
-          selected: ContextRunner.selected(view, Map.get(context, "contexts"))
+          selected: ContextRunner.selected(view, Map.get(context, "contexts")),
+          row_groups: row_group_templates(unexpanded)
         }
 
         dispatch(name, context, env)
 
       {:error, error} ->
-        {:error, error_messages(view, error)}
+        {:error, error_messages(unexpanded, error)}
     end
   end
 
@@ -952,35 +953,12 @@ defmodule AshA2ui.ActionHandler do
 
   defp dispatch("bulk_select", context, env), do: bulk_select(context, env)
 
-  defp dispatch("prompt", context, %{view: view, ash_opts: ash_opts}) do
-    requested = Map.get(context, "action")
-    allowed = requested && Enum.find(view.row_actions, &(to_string(&1) == requested))
-    setting = allowed && Map.get(view.actions, allowed)
-    record_id = Map.get(context, "recordId")
-
-    cond do
-      not is_binary(requested) ->
-        {:error, [status(view, ~s(Malformed prompt action: context is missing "action".))]}
-
-      is_nil(allowed) ->
-        {:error,
-         [
-           status(
-             view,
-             "Action #{inspect(requested)} is not allowed: it is not listed in the " <>
-               "view's row_actions."
-           )
-         ]}
-
-      not match?(%{prompt_fields: [_ | _]}, setting) ->
-        {:error, [status(view, "Action #{inspect(requested)} does not declare prompt_fields.")]}
-
-      is_nil(record_id) ->
-        {:error, [status(view, ~s(Malformed prompt action: context is missing "recordId".))]}
-
-      true ->
-        prompt(view, setting, record_id, ash_opts)
-    end
+  # A bulk action's prompt (`"bulk": true`) opens empty for the whole run;
+  # a row action's is pre-filled from its row.
+  defp dispatch("prompt", context, env) do
+    if Map.get(context, "bulk") == true,
+      do: bulk_prompt_dispatch(context, env),
+      else: row_prompt_dispatch(context, env)
   end
 
   defp dispatch("report", context, %{view: view, ash_opts: ash_opts}) do
@@ -3232,6 +3210,86 @@ defmodule AshA2ui.ActionHandler do
   # prompt field's current record value when it is a public attribute of the
   # resource, "" otherwise (arguments have no stored value). Clears /errors
   # so stale validation messages don't show inside a fresh prompt.
+  defp bulk_prompt_dispatch(context, %{view: view}) do
+    requested = Map.get(context, "action")
+    allowed = is_binary(requested) && Enum.find(view.bulk_actions, &(to_string(&1) == requested))
+    setting = allowed && Map.get(view.actions, allowed)
+
+    cond do
+      not is_binary(requested) ->
+        {:error, [status(view, ~s(Malformed prompt action: context is missing "action".))]}
+
+      is_nil(allowed) or allowed == false ->
+        {:error,
+         [
+           status(
+             view,
+             "Action #{inspect(requested)} is not allowed: it is not listed in the " <>
+               "view's bulk_actions."
+           )
+         ]}
+
+      not match?(%{prompt_fields: [_ | _]}, setting) ->
+        {:error, [status(view, "Action #{inspect(requested)} does not declare prompt_fields.")]}
+
+      true ->
+        bulk_prompt(view, setting)
+    end
+  end
+
+  defp row_prompt_dispatch(context, %{view: view, ash_opts: ash_opts}) do
+    requested = Map.get(context, "action")
+    allowed = requested && Enum.find(view.row_actions, &(to_string(&1) == requested))
+    setting = allowed && Map.get(view.actions, allowed)
+    record_id = Map.get(context, "recordId")
+
+    cond do
+      not is_binary(requested) ->
+        {:error, [status(view, ~s(Malformed prompt action: context is missing "action".))]}
+
+      is_nil(allowed) ->
+        {:error,
+         [
+           status(
+             view,
+             "Action #{inspect(requested)} is not allowed: it is not listed in the " <>
+               "view's row_actions."
+           )
+         ]}
+
+      not match?(%{prompt_fields: [_ | _]}, setting) ->
+        {:error, [status(view, "Action #{inspect(requested)} does not declare prompt_fields.")]}
+
+      is_nil(record_id) ->
+        {:error, [status(view, ~s(Malformed prompt action: context is missing "recordId".))]}
+
+      true ->
+        prompt(view, setting, record_id, ash_opts)
+    end
+  end
+
+  # A bulk prompt opens empty: the run's values are the person's, for
+  # every selected record, so nothing is pre-filled from any one row.
+  defp bulk_prompt(view, setting) do
+    empty = Map.new(setting.prompt_fields, &{Atom.to_string(&1), ""})
+
+    select_state =
+      for %{widget: :select, select: %{search_fields: [_ | _]}} = field <-
+            Map.get(view.prompts, setting.name, []),
+          into: %{},
+          do: {Atom.to_string(field.name), %{"search" => "", "label" => ""}}
+
+    {:ok,
+     [
+       update_data_model(view, "/prompt/values/#{setting.name}", empty),
+       update_data_model(view, "/errors", %{})
+     ] ++
+       if(select_state == %{},
+         do: [],
+         else: [update_data_model(view, "/prompt/select/#{setting.name}", select_state)]
+       )}
+  end
+
   defp prompt(view, setting, record_id, ash_opts) do
     with {:ok, record} <- prompt_row(view, setting, record_id, ash_opts) do
       prompt_prefill_messages(view, setting, record, ash_opts)
@@ -3414,18 +3472,83 @@ defmodule AshA2ui.ActionHandler do
   # `invoke` makes). Records do not share a transaction: one failure never
   # rolls back the others. The targets refresh once, as `invoke` does —
   # and not at all when no record was written.
-  defp bulk_invoke(context, %{view: view} = env) do
+  # The template names of the tables grouped by their own rows: a group the
+  # page still shows may have no rows left, so no longer expands.
+  defp row_group_templates(view) do
+    for %{sections: %{source: :rows}} = table <- view.tables, do: to_string(table.name)
+  end
+
+  # A group the page still shows whose rows are all gone (decided, moved
+  # to another group): it no longer expands, so a bulk event naming it is
+  # answered by emptying it on the page, instead of an unknown-table error.
+  # The group leaves the page when the surface is next built.
+  defp emptied_group(context, %{view: view, row_groups: templates}) do
+    component = Map.get(context, "component")
+
+    if is_binary(component) and templates != [] and
+         not Enum.any?(view.tables, &(to_string(&1.name) == component)) and
+         Enum.any?(templates, &String.starts_with?(component, &1 <> "_")),
+       do: component
+  end
+
+  defp emptied_group_messages(view, component) do
+    {:ok,
+     [
+       update_data_model(view, "/records/#{component}", []),
+       update_data_model(view, AshA2ui.Board.total_path(%{name: component}), "0"),
+       update_data_model(
+         view,
+         "/ui/feedback",
+         Experience.feedback("warning", t(view, msg("Nothing is left in this group.")))
+       )
+     ]}
+  end
+
+  defp bulk_invoke(context, env) do
+    case emptied_group(context, env) do
+      nil -> run_bulk_invoke(context, env)
+      component -> emptied_group_messages(env.view, component)
+    end
+  end
+
+  defp run_bulk_invoke(context, %{view: view} = env) do
     with {:ok, action_name} <- Bulk.allowed_action(view, context),
          {:ok, table} <- Bulk.target_table(view, context, action_name, "bulk_invoke"),
          {:ok, ids} <- Bulk.selection(table, context, view.l10n) do
       setting = Map.get(view.actions, action_name)
-      env = env |> Map.put(:invoked, action_name) |> Map.put(:setting, setting)
 
-      bulk_run(table, action_name, setting, ids, env)
+      env =
+        env
+        |> Map.put(:invoked, action_name)
+        |> Map.put(:setting, setting)
+        |> Map.put(:shown_fields, (setting && setting.prompt_fields) || [])
+
+      with {:ok, params} <- bulk_params(view, setting, action_name, context, env) do
+        bulk_run(table, action_name, setting, ids, Map.put(env, :bulk_params, params))
+      end
     else
       {:error, text} -> {:error, [status(view, text)]}
     end
   end
+
+  # A bulk action with prompt_fields runs every record with the one set of
+  # values the person gave: filtered to the prompt fields and cast against
+  # the action as a single-row prompt's are, its relationship values
+  # re-read as the actor once (a bulk prompt has no field scoped per row).
+  # Without prompt_fields, no values are passed.
+  defp bulk_params(view, %{prompt_fields: [_ | _]} = setting, action_name, context, env) do
+    values =
+      case Map.get(context, "values") do
+        values when is_map(values) -> values
+        _missing -> %{}
+      end
+
+    with :ok <- check_prompt_options(view, setting, nil, values, env.ash_opts) do
+      {:ok, prompt_params(view, setting, action_name, values)}
+    end
+  end
+
+  defp bulk_params(_view, _setting, _action_name, _context, _env), do: {:ok, %{}}
 
   defp bulk_run(table, action_name, setting, ids, %{view: view} = env) do
     conditions = (setting && setting.visible_when) || []
@@ -3473,13 +3596,13 @@ defmodule AshA2ui.ActionHandler do
     call_via(module, function, extra_args, record, env)
   end
 
-  defp bulk_dispatch(action_name, _setting, record, %{view: view, ash_opts: ash_opts}) do
+  defp bulk_dispatch(action_name, _setting, record, %{view: view, ash_opts: ash_opts} = env) do
     case run_direct(
            view,
            action_name,
            Map.get(record, :id),
            fn -> {:ok, record} end,
-           %{},
+           Map.get(env, :bulk_params, %{}),
            ash_opts
          ) do
       {_kind, result} -> result
@@ -3490,8 +3613,12 @@ defmodule AshA2ui.ActionHandler do
   defp bulk_record_outcome(:ok, _record, _view), do: :ok
   defp bulk_record_outcome({:ok, _result}, _record, _view), do: :ok
 
-  defp bulk_record_outcome({:error, error}, record, view),
-    do: {:failed, bulk_record_id(record), bulk_error_text(view, error)}
+  # A record the actor's policies forbid is refused, as a selected id the
+  # authorized re-read did not return is; any other error is a failure.
+  defp bulk_record_outcome({:error, error}, record, view) do
+    kind = if forbidden?(error), do: :refused, else: :failed
+    {kind, bulk_record_id(record), bulk_error_text(view, error)}
+  end
 
   defp bulk_record_outcome(other, record, _view) do
     {:failed, bulk_record_id(record),
@@ -3558,7 +3685,14 @@ defmodule AshA2ui.ActionHandler do
   # would read it (carried query state, context scope, as the actor) and its
   # rows are rewritten with "_selected" set — the client's rows are never
   # echoed back.
-  defp bulk_select(context, %{view: view} = env) do
+  defp bulk_select(context, env) do
+    case emptied_group(context, env) do
+      nil -> run_bulk_select(context, env)
+      component -> emptied_group_messages(env.view, component)
+    end
+  end
+
+  defp run_bulk_select(context, %{view: view} = env) do
     selected = Map.get(context, "selected")
 
     with {:ok, table} <- Bulk.target_table(view, context, nil, "bulk_select"),
@@ -4477,11 +4611,12 @@ defmodule AshA2ui.ActionHandler do
       else: []
   end
 
-  # Board lanes rewrite their /_lane_total_<lane> beside their records (see
-  # AshA2ui.Board). A lane with a query takes its total from the query state,
-  # so its records rewrite leaves the total to query_state_messages/4.
+  # Board lanes, and groups over a table's own rows, rewrite their
+  # /_lane_total_<lane> beside their records (see AshA2ui.Board). A lane
+  # with a query takes its total from the query state, so its records
+  # rewrite leaves the total to query_state_messages/4.
   defp lane_total_messages(view, table, rows, state) do
-    if AshA2ui.Board.lane?(table) and (is_nil(table.query) or not is_nil(state)) do
+    if AshA2ui.Board.counted?(table) and (is_nil(table.query) or not is_nil(state)) do
       text = AshA2ui.Board.total_text(length(rows), state)
       [update_data_model(view, AshA2ui.Board.total_path(table), text)]
     else
@@ -4846,6 +4981,9 @@ defmodule AshA2ui.ActionHandler do
         ]
     end
   end
+
+  defp forbidden?(error) when is_binary(error), do: false
+  defp forbidden?(error), do: match?(%Ash.Error.Forbidden{}, error_class(error))
 
   defp error_class(error) do
     Ash.Error.to_error_class(error)

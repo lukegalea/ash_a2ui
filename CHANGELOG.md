@@ -8,6 +8,8 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159, EEF-CVE-2026-140867) and EEF-CVE-2026-126334, EEF-CVE-2026-128361, EEF-CVE-2026-129344 and EEF-CVE-2026-140436.
+
 Requires Elixir 1.20 or later.
 
 ### Added: `editable_document`, a template's values edited in place (admin catalog 3.22.0)
@@ -31,6 +33,42 @@ totals to `/ui/document_check/<name>`. `document_submit` parses again, adds
 the source's `inputs` and runs the create or generic action as the actor;
 its errors land on their values. The admin catalog's `editableDocument`
 draws it, with pure helpers exported for a host's swap. ADR 0012.
+
+### Fixed: a grouped list's labels are extracted
+
+`AshA2ui.Sections.expand_static/1` expands a set grouped by its own rows
+(`from_rows? true`) to one group with no value, so
+`mix ash_a2ui.gettext.extract_metadata` walks the table's columns, actions
+and prompts again; it expanded to no table, and a host's catalog lost them.
+
+### Added: lists grouped by their own rows (`sections ... from_rows? true`)
+
+A source-less `sections` block with `from_rows? true` groups a list by the
+distinct non-nil values of `scope_by` (a public attribute) among the rows
+the table's `read_action` returns as the actor: one expanded table per
+value, ascending, each headed by a Row of its heading and its total
+(`/_lane_total_<group>`, rewritten on every refresh). Values that sanitize
+alike get `_2`, `_3`, ... A Select page or bulk run naming a group whose
+rows are all gone empties it on the page instead of failing as an unknown
+table. It takes `select_context` and `bulk_actions` (per group); `context_filter`, `require_context`, `display :board`, `values`,
+`labels`, swimlanes and a source's options are refused at compile time. No
+dynamic-spec vocabulary (the importer rejects it).
+
+### Added: a bulk action may prompt once for the whole run
+
+A bulk action whose `action` entity declares `prompt_fields` is a Modal on
+the toolbar instead of a plain button: its trigger sends `prompt` with
+`"bulk": true` (the fields open empty), its Confirm sends `bulk_invoke`
+with `"values"`, and every selected record's call gets the same cast
+values. A field scoped per row (`prompt_options`) is refused on a bulk
+action. The catalogs' prompt Modal settles on `bulk_invoke` as it does on
+`invoke`.
+
+### Changed: a record a bulk run's policies forbid counts as refused
+
+A record whose action returns `Ash.Error.Forbidden` during a bulk run now
+counts in `refused` (it counted in `failed`) and is still listed in
+`errors` with its message, so a refusal is reported, not only counted.
 
 ### Changed: `hooks.js` no longer lists `AshA2uiTour`
 

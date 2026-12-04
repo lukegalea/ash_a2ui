@@ -1036,7 +1036,12 @@ defmodule AshA2ui.ResolvedView do
         require_context: component.require_context,
         context_record: component.context_record,
         select_context: component.select_context,
-        sections: resolve_sections(component.sections, resource),
+        sections:
+          resolve_sections(
+            component.sections,
+            resource,
+            component_action(component, :read_action, resource, :read)
+          ),
         editable: resolve_editable(resource, component.editable),
         export: resolve_table_export(component, resource, fields),
         calendar: AshA2ui.Calendar.resolve(component, resource),
@@ -1100,12 +1105,28 @@ defmodule AshA2ui.ResolvedView do
   # The resolved dynamic-section config of a sectioned table template, with
   # the label/value/sort/read_action defaults applied (like an option
   # source's). Consumed by `AshA2ui.Sections.expand/2`.
-  defp resolve_sections(nil, _resource), do: nil
+  defp resolve_sections(nil, _resource, _read_action), do: nil
+
+  # Groups over the table's own rows (`from_rows? true`): the distinct
+  # values of scope_by the table's read returns, read as the actor at
+  # expansion time (`AshA2ui.Sections`); the synthesized records carry
+  # `:value` and `:label` keys, like a board's lanes.
+  defp resolve_sections(%{source: nil, from_rows?: true} = sections, resource, read_action) do
+    %{
+      source: :rows,
+      resource: resource,
+      read_action: read_action,
+      scope_by: sections.scope_by,
+      label: :label,
+      value: :value,
+      limit: sections.limit
+    }
+  end
 
   # Source-less sections enumerate scope_by's values at expansion time
   # (AshA2ui.Board.lanes/2); the synthesized lane records carry `:value`
   # and `:label` keys.
-  defp resolve_sections(%{source: nil} = sections, resource) do
+  defp resolve_sections(%{source: nil} = sections, resource, _read_action) do
     %{
       source: nil,
       resource: resource,
@@ -1119,7 +1140,7 @@ defmodule AshA2ui.ResolvedView do
     }
   end
 
-  defp resolve_sections(sections, _resource) do
+  defp resolve_sections(sections, _resource, _read_action) do
     value = sections.value || sections_single_primary_key!(sections)
     label = sections.label || default_option_label(sections.source, value)
 

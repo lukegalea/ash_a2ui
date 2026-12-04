@@ -55,6 +55,10 @@ msgctxt "one_of:status"
 msgid "Active"
 msgstr ""
 
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgid "Add a note to every selected task"
+msgstr ""
+
 #: test/support/agreement_document_ui.ex:75
 msgid "Add line"
 msgstr ""
@@ -113,6 +117,7 @@ msgstr ""
 
 #: test/support/bucket_words_ui.ex:1
 #: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/referral.ex:1
 #: test/support/review_item.ex:1
 msgid "Approve"
@@ -130,6 +135,7 @@ msgstr ""
 #: test/support/bulk_cards_ui.ex:1
 #: test/support/bulk_presets_ui.ex:1
 #: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/linked_filters_ui.ex:1
 #: test/support/live_filters_ui.ex:1
 #: test/support/referral.ex:1
@@ -265,6 +271,7 @@ msgstr ""
 
 #: test/support/bulk_presets_ui.ex:1
 #: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/linked_filters_ui.ex:1
 #: test/support/live_filters_ui.ex:1
 #: test/support/sort_only_ui.ex:1
@@ -922,6 +929,7 @@ msgstr ""
 msgid "Job card"
 msgstr ""
 
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/manifest_note.ex:1
 #: test/support/statement_edit_ui.ex:1
 msgid "Kind"
@@ -1157,6 +1165,7 @@ msgstr ""
 #: test/support/adoption.ex:243
 #: test/support/adoption.ex:356
 #: test/support/finding_fields_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/links.ex:135
 #: test/support/links.ex:206
 #: test/support/links.ex:230
@@ -1226,6 +1235,7 @@ msgstr ""
 #: test/support/bulk_tasks_ui.ex:1
 #: test/support/captioned_task.ex:1
 #: test/support/column_task.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/linked_filters_ui.ex:1
 #: test/support/links.ex:135
 #: test/support/links.ex:267
@@ -1496,12 +1506,17 @@ msgstr ""
 #: test/support/bulk_cards_ui.ex:1
 #: test/support/bulk_presets_ui.ex:1
 #: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/linked_filters_ui.ex:1
 #: test/support/live_filters_ui.ex:1
 #: test/support/sort_only_ui.ex:1
 #: test/support/tabbed_presets_ui.ex:1
 msgctxt "one_of:status"
 msgid "Rejected"
+msgstr ""
+
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgid "Remark"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:75
@@ -1684,6 +1699,11 @@ msgctxt "select_context"
 msgid "Select person"
 msgstr ""
 
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgctxt "select_context"
+msgid "Select task"
+msgstr ""
+
 #: test/support/linked_visits_ui.ex:1
 msgctxt "select_context"
 msgid "Select visit"
@@ -1816,6 +1836,7 @@ msgstr ""
 #: test/support/document_visits_ui.ex:1
 #: test/support/export_contract.ex:103
 #: test/support/export_contract.ex:164
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/grouped_visits_ui.ex:1
 #: test/support/headed_visits_ui.ex:1
 #: test/support/hub_ui.ex:1
@@ -1909,6 +1930,7 @@ msgstr ""
 
 #: test/support/canvas.ex:172
 #: test/support/experience_ui.ex:10
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/manifest_task.ex:1
 #: test/support/prompt_scope.ex:132
 #: test/support/prompt_scope.ex:161
@@ -1919,6 +1941,10 @@ msgstr ""
 #: test/support/manifest_note.ex:1
 msgctxt "one_of:kind"
 msgid "Task"
+msgstr ""
+
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgid "Task detail"
 msgstr ""
 
 #: test/support/enrollment.ex:1
@@ -1988,6 +2014,7 @@ msgstr ""
 #: test/support/document_visits_ui.ex:1
 #: test/support/dossier_notes_review_ui.ex:1
 #: test/support/finding_fields_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/grouped_visits_ui.ex:1
 #: test/support/headed_visits_ui.ex:1
 #: test/support/lease_edit_ui.ex:1

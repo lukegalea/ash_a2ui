@@ -94,6 +94,7 @@ spark_locals_without_parens = [
   footer_note: 1,
   for_resource: 1,
   format: 1,
+  from_rows?: 1,
   granularities: 1,
   granularity: 1,
   group: 1,

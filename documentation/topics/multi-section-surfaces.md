@@ -179,6 +179,52 @@ authorized like any other read — and each returned record becomes one table:
   `select_context` (compile-time verified by
   `AshA2ui.Verifiers.VerifySections`).
 
+## Grouping a list by its own rows: `from_rows?`
+
+When the groups are a value with no enumeration of its own (a task's name,
+a supplier's country), let the table's rows name them:
+
+```elixir
+component :table do
+  fields [:title, :status, :waiting_since]
+  read_action :awaiting_me
+  bulk_actions [:approve, :reject]
+  select_context :task
+
+  sections do
+    scope_by :name
+    from_rows? true
+  end
+end
+```
+
+- The groups are the distinct non-nil values of `scope_by` among the rows
+  the table's `read_action` returns, read as the actor with the read's own
+  preparations and policies, in ascending order, at most `limit` of them.
+  A value only another person can see never becomes a group.
+- Each group is an expanded table like any section (records at
+  `/records/<runtime name>`, reads ANDed with `scope_by == value`), headed
+  by a Row `group<sfx>_header` holding its heading (`table_heading<sfx>`,
+  the value) and its total (`group<sfx>_total`, bound to
+  `/_lane_total_<runtime name>`, the same reserved path a board lane's total
+  uses). Totals are rewritten beside the group's records on every refresh.
+- Two values that sanitize to the same runtime name (`"a-b"`, `"a b"`) keep
+  distinct groups: the later ones get `_2`, `_3`, ...
+- `select_context` is allowed, as on a board. `bulk_actions` work per
+  group: Select page selects the group's rows and a bulk run re-reads its
+  selection through the group's scope, so a row of another group is
+  refused.
+- The groups are read before any context is selected, so the table may not
+  declare `context_filter` or `require_context`; and `values`, `labels`,
+  `swimlanes_*`, a `source`'s options and `display :board` do not apply
+  (compile-time verified). `scope_by` must be a public attribute.
+- The set of groups is fixed when the surface is built: a new value shows
+  on the next build. A group emptied by an action stays on the page, with
+  its rows and total rewritten (`[]`, `"0"`), until the surface is built
+  again; a later Select page or bulk run naming it is answered the same way
+  (with "Nothing is left in this group."), not as an unknown table.
+- No dynamic-spec vocabulary: the importer rejects it.
+
 ## Boards: sections over an attribute's values
 
 A board is a sectioned table whose sections come from the **values of an

@@ -31,6 +31,12 @@ defmodule AshA2ui.Sections do
   (swimlane, lane), `<template_key>_<lane>__<swimlane>`, scoped by both
   attributes.
 
+  With `from_rows? true`, a source-less set is a list grouped by its own
+  rows: the sections are the distinct non-nil values of `scope_by` that the
+  table's `read_action` returns as the actor, ascending, each counted at
+  `/_lane_total_<runtime name>` (`AshA2ui.Board.counted?/1`). Values that
+  sanitize alike keep distinct runtime names (`_2`, `_3`, ...).
+
   `refreshes` metadata may target the template key (`refreshes
   [:per_bucket]`): after expansion it covers every runtime table of the set.
 
@@ -40,6 +46,10 @@ defmodule AshA2ui.Sections do
   call `expand/2`, so encoders and the handler only ever see concrete
   tables.
   """
+
+  import Ash.Expr
+
+  require Ash.Query
 
   alias Ash.Resource.Info, as: ResourceInfo
   alias AshA2ui.ResolvedView
@@ -57,6 +67,7 @@ defmodule AshA2ui.Sections do
     labels: [],
     swimlane_labels: [],
     swimlane_tones: [],
+    from_rows?: false,
     limit: 50,
     __spark_metadata__: nil
   ]
@@ -74,6 +85,7 @@ defmodule AshA2ui.Sections do
           swimlane_values: [atom | String.t()] | nil,
           swimlane_labels: keyword,
           swimlane_tones: keyword(atom),
+          from_rows?: boolean,
           limit: pos_integer
         }
 
@@ -97,9 +109,12 @@ defmodule AshA2ui.Sections do
 
   @doc """
   Expands the view's sectioned tables without reading: a source-less set
-  expands to its enumerated values, exactly as `expand/2` does, and a
-  source-backed set to no sections (its headings are record data). For
-  tooling that walks a surface's shape without a data layer, such as
+  expands to its enumerated values, exactly as `expand/2` does, a
+  source-backed set to no sections (its headings are record data), and a
+  set grouped by its own rows (`from_rows? true`) to one group with no
+  value, so the table's columns, actions and prompts are still walked (its
+  headings are record data too, and are never translated). For tooling
+  that walks a surface's shape without a data layer, such as
   `mix ash_a2ui.gettext.extract_metadata`.
   """
   @spec expand_static(ResolvedView.t()) :: ResolvedView.t()
@@ -107,6 +122,7 @@ defmodule AshA2ui.Sections do
     {:ok, expanded} =
       do_expand(view, fn
         %{source: nil} = config -> read_sections(config, [], view.l10n)
+        %{source: :rows} -> {:ok, [%{value: nil, label: nil}]}
         _source_backed -> {:ok, []}
       end)
 
@@ -234,9 +250,12 @@ defmodule AshA2ui.Sections do
         do: plain_labels(AshA2ui.Board.lanes(config.resource, config), l10n),
         else: %{}
 
-    Enum.map(section_records, fn record ->
+    names = section_names(table.name, config, section_records)
+
+    section_records
+    |> Enum.zip(names)
+    |> Enum.map(fn {record, name} ->
       value = Map.get(record, config.value)
-      name = section_name(table.name, value)
       label = section_string(Map.get(record, config.label))
 
       table
@@ -247,15 +266,39 @@ defmodule AshA2ui.Sections do
         records_path: "/records/#{name}",
         query_path: table.query && "/query/#{name}",
         export: section_export(table, plain_lanes[value] || label),
-        section: %{
-          value: value,
-          label: label,
-          filter: {config.scope_by, value},
-          template: table.name
-        }
+        section:
+          rows_section(config, %{
+            value: value,
+            label: label,
+            filter: {config.scope_by, value},
+            template: table.name
+          })
       })
     end)
   end
+
+  # The runtime name of each section. Groups over the table's own rows are
+  # arbitrary values, so two may sanitize alike ("a-b" and "a b"): the later
+  # ones get `_2`, `_3`, ... and no group's records overwrite another's.
+  # Other sets keep `section_name/2` (their verifier rejects such clashes).
+  defp section_names(template, %{source: :rows} = config, records) do
+    {names, _taken} =
+      Enum.map_reduce(records, %{}, fn record, taken ->
+        base = section_name(template, Map.get(record, config.value))
+        count = Map.get(taken, base, 0) + 1
+        {if(count == 1, do: base, else: "#{base}_#{count}"), Map.put(taken, base, count)}
+      end)
+
+    names
+  end
+
+  defp section_names(template, config, records),
+    do: Enum.map(records, &section_name(template, Map.get(&1, config.value)))
+
+  # A group over the table's own rows is counted: its heading carries the
+  # group's total, like a board lane's (`AshA2ui.Board.counted?/1`).
+  defp rows_section(%{source: :rows}, section), do: Map.put(section, :rows?, true)
+  defp rows_section(_config, section), do: section
 
   # Lane headings are translated for display, but a filename stays an
   # identifier: `%{value => untranslated heading}`, only when translating.
@@ -323,6 +366,31 @@ defmodule AshA2ui.Sections do
     {:ok, config.resource |> AshA2ui.Board.lanes(config, l10n) |> Enum.take(config.limit)}
   end
 
+  # Groups over the table's own rows (`from_rows? true`): the distinct
+  # non-nil values of scope_by that the table's read returns, read as the
+  # actor with the read's own preparations (its filters, its policies),
+  # ascending, at most `limit` of them.
+  defp read_sections(%{source: :rows} = config, opts, _l10n) do
+    query =
+      config.resource
+      |> Ash.Query.for_read(config.read_action, %{}, read_opts(config.resource, opts))
+      |> Ash.Query.filter(not is_nil(^ref(config.scope_by)))
+      |> Ash.Query.unset(:sort)
+      |> Ash.Query.sort([{config.scope_by, :asc}])
+      |> Ash.Query.select([config.scope_by])
+
+    with {:ok, rows} <- distinct_rows(query, config) do
+      groups =
+        rows
+        |> Enum.map(&Map.get(&1, config.scope_by))
+        |> Enum.uniq()
+        |> Enum.sort()
+        |> Enum.take(config.limit)
+
+      {:ok, Enum.map(groups, &%{value: &1, label: &1})}
+    end
+  end
+
   defp read_sections(config, opts, _l10n) do
     domain =
       ResourceInfo.domain(config.source) || opts[:domain] ||
@@ -344,6 +412,28 @@ defmodule AshA2ui.Sections do
     |> Ash.Query.sort([{config.sort, :asc}])
     |> Ash.Query.limit(config.limit)
     |> Ash.read()
+  end
+
+  # The data layer's DISTINCT where it has one; otherwise every row's value
+  # is read and de-duplicated here.
+  defp distinct_rows(query, config) do
+    if Ash.DataLayer.data_layer_can?(config.resource, :distinct) do
+      query
+      |> Ash.Query.distinct([config.scope_by])
+      |> Ash.Query.limit(config.limit)
+      |> Ash.read()
+    else
+      Ash.read(query)
+    end
+  end
+
+  defp read_opts(resource, opts) do
+    [
+      domain: ResourceInfo.domain(resource) || opts[:domain],
+      actor: opts[:actor],
+      tenant: opts[:tenant],
+      authorize?: Keyword.get(opts, :authorize?, true)
+    ] ++ AshA2ui.AsOf.read_opt(opts)
   end
 
   defp section_string(%Date{} = date), do: Date.to_iso8601(date)

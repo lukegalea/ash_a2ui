@@ -10,8 +10,9 @@ defmodule AshA2ui.Verifiers.VerifyBulkActions do
     * a generic bulk action declares a `:record_id` argument (it is how the
       action learns which selected record each call is for; without it every
       call would run with the same empty input),
-    * a bulk action may not declare `prompt_fields` (one shared prompt for
-      many records is not supported),
+    * a bulk action's `prompt_fields` are one prompt for the whole run, so
+      none of them may be scoped per row (`prompt_options`): there is no
+      single row to scope it to,
     * the table's resource has a single primary key (the selection is a
       list of row ids),
     * the table is not a `display :board` (board lanes render without the
@@ -120,7 +121,7 @@ defmodule AshA2ui.Verifiers.VerifyBulkActions do
   end
 
   defp verify_no_prompts(component, settings, module) do
-    case Enum.find(component.bulk_actions, &match?(%{prompt_fields: [_ | _]}, settings[&1])) do
+    case Enum.find(component.bulk_actions, &match?(%{prompt_options: [_ | _]}, settings[&1])) do
       nil ->
         :ok
 
@@ -128,8 +129,9 @@ defmodule AshA2ui.Verifiers.VerifyBulkActions do
         error(
           module,
           component,
-          "bulk action #{inspect(name)} declares prompt_fields: a bulk action cannot " <>
-            "prompt for values (one shared prompt for many records is not supported)"
+          "bulk action #{inspect(name)} scopes a prompt field per row (prompt_options): " <>
+            "a bulk action asks once for every selected record, so no field can be scoped " <>
+            "to one row"
         )
     end
   end

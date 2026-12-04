@@ -1518,6 +1518,12 @@ enum's label or the humanized value). Combined with `display :board` on
 the table this renders a board: one lane per value, side by side (see the
 multi-section surfaces topic).
 
+With `from_rows? true` (and no `source`), the sections are the distinct
+values of `scope_by` among the rows the table's own read returns, as the
+actor: one group per value, in ascending order, each headed by its value
+and its row count (`/_lane_total_<runtime name>`). Use it to group a
+list by a value with no enumeration of its own, such as a task's name.
+
 A board may split into **swimlanes** on a second enumerated attribute
 (`swimlanes_by`): the stage columns stay side by side and every
 swimlane is a row across them, one cell per (swimlane, lane), headed by
@@ -1547,6 +1553,14 @@ end
 
 ```
 sections do
+  scope_by :name
+  from_rows? true
+end
+
+```
+
+```
+sections do
   scope_by :stage
   swimlanes_by :severity
   swimlane_values [:emergency, :urgent, :routine]
@@ -1570,6 +1584,7 @@ end
 | [`swimlane_values`](#a2ui-component-sections-swimlane_values){: #a2ui-component-sections-swimlane_values } | `list(atom \| String.t)` |  | The enumerated values of `swimlanes_by` that become swimlanes, top to bottom (requires `swimlanes_by`). Defaults to all of them, in declaration order. |
 | [`swimlane_labels`](#a2ui-component-sections-swimlane_labels){: #a2ui-component-sections-swimlane_labels } | `keyword` | `[]` | Swimlane heading overrides per value (`swimlane_labels emergency: "Emergency"`; requires `swimlanes_by`). Swimlanes without an entry are headed by the enum's label, else the humanized value. |
 | [`swimlane_tones`](#a2ui-component-sections-swimlane_tones){: #a2ui-component-sections-swimlane_tones } | `keyword` | `[]` | The tone per swimlane value, which colours the swimlane's background (`swimlane_tones emergency: :danger, routine: :success`; requires `swimlanes_by`). Tones are the `badge_tones` vocabulary: `:neutral`, `:info`, `:success`, `:warning`, `:danger` and `:accent`; unlisted swimlanes are `:neutral`. Served at the reserved `/_swimlane_tone_<component_key>__<swimlane>` path; the AshA2ui merged catalog maps it onto the `--a2ui-swimlane-<tone>-*` tokens. |
+| [`from_rows?`](#a2ui-component-sections-from_rows?){: #a2ui-component-sections-from_rows? } | `boolean` | `false` | Without a `source`: the sections are the distinct values of `scope_by` among the rows the table's `read_action` returns, read as the actor (no enumeration needed, so `scope_by` may be any public attribute). Groups are ordered by value, ascending, and each heading shows the value and the group's row count. Rows whose value is nil are in no group. List display only; not with `values`, `labels`, `swimlanes_by`, `context_filter` or `require_context`. `limit` caps the groups. |
 | [`label`](#a2ui-component-sections-label){: #a2ui-component-sections-label } | `atom` |  | The source attribute shown as each section's table heading (requires `source`). Defaults like an option label (first existing public attribute of `[:name, :title, :label, :username, :email]`, else the section value). |
 | [`value`](#a2ui-component-sections-value){: #a2ui-component-sections-value } | `atom` |  | The source attribute providing each section's scope value (matched against `scope_by`) and its runtime name (requires `source`). Defaults to the source's primary key (required explicitly when composite). |
 | [`read_action`](#a2ui-component-sections-read_action){: #a2ui-component-sections-read_action } | `atom` |  | The source read action enumerating the sections (requires `source`). Defaults to the primary read. |
