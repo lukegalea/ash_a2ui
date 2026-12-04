@@ -180,7 +180,7 @@ defmodule AshA2ui.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:ash, "~> 3.0"},
+      {:ash, "~> 3.39"},
       # State-machine introspection for the canvas graph (A2UI-102) — strictly
       # optional, exactly like phoenix_live_view below: the canvas
       # introspects AshStateMachine resources only when the extension is
