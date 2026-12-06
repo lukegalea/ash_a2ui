@@ -101,6 +101,11 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   defp verify_component(%AshA2ui.Component{name: :report}, _target, _module, _known, _exempt),
     do: :ok
 
+  # :chart has no fields at all: its series are `x` / `y` / `band` row keys
+  # (AshA2ui.Verifiers.VerifyCharts validates the shape).
+  defp verify_component(%AshA2ui.Component{name: :chart}, _target, _module, _known, _exempt),
+    do: :ok
+
   # A related table's fields belong to its own resource.
   defp verify_component(
          %AshA2ui.Component{name: :table} = component,
@@ -205,11 +210,13 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   end
 
   defp verify_field_overrides(dsl_state, module, known, exempt) do
+    chart_names = chart_override_names(dsl_state, target_resource(dsl_state))
+
     dsl_state
     |> Verifier.get_entities([:a2ui])
     |> Enum.filter(&is_struct(&1, AshA2ui.Field))
     |> Enum.reduce_while(:ok, fn field, :ok ->
-      if field.name in known or field.name in exempt do
+      if field.name in known or field.name in exempt or field.name in chart_names do
         {:cont, :ok}
       else
         {:halt,
@@ -227,6 +234,20 @@ defmodule AshA2ui.Verifiers.VerifyFields do
           )}}
       end
     end)
+  end
+
+  # The names a `:chart` puts on screen through `field` overrides: the
+  # chart itself (its title), each series (`y` key) and each rendered param
+  # (`params`, else the action's arguments — ResolvedView's default).
+  defp chart_override_names(dsl_state, target) do
+    for %AshA2ui.Component{name: :chart} = component <- components(dsl_state),
+        name <-
+          [AshA2ui.Component.key(component)] ++
+            (component.y || []) ++
+            (component.params ||
+               report_params(target, %AshA2ui.Component{action: component.action})),
+        into: MapSet.new(),
+        do: name
   end
 
   # The accepts + argument names of the form's create/update action(s), or
@@ -554,11 +575,27 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   # them), else none when the action does not resolve (VerifyReports
   # reports that).
   defp report_field_names(dsl_state, target) do
-    for %AshA2ui.Component{name: :report} = component <- components(dsl_state),
-        name <- (component.fields || []) ++ report_params(target, component),
+    for %AshA2ui.Component{name: name} = component <- components(dsl_state),
+        name in [:report, :chart],
+        overrides = component_overrides(component, target),
+        name <- overrides,
         into: MapSet.new(),
         do: name
   end
+
+  # A `field` override may label a `:chart` itself, a series (`y` key) or a
+  # param — the names a chart's own declarations put on screen.
+  defp component_overrides(%AshA2ui.Component{name: :chart} = component, target) do
+    [AshA2ui.Component.key(component)] ++
+      (component.y || []) ++
+      (component.params || report_params(target, %AshA2ui.Component{action: component.action}))
+  end
+
+  defp component_overrides(%AshA2ui.Component{name: :report} = component, target) do
+    (component.fields || []) ++ report_params(target, component)
+  end
+
+  defp component_overrides(_other, _target), do: []
 
   defp report_params(_target, %AshA2ui.Component{params: params}) when is_list(params),
     do: params

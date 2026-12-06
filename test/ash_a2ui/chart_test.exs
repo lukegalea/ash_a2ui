@@ -134,7 +134,7 @@ defmodule AshA2ui.ChartTest do
         end
       end)
 
-    assert result =~ "a :chart component declares a `type`"
+    assert result =~ "a :chart component must declare a `type`"
   end
 
   test "a chart without x does not compile" do
@@ -156,7 +156,7 @@ defmodule AshA2ui.ChartTest do
         end
       end)
 
-    assert result =~ "a :chart component declares `x`"
+    assert result =~ "a :chart component must declare `x`"
   end
 
   test "a chart without y does not compile" do
@@ -178,7 +178,7 @@ defmodule AshA2ui.ChartTest do
         end
       end)
 
-    assert result =~ "a :chart component declares `y`"
+    assert result =~ "a :chart component must declare `y`"
   end
 
   test "params that are not the action's arguments do not compile" do
@@ -227,5 +227,37 @@ defmodule AshA2ui.ChartTest do
       end)
 
     refute log =~ "band"
+  end
+
+  test "a field override may label the chart, a series or a param" do
+    result =
+      capture_io(:stderr, fn ->
+        defmodule ChartLabels do
+          @moduledoc false
+          use AshA2ui.Standalone
+
+          a2ui do
+            for_resource AshA2ui.Test.BucketWord
+
+            component :chart, :labelled do
+              action :count_report
+              params [:up_to]
+              type :line
+              x(:word)
+              y([:length])
+            end
+
+            field :labelled do
+              label "Words charted"
+            end
+
+            field :length do
+              label "Characters"
+            end
+          end
+        end
+      end)
+
+    refute result =~ "does not exist on the resource"
   end
 end
