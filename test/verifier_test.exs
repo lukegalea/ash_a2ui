@@ -477,7 +477,7 @@ defmodule AshA2ui.VerifierTest do
         end)
 
       assert result =~
-               ~r/only :table, :detail and :report components may carry a distinguishing name/
+               ~r/only :table, :detail, :report and :chart components may carry a distinguishing name/
     end
 
     test "action entity refreshing an unknown table does not compile cleanly" do

@@ -2202,30 +2202,62 @@
       ],
       "description": "A work surface layout (3.13): the surface's sections side by side in two or three columns. Columns carry {id, name, label, weight, min, expanded, collapse, childIds}; each column draws exactly the children its childIds name, in the order children holds them (the ids the encoder built for the placed components and picker contexts — no suffix matching). By container width: one column below the medium token (48rem), two from it to the wide token (64rem) — the active one and the expanded one — and all columns on one row at and above the wide token, the tracks minmax(min, weight fr), the expanded column's track keeping its weight (columns are never equal; exactly one column is expanded). Below the wide token the element draws a tab strip (one tab per column, roving focus, data-a2ui-tab names it); data-active names the shown column and defaults to the expanded one; nothing is persisted. activateOn binds a context value: when it turns from empty to a value below the wide token, the active column becomes the expanded one and focus moves into that panel. Layout state never reaches the address: selection does, as ctx[<context>].",
       "properties": {
+        "component": {
+          "const": "splitView",
+          "description": "The component discriminator."
+        },
         "columns": {
-          "type": "array",
-          "description": "The layout's columns, each {id, name, label, weight, min, expanded, collapse, childIds}. Exactly one expanded; columns are never equal."
+          "description": "The layout's columns, each {id, name, label, weight, min, expanded, collapse, childIds}. Exactly one expanded; columns are never equal.",
+          "oneOf": [
+            {
+              "type": "array",
+              "description": "The layout's columns, each {id, name, label, weight, min, expanded, collapse, childIds}. Exactly one expanded; columns are never equal."
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            }
+          ]
         },
         "activateOn": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "The record column's context value (/context/<name>/value). An empty-to-value edge below the wide breakpoint moves the active column to the expanded one."
+          "description": "The record column's context value (/context/<name>/value). An empty-to-value edge below the wide breakpoint moves the active column to the expanded one. A context value's binding or its name.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            }
+          ]
         },
         "children": {
-          "type": "array",
-          "description": "The placed sections, in column order."
+          "description": "The placed sections, in column order.",
+          "oneOf": [
+            {
+              "type": "array",
+              "description": "The placed sections, in column order."
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            }
+          ]
         },
         "weight": {
           "type": "number"
         }
-      }
+      },
+      "required": [
+        "component",
+        "columns"
+      ]
     },
     "chart": {
       "type": "object",
       "description": "A chart (3.13): a generic action's rows drawn as a line or a stacked bar. points binds /chart/<name>/points (row maps trimmed to [x | y | band keys]); x names the x-axis key and series the series in declared order, each {key, label}. band is an optional shaded range on a line's y axis: {low, high} numbers (a constant range) or {lowKey, highKey} row keys (a range per x: a forecast band, percentiles). The stock renderer draws the plot (a time scale when every x parses as a date or time, else a category scale in first-appearance order; series colours from the theme's tone tokens, primary, success, warning, pending, error, gray, accent, repeating; a legend for several series), a captioned, visually hidden data table (one column for x, one per series) for assistive technology, the catalog's skeleton while its engine loads, and a one-line empty text when there are no points. The engine (Observable Plot, ISC) loads on first use; the Run button beside the chart is a standard Button dispatching the chart action.",
       "properties": {
+        "component": {
+          "const": "chart",
+          "description": "The component discriminator."
+        },
         "type": {
           "type": "string",
           "enum": [
@@ -2239,25 +2271,89 @@
           "description": "The chart's title (the figure's caption and accessible name)."
         },
         "x": {
-          "type": "object",
-          "description": "{key, label}: the x-axis row key and its label."
+          "description": "{key, label}: the x-axis row key and its label.",
+          "oneOf": [
+            {
+              "type": "object",
+              "description": "{key, label}: the x-axis row key and its label."
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            }
+          ]
         },
         "series": {
-          "type": "array",
-          "description": "[{key, label}]: the series row keys, in declared order."
+          "description": "[{key, label}]: the series row keys, in declared order.",
+          "oneOf": [
+            {
+              "type": "array",
+              "description": "[{key, label}]: the series row keys, in declared order."
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            }
+          ]
         },
         "band": {
-          "type": "object",
-          "description": "{low, high} numbers or {lowKey, highKey} row keys: a shaded range behind a line."
+          "description": "{low, high} numbers or {lowKey, highKey} row keys: a shaded range behind a line.",
+          "oneOf": [
+            {
+              "type": "object",
+              "description": "{low, high} numbers or {lowKey, highKey} row keys: a shaded range behind a line."
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            }
+          ]
         },
         "points": {
-          "type": "array",
-          "description": "The rows, trimmed to [x | y | band keys]."
+          "description": "The rows, trimmed to [x | y | band keys].",
+          "oneOf": [
+            {
+              "type": "array",
+              "description": "The rows, trimmed to [x | y | band keys]."
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            }
+          ]
         },
         "weight": {
           "type": "number"
+        },
+        "params": {
+          "description": "One declared parameter: its row key, label, and the reserved params path its input binds to.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "label",
+              "path"
+            ]
+          }
+        },
+        "runAction": {
+          "$ref": "#/$defs/actionEvent",
+          "description": "The chart event ({name: chart, context: {component, params}}), sent when the Run Button is pressed."
         }
-      }
+      },
+      "required": [
+        "component",
+        "type",
+        "series"
+      ]
     }
   },
   "functions": {
@@ -2556,6 +2652,12 @@
         },
         {
           "$ref": "#/components/Modal"
+        },
+        {
+          "$ref": "#/components/chart"
+        },
+        {
+          "$ref": "#/components/splitView"
         }
       ]
     },

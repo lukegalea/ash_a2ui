@@ -34,16 +34,16 @@ defmodule AshA2ui.Verifiers.VerifyCharts do
   defp chart_error(chart, resource, module) do
     cond do
       is_nil(chart.action) ->
-        error(module, chart, "a :chart component declares an `action`")
+        error(module, chart, "a :chart component must declare an `action`")
 
       is_nil(chart.type) ->
-        error(module, chart, "a :chart component declares a `type` (:line or :stacked_bar)")
+        error(module, chart, "a :chart component must declare a `type` (:line or :stacked_bar)")
 
       is_nil(chart.x) ->
-        error(module, chart, "a :chart component declares `x`")
+        error(module, chart, "a :chart component must declare `x`")
 
       chart.y in [nil, []] ->
-        error(module, chart, "a :chart component declares `y` (at least one series)")
+        error(module, chart, "a :chart component must declare `y` (at least one series)")
 
       true ->
         band_error(chart, resource, module)

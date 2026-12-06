@@ -485,11 +485,20 @@ defmodule AshA2ui.DynamicTest do
       assert [text] = error_texts(%{"resource" => "Minimal", "components" => [%{}]})
       assert text =~ ~s(each component must declare a "kind")
 
+      # :chart is a supported kind now (the chart package): an incomplete
+      # chart fails the chart verifier, not the kind vocabulary.
       assert [text] =
                error_texts(%{"resource" => "Minimal", "components" => [%{"kind" => "chart"}]})
 
-      assert text =~ "components[0].name"
-      assert text =~ "expected one of [:table, :form, :detail, :report]"
+      assert text =~ "a :chart component must declare an `action`"
+
+      assert [text] =
+               error_texts(%{
+                 "resource" => "Minimal",
+                 "components" => [%{"kind" => "sankey"}]
+               })
+
+      assert text =~ "expected one of"
     end
 
     test "rejects malformed names with the format rule" do

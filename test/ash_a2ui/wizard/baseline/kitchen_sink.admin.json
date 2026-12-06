@@ -89,6 +89,7 @@
           "component": "dataGrid",
           "id": "data_grid",
           "label": "Kitchen sink",
+          "moreActionsLabel": "More actions",
           "rowActions": [
             {
               "action": "view_record",
