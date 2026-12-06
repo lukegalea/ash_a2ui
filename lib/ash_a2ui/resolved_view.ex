@@ -109,6 +109,7 @@ defmodule AshA2ui.ResolvedView do
     save_bar: nil,
     recalculated: %{},
     document_panes: [],
+    layout: nil,
     l10n: nil
   ]
 
@@ -329,6 +330,7 @@ defmodule AshA2ui.ResolvedView do
           section_nav: AshA2ui.SectionNav.t() | nil,
           save_bar: AshA2ui.SaveBar.t() | nil,
           document_panes: [AshA2ui.DocumentPane.t()],
+          layout: AshA2ui.Layout.t() | nil,
           l10n: AshA2ui.L10n.t()
         }
 
@@ -448,6 +450,7 @@ defmodule AshA2ui.ResolvedView do
       section_nav: resolve_section_nav(resource_or_ui_module, l10n),
       save_bar: resolve_save_bar(resource_or_ui_module, l10n),
       document_panes: AshA2ui.DocumentPane.panes(resource_or_ui_module),
+      layout: AshA2ui.Layout.layout(resource_or_ui_module),
       l10n: l10n
     }
   end

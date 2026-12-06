@@ -3,7 +3,17 @@ defmodule AshA2ui.Layout.Column do
   One column of a work surface `layout` (see `AshA2ui.Layout`).
   """
 
-  defstruct [:name, :label, :weight, :min, :expanded, :collapse, :components, :contexts]
+  defstruct [
+    :name,
+    :label,
+    :weight,
+    :min,
+    :expanded,
+    :collapse,
+    :components,
+    :contexts,
+    __spark_metadata__: nil
+  ]
 
   @type t :: %__MODULE__{
           name: atom(),

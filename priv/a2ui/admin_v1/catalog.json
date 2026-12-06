@@ -59,10 +59,14 @@
   "components": {
     "entityPage": {
       "type": "object",
-      "allowedParents": ["Surface"],
+      "allowedParents": [
+        "Surface"
+      ],
       "description": "Page shell for an admin resource surface: title, optional description, and the page body (context pickers, query controls, DataGrid, RecordPanel, StatusBanner).",
       "properties": {
-        "component": {"const": "entityPage"},
+        "component": {
+          "const": "entityPage"
+        },
         "title": {
           "$ref": "common_types.json#/$defs/DynamicString",
           "description": "Page title: a literal string or a data-model path binding."
@@ -83,47 +87,116 @@
           "type": "object",
           "description": "Optional (3.5): the page header the surface declares, drawn in place of the plain heading (headerVisible does not hide it). Its words are translated; every other value is read from the header's record at path, by field name, when the record is written.",
           "properties": {
-            "context": {"type": "string", "description": "The context whose record the header reads."},
-            "path": {"type": "string", "description": "The record's data-model path, /detail/<context>."},
-            "title": {"type": "string", "description": "The field holding the page's title, the breadcrumb's last step."},
-            "breadcrumbLabel": {"type": "string", "description": "The breadcrumb's accessible name."},
+            "context": {
+              "type": "string",
+              "description": "The context whose record the header reads."
+            },
+            "path": {
+              "type": "string",
+              "description": "The record's data-model path, /detail/<context>."
+            },
+            "title": {
+              "type": "string",
+              "description": "The field holding the page's title, the breadcrumb's last step."
+            },
+            "breadcrumbLabel": {
+              "type": "string",
+              "description": "The breadcrumb's accessible name."
+            },
             "breadcrumb": {
               "type": "array",
               "description": "The steps before the title: {label, href?, pagePath?, live?}. pagePath (/page/<key>) names a host page value that, when present, is the step's address instead of href. live (3.7), navigate or patch, makes the step a live link: the renderer puts data-a2ui-live=<live> on the link it draws, and the AshA2ui hook follows a plain click on it inside the LiveView.",
               "items": {
                 "type": "object",
                 "properties": {
-                  "label": {"type": "string"},
-                  "href": {"type": "string"},
-                  "pagePath": {"type": "string"},
-                  "live": {"type": "string", "enum": ["navigate", "patch"]}
+                  "label": {
+                    "type": "string"
+                  },
+                  "href": {
+                    "type": "string"
+                  },
+                  "pagePath": {
+                    "type": "string"
+                  },
+                  "live": {
+                    "type": "string",
+                    "enum": [
+                      "navigate",
+                      "patch"
+                    ]
+                  }
                 },
-                "required": ["label"],
+                "required": [
+                  "label"
+                ],
                 "additionalProperties": false
               }
             },
-            "tags": {"type": "array", "description": "Tags in the line under the title, before meta: {field, tone?, icon?, iconField?, help?, helpField?, helpLabel?}. field holds the text (empty hides the item), tone a field holding the tone (info, success, warning, danger, neutral, pending, accent or gray), icon or iconField an icon name, help or helpField a tooltip, helpLabel the accessible name of an info mark the tooltip hangs from.", "items": {"$ref": "#/$defs/headerItem"}},
-            "meta": {"type": "array", "description": "Lines of text in the line under the title, after the tags; the same shape as tags.", "items": {"$ref": "#/$defs/headerItem"}},
+            "tags": {
+              "type": "array",
+              "description": "Tags in the line under the title, before meta: {field, tone?, icon?, iconField?, help?, helpField?, helpLabel?}. field holds the text (empty hides the item), tone a field holding the tone (info, success, warning, danger, neutral, pending, accent or gray), icon or iconField an icon name, help or helpField a tooltip, helpLabel the accessible name of an info mark the tooltip hangs from.",
+              "items": {
+                "$ref": "#/$defs/headerItem"
+              }
+            },
+            "meta": {
+              "type": "array",
+              "description": "Lines of text in the line under the title, after the tags; the same shape as tags.",
+              "items": {
+                "$ref": "#/$defs/headerItem"
+              }
+            },
             "actions": {
               "type": "array",
               "description": "The header's buttons: {name, label, variant, href?, visible?, title?, action?}. variant is primary, secondary or quiet. A link's href names the field holding its address (no address, no button); visible names a boolean field (the button shows while it is true). A button that runs an action carries action, an envelope {label, action: page_action, context: {action, recordId, contexts?}} dispatched as the ash_a2ui catalog's ashAction with its bindings resolved, and visible is _header_action_<name>; the server re-checks every call.",
               "items": {
                 "type": "object",
                 "properties": {
-                  "name": {"type": "string"},
-                  "label": {"type": "string"},
-                  "variant": {"type": "string", "enum": ["primary", "secondary", "quiet"]},
-                  "href": {"type": "string"},
-                  "visible": {"type": "string"},
-                  "title": {"type": "string"},
-                  "action": {"type": "object"}
+                  "name": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "variant": {
+                    "type": "string",
+                    "enum": [
+                      "primary",
+                      "secondary",
+                      "quiet"
+                    ]
+                  },
+                  "href": {
+                    "type": "string"
+                  },
+                  "visible": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "object"
+                  }
                 },
-                "required": ["name", "label", "variant"],
+                "required": [
+                  "name",
+                  "label",
+                  "variant"
+                ],
                 "additionalProperties": false
               }
             }
           },
-          "required": ["context", "path", "title", "breadcrumb", "tags", "meta", "actions"],
+          "required": [
+            "context",
+            "path",
+            "title",
+            "breadcrumb",
+            "tags",
+            "meta",
+            "actions"
+          ],
           "additionalProperties": false
         },
         "lead": {
@@ -132,101 +205,203 @@
         },
         "leadVisible": {
           "type": "object",
-          "additionalProperties": {"type": "string"},
+          "additionalProperties": {
+            "type": "string"
+          },
           "description": "Optional (3.5): per lead id, the data-model path of a boolean; that lead component is drawn only while it is true."
         },
         "nav": {
           "type": "object",
           "description": "Optional (3.5): a sticky section nav beside the children: {label, id?, items: [{label, anchor, target, id?}]}. target is the id of the section a choice scrolls to the line the nav starts on (outlined for three seconds); anchor its #anchor, which a link anywhere on the page or the address on arrival also goes to, once the section is drawn. The entry of the section in view is marked selected.",
           "properties": {
-            "label": {"type": "string"},
-            "id": {"type": "string"},
+            "label": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
             "items": {
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
-                  "label": {"type": "string"},
-                  "anchor": {"type": "string"},
-                  "target": {"type": "string"},
-                  "id": {"type": "string"}
+                  "label": {
+                    "type": "string"
+                  },
+                  "anchor": {
+                    "type": "string"
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
                 },
-                "required": ["label", "anchor", "target"],
+                "required": [
+                  "label",
+                  "anchor",
+                  "target"
+                ],
                 "additionalProperties": false
               }
             }
           },
-          "required": ["label", "items"],
+          "required": [
+            "label",
+            "items"
+          ],
           "additionalProperties": false
         }
       },
-      "required": ["component", "title", "children"]
+      "required": [
+        "component",
+        "title",
+        "children"
+      ]
     },
     "dataGrid": {
       "type": "object",
       "description": "Collection view over one table's records. Rows come from the bound records list; row identity is the rowId data path. Row actions dispatch their envelopes via the rowActions entries (View/Edit start the record tasks; declared row actions reuse their existing invoke envelopes, destructive when the action is a destroy — the renderer confirms through ConfirmDialog before dispatching unchanged).",
       "properties": {
-        "component": {"const": "dataGrid"},
+        "component": {
+          "const": "dataGrid"
+        },
         "columns": {
           "type": "array",
           "description": "One entry per visible field, in field order: {label: string, path: string} where path is row-relative (the cell value's key on the row object). Optional presentation hints (1.1): format, align, mono, badge, link — renderers that ignore them still render correct cells from label/path.",
           "items": {
             "type": "object",
             "properties": {
-              "label": {"type": "string"},
-              "path": {"type": "string"},
-              "format": {"type": "string", "enum": ["text", "datetime", "boolean", "number"], "description": "Cell formatting hint, as fieldDisplay's format; text when omitted."},
-              "align": {"type": "string", "enum": ["start", "center", "end"], "description": "Cell alignment; numbers are end-aligned. start when omitted."},
-              "mono": {"type": "boolean", "description": "true for identifier columns (ids, UUIDs): render in a monospaced face."},
+              "label": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "datetime",
+                  "boolean",
+                  "number"
+                ],
+                "description": "Cell formatting hint, as fieldDisplay's format; text when omitted."
+              },
+              "align": {
+                "type": "string",
+                "enum": [
+                  "start",
+                  "center",
+                  "end"
+                ],
+                "description": "Cell alignment; numbers are end-aligned. start when omitted."
+              },
+              "mono": {
+                "type": "boolean",
+                "description": "true for identifier columns (ids, UUIDs): render in a monospaced face."
+              },
               "badge": {
                 "type": "object",
                 "description": "Render the cell as a status pill. path (row-relative) is the pill's display text (the server-computed _badge_<field> key); tonePath (row-relative, optional) is the row's semantic tone (the _badge_tone_<field> key): neutral | info | success | warning | danger | accent. Without tonePath (or an unknown tone) the pill is neutral.",
                 "properties": {
-                  "path": {"type": "string"},
-                  "tonePath": {"type": "string"},
-                  "helpPath": {"type": "string"}
+                  "path": {
+                    "type": "string"
+                  },
+                  "tonePath": {
+                    "type": "string"
+                  },
+                  "helpPath": {
+                    "type": "string"
+                  }
                 },
-                "required": ["path"],
+                "required": [
+                  "path"
+                ],
                 "additionalProperties": false
               },
               "link": {
                 "type": "object",
                 "description": "Row-relative binding ({path: \"_links/<field>\"}) to the cell's reference link(s): a link object {surface, recordId, label[, href]}, or (1.13) a plain link {href, label} with no surface (1.15: with download: true when the address is a file to download), or a list of them (multi-valued links). Absent on a row = no link for that row (pruned per actor). Activating a link invokes the openSurface function with {surface, recordId}.",
-                "properties": {"path": {"type": "string"}},
-                "required": ["path"],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
                 "additionalProperties": false
               },
               "review": {
                 "type": "object",
                 "description": "Optional (3.3): row-relative binding ({path: \"_review_<field>\"}) to the row's review of the column's field: {state, stateLabel, page?, pageLabel?, href?, quote?} or null, as fieldDisplay's review. state is pending (filled in automatically, not checked yet), reviewed (a person checked it) or missing (looked for, not found), stateLabel the state in words (translated), page the source page the value came from (from 1), pageLabel its tag (translated), href an address opening the source at that place and quote the words the value was read from. When present a pending value is highlighted and the state is written out, not only coloured, beside the page tag (a link when href is present). Null or absent on a row = no review for that row.",
-                "properties": {"path": {"type": "string"}},
-                "required": ["path"],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
                 "additionalProperties": false
               },
               "action": {
                 "type": "object",
                 "description": "Optional (3.9): the field action of the column's field, a button in each row beside the value. Shaped like fieldDisplay's action and a rowActions entry, dispatched the same way (the ash_a2ui catalog's ashAction, context bindings resolved against the row at click time).",
                 "properties": {
-                  "label": {"type": "string", "description": "The action's name in words (translated): the button's text, or its accessible name and tooltip when it draws as an icon."},
-                  "action": {"type": "string", "description": "The client action name dispatched: field_action."},
-                  "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}, "description": "The action context: component (the table), field, recordId (bound row-relatively to the row's id), and query and contexts (bound to /query and /context on surfaces that have them)."},
-                  "icon": {"type": "string", "description": "Optional: an icon name the button may draw as (\"check\")."}
+                  "label": {
+                    "type": "string",
+                    "description": "The action's name in words (translated): the button's text, or its accessible name and tooltip when it draws as an icon."
+                  },
+                  "action": {
+                    "type": "string",
+                    "description": "The client action name dispatched: field_action."
+                  },
+                  "context": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "common_types.json#/$defs/DynamicValue"
+                    },
+                    "description": "The action context: component (the table), field, recordId (bound row-relatively to the row's id), and query and contexts (bound to /query and /context on surfaces that have them)."
+                  },
+                  "icon": {
+                    "type": "string",
+                    "description": "Optional: an icon name the button may draw as (\"check\")."
+                  }
                 },
-                "required": ["label", "action", "context"],
+                "required": [
+                  "label",
+                  "action",
+                  "context"
+                ],
                 "additionalProperties": false
               },
               "actionVisible": {
                 "type": "object",
                 "description": "Optional (3.9): row-relative binding ({path: \"_action_<field>\"}) to whether the row offers the column's action, a boolean. The button shows only while it is true; the server re-checks every call.",
-                "properties": {"path": {"type": "string"}},
-                "required": ["path"],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
                 "additionalProperties": false
               },
               "masked": {
                 "type": "object",
                 "description": "Optional (3.12): row-relative binding ({path: \"_masked/<field>\"}) to the row's masked-field reason, a string — why the reader may not see the value (\"You do not have access to this value.\", translated). When it resolves to a non-empty string the cell's value is itself the masked text (\"Hidden\", translated) and draws as plain text: format, link, badge, edit, emptyText and hideWhenEmpty are ignored (a value the reader may not see is not edited in place), the element is marked data-a2ui-masked, and the reason is its title and accessible description. Absent or empty on a row = the value is not masked.",
-                "properties": {"path": {"type": "string"}},
-                "required": ["path"],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
                 "additionalProperties": false
               },
               "sortable": {
@@ -236,52 +411,103 @@
               "subtitle": {
                 "type": "object",
                 "description": "Optional (1.8): row-relative binding to a second line drawn under the cell's value (a column's subtitle field). Absent or empty on a row = no second line. reviewPath (optional, 3.3, row-relative) names the subtitle field's review on the row (the _review_<field> key), shaped as the column's review.",
-                "properties": {"path": {"type": "string"}, "reviewPath": {"type": "string"}},
-                "required": ["path"],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "reviewPath": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
                 "additionalProperties": false
               },
               "icon": {
                 "type": "object",
                 "description": "Optional (1.8): a leading icon picked per row. path (row-relative) is the icon name (the server-computed _icon_<column> key): check | x | user_check | user_x | alert | clock | info | refresh | extend, empty for none; labelPath its accessible label (_icon_label_<column>); tonePath (optional) its tone (_icon_tone_<column>), from the badge tone vocabulary. Renderers map the names onto their own icons.",
                 "properties": {
-                  "path": {"type": "string"},
-                  "labelPath": {"type": "string"},
-                  "tonePath": {"type": "string"}
+                  "path": {
+                    "type": "string"
+                  },
+                  "labelPath": {
+                    "type": "string"
+                  },
+                  "tonePath": {
+                    "type": "string"
+                  }
                 },
-                "required": ["path", "labelPath"],
+                "required": [
+                  "path",
+                  "labelPath"
+                ],
                 "additionalProperties": false
               },
               "more": {
                 "type": "object",
                 "description": "Optional (1.8): row-relative binding to how many values the cell's field has. When it is 2 or more the renderer adds a tag counting the rest (\"+N more\", N = count - 1). valuesPath (optional, 1.10) names the row's list of all the values (the _more_values_<column> key, strings), for a list of them. textPath, captionPath and labelPath (row-relative, optional) name the server-written words: the tag's text (the _more_text_<column> key, pluralized for the reader), the list's caption (_more_caption_<column>) and the tag's accessible label (_more_label_<column>).",
                 "properties": {
-                  "path": {"type": "string"},
-                  "valuesPath": {"type": "string"},
-                  "textPath": {"type": "string"},
-                  "captionPath": {"type": "string"},
-                  "labelPath": {"type": "string"}
+                  "path": {
+                    "type": "string"
+                  },
+                  "valuesPath": {
+                    "type": "string"
+                  },
+                  "textPath": {
+                    "type": "string"
+                  },
+                  "captionPath": {
+                    "type": "string"
+                  },
+                  "labelPath": {
+                    "type": "string"
+                  }
                 },
-                "required": ["path"],
+                "required": [
+                  "path"
+                ],
                 "additionalProperties": false
               },
               "detail": {
                 "type": "object",
                 "description": "Optional (1.8): a detail line drawn under the cell's value (under the pill on a badge column). path (row-relative) is its text (the server-computed _detail_<column> key, empty for none); datePath (row-relative, optional) a date the renderer formats in the reader's locale and puts in place of {date}; iconPath and iconTonePath (row-relative, optional) the icon drawn before the line and its tone (the _detail_icon_<column> and _detail_icon_tone_<column> keys, from the same icon and tone vocabularies; decorative); helpPath (row-relative, optional, 1.10) the line's explanation (the _detail_help_<column> key), drawn as an info mark with a tooltip, empty for none.",
                 "properties": {
-                  "path": {"type": "string"},
-                  "datePath": {"type": "string"},
-                  "iconPath": {"type": "string"},
-                  "iconTonePath": {"type": "string"},
-                  "helpPath": {"type": "string"}
+                  "path": {
+                    "type": "string"
+                  },
+                  "datePath": {
+                    "type": "string"
+                  },
+                  "iconPath": {
+                    "type": "string"
+                  },
+                  "iconTonePath": {
+                    "type": "string"
+                  },
+                  "helpPath": {
+                    "type": "string"
+                  }
                 },
-                "required": ["path"],
+                "required": [
+                  "path"
+                ],
                 "additionalProperties": false
               },
               "help": {
                 "type": "object",
                 "description": "Optional (1.10): the column's header help, drawn as an info mark after the label opening title and body. body paragraphs are separated by blank lines; a line `**Term** — text` is a definition.",
-                "properties": {"title": {"type": "string"}, "body": {"type": "string"}},
-                "required": ["body"],
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
                 "additionalProperties": false
               },
               "width": {
@@ -299,7 +525,9 @@
               },
               "sortFirst": {
                 "type": "string",
-                "enum": ["desc"],
+                "enum": [
+                  "desc"
+                ],
                 "description": "Optional (1.11): the direction a sortable header's first click sorts in when it is not ascending."
               },
               "pairs": {
@@ -309,20 +537,45 @@
               "items": {
                 "type": "object",
                 "description": "Optional (3.10), with pairs: row-relative binding ({path: \"_pairs_<field>\"}) to the row's normalized pairs, a list of {term, value, key?, review?, action?}: review in a review field's shape (3.1), drawn after the item's value; key the item's address in the record; action whether the item offers the column's pairAction, a boolean. Drawn instead of the raw value when present.",
-                "properties": {"path": {"type": "string"}},
-                "required": ["path"],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
                 "additionalProperties": false
               },
               "pairAction": {
                 "type": "object",
                 "description": "Optional (3.10), with pairs: the field action of the column's field as a button per item, offered while the item's action is true. Shaped like the column's action (3.9) and dispatched the same way (the ash_a2ui catalog's ashAction, context bindings resolved against the row at click time), with the item's key added to the context as item.",
                 "properties": {
-                  "label": {"type": "string", "description": "The action's name in words (translated): the button's text, or its accessible name and tooltip when it draws as an icon."},
-                  "action": {"type": "string", "description": "The client action name dispatched: field_action."},
-                  "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}, "description": "The action context: component (the table), field, recordId (bound row-relatively to the row's id), and query and contexts (bound to /query and /context on surfaces that have them). The renderer adds item, the chosen item's key."},
-                  "icon": {"type": "string", "description": "Optional: an icon name the button may draw as (\"check\")."}
+                  "label": {
+                    "type": "string",
+                    "description": "The action's name in words (translated): the button's text, or its accessible name and tooltip when it draws as an icon."
+                  },
+                  "action": {
+                    "type": "string",
+                    "description": "The client action name dispatched: field_action."
+                  },
+                  "context": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "common_types.json#/$defs/DynamicValue"
+                    },
+                    "description": "The action context: component (the table), field, recordId (bound row-relatively to the row's id), and query and contexts (bound to /query and /context on surfaces that have them). The renderer adds item, the chosen item's key."
+                  },
+                  "icon": {
+                    "type": "string",
+                    "description": "Optional: an icon name the button may draw as (\"check\")."
+                  }
                 },
-                "required": ["label", "action", "context"],
+                "required": [
+                  "label",
+                  "action",
+                  "context"
+                ],
                 "additionalProperties": false
               },
               "emptyText": {
@@ -331,18 +584,36 @@
               },
               "placement": {
                 "type": "string",
-                "enum": ["trailing", "expand", "group", "groupSubtitle", "leading"],
+                "enum": [
+                  "trailing",
+                  "expand",
+                  "group",
+                  "groupSubtitle",
+                  "leading"
+                ],
                 "description": "Optional (1.12): where a list-rows renderer (layout rows) draws the column: trailing at the row's end, right-aligned; expand only when the row is opened. 1.14: group heads each run of consecutive rows sharing its value; groupSubtitle sits under that heading. 1.15: leading is a short code drawn before the row's title. Grids draw it as any other column."
               },
               "caption": {
                 "type": "object",
                 "description": "Optional (1.11): a third line under the cell's value and subtitle. path (row-relative) is the caption field's value; text (optional, translated) the line's words, {date} replaced with the value formatted as a date in the reader's locale and {value} with it as is. Without text the line is the value; an empty value draws no line.",
-                "properties": {"path": {"type": "string"}, "text": {"type": "string"}},
-                "required": ["path"],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
                 "additionalProperties": false
               }
             },
-            "required": ["label", "path"],
+            "required": [
+              "label",
+              "path"
+            ],
             "additionalProperties": false
           }
         },
@@ -352,7 +623,10 @@
         },
         "layout": {
           "type": "string",
-          "enum": ["rows", "cards"],
+          "enum": [
+            "rows",
+            "cards"
+          ],
           "description": "Optional (1.12): rows asks for list rows instead of a grid: no header, each row its title (and subtitle), badge, trailing columns, and a disclosure opening its expand columns. 1.16: cards asks for one card per row, headed by its title and badge, its other columns as labeled rows and its expand columns under a disclosure. Renderers that ignore it draw the grid."
         },
         "heading": {
@@ -378,8 +652,18 @@
         "footerLink": {
           "type": "object",
           "description": "Optional (1.15): a link a renderer draws beside the footer note: {href, label}.",
-          "properties": {"href": {"type": "string"}, "label": {"type": "string"}},
-          "required": ["href", "label"],
+          "properties": {
+            "href": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "href",
+            "label"
+          ],
           "additionalProperties": false
         },
         "groupIcon": {
@@ -400,38 +684,92 @@
           "items": {
             "type": "object",
             "properties": {
-              "label": {"type": "string"},
-              "action": {"type": "string", "description": "The client action name dispatched (view_record, start_edit, or invoke)."},
-              "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}, "description": "The action context: literal values and {\"@path\": ...} bindings resolved against the row (recordId, component, action, values)."},
-              "destructive": {"type": "boolean", "description": "true when dispatch must be confirmed through ConfirmDialog (destroy actions, and actions declaring confirm :destructive)."},
-              "confirmTitle": {"type": "string", "description": "Optional (3.13): the ConfirmDialog heading of a destructive entry, translated. Absent, the renderer heads the dialog with the entry's label."},
-              "confirmBody": {"type": "string", "description": "Optional (3.13): the ConfirmDialog body of a destructive entry, translated. Sent for a destroy only (\"This action cannot be undone.\"); absent, the dialog has no body."},
-              "confirmCancelLabel": {"type": "string", "description": "Optional (3.18): the ConfirmDialog's Cancel button label of a destructive entry, translated. Absent, the renderer says \"Cancel\"."},
-              "visiblePath": {"type": "string", "description": "Optional (1.2): row-relative path of the action's per-row visibility (the server-computed _visible_<action> key of a visible_when action). The renderer offers the action only on rows where the value is a non-empty list (or true); absent means always offered. Enforcement stays server-side."},
+              "label": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "description": "The client action name dispatched (view_record, start_edit, or invoke)."
+              },
+              "context": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "common_types.json#/$defs/DynamicValue"
+                },
+                "description": "The action context: literal values and {\"@path\": ...} bindings resolved against the row (recordId, component, action, values)."
+              },
+              "destructive": {
+                "type": "boolean",
+                "description": "true when dispatch must be confirmed through ConfirmDialog (destroy actions, and actions declaring confirm :destructive)."
+              },
+              "confirmTitle": {
+                "type": "string",
+                "description": "Optional (3.13): the ConfirmDialog heading of a destructive entry, translated. Absent, the renderer heads the dialog with the entry's label."
+              },
+              "confirmBody": {
+                "type": "string",
+                "description": "Optional (3.13): the ConfirmDialog body of a destructive entry, translated. Sent for a destroy only (\"This action cannot be undone.\"); absent, the dialog has no body."
+              },
+              "confirmCancelLabel": {
+                "type": "string",
+                "description": "Optional (3.18): the ConfirmDialog's Cancel button label of a destructive entry, translated. Absent, the renderer says \"Cancel\"."
+              },
+              "visiblePath": {
+                "type": "string",
+                "description": "Optional (1.2): row-relative path of the action's per-row visibility (the server-computed _visible_<action> key of a visible_when action). The renderer offers the action only on rows where the value is a non-empty list (or true); absent means always offered. Enforcement stays server-side."
+              },
               "prompt": {
                 "type": "object",
                 "description": "Optional (1.2): the action collects values first (prompt_fields). Activating it dispatches the open envelope (the server pre-fills /prompt/values/<action>), shows the content child (a grid child holding the prompt's inputs) in a dialog headed title, and on confirm dispatches this rowActions entry itself — the invoke envelope whose context binds values to /prompt/values/<action>. The dialog stays open on an error outcome and closes on success.",
                 "properties": {
-                  "content": {"type": "string", "description": "Id of the dataGrid child holding the prompt inputs (bound to /prompt/values/<action>/<field>)."},
-                  "title": {"type": "string"},
-                  "confirmLabel": {"type": "string"},
-                  "cancelLabel": {"type": "string", "description": "Optional (3.18): the prompt's Cancel button label, translated. Absent, the renderer says \"Cancel\"."},
+                  "content": {
+                    "type": "string",
+                    "description": "Id of the dataGrid child holding the prompt inputs (bound to /prompt/values/<action>/<field>)."
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "confirmLabel": {
+                    "type": "string"
+                  },
+                  "cancelLabel": {
+                    "type": "string",
+                    "description": "Optional (3.18): the prompt's Cancel button label, translated. Absent, the renderer says \"Cancel\"."
+                  },
                   "open": {
                     "type": "object",
                     "description": "The prompt pre-fill envelope, in the flat rowActions shape ({action: \"prompt\", context}), resolved against the row.",
                     "properties": {
-                      "action": {"type": "string"},
-                      "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}}
+                      "action": {
+                        "type": "string"
+                      },
+                      "context": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "$ref": "common_types.json#/$defs/DynamicValue"
+                        }
+                      }
                     },
-                    "required": ["action", "context"],
+                    "required": [
+                      "action",
+                      "context"
+                    ],
                     "additionalProperties": false
                   }
                 },
-                "required": ["content", "title", "open"],
+                "required": [
+                  "content",
+                  "title",
+                  "open"
+                ],
                 "additionalProperties": false
               }
             },
-            "required": ["label", "action", "context"],
+            "required": [
+              "label",
+              "action",
+              "context"
+            ],
             "additionalProperties": false
           }
         },
@@ -439,9 +777,18 @@
           "type": "object",
           "description": "Optional (1.1): the row's primary action envelope — byte-identical to its rowActions entry (the select_context entry when declared, else View). Activating the row (outside its buttons and links) dispatches it, resolved against the row like a rowActions entry.",
           "properties": {
-            "label": {"type": "string"},
-            "action": {"type": "string"},
-            "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}},
+            "label": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string"
+            },
+            "context": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "common_types.json#/$defs/DynamicValue"
+              }
+            },
             "labelPath": {
               "type": "string",
               "description": "Optional (1.9): row-relative path of the row's button label (the _primary_label key); label when absent on a row."
@@ -460,21 +807,32 @@
               "description": "Optional (1.10): the inline button column's fixed width in pixels."
             }
           },
-          "required": ["label", "action", "context"],
+          "required": [
+            "label",
+            "action",
+            "context"
+          ],
           "additionalProperties": false
         },
         "sort": {
           "type": "object",
           "description": "Optional (1.7), present when a column is sortable: path binds the table's current sort ({field, dir} with dir asc | desc, or null; e.g. {\"path\": \"/query/sort\"}); action is the query envelope ({name: \"query\", context}, the Apply envelope with page 1) a sortable header dispatches after setting sort in the resolved query state to {field: <column path>, dir}. The renderer marks the sorted column (aria-sort) and toggles asc/desc on repeat clicks. The server validates the sort against the same allowlist.",
           "properties": {
-            "path": {"type": "string"},
-            "action": {"$ref": "#/$defs/actionEvent"},
+            "path": {
+              "type": "string"
+            },
+            "action": {
+              "$ref": "#/$defs/actionEvent"
+            },
             "reset": {
               "type": "boolean",
               "description": "Optional (1.11): a header's clicks cycle first direction, the other, then back to the query's default order (the action sent with sort null)."
             }
           },
-          "required": ["path", "action"],
+          "required": [
+            "path",
+            "action"
+          ],
           "additionalProperties": false
         },
         "children": {
@@ -482,14 +840,26 @@
           "description": "At most one emptyState and at most one pagination child."
         }
       },
-      "required": ["component", "columns", "rows", "rowId", "label", "rowActions", "children"]
+      "required": [
+        "component",
+        "columns",
+        "rows",
+        "rowId",
+        "label",
+        "rowActions",
+        "children"
+      ]
     },
     "emptyState": {
       "type": "object",
-      "allowedParents": ["dataGrid"],
+      "allowedParents": [
+        "dataGrid"
+      ],
       "description": "Zero-results state for a DataGrid. The renderer shows it only while the grid's bound rows list is empty — no sentinel prop.",
       "properties": {
-        "component": {"const": "emptyState"},
+        "component": {
+          "const": "emptyState"
+        },
         "message": {
           "$ref": "common_types.json#/$defs/DynamicString",
           "description": "The empty-state text (e.g. \"No Tasks records yet.\"): a literal string or a data-model path binding."
@@ -509,8 +879,18 @@
         "clearAction": {
           "type": "object",
           "description": "Optional (1.10): {label, action}: a button that clears the query state's search, filters and ranges at action.context.query.path, then dispatches action (the query envelope at page 1).",
-          "properties": {"label": {"type": "string"}, "action": {"$ref": "#/$defs/actionEvent"}},
-          "required": ["label", "action"],
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "action": {
+              "$ref": "#/$defs/actionEvent"
+            }
+          },
+          "required": [
+            "label",
+            "action"
+          ],
           "additionalProperties": false
         },
         "clearVisible": {
@@ -518,22 +898,54 @@
           "description": "Optional (1.10): whether the clear action shows (bound to emptyState/clear: true while search or filters are active)."
         }
       },
-      "required": ["component", "message", "children"]
+      "required": [
+        "component",
+        "message",
+        "children"
+      ]
     },
     "pagination": {
       "type": "object",
-      "allowedParents": ["dataGrid"],
+      "allowedParents": [
+        "dataGrid"
+      ],
       "description": "Conditional pagination navigation. All data props are plain values or bindings — no zero-or-one sentinel lists. Visibility is decided server-side (the query state's boolean keys); the renderer hides the whole bar when visible is false.",
       "properties": {
-        "component": {"const": "pagination"},
-        "page": {"$ref": "common_types.json#/$defs/DynamicNumber", "description": "Current 1-based page (bound to the query state)."},
-        "pageSize": {"$ref": "common_types.json#/$defs/DynamicNumber", "description": "Page size (bound to the query state)."},
-        "total": {"$ref": "common_types.json#/$defs/DynamicNumber", "description": "Total matching records when known, null otherwise (bound)."},
-        "hasNext": {"$ref": "common_types.json#/$defs/DynamicBoolean", "description": "Whether a further page exists (bound)."},
-        "visible": {"$ref": "common_types.json#/$defs/DynamicBoolean", "description": "Whether the bar renders at all: page > 1 or hasNext (bound to the query state's paginationVisible)."},
-        "previousVisible": {"$ref": "common_types.json#/$defs/DynamicBoolean", "description": "Whether the previous affordance renders (bound to previousVisible)."},
-        "nextVisible": {"$ref": "common_types.json#/$defs/DynamicBoolean", "description": "Whether the next affordance renders (bound to nextVisible)."},
-        "rangeText": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Result range text, \"1–5 of 42\" / \"Showing 1–5\" (bound to _range_text)."},
+        "component": {
+          "const": "pagination"
+        },
+        "page": {
+          "$ref": "common_types.json#/$defs/DynamicNumber",
+          "description": "Current 1-based page (bound to the query state)."
+        },
+        "pageSize": {
+          "$ref": "common_types.json#/$defs/DynamicNumber",
+          "description": "Page size (bound to the query state)."
+        },
+        "total": {
+          "$ref": "common_types.json#/$defs/DynamicNumber",
+          "description": "Total matching records when known, null otherwise (bound)."
+        },
+        "hasNext": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean",
+          "description": "Whether a further page exists (bound)."
+        },
+        "visible": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean",
+          "description": "Whether the bar renders at all: page > 1 or hasNext (bound to the query state's paginationVisible)."
+        },
+        "previousVisible": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean",
+          "description": "Whether the previous affordance renders (bound to previousVisible)."
+        },
+        "nextVisible": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean",
+          "description": "Whether the next affordance renders (bound to nextVisible)."
+        },
+        "rangeText": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Result range text, \"1–5 of 42\" / \"Showing 1–5\" (bound to _range_text)."
+        },
         "previousAction": {
           "$ref": "#/$defs/actionEvent",
           "description": "The previous-page action envelope: the existing `query` action with pageDelta -1."
@@ -544,7 +956,10 @@
         },
         "pageSizeOptions": {
           "type": "array",
-          "items": {"type": "integer", "minimum": 1},
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
           "description": "Optional (1.10): the page sizes the reader may pick (the query's page_size_options)."
         },
         "pageSizeAction": {
@@ -568,30 +983,62 @@
     },
     "recordPanel": {
       "type": "object",
-      "allowedParents": ["entityPage"],
+      "allowedParents": [
+        "entityPage"
+      ],
       "description": "Explicit task panel for one record. Hidden while the bound mode is null (renderer concern). The renderer shows the fieldDisplay children in view mode and the formSection + actionBar children in create/edit mode.",
       "properties": {
-        "component": {"const": "recordPanel"},
-        "mode": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Bound to /ui/panel/mode: \"create\", \"view\", \"edit\", or null (closed)."},
-        "title": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Bound to /ui/panel/title (e.g. \"Edit Tasks\")."},
-        "recordId": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Bound to /ui/panel/record_id."},
+        "component": {
+          "const": "recordPanel"
+        },
+        "mode": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Bound to /ui/panel/mode: \"create\", \"view\", \"edit\", or null (closed)."
+        },
+        "title": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Bound to /ui/panel/title (e.g. \"Edit Tasks\")."
+        },
+        "recordId": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Bound to /ui/panel/record_id."
+        },
         "children": {
           "$ref": "common_types.json#/$defs/ChildList",
           "description": "One fieldDisplay per field, then the formSection and actionBar."
         }
       },
-      "required": ["component", "mode", "title", "recordId", "children"]
+      "required": [
+        "component",
+        "mode",
+        "title",
+        "recordId",
+        "children"
+      ]
     },
     "fieldDisplay": {
       "type": "object",
       "description": "Read-only value display for view mode — text semantics, never a disabled input.",
       "properties": {
-        "component": {"const": "fieldDisplay"},
-        "label": {"type": "string", "description": "The field's resolved label."},
-        "value": {"$ref": "common_types.json#/$defs/DynamicValue", "description": "Binding to the field's /form/<field> value."},
+        "component": {
+          "const": "fieldDisplay"
+        },
+        "label": {
+          "type": "string",
+          "description": "The field's resolved label."
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "Binding to the field's /form/<field> value."
+        },
         "format": {
           "type": "string",
-          "enum": ["text", "datetime", "boolean", "number"],
+          "enum": [
+            "text",
+            "datetime",
+            "boolean",
+            "number"
+          ],
           "description": "Optional value formatting hint; text when omitted. Text values that are lists (arrays, or multi-line text whose lines are bulleted with -, * or •) render as lists."
         },
         "link": {
@@ -610,9 +1057,18 @@
           "$ref": "common_types.json#/$defs/DataBinding",
           "description": "Optional (1.12): binding to the badge's one-line tooltip (/detail/<context>/_badge_help_<field>); empty for none."
         },
-        "note": {"type": "string", "description": "Optional (1.12): a few words beside the label saying how the value came to be (\"Calculated\"), translated."},
-        "emptyText": {"type": "string", "description": "Optional (1.12): the muted words shown in place of an empty value (null or \"\"), translated."},
-        "hideWhenEmpty": {"type": "boolean", "description": "Optional (1.12): true when an empty value (null or \"\") draws no row at all."},
+        "note": {
+          "type": "string",
+          "description": "Optional (1.12): a few words beside the label saying how the value came to be (\"Calculated\"), translated."
+        },
+        "emptyText": {
+          "type": "string",
+          "description": "Optional (1.12): the muted words shown in place of an empty value (null or \"\"), translated."
+        },
+        "hideWhenEmpty": {
+          "type": "boolean",
+          "description": "Optional (1.12): true when an empty value (null or \"\") draws no row at all."
+        },
         "steps": {
           "$ref": "common_types.json#/$defs/DataBinding",
           "description": "Optional (1.17): binding to a steps field's steps (/detail/<context>/_steps_<field>), a list of {number, label, text?, note?, state, stateLabel, line}: number is the step's place (from 1), text the line under the label, note a smaller line, state one of complete, current, upcoming or overdue, stateLabel the state in words (translated) and line the whole step as one line of text. When present the value draws as a numbered stepper with each step's state written out, not only coloured; an empty list is an empty value (emptyText, hideWhenEmpty)."
@@ -621,12 +1077,31 @@
           "type": "object",
           "description": "Optional (3.2): the field's action, a button beside the value. Shaped like a dataGrid rowActions entry and dispatched the same way (the ash_a2ui catalog's ashAction, context bindings resolved at click time).",
           "properties": {
-            "label": {"type": "string", "description": "The action's name in words (translated): the button's text, or its accessible name and tooltip when it draws as an icon."},
-            "action": {"type": "string", "description": "The client action name dispatched: field_action."},
-            "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}, "description": "The action context: component (the detail card), field, recordId (bound to /detail/<context>/id) and contexts (bound to /context on surfaces with contexts)."},
-            "icon": {"type": "string", "description": "Optional: an icon name the button may draw as (\"check\")."}
+            "label": {
+              "type": "string",
+              "description": "The action's name in words (translated): the button's text, or its accessible name and tooltip when it draws as an icon."
+            },
+            "action": {
+              "type": "string",
+              "description": "The client action name dispatched: field_action."
+            },
+            "context": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "common_types.json#/$defs/DynamicValue"
+              },
+              "description": "The action context: component (the detail card), field, recordId (bound to /detail/<context>/id) and contexts (bound to /context on surfaces with contexts)."
+            },
+            "icon": {
+              "type": "string",
+              "description": "Optional: an icon name the button may draw as (\"check\")."
+            }
           },
-          "required": ["label", "action", "context"],
+          "required": [
+            "label",
+            "action",
+            "context"
+          ],
           "additionalProperties": false
         },
         "actionVisible": {
@@ -641,17 +1116,55 @@
           "type": "object",
           "description": "Optional (3.11): the field is edited in place. While editVisible is true, choosing or focusing the value opens it as an input of kind input, starting from editDraft when there is one, else editValue. Enter or leaving it with a changed value writes the value to editDraft and the card's recordId (resolved now) to /ui/edits/<component>/recordId; leaving it unchanged closes it; Escape closes it and drops the change. A value back at editValue removes the draft. Nothing is sent: a saveBar saves.",
           "properties": {
-            "component": {"type": "string", "description": "The detail card the field is on."},
-            "field": {"type": "string", "description": "The field's name."},
-            "recordId": {"$ref": "common_types.json#/$defs/DynamicValue", "description": "The card's record id (bound to /detail/<context>/id)."},
-            "input": {"type": "string", "enum": ["text", "integer", "number", "date", "choice"], "description": "The input: text, a whole number, a number, a date (YYYY-MM-DD), or one of options."},
+            "component": {
+              "type": "string",
+              "description": "The detail card the field is on."
+            },
+            "field": {
+              "type": "string",
+              "description": "The field's name."
+            },
+            "recordId": {
+              "$ref": "common_types.json#/$defs/DynamicValue",
+              "description": "The card's record id (bound to /detail/<context>/id)."
+            },
+            "input": {
+              "type": "string",
+              "enum": [
+                "text",
+                "integer",
+                "number",
+                "date",
+                "choice"
+              ],
+              "description": "The input: text, a whole number, a number, a date (YYYY-MM-DD), or one of options."
+            },
             "options": {
               "type": "array",
               "description": "A choice input's options, labels translated.",
-              "items": {"type": "object", "properties": {"value": {"type": "string"}, "label": {"type": "string"}}, "required": ["value", "label"]}
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "label"
+                ]
+              }
             }
           },
-          "required": ["component", "field", "recordId", "input"],
+          "required": [
+            "component",
+            "field",
+            "recordId",
+            "input"
+          ],
           "additionalProperties": false
         },
         "editValue": {
@@ -679,78 +1192,200 @@
           "description": "Optional (3.12): binding to the record's masked-field reason (/detail/<context>/_masked/<field> or /ui/panel/record/_masked/<field>), a string — why the reader may not see the value (\"You do not have access to this value.\", translated). When it resolves to a non-empty string the value is itself the masked text (\"Hidden\", translated) and draws as plain text: format, link, badge, edit, emptyText and hideWhenEmpty are ignored (a value the reader may not see is not edited in place), the element is marked data-a2ui-masked, and the reason is its title and accessible description. Absent or empty = the value is not masked."
         }
       },
-      "required": ["component", "label", "value"]
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
     },
     "saveBar": {
       "type": "object",
-      "allowedParents": ["entityPage"],
+      "allowedParents": [
+        "entityPage"
+      ],
       "description": "3.11: the bar pinned to the bottom of the page while a person has unsaved changes (/ui/edits holds a draft). It counts the fields under review still waiting, discards the changes, or saves them all through its action (the ash_a2ui catalog's ashAction save_changes, its context's bindings resolved at click time, choice added). A confirm opens a dialog first while fields still wait.",
       "properties": {
-        "component": {"const": "saveBar"},
-        "message": {"type": "string", "description": "Optional: the bar's message, translated."},
-        "messageWaiting": {"type": "string", "description": "Optional: the message while fields under review still wait, translated."},
-        "status": {"type": "string", "description": "Optional: a tag counting the fields still waiting, shown while any wait; %{count} is replaced. Translated."},
-        "statusOne": {"type": "string", "description": "Optional: the tag when one field waits, translated."},
-        "statusReviewed": {"type": "string", "description": "Optional (3.16): a tag counting the fields reviewed (review state reviewed, or with editReviews a draft), shown after status while the review is open (a field still pending or missing on the record) and any is reviewed; %{count} is replaced. Translated."},
-        "statusReviewedOne": {"type": "string", "description": "Optional (3.16): the reviewed tag when one field is reviewed, translated."},
-        "saveLabel": {"type": "string", "description": "The Save button, translated."},
-        "discardLabel": {"type": "string", "description": "The Discard button, translated."},
-        "edits": {"$ref": "common_types.json#/$defs/DataBinding", "description": "Binding to the unsaved changes, /ui/edits: {<card>: {recordId, values: {<field>: value}}}."},
-        "record": {"$ref": "common_types.json#/$defs/DataBinding", "description": "Binding to the bar's record (/detail/<context>): its _review_<field> states, its thenVisible field and (3.16) its _review_rows, {waiting: n}, the table rows still waiting, counted with the fields."},
+        "component": {
+          "const": "saveBar"
+        },
+        "message": {
+          "type": "string",
+          "description": "Optional: the bar's message, translated."
+        },
+        "messageWaiting": {
+          "type": "string",
+          "description": "Optional: the message while fields under review still wait, translated."
+        },
+        "status": {
+          "type": "string",
+          "description": "Optional: a tag counting the fields still waiting, shown while any wait; %{count} is replaced. Translated."
+        },
+        "statusOne": {
+          "type": "string",
+          "description": "Optional: the tag when one field waits, translated."
+        },
+        "statusReviewed": {
+          "type": "string",
+          "description": "Optional (3.16): a tag counting the fields reviewed (review state reviewed, or with editReviews a draft), shown after status while the review is open (a field still pending or missing on the record) and any is reviewed; %{count} is replaced. Translated."
+        },
+        "statusReviewedOne": {
+          "type": "string",
+          "description": "Optional (3.16): the reviewed tag when one field is reviewed, translated."
+        },
+        "saveLabel": {
+          "type": "string",
+          "description": "The Save button, translated."
+        },
+        "discardLabel": {
+          "type": "string",
+          "description": "The Discard button, translated."
+        },
+        "edits": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Binding to the unsaved changes, /ui/edits: {<card>: {recordId, values: {<field>: value}}}."
+        },
+        "record": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Binding to the bar's record (/detail/<context>): its _review_<field> states, its thenVisible field and (3.16) its _review_rows, {waiting: n}, the table rows still waiting, counted with the fields."
+        },
         "reviews": {
           "type": "array",
           "description": "The fields under review the bar counts: each {component, field}, read at the record's _review_<field>. One waits while its state is pending or missing (and, with editReviews, it has no draft).",
-          "items": {"type": "object", "properties": {"component": {"type": "string"}, "field": {"type": "string"}}, "required": ["component", "field"]}
+          "items": {
+            "type": "object",
+            "properties": {
+              "component": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "component",
+              "field"
+            ]
+          }
         },
-        "editReviews": {"type": "boolean", "description": "Whether a field with a draft no longer counts as waiting: saving it reviews it."},
-        "showWhileWaiting": {"type": ["boolean", "string"], "description": "Optional (3.14): the bar also shows while fields under review still wait, before anything changed. true on every record; a string names a field of the bar's record that must be true. Discard shows only while a change waits; Save with no change sends nothing but the confirm's then choice."},
+        "editReviews": {
+          "type": "boolean",
+          "description": "Whether a field with a draft no longer counts as waiting: saving it reviews it."
+        },
+        "showWhileWaiting": {
+          "type": [
+            "boolean",
+            "string"
+          ],
+          "description": "Optional (3.14): the bar also shows while fields under review still wait, before anything changed. true on every record; a string names a field of the bar's record that must be true. Discard shows only while a change waits; Save with no change sends nothing but the confirm's then choice."
+        },
         "preview": {
           "type": "object",
           "description": "Optional (3.15): the preview envelope {action: preview_changes, context: {edits, contexts?}}, sent quietly whenever /ui/edits changes (to empty too), for the server to write the recalculated fields to /ui/preview.",
           "properties": {
-            "action": {"type": "string"},
-            "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}}
+            "action": {
+              "type": "string"
+            },
+            "context": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "common_types.json#/$defs/DynamicValue"
+              }
+            }
           },
-          "required": ["action", "context"]
+          "required": [
+            "action",
+            "context"
+          ]
         },
         "action": {
           "type": "object",
           "description": "The save envelope: {action: save_changes, context: {edits, recordId, contexts?}}; the renderer adds choice (save or then).",
           "properties": {
-            "action": {"type": "string"},
-            "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}}
+            "action": {
+              "type": "string"
+            },
+            "context": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "common_types.json#/$defs/DynamicValue"
+              }
+            }
           },
-          "required": ["action", "context"]
+          "required": [
+            "action",
+            "context"
+          ]
         },
         "confirm": {
           "type": "object",
           "description": "Optional: the dialog a Save opens while fields still wait. title/message (and their One forms for one field) with %{count} replaced; Cancel (and Escape, close, backdrop) sends nothing; saveLabel sends choice save; thenLabel, while then is true and the record's thenVisible field is true (or no thenVisible), sends choice then. thenWhenClear: with nothing waiting, Save sends choice then when it is offered.",
           "properties": {
-            "title": {"type": "string"},
-            "titleOne": {"type": "string"},
-            "message": {"type": "string"},
-            "messageOne": {"type": "string"},
-            "cancelLabel": {"type": "string"},
-            "saveLabel": {"type": "string"},
-            "thenLabel": {"type": "string"},
-            "then": {"type": "boolean"},
-            "thenVisible": {"type": "string"},
-            "thenWhenClear": {"type": "boolean"}
+            "title": {
+              "type": "string"
+            },
+            "titleOne": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "messageOne": {
+              "type": "string"
+            },
+            "cancelLabel": {
+              "type": "string"
+            },
+            "saveLabel": {
+              "type": "string"
+            },
+            "thenLabel": {
+              "type": "string"
+            },
+            "then": {
+              "type": "boolean"
+            },
+            "thenVisible": {
+              "type": "string"
+            },
+            "thenWhenClear": {
+              "type": "boolean"
+            }
           },
-          "required": ["title", "cancelLabel", "saveLabel"],
+          "required": [
+            "title",
+            "cancelLabel",
+            "saveLabel"
+          ],
           "additionalProperties": false
         },
-        "domId": {"type": "string", "description": "Optional: a DOM id for the bar."},
-        "weight": {"type": "number"}
+        "domId": {
+          "type": "string",
+          "description": "Optional: a DOM id for the bar."
+        },
+        "weight": {
+          "type": "number"
+        }
       },
-      "required": ["component", "saveLabel", "discardLabel", "edits", "record", "reviews", "action"]
+      "required": [
+        "component",
+        "saveLabel",
+        "discardLabel",
+        "edits",
+        "record",
+        "reviews",
+        "action"
+      ]
     },
     "formSection": {
       "type": "object",
-      "allowedParents": ["recordPanel"],
+      "allowedParents": [
+        "recordPanel"
+      ],
       "description": "Labeled field grouping for create/edit mode. Children are basic-catalog input components (text_field, check_box, choice_picker, date_time_input) with the exact per-field bindings and /errors/<field> associations the basic form emission produces.",
       "properties": {
-        "component": {"const": "formSection"},
+        "component": {
+          "const": "formSection"
+        },
         "title": {
           "$ref": "common_types.json#/$defs/DynamicString",
           "description": "Optional section title."
@@ -764,14 +1399,21 @@
           "description": "Ids of the basic inputs, their error texts, and any basic group cards."
         }
       },
-      "required": ["component", "children"]
+      "required": [
+        "component",
+        "children"
+      ]
     },
     "actionBar": {
       "type": "object",
-      "allowedParents": ["recordPanel"],
+      "allowedParents": [
+        "recordPanel"
+      ],
       "description": "Action hierarchy for the record panel: the primary action (hidden while the bound primaryLabel is empty) plus secondary buttons. The primary dispatches the existing submit_form envelope; secondaries are basic buttons (Cancel dispatches cancel_record_task).",
       "properties": {
-        "component": {"const": "actionBar"},
+        "component": {
+          "const": "actionBar"
+        },
         "primaryLabel": {
           "$ref": "common_types.json#/$defs/DynamicString",
           "description": "Bound to /ui/panel/primary_label — empty means the primary action is hidden."
@@ -793,59 +1435,154 @@
           "description": "Ids of the secondary basic buttons."
         }
       },
-      "required": ["component", "primaryLabel", "busy", "action", "children"]
+      "required": [
+        "component",
+        "primaryLabel",
+        "busy",
+        "action",
+        "children"
+      ]
     },
     "alertBanner": {
       "type": "object",
       "description": "Additive (3.5): a :detail component drawn as an alert about the record: a title, a message and an optional link, toned by variant. Draws nothing while it has neither a title nor a message.",
       "properties": {
-        "component": {"const": "alertBanner"},
-        "variant": {"type": "string", "enum": ["info", "success", "warning", "danger", "neutral"], "description": "The alert's tone."},
-        "layout": {"type": "string", "enum": ["inline", "section"], "description": "inline sits with the content around it; section spans the page, its link at the end."},
-        "title": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Optional: the alert's title (translated)."},
-        "message": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Optional: binding to the text, a field of the record (/detail/<context>/<field>)."},
-        "linkHref": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Optional: binding to the link's address (#<anchor> for a place on the page). No address, no link."},
-        "linkLabel": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Optional: binding to the link's words."},
-        "count": {"$ref": "common_types.json#/$defs/DataBinding", "description": "Optional (3.6): a review summary's count, binding to /detail/<context>/_review_summary_<component>/count: how many review fields still wait (pending or missing). Its linkHref and linkLabel then bind to the same summary's href (the first waiting field's section, or the fallback) and label."}
+        "component": {
+          "const": "alertBanner"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "info",
+            "success",
+            "warning",
+            "danger",
+            "neutral"
+          ],
+          "description": "The alert's tone."
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "inline",
+            "section"
+          ],
+          "description": "inline sits with the content around it; section spans the page, its link at the end."
+        },
+        "title": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Optional: the alert's title (translated)."
+        },
+        "message": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Optional: binding to the text, a field of the record (/detail/<context>/<field>)."
+        },
+        "linkHref": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Optional: binding to the link's address (#<anchor> for a place on the page). No address, no link."
+        },
+        "linkLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Optional: binding to the link's words."
+        },
+        "count": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Optional (3.6): a review summary's count, binding to /detail/<context>/_review_summary_<component>/count: how many review fields still wait (pending or missing). Its linkHref and linkLabel then bind to the same summary's href (the first waiting field's section, or the fallback) and label."
+        }
       },
-      "required": ["component", "variant", "layout"]
+      "required": [
+        "component",
+        "variant",
+        "layout"
+      ]
     },
     "statusBanner": {
       "type": "object",
       "description": "Typed feedback banner. Renders nothing while the bound kind is null (renderer concern; success and warning → role=status, error → role=alert).",
       "properties": {
-        "component": {"const": "statusBanner"},
-        "kind": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Bound to /ui/feedback/kind: \"success\", \"warning\" (partial success of a bulk run), \"error\", or null."},
-        "message": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Bound to /ui/feedback/message."}
+        "component": {
+          "const": "statusBanner"
+        },
+        "kind": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Bound to /ui/feedback/kind: \"success\", \"warning\" (partial success of a bulk run), \"error\", or null."
+        },
+        "message": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Bound to /ui/feedback/message."
+        }
       },
-      "required": ["component", "kind", "message"]
+      "required": [
+        "component",
+        "kind",
+        "message"
+      ]
     },
     "confirmDialog": {
       "type": "object",
       "description": "Destructive-action confirmation. Declared in the catalog vocabulary and rendered by the DataGrid renderer when a rowAction envelope carries destructive: true; confirming dispatches the original envelope unchanged — the server never sees a new action name. Confirm/cancel are handled client-side before dispatch.",
       "properties": {
-        "component": {"const": "confirmDialog"},
-        "title": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Dialog title."},
-        "body": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Dialog body text."},
-        "confirmLabel": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Confirm button label."},
-        "cancelLabel": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Optional (3.18): Cancel button label, translated. Absent, the renderer says \"Cancel\"."},
+        "component": {
+          "const": "confirmDialog"
+        },
+        "title": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Dialog title."
+        },
+        "body": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Dialog body text."
+        },
+        "confirmLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Confirm button label."
+        },
+        "cancelLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Optional (3.18): Cancel button label, translated. Absent, the renderer says \"Cancel\"."
+        },
         "destructive": {
           "type": "boolean",
           "description": "Styles the confirm action as destructive (default true)."
         }
       },
-      "required": ["component", "title", "body", "confirmLabel"]
+      "required": [
+        "component",
+        "title",
+        "body",
+        "confirmLabel"
+      ]
     },
     "calendarView": {
       "type": "object",
       "description": "Calendar over one display :calendar table (1.3). Shows the query window (a month or week grid, or one day) with the days that hold records marked and the picked day selected. Its child is the table's dataGrid, which lists the window's records, or the picked day's. Moving the window and picking a day dispatch windowAction with anchor (an ISO date inside the window the renderer now shows) or date (the picked ISO date, \"\" to clear) added to its context; the server re-reads and writes the window state back.",
       "properties": {
-        "component": {"const": "calendarView"},
-        "label": {"type": "string", "description": "Accessible name of the calendar (the table's collection label)."},
-        "granularity": {"type": "string", "enum": ["day", "week", "month"], "description": "The window size declared on the table (the one it opens on). The window state's own granularity, when present, is the one shown."},
+        "component": {
+          "const": "calendarView"
+        },
+        "label": {
+          "type": "string",
+          "description": "Accessible name of the calendar (the table's collection label)."
+        },
+        "granularity": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month"
+          ],
+          "description": "The window size declared on the table (the one it opens on). The window state's own granularity, when present, is the one shown."
+        },
         "granularities": {
           "type": "array",
-          "items": {"type": "string", "enum": ["day", "week", "month"]},
+          "items": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ]
+          },
           "description": "Optional (1.5): the window sizes the user may switch between. With more than one the renderer offers a switch that dispatches windowAction with granularity (one of these) added."
         },
         "window": {
@@ -856,27 +1593,55 @@
           "type": "object",
           "description": "The query envelope {name: \"query\", context: {query: {path}, component, contexts?}} the calendar dispatches with anchor or date added.",
           "properties": {
-            "name": {"const": "query"},
-            "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}}
+            "name": {
+              "const": "query"
+            },
+            "context": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "common_types.json#/$defs/DynamicValue"
+              }
+            }
           },
-          "required": ["name"]
+          "required": [
+            "name"
+          ]
         },
         "children": {
           "$ref": "common_types.json#/$defs/ChildList",
           "description": "The id of the table's dataGrid."
         },
-        "weight": {"type": "number"}
+        "weight": {
+          "type": "number"
+        }
       },
-      "required": ["component", "granularity", "window", "windowAction", "children"]
+      "required": [
+        "component",
+        "granularity",
+        "window",
+        "windowAction",
+        "children"
+      ]
     },
     "liveDiagram": {
       "type": "object",
       "description": "A live diagram (1.4): the mermaid source, drawn once with securityLevel strict, and markers placed on the nodes they name. Marker moves are data-model writes to the bound markers; the diagram itself does not re-render. A renderer that cannot draw mermaid renders the bound node list. A marker's link (server-resolved, never client input) opens through the openSurface function.",
       "properties": {
-        "component": {"const": "liveDiagram"},
-        "label": {"type": "string", "description": "The diagram's heading."},
-        "description": {"type": "string", "description": "Optional help text under the heading."},
-        "source": {"type": "string", "description": "The mermaid diagram source (static)."},
+        "component": {
+          "const": "liveDiagram"
+        },
+        "label": {
+          "type": "string",
+          "description": "The diagram's heading."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional help text under the heading."
+        },
+        "source": {
+          "type": "string",
+          "description": "The mermaid diagram source (static)."
+        },
         "markers": {
           "$ref": "common_types.json#/$defs/DataBinding",
           "description": "Binding to the markers keyed by node id ({\"@path\": \"/diagram/<name>/markers\"}): {<nodeId>: [{id, nodeId, nodeLabel, label, initials, status: active|executing|waiting|failed|done, statusLabel, tone: neutral|info|success|warning|danger|accent, link?: {surface, recordId, label, href?}}]}."
@@ -889,19 +1654,38 @@
           "$ref": "common_types.json#/$defs/DynamicString",
           "description": "Binding to the unavailable message (\"\" when the diagram loaded)."
         },
-        "weight": {"type": "number"}
+        "weight": {
+          "type": "number"
+        }
       },
-      "required": ["component", "source", "markers"]
+      "required": [
+        "component",
+        "source",
+        "markers"
+      ]
     },
     "documentPane": {
       "type": "object",
-      "allowedParents": ["entityPage"],
+      "allowedParents": [
+        "entityPage"
+      ],
       "description": "A document pane (3.4): a record's source document beside the surface's sections. The renderer draws the children alone while the pane is hidden (shown false, the default) and, while shown, the children beside the viewer component (roughly one part to two), stacked where there is no room for both. A switch labelled label (description beside it) shows and hides it: the renderer writes shown at once and sends toggleAction with shown added. The switch is drawn only while document is not null. A link inside the children whose href starts with regionHref (\"#document=\") opens the pane at the region it names (the rest of the href, URL-encoded): the renderer shows the pane if it is hidden (sending toggleAction), writes selected and sends the viewer's regionAction. A review field's page tag links this way when the field's citation has boxes. 3.8: while shown with the document beside the children, an element the renderer drew for a value carrying data-a2ui-region (the regions' hrefs, separated by spaces) links both ways with the viewer: pointing at or focusing inside it shows its regions linked (only the viewer's canvas scrolls; nothing is written or sent), and activating one of those regions scrolls the page to it and flashes it.",
       "properties": {
-        "component": {"const": "documentPane"},
-        "pane": {"type": "string", "description": "The pane's name (the document_pane entity), sent in its actions."},
-        "label": {"type": "string", "description": "The switch's label, translated."},
-        "description": {"type": "string", "description": "Optional words beside the switch, translated."},
+        "component": {
+          "const": "documentPane"
+        },
+        "pane": {
+          "type": "string",
+          "description": "The pane's name (the document_pane entity), sent in its actions."
+        },
+        "label": {
+          "type": "string",
+          "description": "The switch's label, translated."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional words beside the switch, translated."
+        },
         "document": {
           "$ref": "common_types.json#/$defs/DataBinding",
           "description": "Binding to the record's document (/detail/<context>/_document_<name>): {src, fileName, regions} or null when the record has none."
@@ -914,66 +1698,160 @@
           "$ref": "common_types.json#/$defs/DynamicString",
           "description": "Binding to the region a person went to (/ui/documents/<name>/selected), or null."
         },
-        "regionHref": {"type": "string", "description": "The href prefix of a link to one of the pane's regions (\"#<url_param>=\")."},
-        "toggleAction": {"$ref": "#/$defs/actionEvent", "description": "The document_pane event ({name, context: {pane}}), sent with shown added."},
-        "viewer": {"$ref": "common_types.json#/$defs/ComponentId", "description": "The documentViewer drawn beside the children."},
-        "children": {"$ref": "common_types.json#/$defs/ChildList", "description": "The surface's sections."},
-        "weight": {"type": "number"}
+        "regionHref": {
+          "type": "string",
+          "description": "The href prefix of a link to one of the pane's regions (\"#<url_param>=\")."
+        },
+        "toggleAction": {
+          "$ref": "#/$defs/actionEvent",
+          "description": "The document_pane event ({name, context: {pane}}), sent with shown added."
+        },
+        "viewer": {
+          "$ref": "common_types.json#/$defs/ComponentId",
+          "description": "The documentViewer drawn beside the children."
+        },
+        "children": {
+          "$ref": "common_types.json#/$defs/ChildList",
+          "description": "The surface's sections."
+        },
+        "weight": {
+          "type": "number"
+        }
       },
-      "required": ["component", "pane", "label", "document", "shown", "viewer", "children"]
+      "required": [
+        "component",
+        "pane",
+        "label",
+        "document",
+        "shown",
+        "viewer",
+        "children"
+      ]
     },
     "documentViewer": {
       "type": "object",
-      "allowedParents": ["documentPane"],
+      "allowedParents": [
+        "documentPane"
+      ],
       "description": "A document viewer (3.4): the pages of the PDF at src, drawn by the renderer (pdf.js, loaded only when a viewer has a document to open), each with a text layer assistive technology reads, with zoom and page navigation, and regions outlined on the pages. A region is {id, page, x, y, width, height, state, label?}: its box as fractions of its page from the top-left corner, state one of pending, reviewed, selected, reviewed-selected, linked or empty, and label what it holds (translated). Regions sharing an id are one region drawn in several places. The region whose id is selected is drawn selected (pending) or reviewed-selected (reviewed) and scrolled into view. Activating a region (click, Enter or Space) writes selected and sends regionAction with regionId added. No editing and no signing happen in the viewer.",
       "properties": {
-        "component": {"const": "documentViewer"},
-        "src": {"$ref": "common_types.json#/$defs/DynamicString", "description": "The address of the PDF, fetched by the browser as the reader."},
-        "fileName": {"$ref": "common_types.json#/$defs/DynamicString", "description": "The file name shown above the pages."},
-        "regions": {"$ref": "common_types.json#/$defs/DataBinding", "description": "Binding to the regions ([{id, page, x, y, width, height, state, label?}])."},
-        "selected": {"$ref": "common_types.json#/$defs/DynamicString", "description": "Binding to the selected region's id, or null."},
-        "regionAction": {"$ref": "#/$defs/actionEvent", "description": "The document_region event ({name, context: {pane}}), sent with regionId added."},
+        "component": {
+          "const": "documentViewer"
+        },
+        "src": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "The address of the PDF, fetched by the browser as the reader."
+        },
+        "fileName": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "The file name shown above the pages."
+        },
+        "regions": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Binding to the regions ([{id, page, x, y, width, height, state, label?}])."
+        },
+        "selected": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Binding to the selected region's id, or null."
+        },
+        "regionAction": {
+          "$ref": "#/$defs/actionEvent",
+          "description": "The document_region event ({name, context: {pane}}), sent with regionId added."
+        },
         "strings": {
           "type": "object",
-          "additionalProperties": {"type": "string"},
+          "additionalProperties": {
+            "type": "string"
+          },
           "description": "The viewer's own words, translated: loading, failed, pageOf and pageLabel (with %{page} and %{count} for the renderer to fill), previousPage, nextPage, zoomIn, zoomOut, and the state words pending, reviewed and empty."
         },
-        "weight": {"type": "number"}
+        "weight": {
+          "type": "number"
+        }
       },
-      "required": ["component", "src", "regions"]
+      "required": [
+        "component",
+        "src",
+        "regions"
+      ]
     },
     "filterPicker": {
       "type": "object",
       "description": "A query filter's picker: the basic ChoicePicker plus what an admin filter carries. hint is a line of help under the picker; counts binds a value-to-count map (the filter's facet counts); dynamicOptions binds an option list from the query state (a path filter's options, shown after the static ones); an option may be a group (group: true) or a group's leaf (parent: the group's value). The value binds the query state's filter (a string list, or a scalar the renderer reads as a one-item list).",
       "allOf": [
-        {"$ref": "common_types.json#/$defs/Checkable"},
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
         {
           "type": "object",
           "properties": {
-            "component": {"const": "filterPicker"},
-            "label": {"$ref": "common_types.json#/$defs/DynamicString", "description": "The filter's label."},
-            "variant": {"type": "string", "enum": ["multipleSelection", "mutuallyExclusive"], "default": "mutuallyExclusive"},
+            "component": {
+              "const": "filterPicker"
+            },
+            "label": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The filter's label."
+            },
+            "variant": {
+              "type": "string",
+              "enum": [
+                "multipleSelection",
+                "mutuallyExclusive"
+              ],
+              "default": "mutuallyExclusive"
+            },
             "options": {
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
-                  "label": {"$ref": "common_types.json#/$defs/DynamicString"},
-                  "value": {"type": "string"},
-                  "parent": {"type": "string", "description": "The value of the group this option belongs to."},
-                  "group": {"type": "boolean", "description": "true for a group heading option."}
+                  "label": {
+                    "$ref": "common_types.json#/$defs/DynamicString"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "parent": {
+                    "type": "string",
+                    "description": "The value of the group this option belongs to."
+                  },
+                  "group": {
+                    "type": "boolean",
+                    "description": "true for a group heading option."
+                  }
                 },
-                "required": ["label", "value"],
+                "required": [
+                  "label",
+                  "value"
+                ],
                 "additionalProperties": false
               }
             },
-            "value": {"$ref": "common_types.json#/$defs/DynamicStringList", "description": "The selected values (bound to /query/filters/<name>)."},
-            "hint": {"type": "string", "description": "A line of help shown under the picker."},
-            "counts": {"$ref": "common_types.json#/$defs/DataBinding", "description": "Binding to the filter's facet counts ({value: count})."},
-            "dynamicOptions": {"$ref": "common_types.json#/$defs/DataBinding", "description": "Binding to options read from the query state ([{label, value}])."},
-            "weight": {"type": "number"}
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicStringList",
+              "description": "The selected values (bound to /query/filters/<name>)."
+            },
+            "hint": {
+              "type": "string",
+              "description": "A line of help shown under the picker."
+            },
+            "counts": {
+              "$ref": "common_types.json#/$defs/DataBinding",
+              "description": "Binding to the filter's facet counts ({value: count})."
+            },
+            "dynamicOptions": {
+              "$ref": "common_types.json#/$defs/DataBinding",
+              "description": "Binding to options read from the query state ([{label, value}])."
+            },
+            "weight": {
+              "type": "number"
+            }
           },
-          "required": ["component", "options", "value"]
+          "required": [
+            "component",
+            "options",
+            "value"
+          ]
         }
       ]
     },
@@ -981,56 +1859,139 @@
       "type": "object",
       "description": "Additive (3.21): a help article, the steps of one task in order. A title and an optional goal; each step numbered, with who does it, its words (paragraphs of runs, a run strong where it names a control), its figures and its notes; then an optional outcome, an optional proof line and an optional showMe button. Every word is the server's, in the reader's language: the renderer draws no words of its own. It draws an article whose steps are an ordered list (each item keeps its number), each figure a figure element with its alt text and, when given, its caption as the figcaption, and each note an aside marked with its kind. showMe draws a button carrying data-a2ui-action=<its action's name>; a click sends the action as the ash_a2ui catalog's ashAction and does nothing else.",
       "properties": {
-        "component": {"const": "helpArticle"},
-        "title": {"type": "string", "pattern": "\\S", "description": "The article's heading: the task, in the reader's language."},
-        "goal": {"type": "string", "pattern": "\\S", "description": "Optional: what the reader will have done, drawn under the heading."},
-        "steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/helpStep"}, "description": "The steps, in the order they are done."},
-        "outcome": {"type": "string", "pattern": "\\S", "description": "Optional: what is true once the steps are done, drawn after them."},
-        "proof": {"type": "string", "pattern": "\\S", "description": "Optional: the line that says what the article was checked against (a run, a version), drawn last and small."},
+        "component": {
+          "const": "helpArticle"
+        },
+        "title": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The article's heading: the task, in the reader's language."
+        },
+        "goal": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Optional: what the reader will have done, drawn under the heading."
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/helpStep"
+          },
+          "description": "The steps, in the order they are done."
+        },
+        "outcome": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Optional: what is true once the steps are done, drawn after them."
+        },
+        "proof": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Optional: the line that says what the article was checked against (a run, a version), drawn last and small."
+        },
         "showMe": {
           "type": "object",
           "description": "Optional: a button that asks the server to show the steps on the page. action is the envelope {name, context} sent as the ash_a2ui catalog's ashAction, its context's bindings resolved; the server decides what happens.",
           "properties": {
-            "label": {"type": "string", "pattern": "\\S", "description": "The button's words."},
-            "action": {"$ref": "#/$defs/actionEvent"}
+            "label": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "The button's words."
+            },
+            "action": {
+              "$ref": "#/$defs/actionEvent"
+            }
           },
-          "required": ["label", "action"],
+          "required": [
+            "label",
+            "action"
+          ],
           "additionalProperties": false
         }
       },
-      "required": ["component", "title", "steps"]
+      "required": [
+        "component",
+        "title",
+        "steps"
+      ]
     },
     "TextField": {
       "type": "object",
       "allOf": [
-        {"$ref": "common_types.json#/$defs/Checkable"},
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
         {
           "type": "object",
           "properties": {
-            "component": {"const": "TextField"},
-            "label": {"$ref": "common_types.json#/$defs/DynamicString", "description": "The text label for the input field."},
-            "value": {"$ref": "common_types.json#/$defs/DynamicString", "description": "The value of the text field."},
-            "placeholder": {"$ref": "common_types.json#/$defs/DynamicString", "description": "The placeholder text for the input field."},
-            "variant": {"type": "string", "description": "The type of input field to display.", "enum": ["longText", "number", "shortText", "obscured"], "default": "shortText"},
-            "weight": {"$ref": "#/$defs/Weight"}
+            "component": {
+              "const": "TextField"
+            },
+            "label": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The text label for the input field."
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The value of the text field."
+            },
+            "placeholder": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The placeholder text for the input field."
+            },
+            "variant": {
+              "type": "string",
+              "description": "The type of input field to display.",
+              "enum": [
+                "longText",
+                "number",
+                "shortText",
+                "obscured"
+              ],
+              "default": "shortText"
+            },
+            "weight": {
+              "$ref": "#/$defs/Weight"
+            }
           },
-          "required": ["component", "label", "value"]
+          "required": [
+            "component",
+            "label",
+            "value"
+          ]
         }
       ]
     },
     "CheckBox": {
       "type": "object",
       "allOf": [
-        {"$ref": "common_types.json#/$defs/Checkable"},
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
         {
           "type": "object",
           "properties": {
-            "component": {"const": "CheckBox"},
-            "label": {"$ref": "common_types.json#/$defs/DynamicString", "description": "The text to display next to the checkbox."},
-            "value": {"$ref": "common_types.json#/$defs/DynamicBoolean", "description": "The current state of the checkbox (true for checked, false for unchecked)."},
-            "weight": {"$ref": "#/$defs/Weight"}
+            "component": {
+              "const": "CheckBox"
+            },
+            "label": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The text to display next to the checkbox."
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean",
+              "description": "The current state of the checkbox (true for checked, false for unchecked)."
+            },
+            "weight": {
+              "$ref": "#/$defs/Weight"
+            }
           },
-          "required": ["component", "label", "value"]
+          "required": [
+            "component",
+            "label",
+            "value"
+          ]
         }
       ]
     },
@@ -1038,16 +1999,26 @@
       "type": "object",
       "description": "A component that allows selecting one or more options from a list.",
       "allOf": [
-        {"$ref": "common_types.json#/$defs/Checkable"},
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
         {
           "type": "object",
           "properties": {
-            "component": {"const": "ChoicePicker"},
-            "label": {"$ref": "common_types.json#/$defs/DynamicString", "description": "The label for the group of options."},
+            "component": {
+              "const": "ChoicePicker"
+            },
+            "label": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The label for the group of options."
+            },
             "variant": {
               "type": "string",
               "description": "A hint for how the choice picker should be displayed and behave.",
-              "enum": ["multipleSelection", "mutuallyExclusive"],
+              "enum": [
+                "multipleSelection",
+                "mutuallyExclusive"
+              ],
               "default": "mutuallyExclusive"
             },
             "options": {
@@ -1056,10 +2027,19 @@
               "items": {
                 "type": "object",
                 "properties": {
-                  "label": {"description": "The text to display for this option.", "$ref": "common_types.json#/$defs/DynamicString"},
-                  "value": {"type": "string", "description": "The stable value associated with this option."}
+                  "label": {
+                    "description": "The text to display for this option.",
+                    "$ref": "common_types.json#/$defs/DynamicString"
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "The stable value associated with this option."
+                  }
                 },
-                "required": ["label", "value"],
+                "required": [
+                  "label",
+                  "value"
+                ],
                 "additionalProperties": false
               }
             },
@@ -1067,52 +2047,175 @@
               "$ref": "common_types.json#/$defs/DynamicStringList",
               "description": "The list of currently selected values. This should be bound to a string array in the data model."
             },
-            "displayStyle": {"type": "string", "description": "The display style of the component.", "enum": ["checkbox", "chips"], "default": "checkbox"},
-            "filterable": {"type": "boolean", "description": "If true, displays a search input to filter the options.", "default": false},
-            "weight": {"$ref": "#/$defs/Weight"}
+            "displayStyle": {
+              "type": "string",
+              "description": "The display style of the component.",
+              "enum": [
+                "checkbox",
+                "chips"
+              ],
+              "default": "checkbox"
+            },
+            "filterable": {
+              "type": "boolean",
+              "description": "If true, displays a search input to filter the options.",
+              "default": false
+            },
+            "weight": {
+              "$ref": "#/$defs/Weight"
+            }
           },
-          "required": ["component", "options", "value"]
+          "required": [
+            "component",
+            "options",
+            "value"
+          ]
         }
       ]
     },
     "DateTimeInput": {
       "type": "object",
       "allOf": [
-        {"$ref": "common_types.json#/$defs/Checkable"},
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
         {
           "type": "object",
           "properties": {
-            "component": {"const": "DateTimeInput"},
+            "component": {
+              "const": "DateTimeInput"
+            },
             "value": {
               "$ref": "common_types.json#/$defs/DynamicString",
               "description": "The selected date and/or time value in ISO 8601 format. If not yet set, initialize with an empty string."
             },
-            "enableDate": {"type": "boolean", "description": "If true, allows the user to select a date.", "default": false},
-            "enableTime": {"type": "boolean", "description": "If true, allows the user to select a time.", "default": false},
+            "enableDate": {
+              "type": "boolean",
+              "description": "If true, allows the user to select a date.",
+              "default": false
+            },
+            "enableTime": {
+              "type": "boolean",
+              "description": "If true, allows the user to select a time.",
+              "default": false
+            },
             "min": {
-              "allOf": [{"$ref": "common_types.json#/$defs/DynamicString"}, {"if": {"type": "string"}, "then": {"oneOf": [{"format": "date"}, {"format": "time"}, {"format": "date-time"}]}}],
+              "allOf": [
+                {
+                  "$ref": "common_types.json#/$defs/DynamicString"
+                },
+                {
+                  "if": {
+                    "type": "string"
+                  },
+                  "then": {
+                    "oneOf": [
+                      {
+                        "format": "date"
+                      },
+                      {
+                        "format": "time"
+                      },
+                      {
+                        "format": "date-time"
+                      }
+                    ]
+                  }
+                }
+              ],
               "description": "The minimum allowed date/time in ISO 8601 format."
             },
             "max": {
-              "allOf": [{"$ref": "common_types.json#/$defs/DynamicString"}, {"if": {"type": "string"}, "then": {"oneOf": [{"format": "date"}, {"format": "time"}, {"format": "date-time"}]}}],
+              "allOf": [
+                {
+                  "$ref": "common_types.json#/$defs/DynamicString"
+                },
+                {
+                  "if": {
+                    "type": "string"
+                  },
+                  "then": {
+                    "oneOf": [
+                      {
+                        "format": "date"
+                      },
+                      {
+                        "format": "time"
+                      },
+                      {
+                        "format": "date-time"
+                      }
+                    ]
+                  }
+                }
+              ],
               "description": "The maximum allowed date/time in ISO 8601 format."
             },
-            "label": {"$ref": "common_types.json#/$defs/DynamicString", "description": "The text label for the input field."},
-            "weight": {"$ref": "#/$defs/Weight"}
+            "label": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The text label for the input field."
+            },
+            "weight": {
+              "$ref": "#/$defs/Weight"
+            }
           },
-          "required": ["component", "value"]
+          "required": [
+            "component",
+            "value"
+          ]
         }
       ]
     },
     "Modal": {
       "type": "object",
       "properties": {
-        "component": {"const": "Modal"},
-        "trigger": {"$ref": "common_types.json#/$defs/Child", "description": "The ID of the component that opens the modal when interacted with (e.g., a button)."},
-        "content": {"$ref": "common_types.json#/$defs/Child", "description": "The ID of the component to be displayed inside the modal."},
-        "weight": {"$ref": "#/$defs/Weight"}
+        "component": {
+          "const": "Modal"
+        },
+        "trigger": {
+          "$ref": "common_types.json#/$defs/Child",
+          "description": "The ID of the component that opens the modal when interacted with (e.g., a button)."
+        },
+        "content": {
+          "$ref": "common_types.json#/$defs/Child",
+          "description": "The ID of the component to be displayed inside the modal."
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
       },
-      "required": ["component", "trigger", "content"]
+      "required": [
+        "component",
+        "trigger",
+        "content"
+      ]
+    },
+    "splitView": {
+      "type": "object",
+      "allowedParents": [
+        "entityPage"
+      ],
+      "description": "A work surface layout (3.13): the surface's sections side by side in two or three columns. Columns carry {id, name, label, weight, min, expanded, collapse, childIds}; each column draws exactly the children its childIds name, in the order children holds them (the ids the encoder built for the placed components and picker contexts — no suffix matching). By container width: one column below the medium token (48rem), two from it to the wide token (64rem) — the active one and the expanded one — and all columns on one row at and above the wide token, the tracks minmax(min, weight fr), the expanded column's track keeping its weight (columns are never equal; exactly one column is expanded). Below the wide token the element draws a tab strip (one tab per column, roving focus, data-a2ui-tab names it); data-active names the shown column and defaults to the expanded one; nothing is persisted. activateOn binds a context value: when it turns from empty to a value below the wide token, the active column becomes the expanded one and focus moves into that panel. Layout state never reaches the address: selection does, as ctx[<context>].",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "description": "The layout's columns, each {id, name, label, weight, min, expanded, collapse, childIds}. Exactly one expanded; columns are never equal."
+        },
+        "activateOn": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The record column's context value (/context/<name>/value). An empty-to-value edge below the wide breakpoint moves the active column to the expanded one."
+        },
+        "children": {
+          "type": "array",
+          "description": "The placed sections, in column order."
+        },
+        "weight": {
+          "type": "number"
+        }
+      }
     }
   },
   "functions": {
@@ -1123,19 +2226,35 @@
       "allowedCallers": "rendererOnly",
       "requiresUserActivation": true,
       "properties": {
-        "@call": {"const": "openSurface"},
+        "@call": {
+          "const": "openSurface"
+        },
         "args": {
           "type": "object",
           "properties": {
-            "surface": {"type": "string", "description": "The target surface key (the link's surface)."},
-            "recordId": {"type": "string", "description": "The target record's id (the link's recordId); omitted to open the surface itself."},
-            "query": {"type": "object", "description": "Optional initial state for the target surface (e.g. {\"ctx\": {\"person\": \"<id>\"}})."}
+            "surface": {
+              "type": "string",
+              "description": "The target surface key (the link's surface)."
+            },
+            "recordId": {
+              "type": "string",
+              "description": "The target record's id (the link's recordId); omitted to open the surface itself."
+            },
+            "query": {
+              "type": "object",
+              "description": "Optional initial state for the target surface (e.g. {\"ctx\": {\"person\": \"<id>\"}})."
+            }
           },
-          "required": ["surface"],
+          "required": [
+            "surface"
+          ],
           "additionalProperties": false
         }
       },
-      "required": ["@call", "args"]
+      "required": [
+        "@call",
+        "args"
+      ]
     }
   },
   "$defs": {
@@ -1143,77 +2262,182 @@
       "type": "object",
       "description": "One item of a page header's line under the title (3.5): field holds its text, read from the header's record; the rest are optional.",
       "properties": {
-        "field": {"type": "string"},
-        "tone": {"type": "string"},
-        "icon": {"type": "string"},
-        "iconField": {"type": "string"},
-        "help": {"type": "string"},
-        "helpField": {"type": "string"},
-        "helpLabel": {"type": "string"}
+        "field": {
+          "type": "string"
+        },
+        "tone": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "iconField": {
+          "type": "string"
+        },
+        "help": {
+          "type": "string"
+        },
+        "helpField": {
+          "type": "string"
+        },
+        "helpLabel": {
+          "type": "string"
+        }
       },
-      "required": ["field"],
+      "required": [
+        "field"
+      ],
       "additionalProperties": false
     },
     "actionEvent": {
       "type": "object",
       "description": "An ash_a2ui action the renderer sends as ashAction: its name and its context, whose bindings resolve against the data model (row-relative inside a dataGrid row).",
       "properties": {
-        "name": {"type": "string"},
-        "context": {"type": "object", "additionalProperties": {"$ref": "common_types.json#/$defs/DynamicValue"}}
+        "name": {
+          "type": "string"
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "common_types.json#/$defs/DynamicValue"
+          }
+        }
       },
-      "required": ["name"],
+      "required": [
+        "name"
+      ],
       "additionalProperties": false
     },
     "helpStep": {
       "type": "object",
       "description": "One step of a helpArticle (3.21).",
       "properties": {
-        "number": {"type": "integer", "minimum": 1, "description": "The step's number, the ordered list item's value."},
-        "actor": {"type": "string", "pattern": "\\S", "description": "Optional: who does the step, a role's or persona's label."},
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The step's number, the ordered list item's value."
+        },
+        "actor": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Optional: who does the step, a role's or persona's label."
+        },
         "text": {
           "type": "array",
           "minItems": 1,
           "description": "The step's words: paragraphs in order, each a list of runs.",
-          "items": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/helpRun"}}
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/helpRun"
+            }
+          }
         },
-        "figures": {"type": "array", "items": {"$ref": "#/$defs/helpFigure"}, "description": "Optional: the step's figures, in order."},
-        "notes": {"type": "array", "items": {"$ref": "#/$defs/helpNote"}, "description": "Optional: the step's notes, in order, after its figures."}
+        "figures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/helpFigure"
+          },
+          "description": "Optional: the step's figures, in order."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/helpNote"
+          },
+          "description": "Optional: the step's notes, in order, after its figures."
+        }
       },
-      "required": ["number", "text"],
+      "required": [
+        "number",
+        "text"
+      ],
       "additionalProperties": false
     },
     "helpRun": {
       "type": "object",
       "description": "A run of a helpArticle step's words (3.21): its text, drawn strong when strong is true (a control's label, say).",
       "properties": {
-        "text": {"type": "string", "minLength": 1},
-        "strong": {"type": "boolean"}
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "strong": {
+          "type": "boolean"
+        }
       },
-      "required": ["text"],
+      "required": [
+        "text"
+      ],
       "additionalProperties": false
     },
     "helpFigure": {
       "type": "object",
       "description": "A figure of a helpArticle step (3.21): the image at src, drawn at its width and height (scaled down to the column, never up), with its alt text, and its caption when given.",
       "properties": {
-        "src": {"type": "string", "pattern": "\\S", "description": "The image's address."},
-        "alt": {"type": "string", "pattern": "\\S", "description": "Required: the image's alt text, what it shows."},
-        "width": {"type": "integer", "minimum": 1, "description": "The image's width in CSS pixels."},
-        "height": {"type": "integer", "minimum": 1, "description": "The image's height in CSS pixels."},
-        "caption": {"type": "string", "pattern": "\\S", "description": "Optional: the figcaption."}
+        "src": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The image's address."
+        },
+        "alt": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Required: the image's alt text, what it shows."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The image's width in CSS pixels."
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The image's height in CSS pixels."
+        },
+        "caption": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Optional: the figcaption."
+        }
       },
-      "required": ["src", "alt", "width", "height"],
+      "required": [
+        "src",
+        "alt",
+        "width",
+        "height"
+      ],
       "additionalProperties": false
     },
     "helpNote": {
       "type": "object",
       "description": "A note of a helpArticle step (3.21): an aside of one kind, its text, and the kind's word when given (drawn strong before the text).",
       "properties": {
-        "kind": {"type": "string", "enum": ["info", "tip", "warning"], "description": "The kind of note."},
-        "text": {"type": "string", "pattern": "\\S", "description": "The note's words."},
-        "label": {"type": "string", "pattern": "\\S", "description": "Optional: the kind's word in the reader's language."}
+        "kind": {
+          "type": "string",
+          "enum": [
+            "info",
+            "tip",
+            "warning"
+          ],
+          "description": "The kind of note."
+        },
+        "text": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The note's words."
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Optional: the kind's word in the reader's language."
+        }
       },
-      "required": ["kind", "text"],
+      "required": [
+        "kind",
+        "text"
+      ],
       "additionalProperties": false
     },
     "Weight": {
@@ -1221,10 +2445,84 @@
       "description": "The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column."
     },
     "anyComponent": {
-      "oneOf": [{"$ref": "#/components/entityPage"}, {"$ref": "#/components/dataGrid"}, {"$ref": "#/components/emptyState"}, {"$ref": "#/components/pagination"}, {"$ref": "#/components/recordPanel"}, {"$ref": "#/components/fieldDisplay"}, {"$ref": "#/components/formSection"}, {"$ref": "#/components/actionBar"}, {"$ref": "#/components/statusBanner"}, {"$ref": "#/components/alertBanner"}, {"$ref": "#/components/confirmDialog"}, {"$ref": "#/components/calendarView"}, {"$ref": "#/components/liveDiagram"}, {"$ref": "#/components/documentPane"}, {"$ref": "#/components/documentViewer"}, {"$ref": "#/components/filterPicker"}, {"$ref": "#/components/saveBar"}, {"$ref": "#/components/helpArticle"}, {"$ref": "#/components/TextField"}, {"$ref": "#/components/CheckBox"}, {"$ref": "#/components/ChoicePicker"}, {"$ref": "#/components/DateTimeInput"}, {"$ref": "#/components/Modal"}]
+      "oneOf": [
+        {
+          "$ref": "#/components/entityPage"
+        },
+        {
+          "$ref": "#/components/dataGrid"
+        },
+        {
+          "$ref": "#/components/emptyState"
+        },
+        {
+          "$ref": "#/components/pagination"
+        },
+        {
+          "$ref": "#/components/recordPanel"
+        },
+        {
+          "$ref": "#/components/fieldDisplay"
+        },
+        {
+          "$ref": "#/components/formSection"
+        },
+        {
+          "$ref": "#/components/actionBar"
+        },
+        {
+          "$ref": "#/components/statusBanner"
+        },
+        {
+          "$ref": "#/components/alertBanner"
+        },
+        {
+          "$ref": "#/components/confirmDialog"
+        },
+        {
+          "$ref": "#/components/calendarView"
+        },
+        {
+          "$ref": "#/components/liveDiagram"
+        },
+        {
+          "$ref": "#/components/documentPane"
+        },
+        {
+          "$ref": "#/components/documentViewer"
+        },
+        {
+          "$ref": "#/components/filterPicker"
+        },
+        {
+          "$ref": "#/components/saveBar"
+        },
+        {
+          "$ref": "#/components/helpArticle"
+        },
+        {
+          "$ref": "#/components/TextField"
+        },
+        {
+          "$ref": "#/components/CheckBox"
+        },
+        {
+          "$ref": "#/components/ChoicePicker"
+        },
+        {
+          "$ref": "#/components/DateTimeInput"
+        },
+        {
+          "$ref": "#/components/Modal"
+        }
+      ]
     },
     "anyFunction": {
-      "oneOf": [{"$ref": "#/functions/openSurface"}]
+      "oneOf": [
+        {
+          "$ref": "#/functions/openSurface"
+        }
+      ]
     }
   }
 }

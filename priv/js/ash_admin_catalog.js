@@ -170,6 +170,7 @@ import {placeMarkerGroups, separate} from "./ash_a2ui_diagram_layout.js";
 
 // 3.4: the document pane and viewer (pdf.js loaded through deps.loadPdf).
 import {defineDocumentElements, REGION_ATTRIBUTE} from "./ash_admin_document.js";
+import {defineSplitElement} from "./ash_admin_split.js";
 
 /**
  * The attribute a drawn value carries when it cites regions of a document
@@ -657,6 +658,7 @@ const TAGS = {
   filterPicker: "ash-admin-filter-picker",
   documentPane: "ash-admin-document-pane",
   documentViewer: "ash-admin-document-viewer",
+  splitView: "ash-admin-split-view",
   saveBar: "ash-admin-save-bar",
   helpArticle: "ash-admin-help-article",
 };
@@ -1246,6 +1248,17 @@ export function buildSchemas(basicCatalog = null) {
       weight: Num.optional(),
     }),
 
+    // 3.13: a work surface `layout`: the placed sections side by side in
+    // `columns` (each with its `childIds` slice of `children`). The element
+    // slices by `childIds` — the exact ids the encoder built. `activateOn`
+    // binds the record column's context value.
+    splitView: EmptyObject.extend({
+      columns: DynamicValueSchema.optional(),
+      activateOn: DynamicValueSchema.nullable().optional(),
+      children: ChildListSchema.optional(),
+      weight: Num.optional(),
+    }),
+
     // 3.4: a PDF drawn with pdf.js, its regions on the pages. `regionAction`
     // is the bare document_region event, sent with `regionId` added.
     documentViewer: EmptyObject.extend({
@@ -1747,6 +1760,15 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     childRefs,
     catalogId: ASH_A2UI_CATALOG_ID,
     loadPdf: deps.loadPdf,
+  });
+  defineSplitElement({
+    A2uiLitElement,
+    A2uiController,
+    apis: adminApis,
+    lit,
+    styles: {shared, buttons},
+    childRefs,
+    str,
   });
   defineTextField();
   defineCheckBox();

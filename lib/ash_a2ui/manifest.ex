@@ -586,8 +586,33 @@ defmodule AshA2ui.Manifest do
       page_header: page_header(view),
       sections: sections(view),
       locators: locators(view),
-      anchors: anchors
+      anchors: anchors ++ layout_anchors(view)
     }
+  end
+
+  # A work surface's columns, one tab anchor per column (`l.tab.<column>`):
+  # a journey step or a tour can name a column as it names a table's preset
+  # tab. The split element draws each column's tab with
+  # `data-a2ui-tab="<column>"` when the container is below the wide
+  # breakpoint, and hides the strip above it.
+  defp layout_anchors(%{layout: nil}), do: []
+
+  defp layout_anchors(view) do
+    for column <- view.layout.columns do
+      name = to_string(column.name)
+
+      %{
+        id: "l.tab.#{name}",
+        kind: :tab,
+        table: nil,
+        preset: column.name,
+        label: AshA2ui.Layout.label(column, view.l10n),
+        drawn_by: :catalog,
+        row: false,
+        selector: ~s([data-a2ui-tab="#{name}"]),
+        state: nil
+      }
+    end
   end
 
   @doc """

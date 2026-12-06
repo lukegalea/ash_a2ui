@@ -531,6 +531,121 @@ defmodule AshA2ui do
     ]
   }
 
+  @layout_column %Spark.Dsl.Entity{
+    name: :column,
+    describe: """
+    One column of a work surface `layout` (see `AshA2ui.Layout`). Columns
+    hold components the surface already declares — `:table`, `:detail`,
+    `:report` (and, from catalog 3.13, `:chart`) by component name — and
+    contexts whose picker moves into the column. Exactly one column is
+    `expanded`; columns are never equal: each track is
+    `minmax(<min>px, <weight>fr)`.
+    """,
+    examples: [
+      """
+      column :queue, weight: 1, min: 280, components: [:table], contexts: [:candidate]
+      """,
+      """
+      column :record, weight: 2, expanded: true, components: [:pair]
+      """
+    ],
+    target: AshA2ui.Layout.Column,
+    args: [:name],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: """
+        The column's name: the `<column>` of its anchor (`l.tab.<column>`,
+        `layout_<layout>_<column>`), a lowercase identifier, unique across
+        the layout's columns.
+        """
+      ],
+      label: [
+        type: :string,
+        doc: """
+        The column's label on the narrow-width tab strip. Defaults to the
+        humanized name. Translated in the metadata domain.
+        """
+      ],
+      weight: [
+        type: :pos_integer,
+        default: 1,
+        doc: "The column's flex weight: its track is `minmax(min, weight fr)`."
+      ],
+      min: [
+        type: :non_neg_integer,
+        default: 0,
+        doc: "The column's minimum width in px: its track is `minmax(min, weight fr)`."
+      ],
+      expanded: [
+        type: :boolean,
+        default: false,
+        doc: """
+        The column shown wide by default. Exactly one column of a layout is
+        expanded; the expanded column cannot `collapse`.
+        """
+      ],
+      collapse: [
+        type: :boolean,
+        default: false,
+        doc: """
+        The first column hides when there is no room (two-column range)
+        unless it is the active one. The expanded column cannot declare it.
+        """
+      ],
+      components: [
+        type: {:list, :atom},
+        default: [],
+        doc: """
+        The surface's components placed in this column, by component name:
+        every `:table`, `:detail` or `:report` component key the encoder
+        builds a root id for. No component sits in two columns.
+        """
+      ],
+      contexts: [
+        type: {:list, :atom},
+        default: [],
+        doc: """
+        The surface's contexts whose pickers render in this column. A
+        context with `picker false` contributes no picker but still counts
+        for the split view's `activateOn` (its first named context).
+        """
+      ]
+    ]
+  }
+
+  @layout %Spark.Dsl.Entity{
+    name: :layout,
+    describe: """
+    A work surface: two or three columns of the surface's existing
+    components side by side (see `AshA2ui.Layout`). One column below 48rem
+    of container, two from 48rem, three from 64rem — the container, not the
+    viewport, decides. The admin catalog draws it as one `splitView`
+    (catalog 3.13); the basic catalog leaves it out. A surface declares
+    either a `layout` or a `document_pane`, never both.
+    """,
+    examples: [
+      """
+      layout :review do
+        column :queue, weight: 1, min: 280, components: [:table], contexts: [:candidate]
+        column :record, weight: 2, expanded: true, components: [:pair]
+        column :evidence, weight: 1, min: 280, collapse: true, components: [:evidence]
+      end
+      """
+    ],
+    target: AshA2ui.Layout,
+    args: [:name],
+    entities: [columns: [@layout_column]],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: "The layout's name: the `<name>` of its component id `layout_<name>`. Unique."
+      ]
+    ]
+  }
+
   @context %Spark.Dsl.Entity{
     name: :context,
     describe: """
@@ -3426,6 +3541,7 @@ defmodule AshA2ui do
       @page_header,
       @section_nav,
       @document_pane,
+      @layout,
       @save_bar,
       @component,
       @field,
@@ -3462,7 +3578,8 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyBulkActions,
     AshA2ui.Verifiers.VerifyDiagrams,
     AshA2ui.Verifiers.VerifyPageLayout,
-    AshA2ui.Verifiers.VerifyDocumentPanes
+    AshA2ui.Verifiers.VerifyDocumentPanes,
+    AshA2ui.Verifiers.VerifySurfaceLayout
   ]
 
   @moduledoc """

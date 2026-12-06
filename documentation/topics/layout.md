@@ -163,3 +163,47 @@ serializer).
 - **Icons are not emitted** — the catalog `Icon` supports only a fixed name
   enum (or raw SVG paths); mapping arbitrary domain fields to icons is a
   renderer/theming concern, not something the encoder can do generically.
+
+## Work surfaces: `layout`
+
+A `layout` places two or three columns of the surface's existing components
+side by side — a review work surface (queue | record | evidence) is one
+declaration. The columns hold components the surface already declares, by
+name; the entity introduces no second rendering path.
+
+```elixir
+layout :review do
+  column :queue, weight: 1, min: 280, components: [:table], contexts: [:candidate]
+  column :record, weight: 2, expanded: true, components: [:pair]
+  column :evidence, weight: 1, min: 280, collapse: true, components: [:evidence]
+end
+```
+
+Rules (compile-verified):
+
+- Two or three columns; exactly one `expanded: true`; the expanded column
+  cannot `collapse`; column names unique lowercase identifiers.
+- Every `components` entry names a `:table`, `:detail` or `:report`
+  component of the surface; no component sits in two columns. Every
+  `contexts` entry names a declared context, in at most one column.
+- A surface declares either a `layout` or a `document_pane`, never both.
+
+The admin catalog draws one `splitView` (catalog 3.13). Its breakpoints are
+by container width, not viewport: one column below 48rem
+(`--ash-admin-split-medium`), two from 48rem to 64rem — the active one and
+the expanded one — and all columns at and above 64rem
+(`--ash-admin-split-wide`), each track `minmax(min, weight fr)`, so columns
+are never equal. Below the wide breakpoint the element draws a tab strip
+(one tab per column, roving focus); `data-active` names the shown column
+and defaults to the expanded one. `activateOn` binds the first named
+context's value: when it turns from empty to a value below the wide
+breakpoint, the active column becomes the expanded one and focus moves
+into that panel.
+
+Selection stays in the address (`?ctx[<context>]=<id>`); layout state is
+never persisted — a reload keeps the selection and resets the active
+column. A saved set saves the query and the selected context, never layout
+state. The manifest marks each column as a tab anchor (`l.tab.<column>`),
+so a journey step or a tour names a column as it names a table. The basic
+catalog leaves the split view out. `AshA2ui.Dynamic` plans cannot declare
+a layout (the importer rejects it visibly).

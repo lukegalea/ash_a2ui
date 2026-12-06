@@ -278,7 +278,7 @@ defmodule AshA2ui.Encoder do
   # Every other component the encoder emits is a basic-catalog component.
   @admin_components ~w(actionBar alertBanner calendarView confirmDialog dataGrid documentPane
                        documentViewer emptyState entityPage fieldDisplay filterPicker formSection
-                       liveDiagram pagination recordPanel saveBar statusBanner)
+                       liveDiagram pagination recordPanel saveBar splitView statusBanner)
 
   @numeric_types [Ash.Type.Integer, Ash.Type.Decimal, Ash.Type.Float]
 
@@ -1006,10 +1006,9 @@ defmodule AshA2ui.Encoder do
 
     table_sections = List.flatten(table_section_lists)
 
-    {section_children, section_wrappers} =
-      view
-      |> admin_section_children(Enum.zip(view.tables, table_children_lists))
-      |> group_sections(view)
+    pairs = admin_section_children(view, Enum.zip(view.tables, table_children_lists))
+    {section_children, section_wrappers} = group_sections(pairs, view)
+    roots = component_roots(pairs)
 
     detail_sections = Enum.flat_map(view.details, &admin_detail_components(view, &1))
     report_sections = Enum.flat_map(view.reports, &report_components(view, &1))
@@ -1024,6 +1023,14 @@ defmodule AshA2ui.Encoder do
     {body_children, pane_components} =
       admin_document_pane(view, diagram_children(view) ++ (section_children -- lead))
 
+    # 3.13: a declared `layout` places its columns' sections side by side
+    # (one `splitView`); the split view's id takes the first placed entry's
+    # place in the root, the other placed entries drop out of it, and a
+    # context the layout places (a picker in a column) leaves the root's
+    # context row for its column.
+    {body_children, placed_contexts, split_components} =
+      admin_split_view(view, body_children, roots)
+
     root =
       %{
         "id" => "root",
@@ -1035,7 +1042,7 @@ defmodule AshA2ui.Encoder do
         "children" =>
           form_children ++
             ["status_banner"] ++
-            context_children(view) ++
+            (context_children(view) -- placed_contexts) ++
             body_children ++ ["action_result_panel"] ++ save_bar_children(view)
       }
       |> put_page_header(view)
@@ -1048,8 +1055,114 @@ defmodule AshA2ui.Encoder do
           diagram_sections ++
           table_sections ++
           detail_sections ++
-          report_sections ++ section_wrappers ++ pane_components ++ form_sections
+          report_sections ++
+          section_wrappers ++ pane_components ++ split_components ++ form_sections
     ] ++ [admin_status_banner() | action_result_components()] ++ save_bar_components(view)
+  end
+
+  # 3.13: each placed component's root id, keyed by component name — the
+  # exact key-to-root mapping the split view's columns slice, with no
+  # suffix matching. A component inside a declared `section` contributes
+  # its wrapper's `section_<first key>` (the same id `group_sections`
+  # puts in the root); every other component contributes the ids
+  # `component_root_children/2` emits for it.
+  defp component_roots(pairs) do
+    pairs
+    |> Enum.reject(fn {_component, ids} -> ids == [] end)
+    |> Enum.chunk_by(fn {component, _ids} -> Map.get(component, :section) end)
+    |> Enum.flat_map(fn run ->
+      first = elem(hd(run), 0)
+
+      case Map.get(first, :section) do
+        nil ->
+          for {component, ids} <- run, key = AshA2ui.Component.key(component), do: {key, ids}
+
+        _section ->
+          base = "section_#{AshA2ui.Component.key(first)}"
+
+          for {component, _ids} <- run, key = AshA2ui.Component.key(component) do
+            {key, [base]}
+          end
+      end
+    end)
+    |> Map.new()
+  end
+
+  defp admin_split_view(%{layout: nil}, children, _roots), do: {children, [], []}
+
+  defp admin_split_view(%{layout: layout} = view, children, roots) do
+    split_id = "layout_#{layout.name}"
+    columns = Enum.map(layout.columns, &split_column(view, layout, &1, roots))
+    placed = Enum.flat_map(columns, & &1["childIds"])
+    children = place_split(children, placed, split_id)
+
+    placed_contexts =
+      for name <- layout.columns |> Enum.flat_map(& &1.contexts),
+          view.contexts[name].picker,
+          do: "context_#{name}"
+
+    {children, placed_contexts,
+     [
+       %{
+         "id" => split_id,
+         "component" => "splitView",
+         "children" => placed,
+         "columns" => columns
+       }
+       |> maybe_put("activateOn", activate_on(view, layout))
+     ]}
+  end
+
+  defp split_column(view, layout, column, roots) do
+    component_ids = Enum.flat_map(column.components, &Map.get(roots, &1, []))
+
+    context_ids =
+      for name <- column.contexts, view.contexts[name].picker do
+        "context_#{name}"
+      end
+
+    %{
+      "id" => AshA2ui.Layout.column_id(layout, column),
+      "name" => Atom.to_string(column.name),
+      "label" => AshA2ui.Layout.label(column, view.l10n),
+      "weight" => column.weight,
+      "min" => column.min,
+      "expanded" => column.expanded,
+      "collapse" => column.collapse,
+      "childIds" => component_ids ++ context_ids
+    }
+  end
+
+  # The split view's id takes the first placed entry's place in the root's
+  # children; the other placed entries drop out of it (they render inside
+  # the split view). Unplaced siblings keep their order around it.
+  defp place_split(children, [], _split_id), do: children
+
+  defp place_split(children, [first | rest], split_id) do
+    {replaced, _seen} =
+      Enum.map_reduce(children, false, fn
+        id, true -> {id, true}
+        ^first, false -> {split_id, true}
+        id, acc -> {id, acc}
+      end)
+
+    Enum.reject(replaced, &(&1 in rest))
+  end
+
+  # The context whose selection activates the record column: the first
+  # named across the columns, in declaration order.
+  defp activate_on(view, layout) do
+    case AshA2ui.Layout.activate_context(layout) do
+      nil ->
+        nil
+
+      name ->
+        context = view.contexts[name]
+
+        if context do
+          %{"@path" => "/context/#{name}/value"}
+        end
+    end
   end
 
   # Catalog 3.4: the surface's document pane. Its `documentPane` holds the

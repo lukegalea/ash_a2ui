@@ -109,9 +109,28 @@ defmodule AshA2ui.Dynamic.Importer do
 
     rejections =
       section_rejections(module) ++
+        layout_rejections(module) ++
         component_rejections ++ query_rejections ++ action_rejections ++ context_rejections
 
     {spec, rejections}
+  end
+
+  # A work surface `layout` has no spec vocabulary: a dynamic plan cannot
+  # declare one. Named visibly, with where it belongs instead.
+  defp layout_rejections(module) do
+    case AshA2ui.Layout.layout(module) do
+      nil ->
+        []
+
+      _layout ->
+        [
+          Rejection.new(
+            "layout",
+            "layout",
+            "declared on this surface — no dynamic vocabulary for layouts — keep it in the declared surface"
+          )
+        ]
+    end
   end
 
   # Section options: the spec carries only the title. Everything else that
