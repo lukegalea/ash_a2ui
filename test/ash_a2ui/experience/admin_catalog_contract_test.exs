@@ -20,7 +20,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
   # Kinds added after 1.0, each additive within the catalog id.
   @additive_kinds ~w(calendarView liveDiagram filterPicker documentPane documentViewer alertBanner
-                     saveBar helpArticle)
+                     saveBar helpArticle splitView chart)
 
   # The pinned property names per kind, straight from the contract.
   @pinned_props %{
@@ -218,8 +218,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.21.0"
-    assert Experience.admin_catalog_version() == "3.21.0"
+    assert contract(catalog)["version"] == "3.22.0"
+    assert Experience.admin_catalog_version() == "3.22.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -243,7 +243,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.21.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.22.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -647,5 +647,33 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
       assert Regex.match?(~r/#{kind}:\s*"ash-admin-/, source),
              "renderer asset does not register #{kind}"
     end)
+  end
+
+  @tag ac: "ADR 0095"
+  test "catalog 3.22.0 is additive: splitView, chart, and the table interaction contract" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.22.0"] =~ "Additive"
+    assert changelog(catalog)["3.22.0"] =~ "splitView"
+    assert changelog(catalog)["3.22.0"] =~ "chart"
+    assert changelog(catalog)["3.22.0"] =~ "table interaction contract"
+
+    # The contract rides on the dataGrid: the translated overflow-menu
+    # label (row actions beyond the first two) is the only new property.
+    grid = catalog["components"]["dataGrid"]["properties"]
+    assert grid["moreActionsLabel"]["type"] == "string"
+    assert grid["rowActions"]["type"] == "array"
+    assert Map.has_key?(grid, "rowClick")
+
+    # Row 9's server half: the reserved per-row reason key is documented
+    # where the row visibility is computed, and marked in the changelog.
+    conditions = File.read!("lib/ash_a2ui/conditions.ex")
+    assert conditions =~ ~s("_row_actions_reason")
+    assert changelog(catalog)["3.22.0"] =~ "_row_actions_reason"
+
+    # Row 3's anchor: a journey names the row's More actions button.
+    manifest = File.read!("lib/ash_a2ui/manifest.ex")
+    assert manifest =~ ~s(.reveal.actions")
+    assert manifest =~ ~s([data-a2ui-reveal="actions"])
   end
 end

@@ -1512,6 +1512,10 @@ defmodule AshA2ui.Encoder do
         "children" => ["empty_state#{sfx}" | pagination_children] ++ prompt_ids
       }
       |> maybe_put("actionsLabel", if(row_actions != [], do: t(view, msg("Actions"))))
+      |> maybe_put(
+        "moreActionsLabel",
+        if(length(row_actions) > 2, do: t(view, msg("More actions")))
+      )
       |> put_row_click(view, table)
       |> maybe_put("layout", grid_layout(table.component.display))
       |> maybe_put("expandLabel", expand_label(view, table.component.row_layout))

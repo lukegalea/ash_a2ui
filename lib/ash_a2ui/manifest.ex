@@ -966,6 +966,7 @@ defmodule AshA2ui.Manifest do
     else
       primary_action_anchor(id, described) ++
         reveal_anchors(view, table, id) ++
+        actions_reveal_anchor(view, table, id) ++
         sort_anchors(view, table, id) ++
         page_anchor(view, table, id) ++
         tab_anchors(view, table, id) ++
@@ -1017,6 +1018,31 @@ defmodule AshA2ui.Manifest do
           state: nil
         }
       end
+    else
+      []
+    end
+  end
+
+  # The row's "More actions" menu (the table contract): a table with more
+  # than two row actions draws the overflow button every third-and-later
+  # action sits behind. `revealed_selector` finds the open menu, the way a
+  # column's reveal anchor finds the revealed list. A journey step or a
+  # tour names it `<table>.reveal.actions`.
+  defp actions_reveal_anchor(view, table, id) do
+    if Experience.admin?(view) and length(table.row_actions) > 2 do
+      [
+        %{
+          id: "#{id}.reveal.actions",
+          kind: :reveal,
+          table: id,
+          label: L10n.t(view.l10n, msg("More actions")),
+          drawn_by: :catalog,
+          row: true,
+          selector: ~s([data-a2ui-reveal="actions"]),
+          revealed_selector: ~s([data-a2ui-menu="actions"]),
+          state: nil
+        }
+      ]
     else
       []
     end
