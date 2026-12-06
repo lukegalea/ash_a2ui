@@ -2969,7 +2969,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             text-transform: var(--am-grid-header-transform);
             color: var(--am-grid-header-text);
             background: var(--am-grid-header-bg);
-            padding: var(--am-space-s) var(--am-space-m);
+            /* The block padding fits the cell inside the row-size token: the
+             * row's height is the token, not content plus fixed padding. */
+            padding-block: calc((var(--am-grid-row-size) - 1.5rem) / 2);
+            padding-inline: var(--am-space-m);
             border-bottom: var(--am-border-width) solid var(--am-border-strong);
             white-space: nowrap;
           }
@@ -3011,7 +3014,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .grid-table td,
           .grid-table th[scope="row"] {
             height: var(--am-grid-row-size);
-            padding: var(--am-space-s) var(--am-space-m);
+            /* The block padding fits the cell inside the row-size token: the
+             * row's height is the token, not content plus fixed padding. */
+            padding-block: calc((var(--am-grid-row-size) - 1.5rem) / 2);
+            padding-inline: var(--am-space-m);
             border-bottom: var(--am-border-width) solid var(--am-border);
             text-align: left;
             vertical-align: top;
@@ -3019,6 +3025,20 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .grid-table th[scope="row"] {
             font-weight: var(--am-font-weight-medium);
             white-space: nowrap;
+          }
+          /* Table contract: controls inside a row fit its density. A button
+           * and a field in a cell are 1.5rem tall — the sm row's content
+           * budget — so the row keeps the token's height, never the
+           * control's default. */
+          .grid-table td .am-btn,
+          .grid-table td input,
+          .grid-table td select {
+            min-height: 1.5rem;
+            padding: var(--am-space-2xs) var(--am-space-s);
+            font-size: var(--am-font-size-s);
+            /* The control's own line keeps the 1.5rem budget: a button's
+             * inherited 1.5 line-height would push the row past the token. */
+            line-height: 1.1;
           }
           .grid-table tbody tr:last-child td,
           .grid-table tbody tr:last-child th {

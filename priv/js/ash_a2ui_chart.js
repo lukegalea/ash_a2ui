@@ -120,7 +120,9 @@ export function render(spec) {
 
   const plot = Plot.plot({
     marks,
-    x: {type: dates ? "time" : "point"},
+    // Bars sit on a band scale (one band per x value); lines take the time
+    // scale when the x parses as dates, else the point scale.
+    x: type === "stacked_bar" ? {type: "band"} : {type: dates ? "time" : "point"},
     y: {grid: true},
     color: series.length > 1 ? {legend: true, domain: series.map(({label}) => label), range: colors} : undefined,
     style: {background: "transparent"},
@@ -129,3 +131,7 @@ export function render(spec) {
   figure.append(plot);
   return figure;
 }
+
+// An IIFE bundle has no exports, so the engine publishes itself for the
+// loader (`loadChart` in the host's app.js resolves to this).
+Object.assign(globalThis, {AshA2uiChart: {render}});
