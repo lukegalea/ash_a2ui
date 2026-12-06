@@ -4,7 +4,7 @@ Every `expressible` row carries its check: an executed test run on this branch (
 via `devenv shell -- bash -c 'cd ../ash_a2ui && mix test …'`), or the file:line anchor in this checkout when the
 capability has no test to run yet (those say what will execute the row, and when). The table-contract rows get
 their second check on a running host at plan step 26 (`path:` build), before commit 3 touches the grid.
-Executed 2026-12-06, green: `test/ash_a2ui/report_param_placeholders_test.exs` + `test/ash_a2ui/experience/admin_catalog_encoder_test.exs` + `test/context_record_test.exs` (**21 passed**; report params on the Run path, the report component emitted into the admin catalog, context records), `test/live_renderer_test.exs` (**70 passed**; `?ctx[...]` deep links driven in a real LiveView, lines 703-895), `node --test test/js/ash_a2ui_diagram_layout.test.mjs` (**10 passed**; the lazy Mermaid engine loaded and rendered).
+Executed 2026-12-06, green: `test/ash_a2ui/report_param_placeholders_test.exs` + `test/ash_a2ui/experience/admin_catalog_encoder_test.exs` + `test/context_record_test.exs` (**21 passed**; report params on the Run path, the report component emitted into the admin catalog, context records), `test/live_renderer_test.exs` (**70 passed**; `?ctx[...]` deep links driven in a real LiveView, lines 703-895).
 
 ## Capability 1 — `layout` (work surfaces) and the `splitView` element
 
@@ -32,7 +32,7 @@ element renders it).
 | 4 | `band` as two numbers or two row keys | **missing** | no band concept exists on any component; AST-175/PROD-15 have no home |
 | 5 | Data table in the DOM for assistive technology | **missing** (new in commit 2) | the report does NOT render a table: `test/report_test.exs:126-156` asserts a List of row items (`report_lengths_list` → `report_lengths_row` → content children). The chart's visually hidden `<table>` (captioned, one column per series) is new element work in commit 2 |
 | 6 | Series colours from catalog tokens, re-resolved on theme change | **expressible** (pattern; executed in commit 2's JS test) | `priv/js/ash_canvas_graph.js:104-128` resolves custom properties and observes `<html>`'s theme attribute — source-verified; no existing JS test drives the theme switch, so commit 2's `test/js/ash_admin_chart.test.mjs` executes this row for the chart element |
-| 7 | Engine loaded on first use | **expressible** | executed: `node --test test/js/ash_a2ui_diagram_layout.test.mjs` (10 passed) loads the lazy Mermaid engine (`priv/js/ash_a2ui_mermaid.js`, `window.AshA2uiMermaid`) and renders; the chart adds `ash_a2ui_chart.js` the same way |
+| 7 | Engine loaded on first use | **unverified until commit 2's JS test** | the pattern is `priv/js/ash_a2ui_mermaid.js` (esbuild entry publishing `window.AshA2uiMermaid` on import); no existing test executes the lazy load — `test/js/ash_a2ui_diagram_layout.test.mjs` imports only geometry (`ash_a2ui_diagram_layout.js`), not the engine. Commit 2's `test/js/ash_admin_chart.test.mjs` executes the chart's loader |
 | 8 | Dynamic plans importing a chart | **missing** (must reject) | same as 1.8: `:chart` joins the Importer's rejection list |
 
 Host-swap rows: none (the engine choice — Observable Plot, ISC — is a package dependency).
