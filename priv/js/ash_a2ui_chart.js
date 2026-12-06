@@ -128,6 +128,11 @@ export function render(spec) {
     style: {background: "transparent"},
   });
 
+  // Plot labels its mark groups (aria-label="bar", "rule", ...) — attributes
+  // axe reads as prohibited on those SVG elements, and redundant here: the
+  // figure carries role="img" with its own label and the data table speaks
+  // for the rows. The marks keep everything else.
+  plot.querySelectorAll("[aria-label]").forEach((node) => node.removeAttribute("aria-label"));
   figure.append(plot);
   return figure;
 }
