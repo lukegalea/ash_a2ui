@@ -34,7 +34,7 @@ Sub-rules (addressable as `ash_a2ui:<name>`):
   runtime JSON surface spec, the resource allowlist, the server-held
   surface contract, LLM tool integration, and the spec lifecycle
   (serialize/deserialize, diff, promote to a DSL module).
-- `ash_a2ui:reports` — `:report` components (aggregate/report queries over
+- `ash_a2ui:reports` — `:report` components (aggregate/report queries over, `:chart` components (a generic action's rows drawn as a line or a stacked bar, with an optional band)
   generic actions) and `export` blocks (CSV file export via the
   `downloadFile` renderer function).
 - `ash_a2ui:diagrams` — `diagram` entities: a host source returning a

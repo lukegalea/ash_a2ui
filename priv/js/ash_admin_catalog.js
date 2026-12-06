@@ -171,6 +171,7 @@ import {placeMarkerGroups, separate} from "./ash_a2ui_diagram_layout.js";
 // 3.4: the document pane and viewer (pdf.js loaded through deps.loadPdf).
 import {defineDocumentElements, REGION_ATTRIBUTE} from "./ash_admin_document.js";
 import {defineSplitElement} from "./ash_admin_split.js";
+import {defineChartElement} from "./ash_admin_chart.js";
 
 /**
  * The attribute a drawn value carries when it cites regions of a document
@@ -659,6 +660,7 @@ const TAGS = {
   documentPane: "ash-admin-document-pane",
   documentViewer: "ash-admin-document-viewer",
   splitView: "ash-admin-split-view",
+  chart: "ash-admin-chart",
   saveBar: "ash-admin-save-bar",
   helpArticle: "ash-admin-help-article",
 };
@@ -1248,6 +1250,20 @@ export function buildSchemas(basicCatalog = null) {
       weight: Num.optional(),
     }),
 
+    // 3.13: a chart: a generic action's rows drawn as a line or a
+    // stacked bar. `points` binds /chart/<name>/points; the run button
+    // beside it (a standard Button) dispatches the "chart" action and the
+    // response rewrites points, re-rendering the figure.
+    chart: EmptyObject.extend({
+      type: Str.optional(),
+      title: Str.optional(),
+      x: DynamicValueSchema.optional(),
+      series: DynamicValueSchema.optional(),
+      band: DynamicValueSchema.optional(),
+      points: DynamicValueSchema.optional(),
+      weight: Num.optional(),
+    }),
+
     // 3.13: a work surface `layout`: the placed sections side by side in
     // `columns` (each with its `childIds` slice of `children`). The element
     // slices by `childIds` — the exact ids the encoder built. `activateOn`
@@ -1769,6 +1785,18 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     styles: {shared, buttons},
     childRefs,
     str,
+  });
+  defineChartElement({
+    A2uiLitElement,
+    A2uiController,
+    apis: adminApis,
+    lit,
+    styles: {shared, buttons},
+    renderActionButton,
+    dispatchActionSpec,
+    bindingPath,
+    catalogId: ASH_A2UI_CATALOG_ID,
+    loadChart: deps.loadChart,
   });
   defineTextField();
   defineCheckBox();

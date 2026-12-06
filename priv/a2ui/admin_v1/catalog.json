@@ -2216,6 +2216,43 @@
           "type": "number"
         }
       }
+    },
+    "chart": {
+      "type": "object",
+      "description": "A chart (3.13): a generic action's rows drawn as a line or a stacked bar. points binds /chart/<name>/points (row maps trimmed to [x | y | band keys]); x names the x-axis key and series the series in declared order, each {key, label}. band is an optional shaded range on a line's y axis: {low, high} numbers (a constant range) or {lowKey, highKey} row keys (a range per x: a forecast band, percentiles). The stock renderer draws the plot (a time scale when every x parses as a date or time, else a category scale in first-appearance order; series colours from the theme's tone tokens, primary, success, warning, pending, error, gray, accent, repeating; a legend for several series), a captioned, visually hidden data table (one column for x, one per series) for assistive technology, the catalog's skeleton while its engine loads, and a one-line empty text when there are no points. The engine (Observable Plot, ISC) loads on first use; the Run button beside the chart is a standard Button dispatching the chart action.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "line",
+            "stacked_bar"
+          ],
+          "description": "How the rows draw."
+        },
+        "title": {
+          "type": "string",
+          "description": "The chart's title (the figure's caption and accessible name)."
+        },
+        "x": {
+          "type": "object",
+          "description": "{key, label}: the x-axis row key and its label."
+        },
+        "series": {
+          "type": "array",
+          "description": "[{key, label}]: the series row keys, in declared order."
+        },
+        "band": {
+          "type": "object",
+          "description": "{low, high} numbers or {lowKey, highKey} row keys: a shaded range behind a line."
+        },
+        "points": {
+          "type": "array",
+          "description": "The rows, trimmed to [x | y | band keys]."
+        },
+        "weight": {
+          "type": "number"
+        }
+      }
     }
   },
   "functions": {

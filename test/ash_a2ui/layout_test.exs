@@ -239,7 +239,7 @@ defmodule AshA2ui.LayoutTest do
         end
       end)
 
-    assert result =~ "is not a declared :table, :detail or :report component"
+    assert result =~ "is not a declared :table, :detail, :report or :chart component"
   end
 
   test "a component in two columns does not compile" do

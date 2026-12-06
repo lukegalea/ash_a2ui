@@ -2799,9 +2799,10 @@ defmodule AshA2ui do
     `:form` renders create/update forms; `:detail` renders the record selected
     into a `context` as a read-only field grid; `:report` renders the computed
     rows of a declared generic action (aggregate/report queries — see the
-    `action` and `params` options). A surface may declare several `:table`,
-    `:detail` or `:report` components (sections) by giving each one a
-    distinguishing name via the optional second argument, e.g.
+    `action` and `params` options); `:chart` draws a generic action's rows as
+    a line or a stacked bar (see `type`, `x`, `y` and `band`). A surface may
+    declare several `:table`, `:detail`, `:report` or `:chart` components
+    (sections) by giving each one a distinguishing name via the optional second argument, e.g.
     `component :table, :new_items do ... end`.
     """,
     examples: [
@@ -2846,9 +2847,9 @@ defmodule AshA2ui do
     ],
     schema: [
       name: [
-        type: {:one_of, [:table, :form, :detail, :report]},
+        type: {:one_of, [:table, :form, :detail, :report, :chart]},
         required: true,
-        doc: "The kind of component. One of `:table`, `:form`, `:detail` or `:report`."
+        doc: "The kind of component. One of `:table`, `:form`, `:detail`, `:report` or `:chart`."
       ],
       section: [
         type: :string,
@@ -2989,6 +2990,33 @@ defmodule AshA2ui do
         Emitted as that param's TextField `"placeholder"` on the admin
         catalog (the basic TextField takes none); the field keeps its
         `"label"` as its accessible name. Keys must be among `params`.
+        """
+      ],
+      type: [
+        type: {:one_of, [:line, :stacked_bar]},
+        doc:
+          "How a `:chart` draws its rows: `:line` or `:stacked_bar`. Required on `:chart` components."
+      ],
+      x: [
+        type: :atom,
+        doc: "The `:chart`'s x-axis row key. Required on `:chart` components."
+      ],
+      y: [
+        type: {:list, :atom},
+        doc: """
+        The `:chart`'s series, one row key each, in declared order. Required
+        on `:chart` components.
+        """
+      ],
+      band: [
+        type: {:custom, AshA2ui.Chart, :band, []},
+        doc: """
+        An optional shaded range on a `:chart` `:line`'s y axis: two numbers
+        (`band 70, 180` — a constant range) or two atoms (`band [:p10, :p90]`
+        — row keys of the returned rows, a range per x: a forecast band,
+        percentiles). Never one of each; `:line` only. The band is a range,
+        never advice: a simulated series is labelled as simulated through
+        its `field` label.
         """
       ],
       create_action: [
@@ -3579,7 +3607,8 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyDiagrams,
     AshA2ui.Verifiers.VerifyPageLayout,
     AshA2ui.Verifiers.VerifyDocumentPanes,
-    AshA2ui.Verifiers.VerifySurfaceLayout
+    AshA2ui.Verifiers.VerifySurfaceLayout,
+    AshA2ui.Verifiers.VerifyCharts
   ]
 
   @moduledoc """

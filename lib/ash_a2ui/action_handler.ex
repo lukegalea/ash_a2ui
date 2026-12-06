@@ -944,6 +944,12 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
+  defp dispatch("chart", context, %{view: view, ash_opts: ash_opts}) do
+    with {:ok, chart} <- chart_target(view, context) do
+      run_chart(view, chart, Map.get(context, "params"), ash_opts)
+    end
+  end
+
   defp dispatch("export", context, %{view: view} = env) do
     with {:ok, target} <- export_target(view, context),
          {:ok, columns} <- export_columns(view, target, context),
@@ -3859,6 +3865,127 @@ defmodule AshA2ui.ActionHandler do
              ~s(Malformed report action: multi-report surfaces require "component" in the context.)
            )
          ]}
+    end
+  end
+
+  # The chart a "chart" action targets: the only chart on single-chart
+  # surfaces; otherwise the context carries the source "component".
+  defp chart_target(%ResolvedView{charts: [chart]}, _context), do: {:ok, chart}
+
+  defp chart_target(%ResolvedView{charts: []} = view, _context) do
+    {:error, [status(view, "This surface declares no :chart components.")]}
+  end
+
+  defp chart_target(view, context) do
+    case Map.get(context, "component") do
+      component when is_binary(component) ->
+        case Enum.find(view.charts, &(to_string(&1.name) == component)) do
+          nil -> {:error, [status(view, "Unknown chart component #{inspect(component)}.")]}
+          chart -> {:ok, chart}
+        end
+
+      _missing ->
+        {:error,
+         [
+           status(
+             view,
+             ~s(Malformed chart action: multi-chart surfaces require "component" in the context.)
+           )
+         ]}
+    end
+  end
+
+  # Runs the chart's declared generic action the way a report runs: the
+  # params filtered to the declared allowlist (blanks unset), cast against
+  # the action's arguments, actor-scoped. The returned row maps are trimmed
+  # to the chart's row keys ([x | y | band keys]) and written wholesale to
+  # the reserved /chart/<name>/points path; the feedback carries the count.
+  defp run_chart(view, chart, params, ash_opts) do
+    keys = Enum.map(chart.row_keys, &Atom.to_string/1)
+
+    case invoke_chart(view, chart, params, ash_opts) do
+      {:ok, rows} ->
+        points = Enum.map(rows, &Map.new(keys, fn key -> {key, Map.get(&1, key)} end))
+
+        {:ok,
+         [
+           update_data_model(view, "#{chart.path}/points", points),
+           update_data_model(
+             view,
+             "/ui/feedback",
+             Experience.feedback("success", chart_status_text(view, length(points)), %{
+               "result" => %{"count" => length(points)}
+             })
+           )
+         ]}
+
+      {:error, messages} ->
+        {:error, messages}
+    end
+  end
+
+  # A chart point: the row trimmed to [x | y | band keys], atom or string
+  # row keys accepted.
+  defp chart_row(keys, row) when is_map(row) and not is_struct(row) do
+    Map.new(keys, fn key -> {key, json_value(row_value(row, key))} end)
+  end
+
+  defp chart_row(_keys, _not_a_map), do: %{}
+
+  defp row_value(row, key) do
+    case Map.fetch(row, key) do
+      {:ok, value} ->
+        value
+
+      :error ->
+        Enum.find_value(Map.keys(row), fn
+          atom when is_atom(atom) ->
+            if Atom.to_string(atom) == key, do: Map.get(row, atom), else: nil
+
+          _other ->
+            nil
+        end)
+    end
+  end
+
+  defp chart_status_text(view, count),
+    do:
+      L10n.tn(
+        view.l10n,
+        msg_plural("Chart complete: %{count} row.", "Chart complete: %{count} rows."),
+        count
+      )
+
+  defp invoke_chart(view, chart, params, ash_opts) do
+    allowed = MapSet.new(chart.params, &Atom.to_string/1)
+    keys = Enum.map(chart.row_keys, &Atom.to_string/1)
+
+    filtered =
+      ((is_map(params) && params) || %{})
+      |> Map.filter(fn {key, value} -> normalize_key(key) in allowed and value != "" end)
+
+    view.resource
+    |> Ash.ActionInput.for_action(
+      chart.action,
+      cast_values(view.resource, chart.action, filtered),
+      ash_opts
+    )
+    |> Ash.run_action()
+    |> case do
+      {:ok, rows} when is_list(rows) ->
+        {:ok, Enum.map(rows, &chart_row(keys, &1))}
+
+      {:ok, _not_a_list} ->
+        {:error,
+         [
+           status(
+             view,
+             "Chart #{inspect(to_string(chart.name))} did not return a list of rows."
+           )
+         ]}
+
+      {:error, error} ->
+        {:error, error_messages(view, error)}
     end
   end
 

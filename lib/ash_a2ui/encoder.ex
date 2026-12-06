@@ -276,7 +276,7 @@ defmodule AshA2ui.Encoder do
 
   # The admin catalog's own components (priv/a2ui/admin_v1/catalog.json).
   # Every other component the encoder emits is a basic-catalog component.
-  @admin_components ~w(actionBar alertBanner calendarView confirmDialog dataGrid documentPane
+  @admin_components ~w(actionBar alertBanner calendarView chart confirmDialog dataGrid documentPane
                        documentViewer emptyState entityPage fieldDisplay filterPicker formSection
                        liveDiagram pagination recordPanel saveBar splitView statusBanner)
 
@@ -602,6 +602,7 @@ defmodule AshA2ui.Encoder do
     |> put_select_state(view)
     |> put_context_data(view, opts)
     |> put_report_state(view)
+    |> put_chart_state(view)
     |> put_export_state(view)
     |> put_bulk_state(view)
     |> put_experience_state(view)
@@ -819,6 +820,15 @@ defmodule AshA2ui.Encoder do
     end
   end
 
+  # The reserved /chart state (per-chart points). Omitted entirely on
+  # surfaces without :chart components (frozen shape unchanged).
+  defp put_chart_state(value, view) do
+    case ResolvedView.chart_state(view) do
+      state when state == %{} -> value
+      state -> Map.put(value, "chart", state)
+    end
+  end
+
   # The reserved /export state (per-component column selection, all checked
   # initially). Omitted entirely on surfaces without column-selectable
   # exports (frozen shape unchanged).
@@ -1012,6 +1022,7 @@ defmodule AshA2ui.Encoder do
 
     detail_sections = Enum.flat_map(view.details, &admin_detail_components(view, &1))
     report_sections = Enum.flat_map(view.reports, &report_components(view, &1))
+    chart_sections = Enum.flat_map(view.charts, &chart_components(view, &1))
     diagram_sections = Enum.map(view.diagrams, &admin_diagram_component(view, &1))
 
     {form_sections, form_children} = admin_form_sections(view, form, options)
@@ -1056,6 +1067,7 @@ defmodule AshA2ui.Encoder do
           table_sections ++
           detail_sections ++
           report_sections ++
+          chart_sections ++
           section_wrappers ++ pane_components ++ split_components ++ form_sections
     ] ++ [admin_status_banner() | action_result_components()] ++ save_bar_components(view)
   end
@@ -1410,6 +1422,9 @@ defmodule AshA2ui.Encoder do
 
   defp card_children(%{name: :report} = component),
     do: ["report_#{AshA2ui.Component.key(component)}"]
+
+  defp card_children(%{name: :chart} = component),
+    do: ["chart_#{AshA2ui.Component.key(component)}"]
 
   defp card_children(_table_or_form), do: []
 
@@ -2805,6 +2820,9 @@ defmodule AshA2ui.Encoder do
 
   defp component_root_children(_view, %{name: :report} = component),
     do: ["report_#{AshA2ui.Component.key(component)}"]
+
+  defp component_root_children(_view, %{name: :chart} = component),
+    do: ["chart_#{AshA2ui.Component.key(component)}"]
 
   defp component_root_children(_view, _form), do: []
 
@@ -5726,12 +5744,61 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  # --- CSV export (see AshA2ui.Export) ---
+  # --- charts ---
 
-  # A table's export controls: the section-level Row referenced from the
-  # root children ("export<sfx>_controls"). The action context carries the
-  # source component plus the table conventions (current query state,
-  # active contexts) so the export honors what the user sees.
+  # A :chart component renders as a Card (`chart_<name>`, the root child)
+  # over the admin catalog's `chart`: the declared shape (type, x, series,
+  # band), the points bound to the reserved /chart/<name>/points, the
+  # declared params as TextFields, and a Run Button dispatching the
+  # `"chart"` action carried on the chart component itself. The renderer
+  # draws the plot and the captioned, visually hidden data table; the
+  # encoder ships structure only.
+  defp chart_components(view, chart) do
+    base = "chart_#{chart.name}"
+    title = AshA2ui.Experience.component_label(view, chart.component, chart.name)
+
+    [
+      %{
+        "id" => base,
+        "component" => "chart",
+        "type" => to_string(chart.type),
+        "title" => title,
+        "x" => %{"key" => Atom.to_string(chart.x), "label" => report_field_label(view, chart.x)},
+        "series" =>
+          Enum.map(
+            chart.y,
+            &%{"key" => Atom.to_string(&1), "label" => report_field_label(view, &1)}
+          ),
+        "points" => %{"@path" => "#{chart.path}/points"},
+        # The controls the element draws: one input per declared param,
+        # bound to the reserved /chart/<name>/params/<param> paths, and the
+        # Run button's action envelope.
+        "params" =>
+          Enum.map(chart.params, fn param ->
+            %{
+              "key" => Atom.to_string(param),
+              "label" => report_field_label(view, param),
+              "path" => "#{chart.path}/params/#{param}"
+            }
+            |> maybe_put(
+              "placeholder",
+              translate_declared(view.l10n, Keyword.get(chart.param_placeholders, param))
+            )
+          end),
+        # A bare event, the documentPane's toggleAction shape: the element
+        # sends it through dispatchActionSpec, which wraps the catalog id.
+        "runAction" => %{
+          "name" => "chart",
+          "context" => %{
+            "component" => to_string(chart.name),
+            "params" => %{"@path" => "#{chart.path}/params"}
+          }
+        }
+      }
+      |> maybe_put("band", AshA2ui.Chart.band_shape(chart.band))
+    ]
+  end
+
   defp table_export_components(_view, %{export: nil}, _sfx), do: []
 
   defp table_export_components(view, table, sfx) do

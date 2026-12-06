@@ -24,7 +24,7 @@ defmodule AshA2ui.Verifiers.VerifySurfaceLayout do
   alias Spark.Error.DslError
 
   @name ~r/^[a-z][a-z0-9_]*$/
-  @placeable ~w(table detail report)a
+  @placeable ~w(table detail report chart)a
 
   @impl true
   def verify(dsl_state) do
@@ -109,7 +109,7 @@ defmodule AshA2ui.Verifiers.VerifySurfaceLayout do
         error(
           module,
           column,
-          "component #{inspect(unknown)} is not a declared :table, :detail or :report component on this surface"
+          "component #{inspect(unknown)} is not a declared :table, :detail, :report or :chart component on this surface"
         )
 
       shared = shared_component(column, columns) ->
