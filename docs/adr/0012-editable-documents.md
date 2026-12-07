@@ -46,7 +46,7 @@ as it leaves out the document pane.
 
 ### 2. The template is the host's, called like a diagram's source
 
-A template belongs to the host's data (a PMC's library, a template a person chose a step
+A template belongs to the host's data (an organisation's library, a template a person chose a step
 earlier). The DSL names the action and its inputs; a `source` (a module or an MFA, called as
 the actor with the surface's selections, as a diagram's is) returns the blocks (title,
 heading, paragraph runs of text and `{field}` placeholders, a rows table, a page break), the

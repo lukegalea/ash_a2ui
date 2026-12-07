@@ -784,6 +784,7 @@ msgstr ""
 #: test/support/dossier_page_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
 #: test/support/finding_fields_ui.ex:1
+#: test/support/listing_edit_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
 msgid "Facts"
 msgstr ""
@@ -991,6 +992,10 @@ msgstr ""
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_lines_save_bar_ui.ex:1
 msgid "Lines"
+msgstr ""
+
+#: test/support/listing_edit_ui.ex:1
+msgid "Listing"
 msgstr ""
 
 #: test/support/manifest_task.ex:1
@@ -1397,6 +1402,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:75
 #: test/support/kitchen_sink.ex:1
 #: test/support/kitchen_sink_v1_ui.ex:1
+#: test/support/listing_edit_ui.ex:1
 msgid "Price"
 msgstr ""
 
@@ -1923,6 +1929,7 @@ msgstr ""
 
 #: test/support/appointment_page_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
+#: test/support/listing_edit_ui.ex:1
 #: test/support/table_displays.ex:78
 msgid "Summary"
 msgstr ""
@@ -2043,6 +2050,7 @@ msgstr ""
 #: test/support/links.ex:230
 #: test/support/links.ex:267
 #: test/support/links.ex:333
+#: test/support/listing_edit_ui.ex:1
 #: test/support/live_filters_ui.ex:1
 #: test/support/locked_note_edit_ui.ex:1
 #: test/support/manifest_note.ex:1

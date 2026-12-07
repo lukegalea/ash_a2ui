@@ -27,6 +27,18 @@ on `editableDocument`, admin catalog 3.23.0, sent only when declared) and
 requires `pending_argument`. New pure helper `submitBlocked`, and the view's
 `submitDisabled`, for a host's swap. ADR 0013.
 
+### Added: `update_action_when`, a detail card's records saved through different update actions
+
+`editable` on a `:detail` card takes `update_action_when`, pairs of a
+boolean field of the record and an update action. On a record where a
+pair's field holds (the first that does), the card offers editing whatever
+`visible` says and `save_changes` runs that pair's action, casting the
+values against it. Only the editable fields that action accepts open as
+inputs on that record (`_editable_<card>_<field>`); a save naming another
+is refused and nothing is written. The verifier refuses it on a table, a
+field the resource does not have, an action that is not an update, and an
+action that accepts none of the editable fields.
+
 ### Added: `editable_document`, a template's values edited in place (admin catalog 3.22.0)
 
 A template's text with the values of an action's inputs edited where they
