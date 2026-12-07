@@ -3258,13 +3258,23 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             margin-top: var(--am-space-m);
           }
           /* Real table at ≥ 48rem, card list below. Browsers without
-           * container queries degrade to the table. The selectors carry the
-           * tag on purpose: the light-DOM style scoping prefixes the base
-           * rules ("ash-admin-data-grid .grid-cards", specificity 0,2,0)
-           * but passes @container rules through unscoped, so an unprefixed
-           * rule here would lose the cascade and card mode would never
-           * show. Same specificity, later in source: this wins. */
+           * container queries degrade to the table. Two DOM modes, as
+           * separate rules so an unusable selector in one rule never
+           * invalidates the other: :host … is the shadow-DOM mode; the
+           * tag-prefixed form is the light-DOM mode, whose style scoping
+           * prefixes the base rules ("ash-admin-data-grid .grid-cards",
+           * specificity 0,2,0) but passes @container rules through
+           * unscoped, so the container rule carries the tag to tie that
+           * specificity and win by source order. Same specificity, later
+           * in source: this wins. */
           @container (max-width: 47.99rem) {
+            :host .grid-frame {
+              display: none;
+            }
+            :host .grid-cards {
+              display: grid;
+              grid-template-columns: 1fr;
+            }
             ash-admin-data-grid .grid-frame {
               display: none;
             }

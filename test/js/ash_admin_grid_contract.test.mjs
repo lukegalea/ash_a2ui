@@ -354,6 +354,18 @@ test("the header sticks below the surface navigation; the row size is a token wi
   assert.match(SOURCE, /\.grid-pagination \{[^}]*min-height: var\(--am-grid-row-size\)/s);
 });
 
+test("card mode's container rule reaches both DOM modes", () => {
+  // Shadow DOM: `:host` rules; light DOM: the tag-prefixed rules that tie
+  // the scoped base rules' specificity. Separate rules: one unusable
+  // selector must not invalidate the others.
+  assert.match(
+    SOURCE,
+    /@container \(max-width: 47\.99rem\)\s*\{\s*:host \.grid-frame\s*\{\s*display: none;/,
+  );
+  assert.match(SOURCE, /:host \.grid-cards\s*\{\s*display: grid;/);
+  assert.match(SOURCE, /ash-admin-data-grid \.grid-cards \{\s*display: grid;/);
+});
+
 // --- contract row 9: the reason a row has no runnable action -----------------
 
 const hidden = {label: "Publish", action: "invoke", context: {action: "publish", recordId: {"@path": "id"}, component: "things"}, visiblePath: "_visible_publish"};
