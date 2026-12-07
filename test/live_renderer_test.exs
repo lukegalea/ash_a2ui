@@ -176,6 +176,31 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    describe "a flow's steps follow the host page's values" do
+      test "a change of /page re-sends /flow with it", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/flow-values")
+
+        assert_receive {:surface_fn, AshA2ui.Test.DossierFlowUI, _opts}, 1_000
+        assert_push_event(view, "a2ui:messages", %{messages: [%{"createSurface" => _} | _]})
+
+        render_patch(view, "/live-renderer/flow-values?from=q-17")
+
+        assert_push_event(view, "a2ui:messages", %{
+          messages: [
+            %{"updateDataModel" => %{"path" => "/page", "value" => %{"from_source" => "q-17"}}},
+            %{"updateDataModel" => %{"path" => "/flow", "value" => %{"steps" => steps}}}
+          ]
+        })
+
+        assert Enum.map(steps, &{&1["name"], &1["state"]}) == [
+                 {"template", "done"},
+                 {"source", "skipped"},
+                 {"details", "current"},
+                 {"send", "todo"}
+               ]
+      end
+    end
+
     describe "a2ui:message round-trip" do
       test "routes the envelope through action_fn and pushes the ok messages", %{conn: conn} do
         {:ok, view, _html} = live(conn, "/live-renderer/stubbed")

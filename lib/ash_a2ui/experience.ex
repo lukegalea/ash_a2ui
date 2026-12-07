@@ -202,10 +202,11 @@ defmodule AshA2ui.Experience do
   `helpArticle` component (a help article's numbered steps, figures and
   notes, and an optional `showMe` action); 3.22 the `editableDocument`
   component (a template's values edited in place, with unsaved rows and a
-  total, submitted through one action).
+  total, submitted through one action); 3.23 the `flowProgress` component
+  (a surface's place in a flow of several pages).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.22.0"
+  def admin_catalog_version, do: "3.23.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders
