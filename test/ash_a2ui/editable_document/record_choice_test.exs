@@ -13,8 +13,16 @@ defmodule AshA2ui.EditableDocument.RecordChoiceTest do
   import ExUnit.CaptureIO
 
   alias AshA2ui.ActionHandler
-  alias AshA2ui.Test.{ChoiceService, ChoiceSite, Messages, SchemaHelper, WorkOrder}
-  alias AshA2ui.Test.{AgreementDocumentUI, WorkOrderDocumentUI}
+
+  alias AshA2ui.Test.{
+    AgreementDocumentUI,
+    ChoiceService,
+    ChoiceSite,
+    Messages,
+    SchemaHelper,
+    WorkOrder,
+    WorkOrderDocumentUI
+  }
 
   @fixture "test/fixtures/editable_document/record_choice.json"
 
@@ -99,7 +107,9 @@ defmodule AshA2ui.EditableDocument.RecordChoiceTest do
     test "a record choice carries its options, read as the actor, and its value's label",
          %{sites: sites, services: services} do
       {message, surface} =
-        build(actor(%{start_site: sites.north.id, start_lines: [%{service_id: services.salt.id}]}))
+        build(
+          actor(%{start_site: sites.north.id, start_lines: [%{service_id: services.salt.id}]})
+        )
 
       SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
 
@@ -189,7 +199,9 @@ defmodule AshA2ui.EditableDocument.RecordChoiceTest do
     test "the fixture the JS tests draw is the encoder's output",
          %{sites: sites, services: services} do
       {_message, surface} =
-        build(actor(%{start_site: sites.north.id, start_lines: [%{service_id: services.salt.id}]}))
+        build(
+          actor(%{start_site: sites.north.id, start_lines: [%{service_id: services.salt.id}]})
+        )
 
       # Ids change per run: the fixture holds stable stand-ins.
       ids = %{

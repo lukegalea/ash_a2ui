@@ -4668,14 +4668,8 @@ defmodule AshA2ui.ActionHandler do
     with {:ok, document} <- editable_document(view, context, "option_search") do
       case AshA2ui.EditableDocument.choice(document, view.resource, context["field"]) do
         {key, %{search_fields: [_ | _]} = source} when is_binary(search) ->
-          case search_options(source, search, ash_opts) do
-            {:ok, options} ->
-              path = "#{AshA2ui.EditableDocument.data_path(document)}/choices/#{key}"
-              {:ok, [update_data_model(view, path, options)]}
-
-            {:error, error} ->
-              {:error, error_messages(view, error)}
-          end
+          path = "#{AshA2ui.EditableDocument.data_path(document)}/choices/#{key}"
+          document_options_messages(view, path, search_options(source, search, ash_opts))
 
         {_key, %{search_fields: [_ | _]}} ->
           {:error, [status(view, ~s(Malformed option_search action: "search" must be a string.))]}
@@ -4692,6 +4686,12 @@ defmodule AshA2ui.ActionHandler do
       end
     end
   end
+
+  defp document_options_messages(view, path, {:ok, options}),
+    do: {:ok, [update_data_model(view, path, options)]}
+
+  defp document_options_messages(view, _path, {:error, error}),
+    do: {:error, error_messages(view, error)}
 
   defp editable_document(view, context, name) do
     requested = Map.get(context, "document")

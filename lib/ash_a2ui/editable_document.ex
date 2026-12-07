@@ -282,7 +282,8 @@ defmodule AshA2ui.EditableDocument do
   defp with_choice(spec, nil, _key), do: spec
 
   defp with_choice(spec, choice, key),
-    do: Map.merge(spec, %{kind: :record, choice: %{key: key, source: RecordChoice.source(choice)}})
+    do:
+      Map.merge(spec, %{kind: :record, choice: %{key: key, source: RecordChoice.source(choice)}})
 
   defp choice_entity(choices, name), do: Enum.find(choices, &(&1.name == name))
 

@@ -50,6 +50,7 @@ defmodule AshA2ui.EditableDocument.RecordChoice do
   @spec source(t()) :: map
   def source(%__MODULE__{} = choice) do
     option_value = choice.option_value || single_primary_key(choice.resource)
+
     option_label =
       choice.option_label || ResolvedView.default_option_label(choice.resource, option_value)
 
@@ -66,7 +67,9 @@ defmodule AshA2ui.EditableDocument.RecordChoice do
 
   defp single_primary_key(resource) do
     case ResourceInfo.primary_key(resource) do
-      [key] -> key
+      [key] ->
+        key
+
       composite ->
         raise ArgumentError,
               "#{inspect(resource)} has a composite primary key #{inspect(composite)}: " <>

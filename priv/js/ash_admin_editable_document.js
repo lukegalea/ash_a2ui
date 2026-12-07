@@ -526,6 +526,48 @@ export function defineEditableDocumentElement({
     willUpdate(changedProperties) {
       super.willUpdate(changedProperties);
       applyWeight(this, this.controller?.props);
+      this.watchChoices();
+    }
+
+    disconnectedCallback() {
+      super.disconnectedCallback?.();
+      this.unwatchChoices();
+    }
+
+    // A search writes one choice's options under the document's path, which
+    // the bound document prop does not follow: the element watches
+    // `<document>/choices` itself and reads it live (`viewProps`).
+    choicesPath() {
+      const path = bindingPath(this.context?.componentModel?.properties?.document);
+      return path ? `${path}/choices` : null;
+    }
+
+    watchChoices() {
+      const dataModel = this.surface?.dataModel;
+      const path = this.choicesPath();
+      if (!dataModel || typeof dataModel.subscribe !== "function" || !path) return;
+      if (!obj(this.controller?.props?.document).choices) return;
+      if (this._amChoices?.path === path && this._amChoices.dataModel === dataModel) return;
+      this.unwatchChoices();
+      this._amChoices = {path, dataModel, subscription: dataModel.subscribe(path, () => this.requestUpdate())};
+    }
+
+    unwatchChoices() {
+      try {
+        this._amChoices?.subscription?.unsubscribe();
+      } catch {
+        // The data model may already be gone (surface torn down).
+      }
+      this._amChoices = null;
+    }
+
+    /** The props to draw from: the document with its record choices' options as they stand. */
+    viewProps() {
+      const props = this.controller?.props;
+      const path = this.choicesPath();
+      const live = path && this.surface?.dataModel?.get?.(path);
+      if (!props || !live || typeof live !== "object") return props;
+      return {...props, document: {...obj(props.document), choices: live}};
     }
 
     /** The address key of the value being edited, or null. */
@@ -605,7 +647,7 @@ export function defineEditableDocumentElement({
     /** The record choice's view at `address` (from the current props), or null. */
     choiceHole(address) {
       const key = holeKey(address);
-      for (const page of documentView(this.controller?.props, this.editing()).pages) {
+      for (const page of documentView(this.viewProps(), this.editing()).pages) {
         for (const block of page) {
           const holes = block.kind === "rows"
             ? block.rows.rows.flatMap((row) => row.cells)
@@ -891,7 +933,7 @@ export function defineEditableDocumentElement({
     render() {
       const props = this.controller?.props;
       if (!props) return nothing;
-      const view = documentView(props, this.editing());
+      const view = documentView(this.viewProps(), this.editing());
       if (view.error) {
         return html`<section aria-label=${view.label}><p class="doc-bar">${view.label}</p><p role="alert">${view.error}</p></section>`;
       }

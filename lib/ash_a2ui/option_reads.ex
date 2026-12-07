@@ -27,7 +27,7 @@ defmodule AshA2ui.OptionReads do
   def search(source, search, ash_opts, row \\ nil) do
     query =
       source
-      |> query(ash_opts, row)
+      |> option_query(ash_opts, row)
       |> apply_search(source.search_fields, search)
       |> Ash.Query.sort([{source.option_sort, :asc}])
       |> Ash.Query.limit(source.option_limit)
@@ -46,7 +46,7 @@ defmodule AshA2ui.OptionReads do
   def fetch(source, value, ash_opts, row \\ nil) do
     query =
       source
-      |> query(ash_opts, row)
+      |> option_query(ash_opts, row)
       |> Ash.Query.filter(^ref(source.option_value) == ^value)
       |> Ash.Query.limit(1)
 
@@ -74,7 +74,7 @@ defmodule AshA2ui.OptionReads do
       cast ->
         query =
           source
-          |> query(ash_opts, nil)
+          |> option_query(ash_opts, nil)
           |> Ash.Query.filter(^ref(source.option_value) in ^cast)
 
         case Ash.read(query) do
@@ -93,15 +93,17 @@ defmodule AshA2ui.OptionReads do
   defp castable(source, values) do
     case ResourceInfo.attribute(source.destination, source.option_value) do
       %{type: type, constraints: constraints} ->
-        Enum.flat_map(values, fn value ->
-          case Ash.Type.cast_input(type, value, constraints) do
-            {:ok, cast} when not is_nil(cast) -> [cast]
-            _invalid -> []
-          end
-        end)
+        Enum.flat_map(values, &cast_value(type, &1, constraints))
 
       nil ->
         values
+    end
+  end
+
+  defp cast_value(type, value, constraints) do
+    case Ash.Type.cast_input(type, value, constraints) do
+      {:ok, cast} when not is_nil(cast) -> [cast]
+      _invalid -> []
     end
   end
 
@@ -122,7 +124,7 @@ defmodule AshA2ui.OptionReads do
   # The destination's primary read; a named `read_action`; or, for a prompt
   # field scoped per row (prompt_options), the scope's read action with the
   # row's primary key as its record_argument.
-  defp query(
+  defp option_query(
          %{scope: %{read_action: action, record_argument: argument}} = source,
          ash_opts,
          row
@@ -135,7 +137,7 @@ defmodule AshA2ui.OptionReads do
     )
   end
 
-  defp query(source, ash_opts, _row) do
+  defp option_query(source, ash_opts, _row) do
     action =
       Map.get(source, :read_action) ||
         ResourceInfo.primary_action!(source.destination, :read).name

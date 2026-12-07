@@ -156,7 +156,10 @@ test("typing in a searched choice asks the server; its answer is the list", asyn
   assert.equal(call.name, "option_search");
   assert.deepEqual(call.context, {document: "order", field: "site_id", search: "harb"});
 
-  dataModel.set("/document/order/choices/site_id", [{label: "Harbour Point", value: "site-harbour"}]);
+  // the server's answer, as the hook applies it
+  hook.processMessages([
+    {version: "1.0", updateDataModel: {surfaceId: "work_order_document", path: "/document/order/choices/site_id", value: [{label: "Harbour Point", value: "site-harbour"}]}},
+  ]);
   await settle();
   const options = [...hole(root, "field:site_id").querySelectorAll('[role="option"]')];
   assert.deepEqual(options.map((option) => option.textContent.trim()), ["Harbour Point"]);
