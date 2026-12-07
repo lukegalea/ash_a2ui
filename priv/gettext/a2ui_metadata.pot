@@ -1,0 +1,13 @@
+## This file is a PO Template file.
+##
+## `msgid`s here are the display labels of this application's A2UI
+## surfaces, collected by resolving each surface.
+##
+## Run `mix ash_a2ui.gettext.extract_metadata` to refresh this file.
+## Run `mix gettext.merge priv/gettext --locale LOCALE` to merge into a .po file.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Domain: a2ui_metadata\n"
+

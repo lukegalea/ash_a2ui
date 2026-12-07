@@ -15,24 +15,24 @@ defmodule AshA2ui.Test.ChartSurfaceUI do
       action :count_report
       params [:up_to]
       type :line
-      x(:word)
-      y([:length])
-      band([1, 4])
+      x :word
+      y [:length]
+      band [1, 4]
     end
 
     component :chart, :bars do
       action :count_report
       type :stacked_bar
-      x(:word)
-      y([:length])
+      x :word
+      y [:length]
     end
 
     # An action with no arguments: the chart's params default to [].
     component :chart, :bare do
       action :broken_report
       type :line
-      x(:word)
-      y([:length])
+      x :word
+      y [:length]
     end
   end
 end

@@ -69,7 +69,7 @@ defmodule AshA2ui.Component do
   # `as` is an atom in the DSL; the per-section component copies
   # `AshA2ui.Sections.expand/2` produces carry their runtime string name.
   @type t :: %__MODULE__{
-          name: :table | :form | :detail | :report,
+          name: :table | :form | :detail | :report | :chart,
           as: atom | String.t() | nil,
           label: String.t() | nil,
           section: String.t() | nil,

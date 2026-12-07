@@ -115,6 +115,13 @@ defmodule AshA2ui.Verifiers.VerifySurfaceLayout do
       shared = shared_component(column, columns) ->
         error(module, column, "component #{inspect(shared)} is already placed in another column")
 
+      true ->
+        context_error(column, columns, entities, module)
+    end
+  end
+
+  defp context_error(column, columns, entities, module) do
+    cond do
       unknown_context = Enum.find(column.contexts, &(not context?(entities, &1))) ->
         error(module, column, "context #{inspect(unknown_context)} is not a declared context")
 
@@ -131,16 +138,18 @@ defmodule AshA2ui.Verifiers.VerifySurfaceLayout do
   end
 
   defp shared_component(column, columns) do
-    Enum.find_value(columns, fn other ->
-      if other.name == column.name do
-        nil
-      else
-        case MapSet.to_list(
-               MapSet.intersection(MapSet.new(column.components), MapSet.new(other.components))
-             ) do
-          [shared | _] -> shared
-          [] -> nil
-        end
+    columns
+    |> Enum.reject(&(&1.name == column.name))
+    |> Enum.find_value(fn other ->
+      shared =
+        column.components
+        |> MapSet.new()
+        |> MapSet.intersection(MapSet.new(other.components))
+        |> MapSet.to_list()
+
+      case shared do
+        [first | _] -> first
+        [] -> nil
       end
     end)
   end

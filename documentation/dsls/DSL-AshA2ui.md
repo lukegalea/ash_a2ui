@@ -64,6 +64,8 @@ for the resource named by `for_resource`).
    * rows
      * record_choice
    * record_choice
+ * [layout](#a2ui-layout)
+   * column
  * [save_bar](#a2ui-save_bar)
    * confirm
  * [component](#a2ui-component)
@@ -1181,6 +1183,105 @@ Target: `AshA2ui.EditableDocument.RecordChoice`
 
 Target: `AshA2ui.EditableDocument`
 
+### a2ui.layout
+```elixir
+layout name
+```
+
+
+A work surface: two or three columns of the surface's existing
+components side by side (see `AshA2ui.Layout`). One column below 48rem
+of container, two from 48rem, three from 64rem — the container, not the
+viewport, decides. The admin catalog draws it as one `splitView`
+(catalog 3.13); the basic catalog leaves it out. A surface declares
+either a `layout` or a `document_pane`, never both.
+
+
+### Nested DSLs
+ * [column](#a2ui-layout-column)
+
+
+### Examples
+```
+layout :review do
+  column :queue, weight: 1, min: 280, components: [:table], contexts: [:candidate]
+  column :record, weight: 2, expanded: true, components: [:pair]
+  column :evidence, weight: 1, min: 280, collapse: true, components: [:evidence]
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-layout-name){: #a2ui-layout-name .spark-required} | `atom` |  | The layout's name: the `<name>` of its component id `layout_<name>`. Unique. |
+
+
+
+### a2ui.layout.column
+```elixir
+column name
+```
+
+
+One column of a work surface `layout` (see `AshA2ui.Layout`). Columns
+hold components the surface already declares — `:table`, `:detail`,
+`:report` (and, from catalog 3.13, `:chart`) by component name — and
+contexts whose picker moves into the column. Exactly one column is
+`expanded`; columns are never equal: each track is
+`minmax(<min>px, <weight>fr)`.
+
+
+
+
+### Examples
+```
+column :queue, weight: 1, min: 280, components: [:table], contexts: [:candidate]
+
+```
+
+```
+column :record, weight: 2, expanded: true, components: [:pair]
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-layout-column-name){: #a2ui-layout-column-name .spark-required} | `atom` |  | The column's name: the `<column>` of its anchor (`l.tab.<column>`, `layout_<layout>_<column>`), a lowercase identifier, unique across the layout's columns. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-layout-column-label){: #a2ui-layout-column-label } | `String.t` |  | The column's label on the narrow-width tab strip. Defaults to the humanized name. Translated in the metadata domain. |
+| [`weight`](#a2ui-layout-column-weight){: #a2ui-layout-column-weight } | `pos_integer` | `1` | The column's flex weight: its track is `minmax(min, weight fr)`. |
+| [`min`](#a2ui-layout-column-min){: #a2ui-layout-column-min } | `non_neg_integer` | `0` | The column's minimum width in px: its track is `minmax(min, weight fr)`. |
+| [`expanded`](#a2ui-layout-column-expanded){: #a2ui-layout-column-expanded } | `boolean` | `false` | The column shown wide by default. Exactly one column of a layout is expanded; the expanded column cannot `collapse`. |
+| [`collapse`](#a2ui-layout-column-collapse){: #a2ui-layout-column-collapse } | `boolean` | `false` | The first column hides when there is no room (two-column range) unless it is the active one. The expanded column cannot declare it. |
+| [`components`](#a2ui-layout-column-components){: #a2ui-layout-column-components } | `list(atom)` | `[]` | The surface's components placed in this column, by component name: every `:table`, `:detail` or `:report` component key the encoder builds a root id for. No component sits in two columns. |
+| [`contexts`](#a2ui-layout-column-contexts){: #a2ui-layout-column-contexts } | `list(atom)` | `[]` | The surface's contexts whose pickers render in this column. A context with `picker false` contributes no picker but still counts for the split view's `activateOn` (its first named context). |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.Layout.Column`
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.Layout`
+
 ### a2ui.save_bar
 
 
@@ -1322,9 +1423,10 @@ A UI component of the surface. `:table` renders records from a read action;
 `:form` renders create/update forms; `:detail` renders the record selected
 into a `context` as a read-only field grid; `:report` renders the computed
 rows of a declared generic action (aggregate/report queries — see the
-`action` and `params` options). A surface may declare several `:table`,
-`:detail` or `:report` components (sections) by giving each one a
-distinguishing name via the optional second argument, e.g.
+`action` and `params` options); `:chart` draws a generic action's rows as
+a line or a stacked bar (see `type`, `x`, `y` and `band`). A surface may
+declare several `:table`, `:detail`, `:report` or `:chart` components
+(sections) by giving each one a distinguishing name via the optional second argument, e.g.
 `component :table, :new_items do ... end`.
 
 
@@ -1367,7 +1469,7 @@ end
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`name`](#a2ui-component-name){: #a2ui-component-name .spark-required} | `:table \| :form \| :detail \| :report` |  | The kind of component. One of `:table`, `:form`, `:detail` or `:report`. |
+| [`name`](#a2ui-component-name){: #a2ui-component-name .spark-required} | `:table \| :form \| :detail \| :report \| :chart` |  | The kind of component. One of `:table`, `:form`, `:detail`, `:report` or `:chart`. |
 | [`as`](#a2ui-component-as){: #a2ui-component-as } | `atom` |  | The distinguishing name of this component on surfaces with several `:table` (or `:detail` / `:report`) components (e.g. `component :table, :new_items`). Optional — an unnamed component is named by its kind. Names must be unique across the surface's components; `:form` components cannot be named. |
 ### Options
 
@@ -1386,11 +1488,15 @@ end
 | [`action`](#a2ui-component-action){: #a2ui-component-action } | `atom` |  | The generic Ash action a `:report` component runs (actor-scoped, authorized like any other invocation). Must return a list of row maps; the declared `fields` select and order the rendered columns. Required on `:report` components. |
 | [`params`](#a2ui-component-params){: #a2ui-component-params } | `list(atom)` |  | The arguments of a `:report` component's `action` rendered as inputs (bound to the reserved `/report/<name>/params/<param>` paths and submitted by the Run button). Defaults to all of the action's arguments, in declaration order. Each input is labelled by a `field` override of the same name, else by the humanized name. |
 | [`param_placeholders`](#a2ui-component-param_placeholders){: #a2ui-component-param_placeholders } | `keyword` |  | A placeholder per `:report` param, e.g. `param_placeholders search: "Search suppliers", status: "Any status"`. Emitted as that param's TextField `"placeholder"` on the admin catalog (the basic TextField takes none); the field keeps its `"label"` as its accessible name. Keys must be among `params`. |
+| [`type`](#a2ui-component-type){: #a2ui-component-type } | `:line \| :stacked_bar` |  | How a `:chart` draws its rows: `:line` or `:stacked_bar`. Required on `:chart` components. |
+| [`x`](#a2ui-component-x){: #a2ui-component-x } | `atom` |  | The `:chart`'s x-axis row key. Required on `:chart` components. |
+| [`y`](#a2ui-component-y){: #a2ui-component-y } | `list(atom)` |  | The `:chart`'s series, one row key each, in declared order. Required on `:chart` components. |
+| [`band`](#a2ui-component-band){: #a2ui-component-band } | `any` |  | An optional shaded range on a `:chart` `:line`'s y axis: two numbers (`band 70, 180` — a constant range) or two atoms (`band [:p10, :p90]` — row keys of the returned rows, a range per x: a forecast band, percentiles). Never one of each; `:line` only. The band is a range, never advice: a simulated series is labelled as simulated through its `field` label. |
 | [`create_action`](#a2ui-component-create_action){: #a2ui-component-create_action } | `atom` |  | The create action submitted by the form. |
 | [`update_action`](#a2ui-component-update_action){: #a2ui-component-update_action } | `atom` |  | The update action submitted by the form. |
 | [`row_actions`](#a2ui-component-row_actions){: #a2ui-component-row_actions } | `list(atom)` | `[]` | Actions rendered as per-row buttons (tables). |
 | [`bulk_actions`](#a2ui-component-bulk_actions){: #a2ui-component-bulk_actions } | `list(atom)` | `[]` | Update, destroy or generic actions run over a row selection (tables). Each row gets a CheckBox bound to its reserved `_selected` key, and a toolbar above the list carries one button per bulk action plus "Select page" and "Clear". The server re-reads the selected ids through the table's read under its active query preset, with its scope, as the actor, and runs the action once per record; `visible_when`, `via` and `refreshes` on the action's `action` entity apply per record. A generic bulk action must declare a `:record_id` argument. No `prompt_fields`; not on related tables. See the Bulk Actions topic. |
-| [`display`](#a2ui-component-display){: #a2ui-component-display } | `:list \| :rows \| :cards \| :board \| :calendar \| :timeline \| :matrix` | `:list` | How a `:table` lays out its records. `:list` (default) renders rows (and stacks a sectioned table's sections). `:rows` is a list drawn as a stack of rows without a header — a record page's related lines — and requires a `row_layout`: the admin dataGrid carries `"layout": "rows"`, which renderers may draw as list rows (title and subtitle, badge, trailing values, an opening detail); renderers that ignore it draw the grid. `:cards` draws each record as its own card and also requires a `row_layout`: the layout's title and badge head the card, its `meta` fields are labeled rows, and its `expand` fields fold under a disclosure named by `expand_label`. The admin dataGrid carries `"layout": "cards"`; renderers that ignore it draw the grid. `:board` renders a sectioned table's sections side by side as lanes, each with its heading and total, card list and pagination; it requires a `sections` block and a `row_layout`, and cards move between lanes only through row actions (transitions). `:calendar` renders the records on a month, week or day grid placed by `date_field` (and `end_date_field`): the table's `query` reads only the visible window, and changing the window or picking a day re-queries. It requires `date_field` and a `query`. See the Calendars topic. `:timeline` renders the rows in `date_field` order, each led by its date or time. `:matrix` renders a grid: one row per `row_field` value, one column per `column_field` value, each cell showing `cell_field`. Both are basic-catalog compositions. See the Timelines and Matrices topic. |
+| [`display`](#a2ui-component-display){: #a2ui-component-display } | `:list \| :rows \| :cards \| :compact \| :board \| :calendar \| :timeline \| :matrix` | `:list` | How a `:table` lays out its records. `:list` (default) renders rows (and stacks a sectioned table's sections). `:rows` is a list drawn as a stack of rows without a header — a record page's related lines — and requires a `row_layout`: the admin dataGrid carries `"layout": "rows"`, which renderers may draw as list rows (title and subtitle, badge, trailing values, an opening detail); renderers that ignore it draw the grid. `:cards` draws each record as its own card and also requires a `row_layout`: the layout's title and badge head the card, its `meta` fields are labeled rows, and its `expand` fields fold under a disclosure named by `expand_label`. The admin dataGrid carries `"layout": "cards"`; renderers that ignore it draw the grid. `:compact` is `:list` for a list that sits in a narrow column (a work surface's list beside its record): the grid stays at every container width — cards only when the *window* is narrower than 48rem — and where the grid's own container is narrower than 48rem it draws compact: single-line rows, the leading columns that fit, and the first row action alone beside More actions. The admin dataGrid carries `"layout": "compact"`; renderers that ignore it draw the grid. `:board` renders a sectioned table's sections side by side as lanes, each with its heading and total, card list and pagination; it requires a `sections` block and a `row_layout`, and cards move between lanes only through row actions (transitions). `:calendar` renders the records on a month, week or day grid placed by `date_field` (and `end_date_field`): the table's `query` reads only the visible window, and changing the window or picking a day re-queries. It requires `date_field` and a `query`. See the Calendars topic. `:timeline` renders the rows in `date_field` order, each led by its date or time. `:matrix` renders a grid: one row per `row_field` value, one column per `column_field` value, each cell showing `cell_field`. Both are basic-catalog compositions. See the Timelines and Matrices topic. |
 | [`date_field`](#a2ui-component-date_field){: #a2ui-component-date_field } | `atom` |  | `display :calendar` and `display :timeline` only: the public `:date` or datetime attribute of the table's resource that places each record on the calendar (its start) or on the timeline. Required with either. |
 | [`row_field`](#a2ui-component-row_field){: #a2ui-component-row_field } | `atom` |  | `display :matrix` only: the public attribute whose values are the matrix's rows, in the order the table reads them. Required with `display :matrix`. |
 | [`column_field`](#a2ui-component-column_field){: #a2ui-component-column_field } | `atom` |  | `display :matrix` only: the public attribute whose values are the matrix's columns: an enumerated attribute's values in declaration order, else the values in the order the table reads them. Required with `display :matrix`. |

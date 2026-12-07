@@ -3931,15 +3931,15 @@ defmodule AshA2ui.ActionHandler do
         value
 
       :error ->
-        Enum.find_value(Map.keys(row), fn
-          atom when is_atom(atom) ->
-            if Atom.to_string(atom) == key, do: Map.get(row, atom), else: nil
-
-          _other ->
-            nil
-        end)
+        row |> Map.keys() |> Enum.find_value(&atom_key_value(row, key, &1))
     end
   end
+
+  defp atom_key_value(row, key, atom) when is_atom(atom) do
+    if Atom.to_string(atom) == key, do: Map.get(row, atom)
+  end
+
+  defp atom_key_value(_row, _key, _other), do: nil
 
   defp chart_status_text(view, count),
     do:

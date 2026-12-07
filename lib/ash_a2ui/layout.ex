@@ -50,8 +50,8 @@ defmodule AshA2ui.Layout do
   A surface declares either a `layout` or a `document_pane`, never both.
   """
 
-  alias AshA2ui.Layout.Column
   alias AshA2ui.Label
+  alias AshA2ui.Layout.Column
   alias Spark.Dsl.Extension
 
   defstruct [:name, :columns, __spark_metadata__: nil]

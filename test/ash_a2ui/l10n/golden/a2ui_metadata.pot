@@ -1775,11 +1775,11 @@ msgctxt "select_context"
 msgid "Select visit"
 msgstr ""
 
-<<<<<<< HEAD
 #: test/support/work_surface_ui.ex:1
 msgctxt "select_context"
 msgid "Select word ctx"
-=======
+msgstr ""
+
 #: test/support/dossier_flow_ui.ex:1
 msgid "Send"
 msgstr ""
@@ -1795,7 +1795,6 @@ msgstr ""
 
 #: test/support/work_order_document.ex:152
 msgid "Service id"
->>>>>>> origin/main
 msgstr ""
 
 #: test/support/board_task_ui.ex:110

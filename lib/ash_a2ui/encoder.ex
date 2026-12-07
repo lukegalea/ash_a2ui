@@ -1100,22 +1100,24 @@ defmodule AshA2ui.Encoder do
     pairs
     |> Enum.reject(fn {_component, ids} -> ids == [] end)
     |> Enum.chunk_by(fn {component, _ids} -> Map.get(component, :section) end)
-    |> Enum.flat_map(fn run ->
-      first = elem(hd(run), 0)
-
-      case Map.get(first, :section) do
-        nil ->
-          for {component, ids} <- run, key = AshA2ui.Component.key(component), do: {key, ids}
-
-        _section ->
-          base = "section_#{AshA2ui.Component.key(first)}"
-
-          for {component, _ids} <- run, key = AshA2ui.Component.key(component) do
-            {key, [base]}
-          end
-      end
-    end)
+    |> Enum.flat_map(&run_pairs/1)
     |> Map.new()
+  end
+
+  defp run_pairs(run) do
+    first = elem(hd(run), 0)
+
+    case Map.get(first, :section) do
+      nil ->
+        for {component, ids} <- run, key = AshA2ui.Component.key(component), do: {key, ids}
+
+      _section ->
+        base = "section_#{AshA2ui.Component.key(first)}"
+
+        for {component, _ids} <- run, key = AshA2ui.Component.key(component) do
+          {key, [base]}
+        end
+    end
   end
 
   defp admin_split_view(%{layout: nil}, children, _roots), do: {children, [], []}

@@ -531,7 +531,6 @@ defmodule AshA2ui do
     ]
   }
 
-
   @layout_column %Spark.Dsl.Entity{
     name: :column,
     describe: """
@@ -949,10 +948,6 @@ defmodule AshA2ui do
         is not a rule: `false` requires `pending_argument`, and the action
         refuses a non-empty list.
         """
-      ]
-    ]
-  }
-
       ]
     ]
   }

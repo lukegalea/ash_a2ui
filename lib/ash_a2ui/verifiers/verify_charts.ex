@@ -8,6 +8,8 @@ defmodule AshA2ui.Verifiers.VerifyCharts do
 
   use Spark.Dsl.Verifier
 
+  alias Ash.Resource.Dsl
+  alias Ash.Resource.Info
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -80,7 +82,7 @@ defmodule AshA2ui.Verifiers.VerifyCharts do
   defp params_error(_chart, nil, _module), do: nil
 
   defp params_error(chart, resource, module) when is_atom(resource) do
-    case resource && Ash.Resource.Info.action(resource, chart.action) do
+    case resource && Info.action(resource, chart.action) do
       %{arguments: arguments} ->
         known = Enum.map(arguments, & &1.name)
         unknown = Enum.uniq((chart.params || []) -- known)
@@ -125,11 +127,11 @@ defmodule AshA2ui.Verifiers.VerifyCharts do
   defp target_resource(dsl_state) do
     case Verifier.get_option(dsl_state, [:a2ui], :for_resource) do
       nil ->
-        if Ash.Resource.Dsl in Verifier.get_persisted(dsl_state, :extensions, []),
+        if Dsl in Verifier.get_persisted(dsl_state, :extensions, []),
           do: dsl_state
 
       resource ->
-        if Code.ensure_loaded?(resource) and Ash.Resource.Info.resource?(resource), do: resource
+        if Code.ensure_loaded?(resource) and Info.resource?(resource), do: resource
     end
   end
 
