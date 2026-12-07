@@ -118,7 +118,7 @@ defmodule AshA2ui.EditableDocument.RecordChoiceTest do
 
       assert service == %{
                "field" => "service_id",
-               "label" => "Service",
+               "label" => "Service id",
                "kind" => "record",
                "choice" => "lines.service_id",
                "searchable" => false
@@ -239,13 +239,13 @@ defmodule AshA2ui.EditableDocument.RecordChoiceTest do
     test "a choice without option_search, or no choice, is refused" do
       for field <- ["lines.service_id", "note", "nope", nil] do
         context = %{"document" => "order", "field" => field, "search" => "s"}
-        assert {:error, [message]} = handle("option_search", context, actor())
-        assert inspect(message) =~ "is not a searchable record choice"
+        assert {:error, messages} = handle("option_search", context, actor())
+        assert inspect(messages) =~ "is not a searchable record choice"
       end
 
       context = %{"document" => "nope", "field" => "site_id", "search" => "s"}
-      assert {:error, [message]} = handle("option_search", context, actor())
-      assert inspect(message) =~ ~s(names no editable document)
+      assert {:error, messages} = handle("option_search", context, actor())
+      assert inspect(messages) =~ ~s(names no editable document)
     end
   end
 

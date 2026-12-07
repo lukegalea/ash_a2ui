@@ -187,9 +187,5 @@ defmodule AshA2ui.Test.WorkOrderDocumentUI do
     field :site_id do
       label "Site"
     end
-
-    field :service_id do
-      label "Service"
-    end
   end
 end

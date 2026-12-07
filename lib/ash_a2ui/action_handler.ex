@@ -1046,18 +1046,20 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp dispatch("option_search", %{"document" => _name} = context, env),
-    do: document_option_search(context, env)
-
   defp dispatch("option_search", context, %{view: view} = env) do
     name = Map.get(context, "field")
     search = Map.get(context, "search") || ""
+    target = is_binary(name) && option_select_target(view, name, Map.get(context, "prompt"))
 
-    case is_binary(name) && option_select_target(view, name, Map.get(context, "prompt")) do
-      {{:prompt, _action}, _field, %{scope: %{}}} = target ->
+    cond do
+      # An editable document's record choice (catalog 3.23).
+      Map.has_key?(context, "document") ->
+        document_option_search(context, env)
+
+      match?({{:prompt, _action}, _field, %{scope: %{}}}, target) ->
         scoped_option_search(target, search, context, env)
 
-      _form_or_unscoped ->
+      true ->
         option_search(name, search, env)
     end
   end
