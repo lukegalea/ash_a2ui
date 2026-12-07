@@ -12,6 +12,21 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: an editable document tells its action which values still wait for review (admin catalog 3.25.0)
+
+`editable_document` takes `pending_argument :pending`: on every submit the
+named list argument of the action receives the values the submitted drafts
+still hold as filled or missing, a field by name (`"starts_on"`) and a rows
+cell as `"lines.1.price"` (the row by its position among the rows
+submitted, the path the action's own errors use). Only declared fields and
+columns are read; a value the source filled stays pending when the draft
+leaves it out or gives no known state. The action is the authority: it
+refuses a non-empty list, at each value. `submit_while_pending false`
+disables the submit while any value waits (`submitWhilePending: false`
+on `editableDocument`, admin catalog 3.25.0, sent only when declared) and
+requires `pending_argument`. New pure helper `submitBlocked`, and the view's
+`submitDisabled`, for a host's swap. ADR 0013.
+
 ### Added: an editable document value can be a choice of records (admin catalog 3.24.0)
 
 A `record_choice` entity, inside `editable_document` for a field or inside

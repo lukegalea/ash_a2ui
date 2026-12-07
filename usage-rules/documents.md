@@ -114,6 +114,8 @@ of an action's inputs edited where they sit, submitted through that action
     submit_label "Generate"
     pending_status "%{count} pending review"
     pending_status_one "1 pending review"
+    pending_argument :pending       # optional: the values still waiting
+    submit_while_pending false      # optional: needs pending_argument
 
     rows :lines do                  # an {:array, _} input of the action
       columns [:site, :service, :price]
@@ -219,6 +221,24 @@ of an action's inputs edited where they sit, submitted through that action
   `result`, the created record's `id` (or a generic action's map result).
   Navigating to it is the host's.
 
+## Values still waiting for review
+
+- To refuse a submit while values wait, add a list argument to the action
+  (`argument :pending, {:array, :string}`) and name it in
+  `pending_argument`. Every submit fills it with the values the drafts
+  still hold as `filled` or `missing`: a field by name (`"starts_on"`), a
+  rows cell as `"<rows>.<position>.<column>"` (`"lines.1.price"`, the row
+  by its position among the rows submitted). `[]` when nothing waits.
+- Refuse in the action, each key at its value, so the message lands there:
+  `field: :starts_on`, or `field: :price, path: [:lines, 1]`. Match the
+  keys against the action's inputs; never `String.to_atom/1` them.
+- `submit_while_pending false` disables the submit while any value waits
+  (admin catalog 3.25). It needs `pending_argument`: the button is not the
+  rule, the action is. Leave it out on a page whose submit may go ahead
+  with values waiting (a Next).
+- The list is the client's word on the person's progress. Use it to stop
+  a submit, not as proof that anyone reviewed anything.
+
 ## Drawing it in a design system
 
 - Swap `editableDocument` (ADR 0001, section 6): subclass the stock
@@ -227,7 +247,8 @@ of an action's inputs edited where they sit, submitted through that action
   and `submit`, and for a record choice `search` and `pick`. Or override
   only its seams: `renderHole`, `renderChoice` (a record choice being
   edited), `renderRows`, `renderBlock` and `renderBar`. `choiceOptions`,
-  `keepChoice` and `searchSpec` are the record choice's pure helpers.
+  `keepChoice` and `searchSpec` are the record choice's pure helpers. A
+  swapped bar disables its submit on the view's `submitDisabled` (3.25).
 - Put `data-a2ui-hole` (the value's `key`) on each drawn value and
   `data-a2ui-hole-value` on its focusable control: confirming moves focus
   through them.
@@ -236,7 +257,10 @@ of an action's inputs edited where they sit, submitted through that action
 
 - ❌ Parsing, formatting or totalling a value in the browser.
 - ❌ Sending a value the document does not show as a field, or reading the
-  review states on the server: they are the person's progress.
+  review states on the server other than through `pending_argument`:
+  they are the person's progress.
+- ❌ `submit_while_pending false` without the action refusing a non-empty
+  `pending_argument`.
 - ❌ Saving drafts anywhere but the surface's data model.
 - ❌ A free-text field for a value that is a record, or the record's id
   typed by hand: declare a `record_choice`.

@@ -120,5 +120,7 @@ or on a rows column) makes such a value one record the person picks.
 
 - Submitting while values still wait for review: the element counts them and the host words
   the count; whether a submit is refused while any wait is not the package's to say yet.
+  Since decided in [0013](0013-values-pending-review-reach-the-action.md): the action
+  receives them and decides.
 - Navigating after a successful submit: the created record's id is the outcome's `result`.
 - A form-row table on a `:form`, outside a document.

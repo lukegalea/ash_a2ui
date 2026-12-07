@@ -93,7 +93,15 @@ defmodule AshA2ui.EditableDocumentDslTest do
       {document("action :generate\nrows :lines do\ncolumns [:site]\ntotal :price\nend"),
        ~r/total :price is not one of its columns/},
       {document("action :generate\nfields [:sites]\nrows :sites do\ncolumns [:a]\nend"),
-       ~r/:sites is both a field and a rows entity/}
+       ~r/:sites is both a field and a rows entity/},
+      {document("action :generate\nfields [:client]\nsubmit_while_pending false"),
+       ~r/submit_while_pending false needs a pending_argument/},
+      {document("action :generate\nfields [:client]\npending_argument :nope"),
+       ~r/pending_argument :nope is not an argument of action :generate/},
+      {document("action :generate\nfields [:client]\npending_argument :client"),
+       ~r/pending_argument :client is also a field or a rows entity/},
+      {document("action :quote\nfields [:client]\npending_argument :starts_on"),
+       ~r/pending_argument :starts_on must be a list argument/}
     ]
 
     for {body, expected} <- cases do
@@ -103,5 +111,11 @@ defmodule AshA2ui.EditableDocumentDslTest do
 
   test "a sound document compiles" do
     assert compile_ui(document("action :generate\nfields [:client, :starts_on]")) == ""
+
+    assert compile_ui(
+             document(
+               "action :generate\nfields [:client]\npending_argument :pending\nsubmit_while_pending false"
+             )
+           ) == ""
   end
 end

@@ -205,10 +205,11 @@ defmodule AshA2ui.Experience do
   total, submitted through one action); 3.23 the `flowProgress` component
   (a surface's place in a flow of several pages); 3.24 `editableDocument`'s
   record choices (a value that is one record the person can read, searched
-  by text).
+  by text); 3.25 its `submitWhilePending` (the submit disabled while values
+  wait for review).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.24.0"
+  def admin_catalog_version, do: "3.25.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

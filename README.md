@@ -480,8 +480,10 @@ emit it; a host or package writes the node itself. An `editable_document`
 is an `editableDocument` (catalog 3.22): a template's text from the host's
 source with the values of an action's inputs edited in place, unsaved rows
 with a total, parsed and submitted on the server (catalog 3.24: a value can
-be a choice of records the reader may read, searched by text); see the
-documents usage rules. Advanced-feature
+be a choice of records the reader may read, searched by text; 3.25: the
+values still waiting for review handed to the action, with the submit
+disabled until none waits where the document says so); see the documents
+usage rules. Advanced-feature
 subtrees (sections,
 reports, editable, nested forms, bulk actions, wizard steps,
 boards) stay basic-composed (a table's `export` keeps its `dataGrid`, its

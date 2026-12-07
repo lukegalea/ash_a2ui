@@ -112,6 +112,21 @@ defmodule AshA2ui.EditableDocument do
   label; and every check and the submit read each chosen value again as
   the actor, refusing one the actor cannot read.
 
+  ## Values still waiting for review
+
+  The states are the person's progress, but a host may rule on it (no
+  record while a value waits, say). `pending_argument :pending` names an
+  argument of the action that receives, on every submit, the values the
+  submitted drafts still hold as `filled` or `missing` (see `pending/3`):
+
+      ["starts_on", "lines.1.price"]
+
+  The action is the authority: refuse a non-empty list there, each key at
+  its own value (`field: :starts_on`; `field: :price, path: [:lines, 1]`),
+  and the messages land on those values. `submit_while_pending false`
+  disables the submit while any value waits; it requires
+  `pending_argument`, since a disabled button is not a rule.
+
   ## Data model
 
     * `/document/<name>` (the server's): `blocks`, `fields` (each field's
@@ -151,6 +166,8 @@ defmodule AshA2ui.EditableDocument do
     :success_message,
     :pending_status,
     :pending_status_one,
+    :pending_argument,
+    submit_while_pending: true,
     fields: [],
     kinds: [],
     rows: [],
@@ -171,11 +188,14 @@ defmodule AshA2ui.EditableDocument do
           submit_label: String.t() | nil,
           success_message: String.t() | nil,
           pending_status: String.t() | nil,
-          pending_status_one: String.t() | nil
+          pending_status_one: String.t() | nil,
+          pending_argument: atom | nil,
+          submit_while_pending: boolean
         }
 
   @block_kinds ~w(title heading paragraph rows page_break)a
   @states ~w(filled missing reviewed typed empty)
+  @pending_states ~w(filled missing)
 
   @doc "The block kinds a source may return."
   @spec block_kinds() :: [atom]
@@ -961,5 +981,59 @@ defmodule AshA2ui.EditableDocument do
       |> Enum.all?(&blank_text?(ensure_map(&1)["text"]))
     end)
     |> Enum.map(fn {_row, index} -> index end)
+  end
+
+  @doc """
+  The values of a client's `draft` still waiting for review, for the
+  document's `pending_argument`: a field by its name (`"starts_on"`), a
+  rows cell as `"<rows>.<position>.<column>"`, the row by its position
+  among the rows submitted (a row with every cell blank is dropped, and
+  sends nothing). Fields come first, in declared order, then each rows
+  field's cells row by row.
+
+  Read like every other input of the draft: only the declared fields and
+  columns, with any other key dropped. A value is pending when its state is
+  `filled` or `missing`. One the draft leaves out, or whose state is no
+  known state, is pending when the source (`filled`, from
+  `call_source/5`) says it filled it: a malformed draft never clears a
+  value the system filled. The list is the client's word on the person's
+  progress; the action decides what it means.
+  """
+  @spec pending(t(), map, map) :: [String.t()]
+  def pending(document, draft, filled) do
+    draft = ensure_map(draft)
+    values = get_map(draft, "values")
+
+    fields =
+      for field <- document.fields,
+          pending_cell?(get_map(values, Atom.to_string(field)), Map.has_key?(filled, field)),
+          do: Atom.to_string(field)
+
+    fields ++ Enum.flat_map(document.rows, &pending_cells(&1, draft, filled))
+  end
+
+  defp pending_cells(rows, draft, filled) do
+    filled? = Map.has_key?(filled, rows.name)
+    name = Atom.to_string(rows.name)
+    list = draft |> get_map("rows") |> Map.get(name)
+
+    draft
+    |> row_positions(rows.name)
+    |> Enum.with_index()
+    |> Enum.flat_map(fn {position, index} ->
+      cells = list |> Enum.at(position) |> ensure_map() |> get_map("cells")
+
+      for column <- rows.columns,
+          pending_cell?(get_map(cells, Atom.to_string(column)), filled?),
+          do: "#{name}.#{index}.#{column}"
+    end)
+  end
+
+  defp pending_cell?(cell, filled?) do
+    case Map.get(cell, "state") do
+      state when state in @pending_states -> true
+      state when state in @states -> false
+      _unknown -> filled?
+    end
   end
 end

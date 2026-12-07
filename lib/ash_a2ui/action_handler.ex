@@ -233,7 +233,10 @@ defmodule AshA2ui.ActionHandler do
       with each value's message while any text does not parse. Otherwise
       calls the document's source again as the actor (`phase: :submit`)
       for its `inputs`, and runs the document's create or generic action
-      with the inputs and the parsed values. The action's errors land on
+      with the inputs and the parsed values (and, under the document's
+      `pending_argument`, the values the drafts still hold as waiting for
+      review: see `AshA2ui.EditableDocument.pending/3`; the action decides
+      what they mean). The action's errors land on
       their values in `/ui/document_check/<name>` (a rows field's by row),
       and the rest read in the outcome. A success clears the check and
       reports the document's `success_message`, with the created record's
@@ -4670,7 +4673,10 @@ defmodule AshA2ui.ActionHandler do
     check = AshA2ui.EditableDocument.check(document, view, draft, loaded.currency, ash_opts)
 
     if check.valid? do
-      params = Map.merge(check.params, loaded.inputs)
+      params =
+        check.params
+        |> Map.merge(loaded.inputs)
+        |> put_pending(document, draft, loaded)
 
       document
       |> run_document_action(view, params, ash_opts)
@@ -4686,6 +4692,19 @@ defmodule AshA2ui.ActionHandler do
          )
        ]}
     end
+  end
+
+  # The document's `pending_argument`: the values the submitted drafts still
+  # hold as waiting, read as the other inputs are. Put last, so neither the
+  # client's values nor the source's inputs set it.
+  defp put_pending(params, %{pending_argument: nil}, _draft, _loaded), do: params
+
+  defp put_pending(params, document, draft, loaded) do
+    Map.put(
+      params,
+      document.pending_argument,
+      AshA2ui.EditableDocument.pending(document, draft, loaded.filled)
+    )
   end
 
   # A record choice's search (context `"document"`, `"field"`: the choice's

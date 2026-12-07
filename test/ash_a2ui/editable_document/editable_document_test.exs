@@ -9,7 +9,16 @@ defmodule AshA2ui.EditableDocumentTest do
   use ExUnit.Case, async: false
 
   alias AshA2ui.ActionHandler
-  alias AshA2ui.Test.{Agreement, AgreementDocumentUI, AgreementQuoteUI, Messages, SchemaHelper}
+  alias AshA2ui.EditableDocument
+
+  alias AshA2ui.Test.{
+    Agreement,
+    AgreementDocumentUI,
+    AgreementQuoteUI,
+    AgreementReviewedUI,
+    Messages,
+    SchemaHelper
+  }
 
   @fixture "test/fixtures/editable_document/surface.json"
 
@@ -26,7 +35,12 @@ defmodule AshA2ui.EditableDocumentTest do
   defp handle(name, context, opts \\ []), do: handle_on(AgreementDocumentUI, name, context, opts)
 
   defp handle_on(ui, name, context, opts \\ []) do
-    surface_id = if ui == AgreementQuoteUI, do: "agreement_quote", else: "agreement_document"
+    surface_id =
+      case ui do
+        AgreementQuoteUI -> "agreement_quote"
+        AgreementReviewedUI -> "agreement_reviewed"
+        _document -> "agreement_document"
+      end
 
     ActionHandler.handle(
       ui,
@@ -337,6 +351,129 @@ defmodule AshA2ui.EditableDocumentTest do
                )
 
       assert write(messages, "/ui/feedback")["code"] == "READ_ONLY_AS_OF"
+    end
+  end
+
+  describe "values waiting for review (catalog 3.25)" do
+    defp reviewed_draft do
+      {_message, surface} = build(AgreementReviewedUI)
+      surface["dataModel"]["ui"]["document"]["agreement"]
+    end
+
+    defp review_all(draft) do
+      draft
+      |> update_in(["values"], &review_cells/1)
+      |> update_in(["rows", "lines"], fn rows ->
+        Enum.map(rows, &update_in(&1, ["cells"], fn cells -> review_cells(cells) end))
+      end)
+    end
+
+    defp review_cells(cells), do: Map.new(cells, fn {key, cell} -> {key, review(cell)} end)
+
+    defp review(%{"state" => state} = cell) when state in ["filled", "missing"],
+      do: %{cell | "state" => "reviewed"}
+
+    defp review(cell), do: cell
+
+    defp document(ui), do: ui |> EditableDocument.documents() |> hd()
+
+    test "the submit waits on the wire only when the document says so, and validates" do
+      {message, surface} = build(AgreementReviewedUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+      assert component(surface)["submitWhilePending"] == false
+
+      {_message, surface} = build()
+      refute Map.has_key?(component(surface), "submitWhilePending")
+    end
+
+    test "the action receives the values still waiting, and its errors land on them" do
+      draft = reviewed_draft() |> put_text("client", "Typed Services")
+      before = Ash.read!(Agreement, authorize?: false) |> length()
+
+      assert {:error, messages} =
+               handle_on(AgreementReviewedUI, "document_submit", %{
+                 "document" => "agreement",
+                 "draft" => draft
+               })
+
+      check = write(messages, "/ui/document_check/agreement")
+
+      # client was typed: no longer waiting. renewal is missing: waiting, blank.
+      assert check["errors"] == %{
+               "starts_on" => "is pending review",
+               "renewal" => "is pending review"
+             }
+
+      assert check["rowErrors"]["lines"] == [
+               %{
+                 "site" => "is pending review",
+                 "service" => "is pending review",
+                 "price" => "is pending review"
+               },
+               %{
+                 "site" => "is pending review",
+                 "service" => "is pending review",
+                 "price" => "is pending review"
+               }
+             ]
+
+      assert length(Ash.read!(Agreement, authorize?: false)) == before
+    end
+
+    test "with every value reviewed the action receives [] and runs" do
+      assert {:ok, messages} =
+               handle_on(AgreementReviewedUI, "document_submit", %{
+                 "document" => "agreement",
+                 "draft" => review_all(reviewed_draft())
+               })
+
+      assert write(messages, "/ui/feedback")["kind"] == "success"
+    end
+
+    test "keys name fields, then rows cells by their position among the rows sent" do
+      draft =
+        reviewed_draft()
+        |> review_all()
+        |> put_in(["values", "renewal", "state"], "missing")
+        |> update_in(["rows", "lines"], fn [first, second] ->
+          second = put_in(second, ["cells", "price", "state"], "filled")
+
+          [
+            first,
+            %{"key" => "n1", "cells" => %{"site" => %{"text" => "", "state" => "empty"}}},
+            second
+          ]
+        end)
+
+      filled = %{starts_on: nil, client: nil, renewal: nil, lines: nil}
+
+      assert EditableDocument.pending(document(AgreementReviewedUI), draft, filled) ==
+               ["renewal", "lines.1.price"]
+    end
+
+    test "a value the draft leaves out, or gives no known state, waits when the source filled it" do
+      draft = %{
+        "values" => %{
+          "starts_on" => %{"text" => "2026-11-15", "state" => "approved"},
+          "ends_on" => %{"text" => "2027-04-15"},
+          "origin" => %{"text" => "x", "state" => "filled"}
+        },
+        "rows" => %{"lines" => [%{"key" => "r0", "cells" => %{"site" => %{"text" => "North"}}}]}
+      }
+
+      filled = %{starts_on: nil, client: nil, lines: nil}
+
+      # client is left out but filled; ends_on has no state and was not filled;
+      # origin is no field of the document and is never read.
+      assert EditableDocument.pending(document(AgreementReviewedUI), draft, filled) ==
+               ["starts_on", "client", "lines.0.site", "lines.0.service", "lines.0.price"]
+
+      assert EditableDocument.pending(document(AgreementReviewedUI), "nonsense", %{}) == []
+    end
+
+    test "a document without pending_argument sends nothing extra" do
+      assert {:ok, _messages} =
+               handle("document_submit", %{"document" => "agreement", "draft" => draft()})
     end
   end
 
