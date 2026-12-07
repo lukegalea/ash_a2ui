@@ -3564,6 +3564,25 @@ defmodule AshA2ui.Encoder do
       }
     }
     |> maybe_put("hint", translate_declared(l10n, document.hint))
+    |> put_record_choice_props(view, document)
+  end
+
+  # Catalog 3.24: a document with record choices carries the search envelope
+  # (option_search, with the document's name; the element adds the choice's
+  # key and the text) and the words for an empty option list. A document
+  # without them carries neither, so its wire is unchanged.
+  defp put_record_choice_props(component, view, document) do
+    if AshA2ui.EditableDocument.record_choices?(document) do
+      Map.merge(component, %{
+        "searchAction" => %{
+          "action" => "option_search",
+          "context" => %{"document" => to_string(document.name)}
+        },
+        "noOptionsLabel" => L10n.t(view.l10n, msg("No matches"))
+      })
+    else
+      component
+    end
   end
 
   # --- live diagrams (see AshA2ui.Diagram) ---

@@ -24,11 +24,19 @@
  * (document_submit) sends the drafts; the server parses them again and runs
  * the action.
  *
+ * A value of kind `record` (3.24) is a choice of records: editing it opens a
+ * search over its options (`/document/<name>/choices/<key>`, read by the
+ * server as the actor), searched on the server through `searchAction`
+ * (option_search) when the value is `searchable`, else narrowed by label
+ * among the options sent. Picking one drafts `{text: label, value, state:
+ * "typed"}`; the server reads the chosen value again on every check and on
+ * the submit.
+ *
  * The pure helpers below are the whole of that state, shared by the stock
  * element and a host's swap (ADR 0001, section 6): a swap subclasses the
  * stock element, draws from `documentView(props, editing)` and calls the
  * element's `startEdit`, `keepEdit`, `cancelEdit`, `confirm`, `removeRow`,
- * `addRow` and `submit`. A drawn value carries `data-a2ui-hole` (its
+ * `addRow`, `submit`, and for a record choice `search` and `pick`. A drawn value carries `data-a2ui-hole` (its
  * address key) so focus can move to it; its value control carries
  * `data-a2ui-hole-value`.
  */
@@ -79,14 +87,18 @@ export function holeAddress(key) {
   return null;
 }
 
-/** A value's `{text, state}` in `draft`; empty when it holds none. */
+/**
+ * A value's `{text, state}` in `draft`, with `value` when it is a chosen
+ * record (3.24); empty when it holds none.
+ */
 export function holeOf(draft, address) {
   const cell = address?.rows !== undefined
     ? obj(obj(list(obj(obj(draft).rows)[address.rows]).find((row) => row?.key === address.key)).cells)[address.column]
     : obj(obj(draft).values)[address?.field];
   const text = str(obj(cell).text);
   const state = HOLE_STATES.includes(obj(cell).state) ? obj(cell).state : text === "" ? "empty" : "typed";
-  return {text, state};
+  const value = str(obj(cell).value);
+  return value === "" ? {text, state} : {text, state, value};
 }
 
 function withHole(draft, address, hole) {
@@ -158,7 +170,47 @@ export function keepText(draft, address, text) {
 export function reviewHole(draft, address) {
   const current = holeOf(draft, address);
   if (!pendingHole(current)) return draft;
-  return withHole(draft, address, {text: current.text, state: "reviewed"});
+  return withHole(draft, address, {...current, state: "reviewed"});
+}
+
+/**
+ * The draft with the record `option` (`{label, value}`) chosen at
+ * `address`: typed, its text the option's label and its value the
+ * option's value; `null` clears the value (empty). Unchanged (the same
+ * object) when the option is the one it holds.
+ */
+export function keepChoice(draft, address, option) {
+  const current = holeOf(draft, address);
+  const value = str(option?.value);
+  if (value === "") {
+    return current.text === "" && current.value === undefined
+      ? draft
+      : withHole(draft, address, {text: "", state: "empty"});
+  }
+  if (current.value === value && current.state !== "missing") return draft;
+  return withHole(draft, address, {text: str(option.label) || value, state: "typed", value});
+}
+
+/**
+ * The options a record choice offers for the text `query`: the server's
+ * list as it stands when the choice is searched on the server, else the
+ * options whose label holds the text (case-insensitively).
+ */
+export function choiceOptions(hole, query = "") {
+  const options = list(hole?.options);
+  const wanted = str(query).trim().toLowerCase();
+  if (hole?.searchable || wanted === "") return options;
+  return options.filter((option) => option.label.toLowerCase().includes(wanted));
+}
+
+/**
+ * The search envelope for a record choice's key and text, from the
+ * `searchAction` prop (option_search), or null.
+ */
+export function searchSpec(props, key, text, catalogId) {
+  const action = props?.searchAction;
+  if (!action || typeof action.action !== "string" || !key) return null;
+  return {name: action.action, context: {...(action.context || {}), field: key, search: str(text)}, catalogId};
 }
 
 /**
@@ -210,8 +262,10 @@ export function holeError(check, draft, address) {
  * (an address key, or null): `label`, `hint`, `error` (the unavailable
  * message), `pages` (a list of pages, each a list of blocks: `{kind,
  * runs}` with each run `{text}` or `{hole}`, or `{kind: "rows", rows}`),
- * `pending`, `pendingText`, `submitLabel`. A hole is `{address, key, label,
- * kind, text, state, source, error, editing, placeholder}`; a rows view is
+ * `pending`, `pendingText`, `submitLabel`, `noOptionsLabel`. A hole is
+ * `{address, key, label, kind, text, state, source, error, editing,
+ * placeholder}`, and a record choice's also `{value, choice, searchable,
+ * options}` (each option `{label, value}`); a rows view is
  * `{field, label, columns, rows: [{key, cells: [hole]}], total, totalLabel,
  * totalNote, addable, addLabel}`.
  */
@@ -222,9 +276,9 @@ export function documentView(props, editing = null) {
   const fields = obj(document.fields);
 
   const hole = (address, meta, source) => {
-    const {text, state} = holeOf(draft, address);
+    const {text, state, value} = holeOf(draft, address);
     const label = str(meta.label);
-    return {
+    const view = {
       address,
       key: holeKey(address),
       label,
@@ -235,6 +289,16 @@ export function documentView(props, editing = null) {
       error: holeError(check, draft, address),
       editing: editing === holeKey(address),
       placeholder: `[${label}]`,
+    };
+    if (view.kind !== "record") return view;
+    return {
+      ...view,
+      value: str(value),
+      choice: str(meta.choice),
+      searchable: meta.searchable === true,
+      options: list(obj(document.choices)[meta.choice])
+        .filter((option) => option && option.value !== undefined && option.value !== null)
+        .map((option) => ({label: str(option.label) || str(option.value), value: str(option.value)})),
     };
   };
 
@@ -288,6 +352,7 @@ export function documentView(props, editing = null) {
     submitLabel: str(props?.submitLabel),
     confirmLabel: str(props?.confirmLabel),
     removeRowLabel: str(props?.removeRowLabel),
+    noOptionsLabel: str(props?.noOptionsLabel),
   };
 }
 
@@ -390,6 +455,36 @@ export function defineEditableDocumentElement({
           font: inherit;
           min-width: 6ch;
         }
+        .hole-choice {
+          position: relative;
+          display: inline-block;
+        }
+        .hole-options {
+          position: absolute;
+          z-index: 1;
+          inset-inline-start: 0;
+          min-width: 100%;
+          max-height: 15rem;
+          overflow-y: auto;
+          margin: 0;
+          padding: 0.25rem 0;
+          list-style: none;
+          background: var(--am-surface, #fff);
+          border: 1px solid var(--am-border, #d1d5db);
+          line-height: 1.5;
+        }
+        .hole-options li {
+          padding: 0.25rem 0.5rem;
+          white-space: nowrap;
+          cursor: pointer;
+        }
+        .hole-options li[aria-selected="true"] {
+          background: var(--am-surface-muted, #e5e7eb);
+        }
+        .hole-options li[data-empty] {
+          color: var(--am-text-muted, #6b7280);
+          cursor: default;
+        }
         .hole-error {
           color: var(--am-danger, #b91c1c);
           font-size: var(--am-font-size-s, 0.875rem);
@@ -431,6 +526,48 @@ export function defineEditableDocumentElement({
     willUpdate(changedProperties) {
       super.willUpdate(changedProperties);
       applyWeight(this, this.controller?.props);
+      this.watchChoices();
+    }
+
+    disconnectedCallback() {
+      super.disconnectedCallback?.();
+      this.unwatchChoices();
+    }
+
+    // A search writes one choice's options under the document's path, which
+    // the bound document prop does not follow: the element watches
+    // `<document>/choices` itself and reads it live (`viewProps`).
+    choicesPath() {
+      const path = bindingPath(this.context?.componentModel?.properties?.document);
+      return path ? `${path}/choices` : null;
+    }
+
+    watchChoices() {
+      const dataModel = this.surface?.dataModel;
+      const path = this.choicesPath();
+      if (!dataModel || typeof dataModel.subscribe !== "function" || !path) return;
+      if (!obj(this.controller?.props?.document).choices) return;
+      if (this._amChoices?.path === path && this._amChoices.dataModel === dataModel) return;
+      this.unwatchChoices();
+      this._amChoices = {path, dataModel, subscription: dataModel.subscribe(path, () => this.requestUpdate())};
+    }
+
+    unwatchChoices() {
+      try {
+        this._amChoices?.subscription?.unsubscribe();
+      } catch {
+        // The data model may already be gone (surface torn down).
+      }
+      this._amChoices = null;
+    }
+
+    /** The props to draw from: the document with its record choices' options as they stand. */
+    viewProps() {
+      const props = this.controller?.props;
+      const path = this.choicesPath();
+      const live = path && this.surface?.dataModel?.get?.(path);
+      if (!props || !live || typeof live !== "object") return props;
+      return {...props, document: {...obj(props.document), choices: live}};
     }
 
     /** The address key of the value being edited, or null. */
@@ -471,6 +608,9 @@ export function defineEditableDocumentElement({
     startEdit(address) {
       if (this._amSubmitBusy) return;
       this._amEditing = holeKey(address);
+      this._amQuery = "";
+      this._amActive = 0;
+      this.resetSearch(address);
       this.requestUpdate();
       this.updateComplete.then(() => {
         const input = this.renderRoot?.querySelector?.(`[${HOLE_ATTRIBUTE}="${this._amEditing}"] input`);
@@ -499,8 +639,93 @@ export function defineEditableDocumentElement({
     cancelEdit() {
       const key = this._amEditing;
       this._amEditing = null;
+      clearTimeout(this._amSearchTimer);
       this.requestUpdate();
       if (key) this.focusHole(key);
+    }
+
+    /** The record choice's view at `address` (from the current props), or null. */
+    choiceHole(address) {
+      const key = holeKey(address);
+      for (const page of documentView(this.viewProps(), this.editing()).pages) {
+        for (const block of page) {
+          const holes = block.kind === "rows"
+            ? block.rows.rows.flatMap((row) => row.cells)
+            : block.runs.filter((run) => run.hole).map((run) => run.hole);
+          const found = holes.find((hole) => hole.key === key);
+          if (found) return found.kind === "record" ? found : null;
+        }
+      }
+      return null;
+    }
+
+    /**
+     * Searches a record choice's options on the server for `text`
+     * (searchable choices only): the server writes them to the choice's
+     * options. Unsearchable choices narrow by label as the person types.
+     */
+    search(address, text) {
+      const hole = this.choiceHole(address);
+      if (!hole?.searchable) return null;
+      this._amSearched = {...(this._amSearched || {}), [hole.choice]: str(text)};
+      const spec = searchSpec(this.controller?.props, hole.choice, text, catalogId);
+      if (!spec || !this.context?.componentModel) return null;
+      return dispatchActionSpec(this.context, spec);
+    }
+
+    // Opening a searched choice starts from the first page again.
+    resetSearch(address) {
+      const hole = this.choiceHole(address);
+      if (hole?.searchable && str(obj(this._amSearched)[hole.choice]) !== "") this.search(address, "");
+    }
+
+    /**
+     * Picks the record `option` (`{label, value}`, or null to clear) at
+     * `address`, closes the search and has the server check it.
+     */
+    pick(address, option) {
+      const key = holeKey(address);
+      if (this._amEditing === key) this._amEditing = null;
+      clearTimeout(this._amSearchTimer);
+      const draft = this.draft();
+      const next = keepChoice(draft, address, option);
+      if (next !== draft && this.writeDraft(next)) this.send("checkAction");
+      this.requestUpdate();
+      this.focusHole(key);
+    }
+
+    onChoiceInput(event, hole) {
+      this._amQuery = event.currentTarget.value;
+      this._amActive = 0;
+      if (hole.searchable) {
+        clearTimeout(this._amSearchTimer);
+        const text = this._amQuery;
+        this._amSearchTimer = setTimeout(() => this.search(hole.address, text), 250);
+      }
+      this.requestUpdate();
+    }
+
+    onChoiceKey(event, hole) {
+      const options = choiceOptions(hole, this._amQuery);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (options.length === 0) return;
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        this._amActive = (((this._amActive ?? 0) + step) % options.length + options.length) % options.length;
+        this.requestUpdate();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        const option = options[Math.min(this._amActive ?? 0, options.length - 1)];
+        if (option) this.pick(hole.address, option);
+        else if (str(this._amQuery).trim() === "") this.pick(hole.address, null);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        this.cancelEdit();
+      }
+    }
+
+    onChoiceBlur(hole) {
+      if (this._amEditing === hole.key) this.cancelEdit();
     }
 
     /** Reviews the filled value at `address` and moves focus to the next one waiting. */
@@ -567,7 +792,9 @@ export function defineEditableDocumentElement({
     /** One value: its text (or label in brackets), its confirm and its message. */
     renderHole(hole, view) {
       const errorId = `${hole.key}-error`;
-      const control = hole.editing
+      const control = hole.editing && hole.kind === "record"
+        ? this.renderChoice(hole, view)
+        : hole.editing
         ? html`<input
             class="hole-input"
             type="text"
@@ -597,6 +824,51 @@ export function defineEditableDocumentElement({
           : nothing}${hole.error
           ? html`<span class="hole-error" id=${errorId}>${hole.error}</span>`
           : nothing}</span
+      >`;
+    }
+
+    /**
+     * A record choice being edited: a combobox searching its options, and
+     * the options as a listbox (the empty words when none).
+     */
+    renderChoice(hole, view) {
+      const options = choiceOptions(hole, this._amQuery);
+      const active = Math.min(this._amActive ?? 0, options.length - 1);
+      const listId = `${hole.key}-options`;
+      const optionId = (index) => `${hole.key}-option-${index}`;
+      return html`<span class="hole-choice"
+        ><input
+          class="hole-input"
+          type="text"
+          role="combobox"
+          aria-label=${hole.label}
+          aria-expanded="true"
+          aria-controls=${listId}
+          aria-autocomplete="list"
+          aria-activedescendant=${options.length > 0 ? optionId(active) : nothing}
+          aria-invalid=${hole.error ? "true" : "false"}
+          placeholder=${hole.text || hole.placeholder}
+          .value=${str(this._amQuery)}
+          size=${Math.max(hole.text.length, hole.label.length, 12)}
+          @input=${(event) => this.onChoiceInput(event, hole)}
+          @keydown=${(event) => this.onChoiceKey(event, hole)}
+          @blur=${() => this.onChoiceBlur(hole)}
+        /><ul class="hole-options" id=${listId} role="listbox" aria-label=${hole.label}>
+          ${options.length === 0
+            ? html`<li data-empty role="presentation">${view.noOptionsLabel}</li>`
+            : options.map(
+                (option, index) => html`<li
+                  id=${optionId(index)}
+                  role="option"
+                  data-value=${option.value}
+                  aria-selected=${index === active ? "true" : "false"}
+                  @mousedown=${(event) => {
+                    event.preventDefault();
+                    this.pick(hole.address, option);
+                  }}
+                >${option.label}</li>`,
+              )}
+        </ul></span
       >`;
     }
 
@@ -661,7 +933,7 @@ export function defineEditableDocumentElement({
     render() {
       const props = this.controller?.props;
       if (!props) return nothing;
-      const view = documentView(props, this.editing());
+      const view = documentView(this.viewProps(), this.editing());
       if (view.error) {
         return html`<section aria-label=${view.label}><p class="doc-bar">${view.label}</p><p role="alert">${view.error}</p></section>`;
       }

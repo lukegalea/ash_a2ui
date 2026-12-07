@@ -531,6 +531,91 @@ defmodule AshA2ui do
     ]
   }
 
+  @editable_document_record_choice %Spark.Dsl.Entity{
+    name: :record_choice,
+    describe: """
+    A value of an editable document that is one record the person can read:
+    inside `editable_document` it names one of the document's `fields`;
+    inside `rows`, one of the table's `columns`. The options are a read of
+    `resource` through `read_action` run as the actor (and tenant), so a
+    record the actor cannot read is never offered. Each option is labelled
+    by `option_label` and submitted as its `option_value` (the primary key
+    by default); with `option_search` the person searches them by text. The
+    server reads the chosen record again as the actor on every check and on
+    the submit: a value the actor cannot read is refused at the value.
+    """,
+    examples: [
+      """
+      record_choice :site_id do
+        resource MyApp.Site
+        option_label :name
+        option_search [:name, :city]
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.RecordChoice,
+    args: [:name],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: """
+        The field (inside `editable_document`) or the column (inside `rows`)
+        the choice fills. The input's own type casts the chosen value.
+        """
+      ],
+      resource: [
+        type: :atom,
+        required: true,
+        doc: "The Ash resource whose records are the options."
+      ],
+      read_action: [
+        type: :atom,
+        doc: """
+        A read action of `resource` taking no required arguments, run as the
+        actor for the options and for every re-read of a chosen value.
+        Defaults to the primary read.
+        """
+      ],
+      option_label: [
+        type: :atom,
+        doc: """
+        The public attribute an option reads as. Defaults to the first public
+        attribute of `[:name, :title, :label, :username, :email]`, else
+        `option_value`.
+        """
+      ],
+      option_value: [
+        type: :atom,
+        doc: """
+        The public attribute submitted as the value. Defaults to the primary
+        key (required explicitly when that key is composite).
+        """
+      ],
+      option_sort: [
+        type: :atom,
+        doc: "The public attribute the options are sorted by. Defaults to `option_label`."
+      ],
+      option_limit: [
+        type: :pos_integer,
+        default: 100,
+        doc: """
+        How many options are offered at once (and per search). Declare
+        `option_search` rather than raising it for a large set.
+        """
+      ],
+      option_search: [
+        type: {:list, :atom},
+        default: [],
+        doc: """
+        Public string attributes searched (a case-insensitive contains,
+        OR'd) as the person types, through the `option_search` action.
+        Without it the first `option_limit` options are offered.
+        """
+      ]
+    ]
+  }
+
   @editable_document_rows %Spark.Dsl.Entity{
     name: :rows,
     describe: """
@@ -553,6 +638,7 @@ defmodule AshA2ui do
     ],
     target: AshA2ui.EditableDocument.Rows,
     args: [:name],
+    entities: [record_choices: [@editable_document_record_choice]],
     schema: [
       name: [
         type: :atom,
@@ -616,7 +702,8 @@ defmodule AshA2ui do
     missing (the system did not find it, to fill), reviewed, typed or empty;
     confirming a waiting value reviews it and moves to the next one. Typed values are parsed by the server by the kind of
     the action input they fill (date, number, money, choice, list, text)
-    and their messages shown at the value. Nothing is stored until the
+    and their messages shown at the value; a `record_choice` makes a value
+    one record the reader may read (catalog 3.24). Nothing is stored until the
     submit runs `action` as the actor with every value, parsed again, and
     the source's `inputs`. The admin catalog draws it (catalog 3.22); the
     basic catalog leaves it out. See `AshA2ui.EditableDocument` and the
@@ -635,7 +722,10 @@ defmodule AshA2ui do
     ],
     target: AshA2ui.EditableDocument,
     args: [:name],
-    entities: [rows: [@editable_document_rows]],
+    entities: [
+      rows: [@editable_document_rows],
+      record_choices: [@editable_document_record_choice]
+    ],
     schema: [
       name: [
         type: :atom,

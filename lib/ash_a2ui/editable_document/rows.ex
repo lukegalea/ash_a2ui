@@ -5,7 +5,9 @@ defmodule AshA2ui.EditableDocument.Rows do
   table whose every cell is a value edited in place. Rows can be removed
   (and added, when `add_label` is set and the source allows it), and the
   `total` column is summed by the server each time a value is kept, before
-  anything is saved. See `AshA2ui.EditableDocument`.
+  anything is saved. A `record_choice` entity makes a column a choice of
+  records (see `AshA2ui.EditableDocument.RecordChoice`). See
+  `AshA2ui.EditableDocument`.
   """
 
   defstruct [
@@ -17,6 +19,7 @@ defmodule AshA2ui.EditableDocument.Rows do
     :add_label,
     columns: [],
     kinds: [],
+    record_choices: [],
     __spark_metadata__: nil
   ]
 
@@ -25,6 +28,7 @@ defmodule AshA2ui.EditableDocument.Rows do
           label: String.t() | nil,
           columns: [atom],
           kinds: keyword,
+          record_choices: [AshA2ui.EditableDocument.RecordChoice.t()],
           total: atom | nil,
           total_label: String.t() | nil,
           total_note: String.t() | nil,

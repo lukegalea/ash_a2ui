@@ -1828,7 +1828,12 @@ defmodule AshA2ui.ResolvedView do
 
   # The option-label fallback chain: the first existing public attribute of
   # [:name, :title, :label, :username, :email], else the option value itself.
-  defp default_option_label(destination, option_value) do
+  @doc false
+  # The default option label of a destination: the first public attribute of
+  # `[:name, :title, :label, :username, :email]`, else the option value.
+  # Shared with editable documents' record choices.
+  @spec default_option_label(module, atom) :: atom
+  def default_option_label(destination, option_value) do
     Enum.find(@option_label_fallbacks, option_value, fn name ->
       match?(%{public?: true}, ResourceInfo.attribute(destination, name))
     end)

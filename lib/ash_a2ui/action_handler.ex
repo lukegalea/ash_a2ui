@@ -214,8 +214,18 @@ defmodule AshA2ui.ActionHandler do
       `/ui/document/<name>`). Parses every value's text by its kind (see
       `AshA2ui.EditableDocument.Value`), reading only the document's
       declared fields and columns, and writes each value's message and the
-      rows' totals to `/ui/document_check/<name>`. Reads nothing, writes
-      nothing else; quiet.
+      rows' totals to `/ui/document_check/<name>`. A record choice's value
+      (admin catalog 3.24) is the draft's `value`, read again as the actor:
+      one the actor cannot read is refused at the value. Reads nothing
+      else, writes nothing else; quiet.
+
+    * `"option_search"` with `"document" => name` — a record choice of that
+      editable document (admin catalog 3.24): context `"field"` is the
+      choice's key (a field, or `<rows>.<column>`) and `"search"` the text.
+      Reads the choice's options as the actor, searched over its
+      `option_search` attributes, and writes them to
+      `/document/<name>/choices/<key>`. A choice without `option_search` is
+      refused. Quiet.
 
     * `"document_submit"` — context `%{"document" => name, "draft" =>
       drafts, "contexts" => selections}`. Parses every text again (the
@@ -389,7 +399,6 @@ defmodule AshA2ui.ActionHandler do
   strings, atoms to strings).
   """
 
-  import Ash.Expr
   import AshA2ui.Gettext, only: [msg: 1, msg_plural: 2]
 
   require Ash.Query
@@ -1040,12 +1049,17 @@ defmodule AshA2ui.ActionHandler do
   defp dispatch("option_search", context, %{view: view} = env) do
     name = Map.get(context, "field")
     search = Map.get(context, "search") || ""
+    target = is_binary(name) && option_select_target(view, name, Map.get(context, "prompt"))
 
-    case is_binary(name) && option_select_target(view, name, Map.get(context, "prompt")) do
-      {{:prompt, _action}, _field, %{scope: %{}}} = target ->
+    cond do
+      # An editable document's record choice (catalog 3.24).
+      Map.has_key?(context, "document") ->
+        document_option_search(context, env)
+
+      match?({{:prompt, _action}, _field, %{scope: %{}}}, target) ->
         scoped_option_search(target, search, context, env)
 
-      _form_or_unscoped ->
+      true ->
         option_search(name, search, env)
     end
   end
@@ -1523,89 +1537,13 @@ defmodule AshA2ui.ActionHandler do
     |> Enum.find(fn {source_name, _source} -> to_string(source_name) == name end)
   end
 
-  # Runs the allowlisted option search: a case-insensitive contains over the
-  # declared option_search fields (OR'd), through the destination's primary
-  # read with the surface's actor/tenant/authorize? opts, sorted by
-  # option_sort and capped at option_limit. An empty search returns the
-  # default first page (same as the initial load).
-  defp search_options(source, search, ash_opts, row \\ nil) do
-    query =
-      source
-      |> option_query(ash_opts, row)
-      |> apply_option_search(source.search_fields, search)
-      |> Ash.Query.sort([{source.option_sort, :asc}])
-      |> Ash.Query.limit(source.option_limit)
+  # The option reads (search, and the re-read of a picked value) are shared
+  # with editable documents' record choices: AshA2ui.OptionReads.
+  defp search_options(source, search, ash_opts, row \\ nil),
+    do: AshA2ui.OptionReads.search(source, search, ash_opts, row)
 
-    case Ash.read(query) do
-      {:ok, records} -> {:ok, Enum.map(records, &AshA2ui.Info.option_entry(&1, source))}
-      {:error, error} -> {:error, error}
-    end
-  end
-
-  defp apply_option_search(query, _fields, ""), do: query
-
-  defp apply_option_search(query, fields, search) do
-    ci_search = Ash.CiString.new(search)
-
-    condition =
-      fields
-      |> Enum.map(&expr(contains(^ref(&1), ^ci_search)))
-      |> Enum.reduce(&expr(^&2 or ^&1))
-
-    Ash.Query.filter(query, ^condition)
-  end
-
-  # Reads the destination record behind a picked option value (authorized —
-  # a value the actor cannot read cannot be selected; through the row's
-  # scope when the source is scoped — a value outside it cannot either).
-  defp fetch_option(source, value, ash_opts, row \\ nil) do
-    query =
-      source
-      |> option_query(ash_opts, row)
-      |> Ash.Query.filter(^ref(source.option_value) == ^value)
-      |> Ash.Query.limit(1)
-
-    case Ash.read(query) do
-      {:ok, [record]} -> {:ok, record}
-      {:ok, []} -> :not_found
-      {:error, error} -> {:error, error}
-    end
-  end
-
-  # The read every option list and option re-read goes through: the
-  # destination's primary read, or — for a prompt field scoped per row
-  # (prompt_options) — the scope's read action with the row's primary key
-  # as its record_argument. Both run with the surface's actor, tenant and
-  # authorize? opts; the client contributes no filter.
-  defp option_query(
-         %{scope: %{read_action: action, record_argument: argument}} = source,
-         ash_opts,
-         row
-       ) do
-    Ash.Query.for_read(
-      source.destination,
-      action,
-      %{argument => row_key(row)},
-      destination_opts(source.destination, ash_opts)
-    )
-  end
-
-  defp option_query(source, ash_opts, _row) do
-    Ash.Query.for_read(
-      source.destination,
-      ResourceInfo.primary_action!(source.destination, :read).name,
-      %{},
-      destination_opts(source.destination, ash_opts)
-    )
-  end
-
-  defp destination_opts(destination, ash_opts) do
-    Keyword.put(
-      ash_opts,
-      :domain,
-      ResourceInfo.domain(destination) || ash_opts[:domain]
-    )
-  end
+  defp fetch_option(source, value, ash_opts, row \\ nil),
+    do: AshA2ui.OptionReads.fetch(source, value, ash_opts, row)
 
   defp nested_target(view, context) do
     name = Map.get(context, "argument")
@@ -4705,9 +4643,9 @@ defmodule AshA2ui.ActionHandler do
 
   # --- editable documents (admin catalog 3.22, see AshA2ui.EditableDocument) ---
 
-  defp document_check(context, %{view: view}) do
+  defp document_check(context, %{view: view, ash_opts: ash_opts}) do
     with {:ok, document} <- editable_document(view, context, "document_check") do
-      check = AshA2ui.EditableDocument.check(document, view, context["draft"], nil)
+      check = AshA2ui.EditableDocument.check(document, view, context["draft"], nil, ash_opts)
       path = AshA2ui.EditableDocument.check_path(document)
       {:ok, [update_data_model(view, path, check.state)]}
     end
@@ -4729,7 +4667,7 @@ defmodule AshA2ui.ActionHandler do
   # time; only a draft with no messages runs the action, with the source's
   # `inputs` added. Otherwise the messages land at the document's check path.
   defp submit_checked_document(document, view, draft, loaded, ash_opts) do
-    check = AshA2ui.EditableDocument.check(document, view, draft, loaded.currency)
+    check = AshA2ui.EditableDocument.check(document, view, draft, loaded.currency, ash_opts)
 
     if check.valid? do
       params = Map.merge(check.params, loaded.inputs)
@@ -4749,6 +4687,40 @@ defmodule AshA2ui.ActionHandler do
        ]}
     end
   end
+
+  # A record choice's search (context `"document"`, `"field"`: the choice's
+  # key, `"search"`): the options read as the actor, written to
+  # `/document/<name>/choices/<key>`. Only a choice declaring option_search.
+  defp document_option_search(context, %{view: view, ash_opts: ash_opts}) do
+    search = Map.get(context, "search") || ""
+
+    with {:ok, document} <- editable_document(view, context, "option_search") do
+      case AshA2ui.EditableDocument.choice(document, view.resource, context["field"]) do
+        {key, %{search_fields: [_ | _]} = source} when is_binary(search) ->
+          path = "#{AshA2ui.EditableDocument.data_path(document)}/choices/#{key}"
+          document_options_messages(view, path, search_options(source, search, ash_opts))
+
+        {_key, %{search_fields: [_ | _]}} ->
+          {:error, [status(view, ~s(Malformed option_search action: "search" must be a string.))]}
+
+        _none_or_unsearchable ->
+          {:error,
+           [
+             status(
+               view,
+               "Field #{inspect(context["field"])} is not a searchable record choice of " <>
+                 "the document: it declares no option_search."
+             )
+           ]}
+      end
+    end
+  end
+
+  defp document_options_messages(view, path, {:ok, options}),
+    do: {:ok, [update_data_model(view, path, options)]}
+
+  defp document_options_messages(view, _path, {:error, error}),
+    do: {:error, error_messages(view, error)}
 
   defp editable_document(view, context, name) do
     requested = Map.get(context, "document")

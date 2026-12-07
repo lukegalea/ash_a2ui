@@ -203,10 +203,12 @@ defmodule AshA2ui.Experience do
   notes, and an optional `showMe` action); 3.22 the `editableDocument`
   component (a template's values edited in place, with unsaved rows and a
   total, submitted through one action); 3.23 the `flowProgress` component
-  (a surface's place in a flow of several pages).
+  (a surface's place in a flow of several pages); 3.24 `editableDocument`'s
+  record choices (a value that is one record the person can read, searched
+  by text).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.23.0"
+  def admin_catalog_version, do: "3.24.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

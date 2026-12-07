@@ -12,6 +12,23 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: an editable document value can be a choice of records (admin catalog 3.24.0)
+
+A `record_choice` entity, inside `editable_document` for a field or inside
+`rows` for a column, makes a value one record the person picks: the options
+are a read of `resource` through `read_action` (the primary read by
+default) run as the actor and tenant, labelled by `option_label` and
+submitted as `option_value` (the primary key by default). With
+`option_search` the person searches them by text: the `option_search`
+action, with `"document"` in its context, writes the options to
+`/document/<name>/choices/<key>`. A picked value is drafted with its
+`value` beside its label, and `document_check` and `document_submit` read
+it again as the actor: a record the actor cannot read is never offered and
+is refused at the value on submit. A starting value the actor cannot read
+starts as no value. A document without record choices carries none of the
+new keys. The option reads behind searchable selects, scoped prompt fields
+and record choices are now one module (`AshA2ui.OptionReads`).
+
 ### Added: `flow_progress`, a surface's place in a flow of pages (admin catalog 3.23.0)
 
 A flow whose steps are whole pages, each its own surface, can show where a
