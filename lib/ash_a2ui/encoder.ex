@@ -612,6 +612,15 @@ defmodule AshA2ui.Encoder do
     |> put_document_state(view, opts)
     |> put_editable_document_state(view, opts)
     |> put_page_values(view, opts)
+    |> put_flow_state(view, opts)
+  end
+
+  # Catalog 3.23: the flow's steps at /flow, their states read from the
+  # host page's values (`:page`), which a step's `skip_when_page` names.
+  defp put_flow_state(model, %{flow_progress: nil}, _opts), do: model
+
+  defp put_flow_state(model, %{flow_progress: flow} = view, opts) do
+    Map.put(model, "flow", AshA2ui.FlowProgress.value(flow, page_values(opts[:page]), view.l10n))
   end
 
   # Catalog 3.4: each document pane's own state at /ui/documents/<name>,
@@ -1040,7 +1049,8 @@ defmodule AshA2ui.Encoder do
         # front-and-center), the typed-feedback banner right below it (the
         # near-action outcome home), then context pickers, tables, details.
         "children" =>
-          form_children ++
+          flow_progress_children(view) ++
+            form_children ++
             ["status_banner"] ++
             context_children(view) ++
             body_children ++ ["action_result_panel"] ++ save_bar_children(view)
@@ -1051,7 +1061,8 @@ defmodule AshA2ui.Encoder do
 
     [
       root
-      | context_sections ++
+      | flow_progress_components(view) ++
+          context_sections ++
           diagram_sections ++
           table_sections ++
           detail_sections ++
@@ -1200,6 +1211,16 @@ defmodule AshA2ui.Encoder do
     |> Map.put("lead", lead)
     |> maybe_put("leadVisible", if(visible == %{}, do: nil, else: visible))
   end
+
+  # Catalog 3.23: the surface's place in a flow of pages (`flow_progress`),
+  # first in the page body. Its steps bind /flow/steps.
+  defp flow_progress_children(%{flow_progress: nil}), do: []
+  defp flow_progress_children(_view), do: [AshA2ui.FlowProgress.component_id()]
+
+  defp flow_progress_components(%{flow_progress: nil}), do: []
+
+  defp flow_progress_components(%{flow_progress: flow} = view),
+    do: [AshA2ui.FlowProgress.component(flow, view.l10n)]
 
   # Catalog 3.5: the section nav (`section_nav`), each entry naming the
   # section wrapper it reaches (`section_<component>`) and its #anchor.
