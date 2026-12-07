@@ -149,7 +149,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert changelog(catalog)["2.0.0"] =~ "1.16"
 
     grid = catalog["components"]["dataGrid"]["properties"]
-    assert grid["layout"]["enum"] == ["rows", "cards"]
+    # 1.16 added rows and cards; 3.22 added compact after them.
+    assert grid["layout"]["enum"] == ["rows", "cards", "compact"]
     assert grid["expandLabel"]["type"] == "string"
     assert grid["columns"]["items"]["properties"]["pairs"]["type"] == "boolean"
   end
@@ -657,13 +658,14 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert changelog(catalog)["3.22.0"] =~ "splitView"
     assert changelog(catalog)["3.22.0"] =~ "chart"
     assert changelog(catalog)["3.22.0"] =~ "table interaction contract"
+    assert changelog(catalog)["3.22.0"] =~ "compact"
 
-    # The contract rides on the dataGrid: the translated overflow-menu
-    # label (row actions beyond the first two) is the only new property.
     grid = catalog["components"]["dataGrid"]["properties"]
+    # The contract rides on the dataGrid, and 3.22 adds display :compact.
     assert grid["moreActionsLabel"]["type"] == "string"
     assert grid["rowActions"]["type"] == "array"
     assert Map.has_key?(grid, "rowClick")
+    assert "compact" in grid["layout"]["enum"]
 
     # Row 9's server half: the reserved per-row reason key is documented
     # where the row visibility is computed, and marked in the changelog.

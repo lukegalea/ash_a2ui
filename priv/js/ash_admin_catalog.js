@@ -717,6 +717,14 @@ function focusedAround(element) {
 const GRID_TABLE_MIN = "48rem";
 void GRID_TABLE_MIN;
 
+// The root font size in px, default 16. 48rem thresholds are read from the
+// document, not hardcoded: a reader's larger root font moves the compact
+// band with it.
+function rootRem() {
+  const px = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return Number.isFinite(px) && px > 0 ? px : 16;
+}
+
 /**
  * Builds the admin catalog. See the module docs for the `deps` contract:
  * `{basicCatalog, A2uiLitElement, A2uiController, lit: {html, css,
@@ -974,8 +982,9 @@ export function buildSchemas(basicCatalog = null) {
         }),
       ),
       // 1.12: "rows" asks for list rows instead of a grid (display :rows).
-      // 1.16: "cards", one card per row.
-      layout: EnumOf(["rows", "cards"]).optional(),
+      // 1.16: "cards", one card per row. 3.22: "compact", a narrow
+      // column's grid kept at every container width (display :compact).
+      layout: EnumOf(["rows", "cards", "compact"]).optional(),
       // 1.16: the words on the disclosure opening the expand columns.
       expandLabel: Str.optional(),
       // 1.18: the header of the table's own card and the caption under it,
@@ -3283,6 +3292,73 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               grid-template-columns: 1fr;
             }
           }
+          /* 3.22 display :compact: the grid stays a grid at every
+           * container width — cards only under 48rem of *window*. Rules
+           * inside @media and @container are written twice, as separate
+           * rules with the same declarations: the :host(...) form is the
+           * shadow-DOM mode, the tag-prefixed form the light-DOM mode
+           * (whose @container rules pass through unscoped, so the tag ties
+           * the scoped base rules' specificity there). The two plain rules
+           * outside the @-wrappers need only the :host() form: the
+           * light-DOM scoping rewrites :host(...) to the tag there, as the
+           * split view's :host([data-mode="narrow"]) .tabs shows.
+           * Specificity 0,3,0 beats the card-mode container rule in both
+           * modes; the media rule comes after the plain ones and wins on a
+           * narrow window. */
+          :host([data-grid-layout="compact"]) .grid-frame {
+            display: block;
+          }
+          :host([data-grid-layout="compact"]) .grid-cards {
+            display: none;
+          }
+          @media (max-width: 47.99rem) {
+            :host([data-grid-layout="compact"]) .grid-frame {
+              display: none;
+            }
+            :host([data-grid-layout="compact"]) .grid-cards {
+              display: grid;
+              grid-template-columns: 1fr;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-frame {
+              display: none;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-cards {
+              display: grid;
+              grid-template-columns: 1fr;
+            }
+          }
+          @container (max-width: 47.99rem) {
+            :host([data-grid-layout="compact"]) .grid-table thead tr > th:first-child,
+            :host([data-grid-layout="compact"]) .grid-table tbody tr > th[scope="row"] {
+              overflow: hidden;
+              text-overflow: ellipsis;
+              max-width: 0;
+            }
+            :host([data-grid-layout="compact"]) .grid-table td:not(.cell-actions):not(.cell-primary) {
+              white-space: nowrap;
+            }
+            :host([data-grid-layout="compact"]) .cell-actions {
+              white-space: nowrap;
+            }
+            :host([data-grid-layout="compact"]) .cell-actions .row-actions {
+              flex-wrap: nowrap;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-table thead tr > th:first-child,
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-table tbody tr > th[scope="row"] {
+              overflow: hidden;
+              text-overflow: ellipsis;
+              max-width: 0;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-table td:not(.cell-actions):not(.cell-primary) {
+              white-space: nowrap;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .cell-actions {
+              white-space: nowrap;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .cell-actions .row-actions {
+              flex-wrap: nowrap;
+            }
+          }
         `,
       ];
 
@@ -3304,6 +3380,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // renderRowActions).
         const componentId = this.context?.componentModel?.id;
         if (componentId) this.setAttribute("data-a2ui-id", componentId);
+        // display :compact: the attribute names the layout the CSS keys on
+        // (shadow and light DOM). A grid without "compact" carries none.
+        if (this.controller?.props?.layout === "compact") {
+          this.setAttribute("data-grid-layout", "compact");
+        } else {
+          this.removeAttribute("data-grid-layout");
+        }
         this.syncConfirmDialog();
         if (this._amMenuFocusPending !== null && this._amMenuRow === this._amMenuFocusPending) {
           // `a` opened the menu from the row: focus moves to its items.
@@ -3319,12 +3402,22 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           this._amPrompt.focused = true;
           this.renderRoot?.querySelector("[data-prompt-heading]")?.focus();
         }
+        this.refit();
+      }
+
+      connectedCallback() {
+        super.connectedCallback();
+        this._amCompact = false;
+        this._amColumns = null;
+        this._amResize = new ResizeObserver(() => this.refit());
+        this._amResize.observe(this);
       }
 
       disconnectedCallback() {
         super.disconnectedCallback();
         dropActionBusySubscriptions(this);
         this.unwatchSort();
+        this._amResize?.disconnect();
         if (this._confirmEl && this._confirmEl.parentNode) {
           this._confirmEl.parentNode.removeChild(this._confirmEl);
         }
@@ -3362,6 +3455,55 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           // The data model may already be gone (surface torn down).
         }
         this._amSort = null;
+      }
+
+      /**
+       * display :compact: a list that sits in a narrow work-surface column
+       * stays a grid. Judged against the *window* (below 48rem the cards
+       * take over), the grid draws compact while its own container is
+       * narrower than 48rem: `data-compact` marks it and fitColumns prunes
+       * the trailing columns to what fits. The ResizeObserver refits when
+       * the column resizes; updated() refits on every render.
+       */
+      refit() {
+        const compact =
+          this.controller?.props?.layout === "compact" &&
+          window.innerWidth >= 48 * rootRem() &&
+          this.clientWidth < 48 * rootRem();
+        this.toggleAttribute("data-compact", compact);
+        if (compact !== this._amCompact) {
+          this._amCompact = compact;
+          if (!compact) this._amColumns = null;
+          this.requestUpdate();
+          return;
+        }
+        if (compact) this.fitColumns();
+      }
+
+      /**
+       * The compact band: unhide every column, measure, and hide the
+       * trailing ones while the frame overflows — one synchronous pass, no
+       * paint between the unhide and the hides. The first column stays.
+       */
+      fitColumns() {
+        const frame = this.renderRoot?.querySelector(".grid-frame");
+        if (!frame) return;
+        const cells = frame.querySelectorAll("[data-col]");
+        for (const cell of cells) cell.hidden = false;
+        const shown = new Set(Array.from(cells, (cell) => cell.getAttribute("data-col"))).size;
+        let keep = shown;
+        while (keep > 1 && frame.scrollWidth > frame.clientWidth) {
+          keep -= 1;
+          for (const cell of cells) {
+            if (Number(cell.getAttribute("data-col")) >= keep) cell.hidden = true;
+          }
+        }
+        this._amColumns = keep;
+      }
+
+      /** A column hidden by the compact band (a header or a row cell). */
+      isHiddenColumn(index) {
+        return this._amCompact === true && this._amColumns !== null && index >= this._amColumns;
       }
 
       onActionSettled() {
@@ -3508,7 +3650,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             <table class="grid-table" aria-label=${label || "Records"}>
               <thead>
                 <tr>
-                  ${columns.map((column) => this.renderHeader(column))}
+                  ${columns.map((column, index) => this.renderHeader(column, index))}
                   ${primary
                     ? html`<th scope="col"><span class="sr-only">${str(primary.label)}</span></th>`
                     : nothing}
@@ -3561,18 +3703,19 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
        * A header cell: plain text, or (1.7) for a sortable column a button
        * with the label and a sort mark, the th carrying aria-sort.
        */
-      renderHeader(column) {
+      renderHeader(column, index) {
         const label = str(column.label);
         const help = this.renderColumnHelp(column);
-        // 1.10: a fixed column width.
+        // 1.10: a fixed column width. 3.22: `data-col` names the column for
+        // the compact band, which hides the trailing ones that overflow.
         const width = Number.isInteger(column.width) ? `width: ${column.width}px` : nothing;
         if (!column.sortable || !this.controller?.props?.sort) {
-          return html`<th scope="col" class=${alignClass(column)} style=${width}>${label}${help}</th>`;
+          return html`<th scope="col" data-col=${index} ?hidden=${this.isHiddenColumn(index)} class=${alignClass(column)} style=${width}>${label}${help}</th>`;
         }
         const dir = this.sortDirection(column);
         const ariaSort = dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none";
         const mark = dir === "asc" ? "\u2191" : dir === "desc" ? "\u2193" : "\u2195";
-        return html`<th scope="col" class=${alignClass(column)} aria-sort=${ariaSort} style=${width}>
+        return html`<th scope="col" data-col=${index} ?hidden=${this.isHiddenColumn(index)} class=${alignClass(column)} aria-sort=${ariaSort} style=${width}>
           <button
             type="button"
             class="sort-button"
@@ -3627,8 +3770,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             ${columns.map((column, columnIndex) => {
               const cell = this.renderCell(row, column);
               return columnIndex === 0
-                ? html`<th scope="row" class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</th>`
-                : html`<td class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</td>`;
+                ? html`<th scope="row" data-col=${columnIndex} ?hidden=${this.isHiddenColumn(columnIndex)} class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</th>`
+                : html`<td data-col=${columnIndex} ?hidden=${this.isHiddenColumn(columnIndex)} class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</td>`;
             })}
             ${this.inlinePrimary()
               ? html`<td class="cell-primary">${this.renderPrimaryAction(row, index)}</td>`
@@ -4267,9 +4410,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         }
         // Table contract: the first two declared row actions are quiet
         // buttons in the row; the rest sit in the row's "More actions"
-        // menu (opened by the button, or by `a` on the focused row).
-        const inline = offered.slice(0, 2);
-        const overflow = offered.slice(2);
+        // menu (opened by the button, or by `a` on the focused row). In a
+        // compact list (3.22) the column is narrow: the first action
+        // alone beside More actions.
+        const keep = this._amCompact === true ? 1 : 2;
+        const inline = offered.slice(0, keep);
+        const overflow = offered.slice(keep);
         const menuOpen = this._amMenuRow === rowIdentity;
         return html`<div class="row-actions">
           ${inline.map((action) => this.renderRowAction(action, row, index))}

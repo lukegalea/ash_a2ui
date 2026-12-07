@@ -207,3 +207,24 @@ state. The manifest marks each column as a tab anchor (`l.tab.<column>`),
 so a journey step or a tour names a column as it names a table. The basic
 catalog leaves the split view out. `AshA2ui.Dynamic` plans cannot declare
 a layout (the importer rejects it visibly).
+
+### Compact lists: `display :compact`
+
+A column's list is narrow by construction — beside its record — and the
+grid's card fallback is tuned for the whole window, not for a column.
+`display :compact` is `:list` with that in mind:
+
+- Judged against the *window*: the grid stays at every container width,
+  and cards take over only when the window itself is narrower than 48rem
+  (the usual table↔cards rule).
+- Judged against its own container: below 48rem the grid draws compact —
+  single-line rows (`white-space: nowrap`), the leading columns that fit
+  (the trailing ones hide while the frame overflows; the first column
+  truncates with an ellipsis), and the first row action alone beside More
+  actions.
+- The renderer carries `layout="compact"` on the dataGrid and
+  `data-compact` while the band holds; a renderer that ignores it draws
+  the grid, as with every layout.
+
+A full-width list gains nothing from `:compact` — there it behaves exactly
+like `:list`.

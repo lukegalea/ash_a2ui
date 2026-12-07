@@ -1722,6 +1722,7 @@ defmodule AshA2ui.Encoder do
   # instead of its grid.
   defp grid_layout(:rows), do: "rows"
   defp grid_layout(:cards), do: "cards"
+  defp grid_layout(:compact), do: "compact"
   defp grid_layout(_display), do: nil
 
   # Catalog 1.16: the words on the disclosure that opens the expand fields.

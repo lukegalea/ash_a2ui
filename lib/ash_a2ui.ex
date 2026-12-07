@@ -3049,7 +3049,7 @@ defmodule AshA2ui do
         """
       ],
       display: [
-        type: {:one_of, [:list, :rows, :cards, :board, :calendar, :timeline, :matrix]},
+        type: {:one_of, [:list, :rows, :cards, :compact, :board, :calendar, :timeline, :matrix]},
         default: :list,
         doc: """
         How a `:table` lays out its records. `:list` (default) renders rows
@@ -3063,7 +3063,14 @@ defmodule AshA2ui do
         the card, its `meta` fields are labeled rows, and its `expand` fields
         fold under a disclosure named by `expand_label`. The admin dataGrid
         carries `"layout": "cards"`; renderers that ignore it draw the grid.
-        `:board` renders a
+        `:compact` is `:list` for a list that sits in a narrow column (a
+        work surface's list beside its record): the grid stays at every
+        container width — cards only when the *window* is narrower than
+        48rem — and where the grid's own container is narrower than 48rem
+        it draws compact: single-line rows, the leading columns that fit,
+        and the first row action alone beside More actions. The admin
+        dataGrid carries `"layout": "compact"`; renderers that ignore it
+        draw the grid. `:board` renders a
         sectioned table's sections side by side as lanes, each with its
         heading and total, card list and pagination; it requires a
         `sections` block and a `row_layout`, and cards move between lanes

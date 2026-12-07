@@ -71,6 +71,69 @@ defmodule AshA2ui.CardRowsTest do
            ]
   end
 
+  test "display :compact asks for the compact grid and anchors like :list", %{owner: owner} do
+    defmodule CompactVisitsUI do
+      @moduledoc false
+      use AshA2ui.Standalone
+
+      a2ui do
+        for_resource AshA2ui.Test.Owner
+        surface_id "compact_visits"
+
+        context :owner do
+          resource AshA2ui.Test.Owner
+          option_label :email
+          picker false
+        end
+
+        component :table do
+          resource AshA2ui.Test.Appointment
+          display :compact
+          fields [:title]
+          context_filter owner_id: :owner
+          require_context [:owner]
+        end
+      end
+    end
+
+    defmodule PlainListVisitsUI do
+      @moduledoc false
+      use AshA2ui.Standalone
+
+      a2ui do
+        for_resource AshA2ui.Test.Owner
+        surface_id "plain_list_visits"
+
+        context :owner do
+          resource AshA2ui.Test.Owner
+          option_label :email
+          picker false
+        end
+
+        component :table do
+          resource AshA2ui.Test.Appointment
+          fields [:title]
+          context_filter owner_id: :owner
+          require_context [:owner]
+        end
+      end
+    end
+
+    context_state = %{"owner" => %{"search" => "", "value" => owner.id, "label" => "x"}}
+    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+
+    [%{"createSurface" => surface} = message] =
+      AshA2ui.Info.build_surface(CompactVisitsUI, authorize?: false, context_state: context_state)
+
+    SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+    grid = Enum.find(surface["components"], &(&1["id"] == "data_grid"))
+    assert grid["layout"] == "compact"
+
+    compact_anchors = AshA2ui.Manifest.for_surface(CompactVisitsUI, catalog: :admin_v1).anchors
+    list_anchors = AshA2ui.Manifest.for_surface(PlainListVisitsUI, catalog: :admin_v1).anchors
+    assert compact_anchors == list_anchors
+  end
+
   test "a badge already in words is shown as written", %{owner: owner} do
     {_components, data} = build(:admin_v1, owner)
     [row] = data["records"]

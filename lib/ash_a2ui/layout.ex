@@ -37,7 +37,8 @@ defmodule AshA2ui.Layout do
   `expanded`; columns are never equal. The admin renderer's breakpoints —
   by container width: one column below 48rem, two from 48rem, three from
   64rem — are tokens on the split element
-  (`--ash-admin-split-medium`, `--ash-admin-split-wide`).
+  (`--ash-admin-split-medium`, `--ash-admin-split-wide`). A column's list
+  declares `display :compact` so it stays a grid beside its record.
 
   Selection stays in the address (`?ctx[<context>]=<id>`); layout state is
   not persisted — it follows the container, so a reload keeps the
