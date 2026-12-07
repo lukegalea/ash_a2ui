@@ -16,7 +16,11 @@ defmodule AshA2ui.Verifiers.VerifyEditable do
       relationship (`[relationship, attribute]`) names a `belongs_to` or
       `has_one` relationship, an attribute of its destination, and the
       action takes an argument named after the relationship; a detail
-      card's `visible` is a field of the resource.
+      card's `visible` is a field of the resource,
+    * each `update_action_when` pair (a detail card's) names a field of the
+      resource and an update action of it that accepts at least one of the
+      editable fields; the fields it does not accept stay read-only on the
+      records it saves.
 
   Raises `Spark.Error.DslError` (surfaced by Spark as a compile-time
   diagnostic) on failure. Checks needing the target resource degrade
@@ -59,8 +63,25 @@ defmodule AshA2ui.Verifiers.VerifyEditable do
     end
   end
 
-  defp verify_kind(%{name: :table, editable: %{visible: nil}}, _key, _module), do: :ok
+  defp verify_kind(
+         %{name: :table, editable: %{visible: nil, update_action_when: []}},
+         _key,
+         _module
+       ),
+       do: :ok
+
   defp verify_kind(%{name: :detail}, _key, _module), do: :ok
+
+  defp verify_kind(%{name: :table, editable: %{visible: nil}}, key, module) do
+    {:error,
+     DslError.exception(
+       module: module,
+       path: [:a2ui, :component, key, :editable, :update_action_when],
+       message:
+         "table #{inspect(key)}'s editable block cannot declare update_action_when: it " <>
+           "chooses a :detail card's update action per record"
+     )}
+  end
 
   defp verify_kind(%{name: :table}, key, module) do
     {:error,
@@ -132,8 +153,9 @@ defmodule AshA2ui.Verifiers.VerifyEditable do
   defp verify_action(component, key, action_name, resource, dsl_state, module) do
     case action_name && ResourceInfo.action(resource, action_name) do
       %{type: :update} = action ->
-        with :ok <- verify_accepted_fields(component, key, action, resource, dsl_state, module) do
-          verify_visible(component, key, resource, module)
+        with :ok <- verify_accepted_fields(component, key, action, resource, dsl_state, module),
+             :ok <- verify_visible(component, key, resource, module) do
+          verify_alternatives(component, key, resource, dsl_state, module)
         end
 
       _missing_or_not_update ->
@@ -261,6 +283,55 @@ defmodule AshA2ui.Verifiers.VerifyEditable do
        )}
     end
   end
+
+  # Each `update_action_when` pair: a field of the record, and an update
+  # action of it that accepts at least one editable field.
+  defp verify_alternatives(component, key, resource, dsl_state, module) do
+    edits = edit_attributes(component, dsl_state)
+    path = [:a2ui, :component, key, :editable, :update_action_when]
+
+    component.editable.update_action_when
+    |> Enum.reduce_while(:ok, fn {field, action_name}, :ok ->
+      case alternative_problem(field, action_name, resource, edits) do
+        nil ->
+          {:cont, :ok}
+
+        message ->
+          {:halt,
+           {:error,
+            DslError.exception(
+              module: module,
+              path: path,
+              message:
+                "editable update_action_when #{inspect([{field, action_name}])} " <> message
+            )}}
+      end
+    end)
+  end
+
+  defp alternative_problem(field, action_name, resource, edits) do
+    action = is_atom(action_name) && ResourceInfo.action(resource, action_name)
+
+    cond do
+      not (is_atom(field) and resource_field?(resource, field)) ->
+        "names #{inspect(field)}, which is not an attribute, calculation or aggregate of " <>
+          inspect(resource_name(resource))
+
+      not match?(%{type: :update}, action) ->
+        "names #{inspect(action_name)}, which is not an update action of " <>
+          inspect(resource_name(resource))
+
+      not Enum.any?(Map.values(edits), &is_nil(edit_problem(&1, resource, accepted(action)))) ->
+        "names update action #{inspect(action_name)}, which accepts none of the editable " <>
+          "fields #{inspect(Map.keys(edits))}"
+
+      true ->
+        nil
+    end
+  end
+
+  defp accepted(action),
+    do: MapSet.new(List.wrap(Map.get(action, :accept)) ++ Enum.map(action.arguments, & &1.name))
 
   defp resource_field?(resource, name) do
     not is_nil(

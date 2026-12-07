@@ -2146,7 +2146,9 @@ defmodule AshA2ui do
     card's `update_action` on its record with its changed fields, all in one
     transaction). A field's `edit` names the attribute it edits when the
     field shown is a display calculation. `visible` gates editing per
-    record, on the server too. The basic catalog draws the card read-only.
+    record, on the server too, and `update_action_when` saves some records
+    through another update action. The basic catalog draws the card
+    read-only.
     """,
     examples: [
       """
@@ -2195,6 +2197,21 @@ defmodule AshA2ui do
         editing, anything else draws the card read-only. Enforced on the
         server too: a save naming a record that does not offer it is
         refused. Without it every record offers editing.
+        """
+      ],
+      update_action_when: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        `:detail` only: records that save through another update action,
+        as `field: action` pairs. A record on which `field` (a public
+        boolean attribute, calculation or aggregate) is `true` offers
+        editing whatever `visible` says, and a save of it runs `action`
+        instead of `update_action`; the first pair that holds wins. Only the
+        editable fields `action` accepts open as inputs on such a record,
+        and a save naming another is refused. For records whose edits are
+        not the same write, for instance a correction on some records and
+        an ordinary update on others.
         """
       ]
     ]
