@@ -149,8 +149,8 @@ defmodule AshA2ui.Test.AgreementReviewedUI do
       action :generate
       fields [:starts_on, :ends_on, :client, :renewal, :notice_days, :sites, :fee]
       kinds fee: :money
-      pending_argument(:pending)
-      submit_while_pending(false)
+      pending_argument :pending
+      submit_while_pending false
 
       rows :lines do
         columns [:site, :service, :price]
