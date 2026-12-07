@@ -1622,7 +1622,9 @@ every other unsaved change on the surface, until the surface's
 card's `update_action` on its record with its changed fields, all in one
 transaction). A field's `edit` names the attribute it edits when the
 field shown is a display calculation. `visible` gates editing per
-record, on the server too. The basic catalog draws the card read-only.
+record, on the server too, and `update_action_when` saves some records
+through another update action. The basic catalog draws the card
+read-only.
 
 
 
@@ -1660,6 +1662,7 @@ end
 | [`fields`](#a2ui-component-editable-fields){: #a2ui-component-editable-fields .spark-required} | `list(atom)` |  | The fields a person edits. Each must be one of the component's fields, and its attribute (a detail field's `edit`, else the field) accepted by the resolved `update_action`. |
 | [`update_action`](#a2ui-component-editable-update_action){: #a2ui-component-editable-update_action } | `atom` |  | The update action the edits run (with only the changed fields' values). Defaults to the primary update of the record's resource: the table's, or the detail card's context's. |
 | [`visible`](#a2ui-component-editable-visible){: #a2ui-component-editable-visible } | `atom` |  | `:detail` only: a public attribute, calculation or aggregate of the card's record saying whether a person may edit it: `true` offers editing, anything else draws the card read-only. Enforced on the server too: a save naming a record that does not offer it is refused. Without it every record offers editing. |
+| [`update_action_when`](#a2ui-component-editable-update_action_when){: #a2ui-component-editable-update_action_when } | `keyword` | `[]` | `:detail` only: records that save through another update action, as `field: action` pairs. A record on which `field` (a public boolean attribute, calculation or aggregate) is `true` offers editing whatever `visible` says, and a save of it runs `action` instead of `update_action`; the first pair that holds wins. Only the editable fields `action` accepts open as inputs on such a record, and a save naming another is refused. For records whose edits are not the same write, for instance a correction on some records and an ordinary update on others. |
 
 
 

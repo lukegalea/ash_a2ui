@@ -12,6 +12,18 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: `update_action_when`, a detail card's records saved through different update actions
+
+`editable` on a `:detail` card takes `update_action_when`, pairs of a
+boolean field of the record and an update action. On a record where a
+pair's field holds (the first that does), the card offers editing whatever
+`visible` says and `save_changes` runs that pair's action, casting the
+values against it. Only the editable fields that action accepts open as
+inputs on that record (`_editable_<card>_<field>`); a save naming another
+is refused and nothing is written. The verifier refuses it on a table, a
+field the resource does not have, an action that is not an update, and an
+action that accepts none of the editable fields.
+
 ### Added: `editable_document`, a template's values edited in place (admin catalog 3.22.0)
 
 A template's text with the values of an action's inputs edited where they

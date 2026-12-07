@@ -2276,8 +2276,9 @@ defmodule AshA2ui.ActionHandler do
   defp save_target(view, card, _entry),
     do: {:error, [status(view, "Malformed save_changes: #{inspect(card)} is not a map.")]}
 
-  # Each changed field's value under the attribute its input edits, cast
-  # against the card's update action. A cleared input is no value. A field
+  # Each changed field's value under the attribute its input edits; it is
+  # cast once the record, and so the update action a save of it runs, is
+  # known (`fetch_save_record/3`). A cleared input is no value. A field
   # edited through a relationship goes in the relationship's map, the input
   # `manage_relationship` takes (the related record's key joins it once the
   # record is read, `put_related_keys/3`).
@@ -2301,14 +2302,6 @@ defmodule AshA2ui.ActionHandler do
             ]}}
       end
     end)
-    |> case do
-      {:ok, params} ->
-        resource = view.contexts[detail.context].resource
-        {:ok, cast_values(resource, editable.update_action, params)}
-
-      error ->
-        error
-    end
   end
 
   defp put_edited(params, [relationship, attribute], value) do
@@ -2385,11 +2378,7 @@ defmodule AshA2ui.ActionHandler do
          ) do
       {:ok, record} ->
         if ResolvedView.editable_offered?(detail.editable, record),
-          do:
-            {:ok,
-             target
-             |> Map.put(:record, record)
-             |> Map.put(:params, put_related_keys(target.params, detail, record))},
+          do: save_of(view, target, record),
           else: unavailable
 
       :not_found ->
@@ -2397,6 +2386,46 @@ defmodule AshA2ui.ActionHandler do
 
       {:error, error} ->
         {:error, error_messages(view, error)}
+    end
+  end
+
+  # A save of `record`: the update action it runs (the card's, or the one
+  # its `update_action_when` names for this record), its changed fields cast
+  # against that action. A field the action does not accept is not editable
+  # on this record, and the save is refused.
+  defp save_of(view, %{detail: detail} = target, record) do
+    editable = detail.editable
+    action = ResolvedView.editable_action(editable, record)
+
+    refused =
+      Enum.find(editable.fields, fn field ->
+        Map.has_key?(target.values, to_string(field)) and
+          not ResolvedView.editable_field?(editable, record, field)
+      end)
+
+    case refused do
+      nil ->
+        resource = view.contexts[detail.context].resource
+
+        params =
+          resource |> cast_values(action, target.params) |> put_related_keys(detail, record)
+
+        {:ok,
+         target
+         |> Map.put(:record, record)
+         |> Map.put(:action, action)
+         |> Map.put(:params, params)}
+
+      field ->
+        {:error,
+         [
+           status(
+             view,
+             "save_changes field #{inspect(to_string(field))} of " <>
+               "#{inspect(to_string(detail.name))} is not allowed: it is not editable on " <>
+               "this record."
+           )
+         ]}
     end
   end
 
@@ -2492,7 +2521,7 @@ defmodule AshA2ui.ActionHandler do
     |> Enum.reduce_while({:ok, %{}}, fn save, {:ok, written} ->
       record = Map.get(written, record_key(save.record), save.record)
 
-      case update_record(record, save.detail.editable.update_action, save.params, ash_opts) do
+      case update_record(record, save.action, save.params, ash_opts) do
         {:ok, updated} -> {:cont, {:ok, Map.put(written, record_key(updated), updated)}}
         {:error, error} -> {:halt, {:error, {save, error}}}
       end
@@ -2591,7 +2620,7 @@ defmodule AshA2ui.ActionHandler do
   defp saved(view, bar, saves, then, env) do
     action =
       (then && then.action) ||
-        (List.first(saves) && List.first(saves).detail.editable.update_action)
+        (List.first(saves) && List.first(saves).action)
 
     env =
       env
@@ -2725,7 +2754,7 @@ defmodule AshA2ui.ActionHandler do
   defp write_previews(saves, ash_opts) do
     Enum.reduce_while(saves, :ok, fn save, :ok ->
       save.record
-      |> Ash.Changeset.for_update(save.detail.editable.update_action, save.params, ash_opts)
+      |> Ash.Changeset.for_update(save.action, save.params, ash_opts)
       |> Ash.update(return_notifications?: true)
       |> case do
         {:ok, _record, _notifications} -> {:cont, :ok}
