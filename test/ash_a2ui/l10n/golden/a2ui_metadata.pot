@@ -323,6 +323,10 @@ msgstr ""
 msgid "Change tier"
 msgstr ""
 
+#: test/support/dossier_flow_ui.ex:1
+msgid "Check details"
+msgstr ""
+
 #: test/support/action_handler_fixtures.ex:152
 msgid "Check in"
 msgstr ""
@@ -332,6 +336,14 @@ msgstr ""
 #: test/support/dossier_notes_review_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
 msgid "Check what was read"
+msgstr ""
+
+#: test/support/dossier_flow_ui.ex:1
+msgid "Choose a source"
+msgstr ""
+
+#: test/support/dossier_flow_ui.ex:1
+msgid "Choose a template"
 msgstr ""
 
 #: test/support/adoption.ex:243
@@ -637,6 +649,7 @@ msgstr ""
 msgid "Done tasks"
 msgstr ""
 
+#: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_handed_lines_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_lines_save_bar_ui.ex:1
@@ -644,6 +657,10 @@ msgstr ""
 #: test/support/dossier_page_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
 msgid "Dossier"
+msgstr ""
+
+#: test/support/dossier_flow_ui.ex:1
+msgid "Dossier steps"
 msgstr ""
 
 #: test/support/dossier_page_ui.ex:1
@@ -772,6 +789,7 @@ msgstr ""
 msgid "Export contract"
 msgstr ""
 
+#: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_lines_save_bar_ui.ex:1
 #: test/support/dossier_notes_review_ui.ex:1
@@ -1070,6 +1088,7 @@ msgstr ""
 #: test/support/board_task_ui.ex:188
 #: test/support/board_task_ui.ex:52
 #: test/support/board_task_ui.ex:87
+#: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_lines_save_bar_ui.ex:1
 #: test/support/dossier_notes_review_ui.ex:1
@@ -1282,6 +1301,7 @@ msgstr ""
 #: test/support/appointments_ui.ex:1
 #: test/support/card_visits_ui.ex:1
 #: test/support/document_visits_ui.ex:1
+#: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
 #: test/support/grouped_visits_ui.ex:1
@@ -1707,6 +1727,10 @@ msgstr ""
 #: test/support/linked_visits_ui.ex:1
 msgctxt "select_context"
 msgid "Select visit"
+msgstr ""
+
+#: test/support/dossier_flow_ui.ex:1
+msgid "Send"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:75

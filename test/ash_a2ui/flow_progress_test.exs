@@ -39,8 +39,7 @@ defmodule AshA2ui.FlowProgressTest do
     catalogs = if catalog == :admin_v1, do: SchemaHelper.admin_catalogs()
     SchemaHelper.assert_valid_agent_message(message, catalogs: catalogs)
 
-    {Map.new(surface["components"], &{&1["id"], &1}), surface["components"],
-     surface["dataModel"]}
+    {Map.new(surface["components"], &{&1["id"], &1}), surface["components"], surface["dataModel"]}
   end
 
   defp states(model), do: Enum.map(model["flow"]["steps"], &{&1["name"], &1["state"]})
@@ -124,7 +123,10 @@ defmodule AshA2ui.FlowProgressTest do
 
     test "a data-only refresh carries the same steps", %{dossier: dossier} do
       Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-      selection = %{"dossier" => %{"search" => "", "value" => dossier.id, "label" => dossier.name}}
+
+      selection = %{
+        "dossier" => %{"search" => "", "value" => dossier.id, "label" => dossier.name}
+      }
 
       %{"updateDataModel" => %{"value" => model}} =
         AshA2ui.Info.build_data_model(DossierFlowUI,

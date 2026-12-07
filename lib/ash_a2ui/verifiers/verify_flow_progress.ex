@@ -16,7 +16,10 @@ defmodule AshA2ui.Verifiers.VerifyFlowProgress do
 
   @impl true
   def verify(dsl_state) do
-    case Enum.find(Verifier.get_entities(dsl_state, [:a2ui]), &is_struct(&1, AshA2ui.FlowProgress)) do
+    case Enum.find(
+           Verifier.get_entities(dsl_state, [:a2ui]),
+           &is_struct(&1, AshA2ui.FlowProgress)
+         ) do
       nil -> :ok
       flow -> flow_error(flow, Verifier.get_persisted(dsl_state, :module))
     end
