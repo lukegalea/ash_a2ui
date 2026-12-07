@@ -408,7 +408,8 @@ defmodule AshA2ui.Info do
   end
 
   # Each editable document's source is called once per build, as the actor:
-  # the encoder writes its blocks, values and checks to its three paths.
+  # the encoder writes its blocks, values and checks to its three paths. Its
+  # record choices' options and starting values are read as the actor too.
   defp put_editable_document_values(opts, %{editable_documents: []}, _selected), do: opts
 
   defp put_editable_document_values(opts, resolved_view, selected) do
@@ -417,7 +418,7 @@ defmodule AshA2ui.Info do
         loaded =
           AshA2ui.EditableDocument.call_source(document, resolved_view, selected, opts, :render)
 
-        {document.name, AshA2ui.EditableDocument.state(document, resolved_view, loaded)}
+        {document.name, AshA2ui.EditableDocument.state(document, resolved_view, loaded, opts)}
       end)
 
     Keyword.put(opts, :editable_document_values, states)

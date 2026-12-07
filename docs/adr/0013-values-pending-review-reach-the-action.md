@@ -6,7 +6,7 @@
   here"), [0006](0006-the-js-elixir-boundary.md) (the server decides meaning, the browser
   draws), [0009](0009-untrusted-input-names-things-and-the-server-resolves-them.md) (the
   declaration is the allowlist) and [0001](0001-custom-component-catalogs.md) section 8 (an
-  additive minor, admin catalog 3.24.0).
+  additive minor, admin catalog 3.25.0).
 
 ## Context
 
@@ -41,13 +41,13 @@ waited, so it could not refuse it.
 4. **`submit_while_pending false` disables the submit while anything waits.** Per document,
    since another page's submit may well go ahead with values waiting. It requires
    `pending_argument` (a verifier error otherwise): a disabled button is not a rule.
-   On the wire, the optional `submitWhilePending: false` (admin catalog 3.24.0), sent only
+   On the wire, the optional `submitWhilePending: false` (admin catalog 3.25.0), sent only
    when declared; absent means true, as in 3.22. The element uses the same count as the
    tag, so a swap reads `documentView(...).submitDisabled` or `submitBlocked(props, pending)`.
 
 ## Consequences
 
-- Admin catalog 3.24.0, additive: one optional boolean on `editableDocument`. No new action
+- Admin catalog 3.25.0, additive: one optional boolean on `editableDocument`. No new action
   name, no new context key; a 3.22 renderer ignores the prop and leaves the submit enabled,
   and the action still refuses.
 - The client counts a waiting cell of a blank row (the tag stays up until it is confirmed or

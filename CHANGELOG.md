@@ -12,7 +12,7 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
-### Added: an editable document tells its action which values still wait for review (admin catalog 3.24.0)
+### Added: an editable document tells its action which values still wait for review (admin catalog 3.25.0)
 
 `editable_document` takes `pending_argument :pending`: on every submit the
 named list argument of the action receives the values the submitted drafts
@@ -23,9 +23,26 @@ columns are read; a value the source filled stays pending when the draft
 leaves it out or gives no known state. The action is the authority: it
 refuses a non-empty list, at each value. `submit_while_pending false`
 disables the submit while any value waits (`submitWhilePending: false`
-on `editableDocument`, admin catalog 3.24.0, sent only when declared) and
+on `editableDocument`, admin catalog 3.25.0, sent only when declared) and
 requires `pending_argument`. New pure helper `submitBlocked`, and the view's
 `submitDisabled`, for a host's swap. ADR 0013.
+
+### Added: an editable document value can be a choice of records (admin catalog 3.24.0)
+
+A `record_choice` entity, inside `editable_document` for a field or inside
+`rows` for a column, makes a value one record the person picks: the options
+are a read of `resource` through `read_action` (the primary read by
+default) run as the actor and tenant, labelled by `option_label` and
+submitted as `option_value` (the primary key by default). With
+`option_search` the person searches them by text: the `option_search`
+action, with `"document"` in its context, writes the options to
+`/document/<name>/choices/<key>`. A picked value is drafted with its
+`value` beside its label, and `document_check` and `document_submit` read
+it again as the actor: a record the actor cannot read is never offered and
+is refused at the value on submit. A starting value the actor cannot read
+starts as no value. A document without record choices carries none of the
+new keys. The option reads behind searchable selects, scoped prompt fields
+and record choices are now one module (`AshA2ui.OptionReads`).
 
 ### Added: `flow_progress`, a surface's place in a flow of pages (admin catalog 3.23.0)
 

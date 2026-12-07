@@ -15,6 +15,12 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       list (`{:array, _}`), and no input is both,
     * `kinds` name declared fields (or columns) and known kinds, a rows
       entity has columns, and its `total` is one of them,
+    * a `record_choice` names a declared field (or, inside `rows`, a
+      column), once, without a `kinds` entry; a field's is not a list
+      input; its `resource` is an Ash resource whose `read_action` is a read
+      action, its `option_label`, `option_value` and `option_sort` are
+      public attributes, its `option_search` entries public string
+      attributes, and a composite primary key names `option_value`.
     * a `pending_argument` is a list argument of the action that is neither
       a field nor a rows entity, and `submit_while_pending false` comes with
       one (a disabled button alone is not a rule).
@@ -29,6 +35,7 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
   alias Ash.Resource.Info, as: ResourceInfo
   alias AshA2ui.EditableDocument
   alias AshA2ui.EditableDocument.Value
+  alias AshA2ui.Verifiers.VerifyRelationships
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -68,6 +75,8 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       fn -> overlap_error(document) end,
       fn -> pending_error(document) end,
       fn -> Enum.find_value(document.rows, &rows_error/1) end,
+      fn -> choices_error(document.record_choices, document.fields, document.kinds, "field") end,
+      fn -> Enum.find_value(document.rows, &rows_choices_error/1) end,
       fn -> resource && action_error(document, resource) end
     ]
 
@@ -144,11 +153,98 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
     end
   end
 
+  defp rows_choices_error(rows) do
+    case choices_error(rows.record_choices, rows.columns, rows.kinds, "column") do
+      nil -> nil
+      message -> "rows #{inspect(rows.name)}: #{message}"
+    end
+  end
+
+  defp choices_error(choices, names, kinds, what) do
+    duplicate =
+      choices |> Enum.frequencies_by(& &1.name) |> Enum.find(fn {_name, n} -> n > 1 end)
+
+    case duplicate do
+      {name, _count} -> "#{inspect(name)} has two record_choice entities"
+      nil -> Enum.find_value(choices, &choice_error(&1, names, kinds, what))
+    end
+  end
+
+  defp choice_error(choice, names, kinds, what) do
+    cond do
+      choice.name not in names ->
+        "record_choice #{inspect(choice.name)} is no #{what} of it"
+
+      Keyword.has_key?(kinds, choice.name) ->
+        "#{inspect(choice.name)} has both a kinds entry and a record_choice"
+
+      true ->
+        choice_resource_error(choice)
+    end
+  end
+
+  defp choice_resource_error(%{resource: resource} = choice) do
+    cond do
+      not Code.ensure_loaded?(resource) ->
+        nil
+
+      not ResourceInfo.resource?(resource) ->
+        "record_choice #{inspect(choice.name)}: #{inspect(resource)} is not an Ash resource"
+
+      message = choice_read_error(choice) ->
+        "record_choice #{inspect(choice.name)}: #{message}"
+
+      true ->
+        choice_options_error(choice)
+    end
+  end
+
+  defp choice_read_error(%{read_action: nil}), do: nil
+
+  defp choice_read_error(%{resource: resource, read_action: name}) do
+    case ResourceInfo.action(resource, name) do
+      %{type: :read} -> nil
+      _other -> "#{inspect(name)} is not a read action of #{inspect(resource)}"
+    end
+  end
+
+  defp choice_options_error(%{resource: resource} = choice) do
+    attribute =
+      Enum.find([:option_label, :option_value, :option_sort], fn option ->
+        name = Map.get(choice, option)
+        name && not match?(%{public?: true}, ResourceInfo.attribute(resource, name))
+      end)
+
+    cond do
+      attribute ->
+        "record_choice #{inspect(choice.name)}: #{attribute} " <>
+          "#{inspect(Map.get(choice, attribute))} must be a public attribute of " <>
+          inspect(resource)
+
+      is_nil(choice.option_value) and match?([_, _ | _], ResourceInfo.primary_key(resource)) ->
+        "record_choice #{inspect(choice.name)}: #{inspect(resource)} has a composite " <>
+          "primary key; set option_value"
+
+      true ->
+        case VerifyRelationships.verify_option_search(
+               choice.option_search,
+               resource,
+               nil,
+               [],
+               "record_choice #{inspect(choice.name)}"
+             ) do
+          :ok -> nil
+          {:error, error} -> error.message
+        end
+    end
+  end
+
   defp action_error(document, resource) do
     case ResourceInfo.action(resource, document.action) do
       %{type: type} when type in [:create, :action] ->
         Enum.find_value(document.fields, &field_error(document, resource, &1)) ||
           Enum.find_value(document.rows, &rows_input_error(document, resource, &1)) ||
+          Enum.find_value(document.record_choices, &choice_input_error(document, resource, &1)) ||
           pending_argument_error(document, resource)
 
       %{type: type} ->
@@ -163,6 +259,18 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
   defp field_error(document, resource, field) do
     if is_nil(EditableDocument.input(resource, document.action, field)),
       do: "#{inspect(field)} is not an input of action #{inspect(document.action)}"
+  end
+
+  # A record choice fills one value: a list input would be a choice of
+  # several records, which a record choice is not.
+  defp choice_input_error(document, resource, choice) do
+    case EditableDocument.input(resource, document.action, choice.name) do
+      {{:array, _item}, _constraints} ->
+        "record_choice #{inspect(choice.name)} fills a list input; it chooses one record"
+
+      _one_or_none ->
+        nil
+    end
   end
 
   defp rows_input_error(document, resource, rows) do

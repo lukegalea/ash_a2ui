@@ -44,20 +44,26 @@ defmodule AshA2ui.EditableDocument.Value do
 
   @currency_signs %{"$" => nil, "€" => "EUR", "£" => "GBP"}
 
-  @typedoc "A value's kind and what parsing it needs."
-  @type kind :: :date | :number | :money | :choice | :list | :text
+  @typedoc """
+  A value's kind and what parsing it needs. `:record` is a record choice's
+  (`AshA2ui.EditableDocument.RecordChoice`): never declared in `kinds`, and
+  parsed by `AshA2ui.EditableDocument`, which reads the chosen record.
+  """
+  @type kind :: :date | :number | :money | :choice | :list | :text | :record
 
   @typedoc """
   What a value is parsed and cast against: its kind, the Ash type and
   constraints of the input it fills, the `one_of` values of a choice and
-  the item spec of a list.
+  the item spec of a list; a record choice's also its `choice` (its key
+  and option source).
   """
   @type spec :: %{
-          kind: kind,
-          type: term,
-          constraints: keyword,
-          options: [atom] | nil,
-          item: spec | nil
+          required(:kind) => kind,
+          required(:type) => term,
+          required(:constraints) => keyword,
+          required(:options) => [atom] | nil,
+          required(:item) => spec | nil,
+          optional(:choice) => %{key: String.t(), source: map}
         }
 
   @doc "The kinds a value can be declared as."

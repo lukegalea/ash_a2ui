@@ -354,7 +354,7 @@ defmodule AshA2ui.EditableDocumentTest do
     end
   end
 
-  describe "values waiting for review (catalog 3.24)" do
+  describe "values waiting for review (catalog 3.25)" do
     defp reviewed_draft do
       {_message, surface} = build(AgreementReviewedUI)
       surface["dataModel"]["ui"]["document"]["agreement"]

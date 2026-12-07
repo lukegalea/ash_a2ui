@@ -134,7 +134,7 @@ end
 defmodule AshA2ui.Test.AgreementReviewedUI do
   @moduledoc """
   The agreement's document with nothing generated while a value waits for
-  review (admin catalog 3.24): the submit is disabled while any does, and
+  review (admin catalog 3.25): the submit is disabled while any does, and
   `:generate` receives the waiting values in `pending` and refuses them.
   """
 

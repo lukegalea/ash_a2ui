@@ -138,6 +138,54 @@ of an action's inputs edited where they sit, submitted through that action
 - Labels (and the empty placeholder, `[Label]`) come from `field` entities
   of the same name, else the humanized name.
 
+## A value that is a record (`record_choice`)
+
+- When a value is one record the person picks (a property, a service),
+  declare a `record_choice` of the same name: inside `editable_document`
+  for a field, inside `rows` for a column (admin catalog 3.24).
+
+  ```elixir
+  editable_document :agreement do
+    fields [:site_id, :starts_on]
+
+    record_choice :site_id do
+      resource MyApp.Site
+      read_action :active          # default: the primary read
+      option_label :name           # default: name, title, label, username, email
+      option_search [:name, :city] # public string attributes; omit: no search
+    end
+
+    rows :lines do
+      columns [:service_id, :price]
+
+      record_choice :service_id do
+        resource MyApp.Service
+      end
+    end
+  end
+  ```
+
+- The options are a read of `resource` through `read_action`, run as the
+  actor with the surface's tenant: a record the actor cannot read is never
+  offered. Put who may pick what in the resource's policies or the read
+  action, never in the source or the template.
+- The input stays a plain value (a `:uuid` argument or attribute). The
+  chosen record's `option_value` (its primary key by default) is cast by
+  the input's own type. A record choice on a list input is refused at
+  compile time: it chooses one record.
+- The source's `values` give a starting value as the record's id (or the
+  record). One the actor cannot read starts as no value (`missing` when it
+  was filled), and its label never reaches the client.
+- Without `option_search`, the first `option_limit` options are offered and
+  the element narrows them by label. With it, typing sends `option_search`
+  (context `document`, `field`: the choice's key, `search`) and the server
+  writes the options to `/document/<name>/choices/<key>`. Declare
+  `option_search` rather than raising `option_limit`.
+- A picked value is drafted as `{text: label, value, state: "typed"}`.
+  `document_check` and `document_submit` read every chosen value again as
+  the actor: one the actor cannot read, or text with no picked value, is
+  refused at the value. Never trust a value because it was offered.
+
 ## The source
 
 - Return `{:ok, %{blocks: blocks, values: values, filled: filled, inputs:
@@ -159,8 +207,9 @@ of an action's inputs edited where they sit, submitted through that action
 ## On the client
 
 - The drafts are `/ui/document/<name>` (`values` and `rows`, each value
-  `{text, state}`); states are `filled`, `missing`, `reviewed`, `typed`
-  and `empty`; the first two wait for a person.
+  `{text, state}`, and a record choice's also `value`); states are
+  `filled`, `missing`, `reviewed`, `typed` and `empty`; the first two wait
+  for a person.
   A refresh of the whole data model keeps them; a surface created again
   starts from the source.
 - The browser never parses or totals: a kept value sends
@@ -184,7 +233,7 @@ of an action's inputs edited where they sit, submitted through that action
   `field: :starts_on`, or `field: :price, path: [:lines, 1]`. Match the
   keys against the action's inputs; never `String.to_atom/1` them.
 - `submit_while_pending false` disables the submit while any value waits
-  (admin catalog 3.24). It needs `pending_argument`: the button is not the
+  (admin catalog 3.25). It needs `pending_argument`: the button is not the
   rule, the action is. Leave it out on a page whose submit may go ahead
   with values waiting (a Next).
 - The list is the client's word on the person's progress. Use it to stop
@@ -195,9 +244,11 @@ of an action's inputs edited where they sit, submitted through that action
 - Swap `editableDocument` (ADR 0001, section 6): subclass the stock
   element, draw from `documentView(props, this.editing())` and call its
   `startEdit`, `keepEdit`, `cancelEdit`, `confirm`, `removeRow`, `addRow`
-  and `submit`. Or override only its seams: `renderHole`, `renderRows`,
-  `renderBlock` and `renderBar`. A swapped bar disables its submit on
-  the view's `submitDisabled` (3.24).
+  and `submit`, and for a record choice `search` and `pick`. Or override
+  only its seams: `renderHole`, `renderChoice` (a record choice being
+  edited), `renderRows`, `renderBlock` and `renderBar`. `choiceOptions`,
+  `keepChoice` and `searchSpec` are the record choice's pure helpers. A
+  swapped bar disables its submit on the view's `submitDisabled` (3.25).
 - Put `data-a2ui-hole` (the value's `key`) on each drawn value and
   `data-a2ui-hole-value` on its focusable control: confirming moves focus
   through them.
@@ -211,3 +262,7 @@ of an action's inputs edited where they sit, submitted through that action
 - ❌ `submit_while_pending false` without the action refusing a non-empty
   `pending_argument`.
 - ❌ Saving drafts anywhere but the surface's data model.
+- ❌ A free-text field for a value that is a record, or the record's id
+  typed by hand: declare a `record_choice`.
+- ❌ Filtering a record choice's options in the source or the browser for
+  who may see them: that is the read action's and the policies' job.

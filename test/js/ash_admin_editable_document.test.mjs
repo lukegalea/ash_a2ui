@@ -248,7 +248,7 @@ test("submit sends the drafts and is busy until the outcome", async () => {
   assert.equal(element.busy(), false);
 });
 
-// --- 3.24: the submit waits until no value does -----------------------------------
+// --- 3.25: the submit waits until no value does -----------------------------------
 
 const reviewedDraft = () => {
   const draft = draftOf();

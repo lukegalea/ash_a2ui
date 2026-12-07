@@ -81,10 +81,34 @@ column kinds come from the item type (a map's `fields` constraint, or an embedde
 A row whose every cell is empty is dropped on submit. A standalone table of unsaved rows on a
 `:form` is not part of this decision.
 
+### 5. A value can be a choice of records (3.24)
+
+Added 2026-12-06. A document started without the record it is usually filled from has
+values that are records: a site, a service on each row. A `record_choice` entity (on a field,
+or on a rows column) makes such a value one record the person picks.
+
+- The options are a read of a named resource through a named read action (the primary read
+  by default), run as the actor with the surface's tenant, through the same reads a
+  searchable select and a scoped prompt field use (`AshA2ui.OptionReads`), not a second
+  copy of them. A record the actor cannot read is never offered.
+- The draft keeps the picked option's value beside its label (`{text, state, value}`); the
+  browser still works nothing out. `document_check` and `document_submit` read every
+  chosen value again as the actor, one read per choice: a value the actor cannot read, or a
+  text with no value, is refused at the value. So a check now reads, for record choices only.
+- Searching is the existing `option_search` action with `"document"` in its context; the
+  options land at `/document/<name>/choices/<key>`, server state like the rest of
+  `/document/<name>`.
+- One record per value. Several records, or creating one from the picker, is not part of
+  this decision: no host asked for either.
+
 ## Consequences
 
 - Admin catalog 3.22.0, additive: `editableDocument`. A renderer without it draws nothing
   for the document; the wire of every other component is unchanged.
+- Admin catalog 3.24.0, additive: record choices (`kind: "record"`, `choice`,
+  `searchable`, `/document/<name>/choices`, a draft's `value`, `searchAction`,
+  `noOptionsLabel`). A renderer that ignores them draws the value's label as text and its
+  edits are refused by the check; a document without record choices carries none of them.
 - Two action names, `document_check` (quiet) and `document_submit` (a write: refused on a
   surface pinned to an instant).
 - A check is one round trip per kept value; nothing is checked per keystroke.

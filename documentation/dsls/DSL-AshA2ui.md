@@ -62,6 +62,8 @@ for the resource named by `for_resource`).
  * [document_pane](#a2ui-document_pane)
  * [editable_document](#a2ui-editable_document)
    * rows
+     * record_choice
+   * record_choice
  * [save_bar](#a2ui-save_bar)
    * confirm
  * [component](#a2ui-component)
@@ -953,7 +955,8 @@ where they sit. Each value is filled (by the system, to review),
 missing (the system did not find it, to fill), reviewed, typed or empty;
 confirming a waiting value reviews it and moves to the next one. Typed values are parsed by the server by the kind of
 the action input they fill (date, number, money, choice, list, text)
-and their messages shown at the value. Nothing is stored until the
+and their messages shown at the value; a `record_choice` makes a value
+one record the reader may read (catalog 3.24). Nothing is stored until the
 submit runs `action` as the actor with every value, parsed again, and
 the source's `inputs`. The admin catalog draws it (catalog 3.22); the
 basic catalog leaves it out. See `AshA2ui.EditableDocument` and the
@@ -962,6 +965,8 @@ Editable Documents section of the documents usage rules.
 
 ### Nested DSLs
  * [rows](#a2ui-editable_document-rows)
+   * record_choice
+ * [record_choice](#a2ui-editable_document-record_choice)
 
 
 ### Examples
@@ -1016,6 +1021,8 @@ server whenever a value is kept, before anything is saved. Rows with
 every cell empty are dropped on submit.
 
 
+### Nested DSLs
+ * [record_choice](#a2ui-editable_document-rows-record_choice)
 
 
 ### Examples
@@ -1048,12 +1055,124 @@ end
 | [`add_label`](#a2ui-editable_document-rows-add_label){: #a2ui-editable_document-rows-add_label } | `String.t` |  | The label of a button adding an empty row. Without it rows cannot be added. Translated in the metadata domain. |
 
 
+### a2ui.editable_document.rows.record_choice
+```elixir
+record_choice name
+```
+
+
+A value of an editable document that is one record the person can read:
+inside `editable_document` it names one of the document's `fields`;
+inside `rows`, one of the table's `columns`. The options are a read of
+`resource` through `read_action` run as the actor (and tenant), so a
+record the actor cannot read is never offered. Each option is labelled
+by `option_label` and submitted as its `option_value` (the primary key
+by default); with `option_search` the person searches them by text. The
+server reads the chosen record again as the actor on every check and on
+the submit: a value the actor cannot read is refused at the value.
+
+
+
+
+### Examples
+```
+record_choice :site_id do
+  resource MyApp.Site
+  option_label :name
+  option_search [:name, :city]
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-editable_document-rows-record_choice-name){: #a2ui-editable_document-rows-record_choice-name .spark-required} | `atom` |  | The field (inside `editable_document`) or the column (inside `rows`) the choice fills. The input's own type casts the chosen value. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`resource`](#a2ui-editable_document-rows-record_choice-resource){: #a2ui-editable_document-rows-record_choice-resource .spark-required} | `atom` |  | The Ash resource whose records are the options. |
+| [`read_action`](#a2ui-editable_document-rows-record_choice-read_action){: #a2ui-editable_document-rows-record_choice-read_action } | `atom` |  | A read action of `resource` taking no required arguments, run as the actor for the options and for every re-read of a chosen value. Defaults to the primary read. |
+| [`option_label`](#a2ui-editable_document-rows-record_choice-option_label){: #a2ui-editable_document-rows-record_choice-option_label } | `atom` |  | The public attribute an option reads as. Defaults to the first public attribute of `[:name, :title, :label, :username, :email]`, else `option_value`. |
+| [`option_value`](#a2ui-editable_document-rows-record_choice-option_value){: #a2ui-editable_document-rows-record_choice-option_value } | `atom` |  | The public attribute submitted as the value. Defaults to the primary key (required explicitly when that key is composite). |
+| [`option_sort`](#a2ui-editable_document-rows-record_choice-option_sort){: #a2ui-editable_document-rows-record_choice-option_sort } | `atom` |  | The public attribute the options are sorted by. Defaults to `option_label`. |
+| [`option_limit`](#a2ui-editable_document-rows-record_choice-option_limit){: #a2ui-editable_document-rows-record_choice-option_limit } | `pos_integer` | `100` | How many options are offered at once (and per search). Declare `option_search` rather than raising it for a large set. |
+| [`option_search`](#a2ui-editable_document-rows-record_choice-option_search){: #a2ui-editable_document-rows-record_choice-option_search } | `list(atom)` | `[]` | Public string attributes searched (a case-insensitive contains, OR'd) as the person types, through the `option_search` action. Without it the first `option_limit` options are offered. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.RecordChoice`
+
 
 
 
 ### Introspection
 
 Target: `AshA2ui.EditableDocument.Rows`
+
+### a2ui.editable_document.record_choice
+```elixir
+record_choice name
+```
+
+
+A value of an editable document that is one record the person can read:
+inside `editable_document` it names one of the document's `fields`;
+inside `rows`, one of the table's `columns`. The options are a read of
+`resource` through `read_action` run as the actor (and tenant), so a
+record the actor cannot read is never offered. Each option is labelled
+by `option_label` and submitted as its `option_value` (the primary key
+by default); with `option_search` the person searches them by text. The
+server reads the chosen record again as the actor on every check and on
+the submit: a value the actor cannot read is refused at the value.
+
+
+
+
+### Examples
+```
+record_choice :site_id do
+  resource MyApp.Site
+  option_label :name
+  option_search [:name, :city]
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-editable_document-record_choice-name){: #a2ui-editable_document-record_choice-name .spark-required} | `atom` |  | The field (inside `editable_document`) or the column (inside `rows`) the choice fills. The input's own type casts the chosen value. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`resource`](#a2ui-editable_document-record_choice-resource){: #a2ui-editable_document-record_choice-resource .spark-required} | `atom` |  | The Ash resource whose records are the options. |
+| [`read_action`](#a2ui-editable_document-record_choice-read_action){: #a2ui-editable_document-record_choice-read_action } | `atom` |  | A read action of `resource` taking no required arguments, run as the actor for the options and for every re-read of a chosen value. Defaults to the primary read. |
+| [`option_label`](#a2ui-editable_document-record_choice-option_label){: #a2ui-editable_document-record_choice-option_label } | `atom` |  | The public attribute an option reads as. Defaults to the first public attribute of `[:name, :title, :label, :username, :email]`, else `option_value`. |
+| [`option_value`](#a2ui-editable_document-record_choice-option_value){: #a2ui-editable_document-record_choice-option_value } | `atom` |  | The public attribute submitted as the value. Defaults to the primary key (required explicitly when that key is composite). |
+| [`option_sort`](#a2ui-editable_document-record_choice-option_sort){: #a2ui-editable_document-record_choice-option_sort } | `atom` |  | The public attribute the options are sorted by. Defaults to `option_label`. |
+| [`option_limit`](#a2ui-editable_document-record_choice-option_limit){: #a2ui-editable_document-record_choice-option_limit } | `pos_integer` | `100` | How many options are offered at once (and per search). Declare `option_search` rather than raising it for a large set. |
+| [`option_search`](#a2ui-editable_document-record_choice-option_search){: #a2ui-editable_document-record_choice-option_search } | `list(atom)` | `[]` | Public string attributes searched (a case-insensitive contains, OR'd) as the person types, through the `option_search` action. Without it the first `option_limit` options are offered. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.RecordChoice`
 
 
 

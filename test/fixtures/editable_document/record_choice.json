@@ -1,0 +1,183 @@
+{
+  "component": {
+    "check": {
+      "@path": "/ui/document_check/order"
+    },
+    "checkAction": {
+      "action": "document_check",
+      "context": {
+        "document": "order",
+        "draft": {
+          "@path": "/ui/document/order"
+        }
+      }
+    },
+    "component": "editableDocument",
+    "confirmLabel": "Mark as reviewed",
+    "document": {
+      "@path": "/document/order"
+    },
+    "draft": {
+      "@path": "/ui/document/order"
+    },
+    "id": "editable_document_order",
+    "label": "Order",
+    "noOptionsLabel": "No matches",
+    "pendingStatus": "%{count} to review",
+    "pendingStatusOne": "1 to review",
+    "removeRowLabel": "Remove row",
+    "searchAction": {
+      "action": "option_search",
+      "context": {
+        "document": "order"
+      }
+    },
+    "submitAction": {
+      "action": "document_submit",
+      "context": {
+        "document": "order",
+        "draft": {
+          "@path": "/ui/document/order"
+        }
+      }
+    },
+    "submitLabel": "Submit"
+  },
+  "dataModel": {
+    "document": {
+      "order": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "runs": [
+              {
+                "text": "Work at "
+              },
+              {
+                "field": "site_id"
+              },
+              {
+                "text": ". "
+              },
+              {
+                "field": "note"
+              }
+            ]
+          },
+          {
+            "field": "lines",
+            "kind": "rows"
+          }
+        ],
+        "choices": {
+          "lines.service_id": [
+            {
+              "label": "Salt",
+              "value": "service-salt"
+            },
+            {
+              "label": "Snow removal",
+              "value": "service-snow"
+            }
+          ],
+          "site_id": [
+            {
+              "label": "Harbour Point",
+              "value": "site-harbour"
+            },
+            {
+              "label": "North Tower",
+              "value": "site-north"
+            }
+          ]
+        },
+        "error": "",
+        "fields": {
+          "note": {
+            "kind": "text",
+            "label": "Note",
+            "options": [],
+            "source": ""
+          },
+          "site_id": {
+            "choice": "site_id",
+            "kind": "record",
+            "label": "Site",
+            "options": [],
+            "searchable": true,
+            "source": "From the request"
+          }
+        },
+        "rows": {
+          "lines": {
+            "addLabel": "Add line",
+            "addable": true,
+            "columns": [
+              {
+                "choice": "lines.service_id",
+                "field": "service_id",
+                "kind": "record",
+                "label": "Service id",
+                "searchable": false
+              },
+              {
+                "field": "price",
+                "kind": "number",
+                "label": "Price"
+              }
+            ],
+            "label": "Lines",
+            "source": "",
+            "total": "price",
+            "totalLabel": "Total",
+            "totalNote": ""
+          }
+        }
+      }
+    },
+    "ui": {
+      "document": {
+        "order": {
+          "rows": {
+            "lines": [
+              {
+                "cells": {
+                  "price": {
+                    "state": "empty",
+                    "text": ""
+                  },
+                  "service_id": {
+                    "state": "typed",
+                    "text": "Salt",
+                    "value": "service-salt"
+                  }
+                },
+                "key": "r0"
+              }
+            ]
+          },
+          "values": {
+            "note": {
+              "state": "empty",
+              "text": ""
+            },
+            "site_id": {
+              "state": "filled",
+              "text": "North Tower",
+              "value": "site-north"
+            }
+          }
+        }
+      },
+      "document_check": {
+        "order": {
+          "errors": {},
+          "rowErrors": {},
+          "totals": {
+            "lines": ""
+          }
+        }
+      }
+    }
+  }
+}
