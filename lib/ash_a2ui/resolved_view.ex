@@ -721,8 +721,14 @@ defmodule AshA2ui.ResolvedView do
               into: %{},
               do: {"_edit_#{field}", json_safe(edit_value(record, attr))}
 
+        fields =
+          for field <- Map.keys(Map.get(editable, :partial, %{})),
+              into: %{},
+              do: {"_editable_#{name}_#{field}", editable_field?(editable, record, field)}
+
         data
         |> Map.merge(values)
+        |> Map.merge(fields)
         |> Map.put("_editable_#{name}", editable_offered?(editable, record))
     end
   end
@@ -760,12 +766,47 @@ defmodule AshA2ui.ResolvedView do
   def edit_target(resource, attribute), do: {resource, attribute}
 
   @doc """
-  Whether a detail card's resolved `editable` is offered on `record`: always
-  without a `visible`, else only when that field of the record is `true`.
+  Whether a detail card's resolved `editable` is offered on `record`: when a
+  field of its `update_action_when` is `true` on the record; else always
+  without a `visible`, and only when that field of the record is `true` with
+  one.
   """
   @spec editable_offered?(map, struct()) :: boolean
-  def editable_offered?(%{visible: nil}, _record), do: true
-  def editable_offered?(%{visible: visible}, record), do: Map.get(record, visible) == true
+  def editable_offered?(editable, record),
+    do: alternative(editable, record) != nil or visible?(editable, record)
+
+  defp visible?(%{visible: nil}, _record), do: true
+  defp visible?(%{visible: visible}, record), do: Map.get(record, visible) == true
+
+  @doc """
+  The update action a save of `record` on a detail card runs: the action of
+  the first `update_action_when` pair whose field is `true` on the record,
+  else the card's `update_action`.
+  """
+  @spec editable_action(map, struct()) :: atom
+  def editable_action(editable, record),
+    do: alternative(editable, record) || editable.update_action
+
+  @doc """
+  Whether `field` of a detail card opens as an input on `record`: the card
+  offers editing there, and the update action a save of the record runs
+  accepts the field (a field some of the card's actions do not accept is in
+  its resolved `partial`, with the actions that do).
+  """
+  @spec editable_field?(map, struct(), atom) :: boolean
+  def editable_field?(editable, record, field) do
+    editable_offered?(editable, record) and
+      case Map.fetch(Map.get(editable, :partial, %{}), field) do
+        {:ok, actions} -> editable_action(editable, record) in actions
+        :error -> true
+      end
+  end
+
+  defp alternative(editable, record) do
+    Enum.find_value(Map.get(editable, :update_action_when, []), fn {field, action} ->
+      if Map.get(record, field) == true, do: action
+    end)
+  end
 
   @doc """
   Whether a field's `field_action` is offered on `record`: always without a
@@ -1362,13 +1403,45 @@ defmodule AshA2ui.ResolvedView do
   defp resolve_detail_editable(_resource, nil, _fields), do: nil
 
   defp resolve_detail_editable(resource, editable, fields) do
+    edits = Map.new(editable.fields, &{&1, (fields[&1] && fields[&1].edit) || &1})
+    update_action = editable.update_action || primary_action_name(resource, :update)
+    alternatives = editable.update_action_when || []
+
     %{
       fields: editable.fields,
-      edits: Map.new(editable.fields, &{&1, (fields[&1] && fields[&1].edit) || &1}),
-      update_action: editable.update_action || primary_action_name(resource, :update),
-      visible: editable.visible
+      edits: edits,
+      update_action: update_action,
+      visible: editable.visible,
+      update_action_when: alternatives,
+      partial: partial_fields(resource, edits, [update_action | Keyword.values(alternatives)])
     }
   end
+
+  # The editable fields some of a card's update actions do not accept (only
+  # possible with `update_action_when`), each with the actions that do: on a
+  # record saved through another action such a field stays read-only.
+  defp partial_fields(resource, edits, actions) do
+    accepted = actions |> Enum.uniq() |> Map.new(&{&1, accepted_inputs(resource, &1)})
+
+    for {field, attribute} <- edits,
+        takers = for({action, inputs} <- accepted, input_accepted?(attribute, inputs), do: action),
+        length(takers) < map_size(accepted),
+        into: %{},
+        do: {field, takers}
+  end
+
+  defp accepted_inputs(resource, action_name) do
+    case action_name && ResourceInfo.action(resource, action_name) do
+      %{} = action ->
+        MapSet.new(List.wrap(Map.get(action, :accept)) ++ Enum.map(action.arguments, & &1.name))
+
+      nil ->
+        MapSet.new()
+    end
+  end
+
+  defp input_accepted?([relationship, _attribute], inputs), do: relationship in inputs
+  defp input_accepted?(attribute, inputs), do: attribute in inputs
 
   # The gate is loaded with the record it gates, and so is each related
   # record a field is edited through.
@@ -1376,9 +1449,8 @@ defmodule AshA2ui.ResolvedView do
 
   defp editable_loads(resource, editable) do
     gate =
-      if editable.visible && calculation_or_aggregate?(resource, editable.visible),
-        do: [editable.visible],
-        else: []
+      [editable.visible | Keyword.keys(Map.get(editable, :update_action_when, []))]
+      |> Enum.filter(&(&1 && calculation_or_aggregate?(resource, &1)))
 
     related = for {_field, [relationship, _attribute]} <- editable.edits, do: relationship
 

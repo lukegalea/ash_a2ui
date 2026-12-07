@@ -259,6 +259,7 @@ spark_locals_without_parens = [
   total_note: 1,
   trailing: 1,
   update_action: 1,
+  update_action_when: 1,
   url_param: 1,
   value: 1,
   values: 1,

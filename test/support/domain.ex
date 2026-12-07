@@ -43,6 +43,7 @@ defmodule AshA2ui.Test.Domain do
     resource AshA2ui.Test.Statement
     resource AshA2ui.Test.Agreement
     resource AshA2ui.Test.LockedNote
+    resource AshA2ui.Test.Listing
     resource AshA2ui.Test.StatementTerm
     resource AshA2ui.Test.Lease
     resource AshA2ui.Test.LeaseTerm

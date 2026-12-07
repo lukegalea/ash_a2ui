@@ -589,6 +589,29 @@ topics for the full contracts.
   on the bar's record. A refusal saves nothing, keeps the changes, puts
   each field's error at its input (`/ui/edit_errors/<card>/<field>`) and
   says the rest as the outcome. Authorization is the actions' own policies.
+- `update_action_when` (detail cards only) saves some records through
+  another update action: `update_action_when imported_editable: :edit`
+  pairs a boolean field of the record with an update action. On a record
+  where a pair's field is `true` (the first that is wins) the card offers
+  editing whatever `visible` says, and the save runs that pair's action
+  instead of `update_action`, with the values cast against it and its own
+  validations, changes and policies. Only the editable fields that action
+  accepts open as inputs there: each other field gets its own flag
+  (`_editable_<card>_<field>`), and a save naming it is refused. A record
+  on which no pair holds and `visible` does not is read-only. Use it when
+  one card shows records two different writes own, such as records
+  imported from another system that are edited through the action that
+  writes back to it, beside records corrected in place.
+
+  ```elixir
+  editable do
+    fields [:name, :value, :summary]
+    update_action :correct
+    visible :correctable
+    update_action_when imported_editable: :edit   # :edit takes :name and :value
+  end
+  ```
+
 - A value kept on a related record is edited through its relationship:
   `edit [:term, :ends_on]` names an attribute of the record a `belongs_to`
   or `has_one` leads to. The input starts from, and is typed by, that

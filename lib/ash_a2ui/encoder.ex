@@ -2483,7 +2483,9 @@ defmodule AshA2ui.Encoder do
       display
       |> Map.put("edit", edit)
       |> Map.put("editValue", %{"@path" => "#{base}/_edit_#{field}"})
-      |> Map.put("editVisible", %{"@path" => "#{base}/_editable_#{detail.name}"})
+      |> Map.put("editVisible", %{
+        "@path" => "#{base}/#{edit_visible_key(editable, detail, field)}"
+      })
       |> Map.put("editDraft", %{"@path" => "/ui/edits/#{detail.name}/values/#{field}"})
       |> Map.put("editError", %{"@path" => "/ui/edit_errors/#{detail.name}/#{field}"})
     else
@@ -2492,6 +2494,15 @@ defmodule AshA2ui.Encoder do
   end
 
   defp put_edit(display, _view, _detail, _field), do: display
+
+  # Whether a field opens as an input follows its card, unless some of the
+  # card's update actions do not accept it (`update_action_when`): then its
+  # own flag, `_editable_<card>_<field>`.
+  defp edit_visible_key(editable, detail, field) do
+    if Map.has_key?(Map.get(editable, :partial, %{}), field),
+      do: "_editable_#{detail.name}_#{field}",
+      else: "_editable_#{detail.name}"
+  end
 
   # Catalog 3.15: a recalculated field binds its value worked out again
   # with the unsaved changes applied (`/ui/preview/<context>/<field>`, a map
