@@ -3016,6 +3016,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .grid-table tbody tr.is-clickable:active {
             background: var(--am-grid-row-active);
           }
+          /* 3.22: the row whose record is open stays marked while it shows
+           * in the record pane. */
+          .grid-table tbody tr.is-current,
+          .card.is-current {
+            background: var(--am-grid-row-active);
+          }
           .grid-table tbody tr.is-clickable:focus-visible {
             outline: 2px solid var(--am-focus);
             outline-offset: -2px;
@@ -3370,6 +3376,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
         this.watchSort(this.controller?.props);
+        this.watchCurrent();
       }
 
       updated(changedProperties) {
@@ -3417,6 +3424,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.disconnectedCallback();
         dropActionBusySubscriptions(this);
         this.unwatchSort();
+        this.unwatchCurrent();
         this._amResize?.disconnect();
         if (this._confirmEl && this._confirmEl.parentNode) {
           this._confirmEl.parentNode.removeChild(this._confirmEl);
@@ -3504,6 +3512,67 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       /** A column hidden by the compact band (a header or a row cell). */
       isHiddenColumn(index) {
         return this._amCompact === true && this._amColumns !== null && index >= this._amColumns;
+      }
+
+      /** The row action that selects a row into a context, if declared. */
+      selectEntry() {
+        return (this.controller?.props?.rowActions || []).find(
+          (action) => action?.action === "context_select",
+        );
+      }
+
+      /**
+       * The row whose record is open: a `context_select` row action writes
+       * the selected id at `/context/<name>/value`, a static prop the
+       * controller does not subscribe to — like the sort path, the grid
+       * subscribes itself (3.22) and marks the row on every change.
+       */
+      watchCurrent() {
+        const context = this.selectEntry()?.context?.context;
+        const dataModel = this.surface?.dataModel;
+        if (typeof context !== "string" || !dataModel || typeof dataModel.subscribe !== "function") {
+          this.unwatchCurrent();
+          return;
+        }
+        const path = `/context/${context}/value`;
+        if (this._amCurrentWatch?.path === path && this._amCurrentWatch.dataModel === dataModel) {
+          return;
+        }
+        this.unwatchCurrent();
+        this._amCurrentWatch = {
+          path,
+          dataModel,
+          subscription: dataModel.subscribe(path, () => {
+            const value = this.surface?.dataModel?.get(path);
+            const current = value ? value : null;
+            if (current !== this._amCurrent) {
+              this._amCurrent = current;
+              this.requestUpdate();
+            }
+          }),
+        };
+        const initial = this.surface?.dataModel?.get(path);
+        this._amCurrent = initial ? initial : null;
+      }
+
+      unwatchCurrent() {
+        try {
+          this._amCurrentWatch?.subscription?.unsubscribe();
+        } catch {
+          // The data model may already be gone (surface torn down).
+        }
+        this._amCurrentWatch = null;
+        this._amCurrent = null;
+      }
+
+      /** Whether `row` holds the open record (3.22): its select key — the
+       * entry's `context.value` path, "id" by default — is the current
+       * selection. */
+      isCurrentRow(row) {
+        const entry = this.selectEntry();
+        if (!entry || this._amCurrent === null) return false;
+        const key = entry.context?.value?.["@path"] || "id";
+        return getByPath(row, key) === this._amCurrent;
       }
 
       onActionSettled() {
@@ -3757,12 +3826,17 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       renderTableRow(row, index, columns, rowActions, hasActions) {
         const rowId = this.rowIdentity(row, index);
         const clickable = this.rowClickable();
+        const current = this.isCurrentRow(row);
+        const rowClass = [clickable ? "is-clickable" : "", current ? "is-current" : ""]
+          .filter(Boolean)
+          .join(" ");
         return html`
           <tr
             id="row-${rowId}"
             data-a2ui-row-id=${rowId}
             data-a2ui-region=${regionAddresses(rowReviews(row, columns)) || nothing}
-            class=${clickable ? "is-clickable" : ""}
+            class=${rowClass}
+            aria-current=${current ? "true" : nothing}
             tabindex=${clickable ? (this.isRovingTarget(rowId, index) ? "0" : "-1") : nothing}
             @click=${clickable ? (event) => this.onRowClick(event, index) : nothing}
             @keydown=${clickable ? (event) => this.onRowKey(event, index) : nothing}
@@ -3794,9 +3868,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       renderCard(row, index, columns, rowActions) {
         const hasActions = rowActions.length > 0;
         const clickable = this.rowClickable();
+        const current = this.isCurrentRow(row);
+        const cardClass = ["card", clickable ? "is-clickable" : "", current ? "is-current" : ""]
+          .filter(Boolean)
+          .join(" ");
         return html`
           <li
-            class="card ${clickable ? "is-clickable" : ""}"
+            class=${cardClass}
+            aria-current=${current ? "true" : nothing}
             data-a2ui-row-id=${this.rowIdentity(row, index)}
             data-a2ui-region=${regionAddresses(rowReviews(row, columns)) || nothing}
             @click=${clickable ? (event) => this.onRowClick(event, index) : nothing}

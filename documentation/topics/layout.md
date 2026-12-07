@@ -228,3 +228,8 @@ grid's card fallback is tuned for the whole window, not for a column.
 
 A full-width list gains nothing from `:compact` — there it behaves exactly
 like `:list`.
+
+A `select_context` table marks the row whose record is open: the row
+carries `aria-current="true"` and the row-active background while its
+selection context holds it, in the grid and in the cards. Never mark a
+row yourself; the renderer follows the selection.

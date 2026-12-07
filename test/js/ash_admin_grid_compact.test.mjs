@@ -173,6 +173,26 @@ test("the compact band prunes the trailing columns while the frame overflows", a
   }
 });
 
+test("the row whose record is open carries aria-current", async () => {
+  const {hook, grid} = await mountGrid({dataModel: {context: {word_ctx: {value: "r2"}}}});
+  const rowById = (id) =>
+    compactRows(grid).find((row) => row.getAttribute("data-a2ui-row-id") === id);
+  const current = rowById("r2");
+  assert.equal(current.getAttribute("aria-current"), "true");
+  assert.ok(current.classList.contains("is-current"));
+  for (const id of ["r1", "r3"]) {
+    const row = rowById(id);
+    assert.equal(row.hasAttribute("aria-current"), false, `${id} is not the open record`);
+    assert.equal(row.classList.contains("is-current"), false);
+  }
+
+  const model = hook.processor.getSurface("s1").dataModel;
+  model.set("/context/word_ctx/value", "r1");
+  await settle();
+  assert.equal(rowById("r1").getAttribute("aria-current"), "true");
+  assert.equal(current.hasAttribute("aria-current"), false);
+});
+
 test("SOURCE carries the three compact rule blocks, media after the plain ones", () => {
   const plain = SOURCE.indexOf(':host([data-grid-layout="compact"]) .grid-frame');
   assert.ok(plain >= 0, "the plain compact rules are in the stylesheet");

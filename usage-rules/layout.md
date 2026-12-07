@@ -1105,5 +1105,8 @@ topics for the full contracts.
   window) and, narrower than 48rem of container, keeps one-line rows, the
   leading columns that fit and the first row action alone beside More
   actions. A full-width list gains nothing from it.
+- A `select_context` table marks the row whose record is open
+  (`aria-current="true"` and the row-active background) — never mark it
+  yourself.
 - `AshA2ui.Dynamic` plans cannot declare a layout — the importer rejects
   it visibly; keep composed surfaces declared.
