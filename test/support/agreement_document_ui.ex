@@ -130,3 +130,31 @@ defmodule AshA2ui.Test.AgreementQuoteUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.AgreementReviewedUI do
+  @moduledoc """
+  The agreement's document with nothing generated while a value waits for
+  review (admin catalog 3.23): the submit is disabled while any does, and
+  `:generate` receives the waiting values in `pending` and refuses them.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Agreement
+    surface_id "agreement_reviewed"
+
+    editable_document :agreement do
+      source AshA2ui.Test.AgreementDocument
+      action :generate
+      fields [:starts_on, :ends_on, :client, :renewal, :notice_days, :sites, :fee]
+      kinds fee: :money
+      pending_argument(:pending)
+      submit_while_pending(false)
+
+      rows :lines do
+        columns [:site, :service, :price]
+      end
+    end
+  end
+end

@@ -22,7 +22,9 @@
  * (document_check, quiet), for the server to write each value's message
  * and the rows' totals to the `check` binding. `submitAction`
  * (document_submit) sends the drafts; the server parses them again and runs
- * the action.
+ * the action. 3.23: with `submitWhilePending: false` the submit is disabled
+ * while any value waits; the server hands the action the values still
+ * waiting, from the same drafts, and the action is the rule.
  *
  * The pure helpers below are the whole of that state, shared by the stock
  * element and a host's swap (ADR 0001, section 6): a swap subclasses the
@@ -140,6 +142,15 @@ export function pendingCount(document, draft) {
 }
 
 /**
+ * 3.23: whether the submit is disabled: the document says it waits
+ * (`submitWhilePending: false`) and some value still waits. The server's
+ * action refuses too; this only keeps the button from being pressed.
+ */
+export function submitBlocked(props, pending) {
+  return props?.submitWhilePending === false && pending > 0;
+}
+
+/**
  * The draft with `text` kept at `address`: unchanged (the same object) when
  * the text is the one it holds; otherwise the value is typed, or empty for
  * a blank text. Typing a value reviews it.
@@ -210,7 +221,8 @@ export function holeError(check, draft, address) {
  * (an address key, or null): `label`, `hint`, `error` (the unavailable
  * message), `pages` (a list of pages, each a list of blocks: `{kind,
  * runs}` with each run `{text}` or `{hole}`, or `{kind: "rows", rows}`),
- * `pending`, `pendingText`, `submitLabel`. A hole is `{address, key, label,
+ * `pending`, `pendingText`, `submitLabel`, `submitDisabled` (3.23: the
+ * submit waits until no value does). A hole is `{address, key, label,
  * kind, text, state, source, error, editing, placeholder}`; a rows view is
  * `{field, label, columns, rows: [{key, cells: [hole]}], total, totalLabel,
  * totalNote, addable, addLabel}`.
@@ -286,6 +298,7 @@ export function documentView(props, editing = null) {
     pending,
     pendingText,
     submitLabel: str(props?.submitLabel),
+    submitDisabled: submitBlocked(props, pending),
     confirmLabel: str(props?.confirmLabel),
     removeRowLabel: str(props?.removeRowLabel),
   };
@@ -527,9 +540,11 @@ export function defineEditableDocumentElement({
       if (added && column) this.startEdit({rows, key: added.key, column: column.field});
     }
 
-    /** Sends the submit, with the drafts. */
+    /** Sends the submit, with the drafts; nothing while it waits for reviews (3.23). */
     submit() {
       if (this._amSubmitBusy) return;
+      const props = this.controller?.props;
+      if (submitBlocked(props, pendingCount(props?.document, props?.draft))) return;
       if (!this.send("submitAction")) return;
       this._amSubmitBusy = true;
       markActionBusy(this);
@@ -654,7 +669,13 @@ export function defineEditableDocumentElement({
     renderBar(view) {
       return html`<div class="doc-actions">
         ${view.pendingText ? html`<span class="am-badge" data-tone="warning" aria-live="polite">${view.pendingText}</span>` : nothing}
-        ${renderActionButton({label: view.submitLabel, tone: "primary", busy: this.busy(), onClick: () => this.submit()})}
+        ${renderActionButton({
+          label: view.submitLabel,
+          tone: "primary",
+          busy: this.busy(),
+          disabled: view.submitDisabled,
+          onClick: () => this.submit(),
+        })}
       </div>`;
     }
 

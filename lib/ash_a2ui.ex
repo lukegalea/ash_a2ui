@@ -719,6 +719,30 @@ defmodule AshA2ui do
       pending_status_one: [
         type: :string,
         doc: "The status for one value waiting. Defaults to the library's."
+      ],
+      pending_argument: [
+        type: :atom,
+        doc: """
+        An argument of `action` (a list, e.g. `{:array, :string}`) that
+        receives, on every submit, the values still waiting for review:
+        a field by its name (`"starts_on"`), a rows cell as
+        `"<rows>.<position>.<column>"` (`"lines.1.price"`, the row by its
+        position among the rows submitted, as the action's own errors name
+        it). `[]` when nothing waits. The server works the list out from
+        the submitted drafts, reading only the declared fields and columns;
+        the action decides what a pending value means (refuse it, say), and
+        is the authority.
+        """
+      ],
+      submit_while_pending: [
+        type: :boolean,
+        default: true,
+        doc: """
+        Whether the submit can be pressed while values wait for review. With
+        `false` the submit is disabled until none waits. A disabled button
+        is not a rule: `false` requires `pending_argument`, and the action
+        refuses a non-empty list.
+        """
       ]
     ]
   }

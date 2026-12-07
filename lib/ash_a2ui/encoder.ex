@@ -3532,6 +3532,9 @@ defmodule AshA2ui.Encoder do
       }
     }
     |> maybe_put("hint", translate_declared(l10n, document.hint))
+    # 3.23: the submit waits until no value does. Sent only when declared,
+    # so a document that lets the submit through keeps its 3.22 wire.
+    |> maybe_put("submitWhilePending", if(document.submit_while_pending, do: nil, else: false))
   end
 
   # --- live diagrams (see AshA2ui.Diagram) ---

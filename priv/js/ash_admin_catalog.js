@@ -194,6 +194,7 @@ export {
   pendingHole,
   removeRow,
   reviewHole,
+  submitBlocked,
 } from "./ash_admin_editable_document.js";
 
 /**
@@ -587,7 +588,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.22.0";
+export const ADMIN_CATALOG_VERSION = "3.23.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1298,6 +1299,8 @@ export function buildSchemas(basicCatalog = null) {
       pendingStatusOne: Str.optional(),
       confirmLabel: Str.optional(),
       removeRowLabel: Str.optional(),
+      // 3.23: false disables the submit while any value waits for review.
+      submitWhilePending: Bool.optional(),
       checkAction: RecordAny.optional(),
       submitAction: RecordAny.optional(),
       weight: Num.optional(),

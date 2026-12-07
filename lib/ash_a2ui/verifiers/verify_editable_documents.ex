@@ -14,7 +14,10 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       argument, or a create action's accepted attribute), a rows input is a
       list (`{:array, _}`), and no input is both,
     * `kinds` name declared fields (or columns) and known kinds, a rows
-      entity has columns, and its `total` is one of them.
+      entity has columns, and its `total` is one of them,
+    * a `pending_argument` is a list argument of the action that is neither
+      a field nor a rows entity, and `submit_while_pending false` comes with
+      one (a disabled button alone is not a rule).
 
   Resource and source checks are skipped when the module cannot be loaded
   at verification time (cross-module compile ordering), matching the other
@@ -63,6 +66,7 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       fn -> source_error(document) end,
       fn -> kinds_error(document.kinds, document.fields, "field") end,
       fn -> overlap_error(document) end,
+      fn -> pending_error(document) end,
       fn -> Enum.find_value(document.rows, &rows_error/1) end,
       fn -> resource && action_error(document, resource) end
     ]
@@ -117,6 +121,16 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
     end
   end
 
+  defp pending_error(%{pending_argument: nil, submit_while_pending: false}),
+    do: "submit_while_pending false needs a pending_argument for the action to refuse with"
+
+  defp pending_error(%{pending_argument: nil}), do: nil
+
+  defp pending_error(%{pending_argument: argument} = document) do
+    if argument in document.fields or Enum.any?(document.rows, &(&1.name == argument)),
+      do: "pending_argument #{inspect(argument)} is also a field or a rows entity"
+  end
+
   defp rows_error(rows) do
     cond do
       rows.columns == [] ->
@@ -134,7 +148,8 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
     case ResourceInfo.action(resource, document.action) do
       %{type: type} when type in [:create, :action] ->
         Enum.find_value(document.fields, &field_error(document, resource, &1)) ||
-          Enum.find_value(document.rows, &rows_input_error(document, resource, &1))
+          Enum.find_value(document.rows, &rows_input_error(document, resource, &1)) ||
+          pending_argument_error(document, resource)
 
       %{type: type} ->
         "action #{inspect(document.action)} is a #{type} action; it must be a create or " <>
@@ -155,6 +170,25 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       nil -> "rows #{inspect(rows.name)} is not an input of action #{inspect(document.action)}"
       {{:array, _item}, _constraints} -> nil
       {_type, _constraints} -> "rows #{inspect(rows.name)} must fill a list input ({:array, _})"
+    end
+  end
+
+  defp pending_argument_error(%{pending_argument: nil}, _resource), do: nil
+
+  defp pending_argument_error(document, resource) do
+    action = ResourceInfo.action(resource, document.action)
+
+    case Enum.find(action.arguments, &(&1.name == document.pending_argument)) do
+      nil ->
+        "pending_argument #{inspect(document.pending_argument)} is not an argument of " <>
+          "action #{inspect(document.action)}"
+
+      %{type: {:array, _item}} ->
+        nil
+
+      _argument ->
+        "pending_argument #{inspect(document.pending_argument)} must be a list argument " <>
+          "({:array, :string})"
     end
   end
 

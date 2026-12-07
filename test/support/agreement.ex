@@ -6,7 +6,10 @@ defmodule AshA2ui.Test.Agreement do
   renewal choice, a client, a list of sites, an amount, and the pricing
   rows), plus `origin`, an input the document never shows. `:quote` is a
   generic action returning a map. A client named "Refused" fails the
-  action on the client field; a row priced 13 fails on its price.
+  action on the client field; a row priced 13 fails on its price. Each
+  key of `pending` (the values still waiting for review, as a document's
+  `pending_argument` sends them) fails at its value, as a host refusing to
+  generate while any waits would.
   """
 
   use Ash.Resource,
@@ -52,8 +55,30 @@ defmodule AshA2ui.Test.Agreement do
                     ]
       end
 
+      argument :pending, {:array, :string}
+
       change fn changeset, _context ->
         lines = Ash.Changeset.get_argument(changeset, :lines) || []
+
+        changeset =
+          changeset
+          |> Ash.Changeset.get_argument(:pending)
+          |> List.wrap()
+          |> Enum.reduce(changeset, fn key, changeset ->
+            at =
+              case String.split(key, ".") do
+                [rows, index, column] ->
+                  [
+                    field: String.to_existing_atom(column),
+                    path: [String.to_existing_atom(rows), String.to_integer(index)]
+                  ]
+
+                [field] ->
+                  [field: String.to_existing_atom(field)]
+              end
+
+            Ash.Changeset.add_error(changeset, [message: "is pending review"] ++ at)
+          end)
 
         changeset =
           lines

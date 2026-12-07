@@ -24,6 +24,7 @@ const {
   pendingCount,
   removeRow,
   reviewHole,
+  submitBlocked,
 } = adminCatalog;
 
 const fixture = readJson("test/fixtures/editable_document/surface.json");
@@ -130,7 +131,7 @@ test("a refresh of the whole data model keeps the drafts; a surface created agai
 
 // --- the element ----------------------------------------------------------------
 
-async function mount() {
+async function mount(component = fixture.component) {
   const hook = mountHook({catalogs: [mergedCatalog, admin]});
   hook.processMessages([
     {
@@ -139,8 +140,8 @@ async function mount() {
         surfaceId: "agreement_document",
         catalogId: admin.id,
         components: [
-          {id: "root", component: "Column", children: [fixture.component.id]},
-          fixture.component,
+          {id: "root", component: "Column", children: [component.id]},
+          component,
         ],
         dataModel: {...structuredClone(fixture.dataModel), ui: {...structuredClone(fixture.dataModel.ui), feedback: {kind: "", message: ""}}},
       },
@@ -245,4 +246,48 @@ test("submit sends the drafts and is busy until the outcome", async () => {
   ]);
   await settle();
   assert.equal(element.busy(), false);
+});
+
+// --- 3.23: the submit waits until no value does -----------------------------------
+
+const reviewedDraft = () => {
+  const draft = draftOf();
+  for (const cell of Object.values(draft.values)) if (["filled", "missing"].includes(cell.state)) cell.state = "reviewed";
+  for (const row of draft.rows.lines) for (const cell of Object.values(row.cells)) if (["filled", "missing"].includes(cell.state)) cell.state = "reviewed";
+  return draft;
+};
+
+test("the submit is blocked only when the document says so and a value waits", () => {
+  assert.equal(submitBlocked({submitWhilePending: false}, 1), true);
+  assert.equal(submitBlocked({submitWhilePending: false}, 0), false);
+  assert.equal(submitBlocked({}, 3), false, "absent: values may wait, as in 3.22");
+  assert.equal(submitBlocked({submitWhilePending: true}, 3), false);
+
+  const props = {...fixture.component, document: documentOf(), check: fixture.dataModel.ui.document_check.agreement};
+  assert.equal(documentView({...props, draft: draftOf()}).submitDisabled, false);
+  assert.equal(documentView({...props, submitWhilePending: false, draft: draftOf()}).submitDisabled, true);
+  assert.equal(documentView({...props, submitWhilePending: false, draft: reviewedDraft()}).submitDisabled, false);
+});
+
+test("with submitWhilePending false the submit is disabled until nothing waits", async () => {
+  const {hook, root, dataModel} = await mount({...fixture.component, submitWhilePending: false});
+  const submit = () => [...root.querySelectorAll("[data-am-button]")].find((b) => b.textContent.includes("Generate"));
+  assert.equal(submit().disabled, true);
+  const before = sent(hook).length;
+  submit().click();
+  await settle();
+  assert.equal(sent(hook).length, before, "a disabled submit sends nothing");
+
+  dataModel.set("/ui/document/agreement", reviewedDraft());
+  await settle();
+  assert.equal(submit().disabled, false);
+  submit().click();
+  await settle();
+  assert.equal(sent(hook).at(-1).callAgentFunction.callFunction.args.name, "document_submit");
+});
+
+test("without it the submit can be pressed with values waiting", async () => {
+  const {root} = await mount();
+  const submit = [...root.querySelectorAll("[data-am-button]")].find((b) => b.textContent.includes("Generate"));
+  assert.equal(submit.disabled, false);
 });

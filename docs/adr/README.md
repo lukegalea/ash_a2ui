@@ -19,3 +19,4 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0010](0010-editing-a-record-in-place.md) | Editing a record in place: drafts on the client, one save through declared actions | proposed |
 | [0011](0011-values-recalculated-from-unsaved-changes.md) | Values recalculated from unsaved changes: the save's own actions, rolled back | proposed |
 | [0012](0012-editable-documents.md) | Editable documents: a template's values edited in place, parsed and submitted on the server | proposed |
+| [0013](0013-values-pending-review-reach-the-action.md) | Values still waiting for review reach the action; the action is the rule | proposed |
