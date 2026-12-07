@@ -58,6 +58,8 @@ defmodule AshA2ui.ResolvedView do
       order (see `AshA2ui.Diagram`)
     * `document_panes` lists the surface's `document_pane` entities in
       declaration order (see `AshA2ui.DocumentPane`)
+    * `editable_documents` lists the surface's `editable_document`
+      entities in declaration order (see `AshA2ui.EditableDocument`)
 
   FROZEN CONTRACT — the struct fields and `resolve/2` signature are the
   interface every parallel track codes against; do not change outside an
@@ -109,6 +111,7 @@ defmodule AshA2ui.ResolvedView do
     save_bar: nil,
     recalculated: %{},
     document_panes: [],
+    editable_documents: [],
     l10n: nil
   ]
 
@@ -329,6 +332,7 @@ defmodule AshA2ui.ResolvedView do
           section_nav: AshA2ui.SectionNav.t() | nil,
           save_bar: AshA2ui.SaveBar.t() | nil,
           document_panes: [AshA2ui.DocumentPane.t()],
+          editable_documents: [AshA2ui.EditableDocument.t()],
           l10n: AshA2ui.L10n.t()
         }
 
@@ -448,6 +452,7 @@ defmodule AshA2ui.ResolvedView do
       section_nav: resolve_section_nav(resource_or_ui_module, l10n),
       save_bar: resolve_save_bar(resource_or_ui_module, l10n),
       document_panes: AshA2ui.DocumentPane.panes(resource_or_ui_module),
+      editable_documents: AshA2ui.EditableDocument.documents(resource_or_ui_module),
       l10n: l10n
     }
   end

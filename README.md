@@ -476,7 +476,11 @@ only when it appears; see the Live Diagrams topic. A `helpArticle`
 (catalog 3.21) is a help article: a title and goal, numbered steps (who
 does each, its words with strong labels, its figures and notes), an
 outcome, a proof line and an optional `showMe` action. The encoder does not
-emit it; a host or package writes the node itself. Advanced-feature
+emit it; a host or package writes the node itself. An `editable_document`
+is an `editableDocument` (catalog 3.22): a template's text from the host's
+source with the values of an action's inputs edited in place, unsaved rows
+with a total, parsed and submitted on the server; see the documents usage
+rules. Advanced-feature
 subtrees (sections,
 reports, editable, nested forms, bulk actions, wizard steps,
 boards) stay basic-composed (a table's `export` keeps its `dataGrid`, its

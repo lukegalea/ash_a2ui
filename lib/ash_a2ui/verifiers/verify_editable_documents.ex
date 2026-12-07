@@ -1,0 +1,176 @@
+defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
+  @moduledoc """
+  Verifies at compile time that `editable_document` entities (see
+  `AshA2ui.EditableDocument`) are sound:
+
+    * document names are unique lowercase identifiers (`[a-z][a-z0-9_]*`:
+      they appear in data-model paths and component ids),
+    * a module `source` exports `document/1` (the
+      `AshA2ui.EditableDocument.Source` callback), and an
+      `{module, function, args}` source exports `function` with arity
+      `length(args) + 1`,
+    * `action` is a create or generic action of the surface's resource,
+    * every field, and every `rows` entity, is an input of that action (an
+      argument, or a create action's accepted attribute), a rows input is a
+      list (`{:array, _}`), and no input is both,
+    * `kinds` name declared fields (or columns) and known kinds, a rows
+      entity has columns, and its `total` is one of them.
+
+  Resource and source checks are skipped when the module cannot be loaded
+  at verification time (cross-module compile ordering), matching the other
+  verifiers.
+  """
+
+  use Spark.Dsl.Verifier
+
+  alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.EditableDocument
+  alias AshA2ui.EditableDocument.Value
+  alias Spark.Dsl.Verifier
+  alias Spark.Error.DslError
+
+  @name ~r/^[a-z][a-z0-9_]*$/
+
+  @impl true
+  def verify(dsl_state) do
+    module = Verifier.get_persisted(dsl_state, :module)
+
+    documents =
+      dsl_state
+      |> Verifier.get_entities([:a2ui])
+      |> Enum.filter(&is_struct(&1, EditableDocument))
+
+    resource = target_resource(dsl_state)
+
+    with :ok <- verify_unique(documents, module) do
+      Enum.find_value(documents, :ok, &document_error(&1, resource, module))
+    end
+  end
+
+  defp verify_unique(documents, module) do
+    documents
+    |> Enum.frequencies_by(& &1.name)
+    |> Enum.find(fn {_name, count} -> count > 1 end)
+    |> case do
+      nil -> :ok
+      {name, _count} -> error(module, name, "duplicate editable_document #{inspect(name)}")
+    end
+  end
+
+  defp document_error(document, resource, module) do
+    checks = [
+      fn -> name_error(document) end,
+      fn -> source_error(document) end,
+      fn -> kinds_error(document.kinds, document.fields, "field") end,
+      fn -> overlap_error(document) end,
+      fn -> Enum.find_value(document.rows, &rows_error/1) end,
+      fn -> resource && action_error(document, resource) end
+    ]
+
+    case Enum.find_value(checks, & &1.()) do
+      nil ->
+        nil
+
+      message ->
+        error(module, document.name, "editable_document #{inspect(document.name)}: #{message}")
+    end
+  end
+
+  defp name_error(document) do
+    unless Regex.match?(@name, Atom.to_string(document.name)),
+      do: "the name must be a lowercase identifier ([a-z][a-z0-9_]*)"
+  end
+
+  defp source_error(%{source: {source, function, args}}) do
+    arity = length(args) + 1
+
+    if Code.ensure_loaded?(source) and not function_exported?(source, function, arity),
+      do: "the source #{inspect(source)}.#{function}/#{arity} is not exported"
+  end
+
+  defp source_error(%{source: source}) when is_atom(source) do
+    if Code.ensure_loaded?(source) and not function_exported?(source, :document, 1),
+      do:
+        "the source #{inspect(source)} does not export document/1 " <>
+          "(implement AshA2ui.EditableDocument.Source)"
+  end
+
+  defp kinds_error(kinds, names, what) do
+    Enum.find_value(kinds, fn {name, kind} ->
+      cond do
+        name not in names ->
+          "kinds names #{inspect(name)}, which is no #{what} of it"
+
+        kind not in Value.kinds() ->
+          "kind #{inspect(kind)} is not one of #{inspect(Value.kinds())}"
+
+        true ->
+          nil
+      end
+    end)
+  end
+
+  defp overlap_error(document) do
+    case Enum.find(document.rows, &(&1.name in document.fields)) do
+      nil -> nil
+      rows -> "#{inspect(rows.name)} is both a field and a rows entity"
+    end
+  end
+
+  defp rows_error(rows) do
+    cond do
+      rows.columns == [] ->
+        "rows #{inspect(rows.name)} has no columns"
+
+      rows.total && rows.total not in rows.columns ->
+        "rows #{inspect(rows.name)}: total #{inspect(rows.total)} is not one of its columns"
+
+      true ->
+        kinds_error(rows.kinds, rows.columns, "column")
+    end
+  end
+
+  defp action_error(document, resource) do
+    case ResourceInfo.action(resource, document.action) do
+      %{type: type} when type in [:create, :action] ->
+        Enum.find_value(document.fields, &field_error(document, resource, &1)) ||
+          Enum.find_value(document.rows, &rows_input_error(document, resource, &1))
+
+      %{type: type} ->
+        "action #{inspect(document.action)} is a #{type} action; it must be a create or " <>
+          "generic action"
+
+      nil ->
+        "action #{inspect(document.action)} is not an action of the resource"
+    end
+  end
+
+  defp field_error(document, resource, field) do
+    if is_nil(EditableDocument.input(resource, document.action, field)),
+      do: "#{inspect(field)} is not an input of action #{inspect(document.action)}"
+  end
+
+  defp rows_input_error(document, resource, rows) do
+    case EditableDocument.input(resource, document.action, rows.name) do
+      nil -> "rows #{inspect(rows.name)} is not an input of action #{inspect(document.action)}"
+      {{:array, _item}, _constraints} -> nil
+      {_type, _constraints} -> "rows #{inspect(rows.name)} must fill a list input ({:array, _})"
+    end
+  end
+
+  defp target_resource(dsl_state) do
+    case Verifier.get_option(dsl_state, [:a2ui], :for_resource) do
+      nil ->
+        if Ash.Resource.Dsl in Verifier.get_persisted(dsl_state, :extensions, []),
+          do: dsl_state
+
+      resource ->
+        if Code.ensure_loaded?(resource) and ResourceInfo.resource?(resource), do: resource
+    end
+  end
+
+  defp error(module, name, message) do
+    {:error,
+     DslError.exception(module: module, path: [:a2ui, :editable_document, name], message: message)}
+  end
+end
