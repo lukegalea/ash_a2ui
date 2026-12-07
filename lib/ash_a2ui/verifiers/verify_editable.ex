@@ -290,8 +290,8 @@ defmodule AshA2ui.Verifiers.VerifyEditable do
     edits = edit_attributes(component, dsl_state)
     path = [:a2ui, :component, key, :editable, :update_action_when]
 
-    Enum.reduce_while(component.editable.update_action_when || [], :ok, fn {field, action_name},
-                                                                           :ok ->
+    component.editable.update_action_when
+    |> Enum.reduce_while(:ok, fn {field, action_name}, :ok ->
       case alternative_problem(field, action_name, resource, edits) do
         nil ->
           {:cont, :ok}

@@ -26,7 +26,7 @@ defmodule AshA2ui.Test.ListingEditUI do
         fields [:title, :price, :summary]
         update_action :correct
         visible :correctable
-        update_action_when(import_editable: :edit)
+        update_action_when import_editable: :edit
       end
     end
 
