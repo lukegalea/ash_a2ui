@@ -479,8 +479,9 @@ outcome, a proof line and an optional `showMe` action. The encoder does not
 emit it; a host or package writes the node itself. An `editable_document`
 is an `editableDocument` (catalog 3.22): a template's text from the host's
 source with the values of an action's inputs edited in place, unsaved rows
-with a total, parsed and submitted on the server; see the documents usage
-rules. Advanced-feature
+with a total, parsed and submitted on the server (catalog 3.23: a value can
+be a choice of records the reader may read, searched by text); see the
+documents usage rules. Advanced-feature
 subtrees (sections,
 reports, editable, nested forms, bulk actions, wizard steps,
 boards) stay basic-composed (a table's `export` keeps its `dataGrid`, its

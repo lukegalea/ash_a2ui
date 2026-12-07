@@ -96,15 +96,35 @@ defmodule AshA2ui.EditableDocument do
   taken for a value), adds the source's `inputs`, and runs the action as
   the actor; the action's own errors land on their values.
 
+  ## Record choices
+
+  A `record_choice` entity (inside the document for a field, inside a
+  `rows` entity for a column) makes a value one record the person picks
+  (admin catalog 3.23, see `AshA2ui.EditableDocument.RecordChoice`):
+
+      record_choice :site_id do
+        resource MyApp.Site
+        option_search [:name, :city]
+      end
+
+  Its options are read as the actor, so a record the actor cannot read is
+  never offered; its draft keeps the picked option's `value` beside its
+  label; and every check and the submit read each chosen value again as
+  the actor, refusing one the actor cannot read.
+
   ## Data model
 
     * `/document/<name>` (the server's): `blocks`, `fields` (each field's
-      `label`, `kind`, `source` and `options`), `rows` (each rows field's
-      `label`, `columns`, `total`, `totalLabel`, `totalNote`, `addable`,
-      `source`) and `error` (the unavailable message, or `""`).
+      `label`, `kind`, `source` and `options`, and a record choice's
+      `choice` and `searchable`), `rows` (each rows field's `label`,
+      `columns`, `total`, `totalLabel`, `totalNote`, `addable`, `source`),
+      `error` (the unavailable message, or `""`) and, with record choices,
+      `choices` (`%{key => [%{"label", "value"}]}`, the key a field or
+      `<rows>.<column>`).
     * `/ui/document/<name>` (the client's drafts): `values` (`%{field =>
-      %{"text", "state"}}`) and `rows` (`%{rows => [%{"key", "cells" =>
-      %{column => %{"text", "state"}}}]}`).
+      %{"text", "state"}}`, a record choice's with its `"value"`) and
+      `rows` (`%{rows => [%{"key", "cells" => %{column => %{"text",
+      "state"}}}]}`).
     * `/ui/document_check/<name>` (the server's answer): `errors`
       (`%{field => message}`), `rowErrors` (`%{rows => [%{column =>
       message}]}`, by row position) and `totals` (`%{rows => text}`).
@@ -113,6 +133,7 @@ defmodule AshA2ui.EditableDocument do
   import AshA2ui.Gettext, only: [msg: 1]
 
   alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.EditableDocument.RecordChoice
   alias AshA2ui.EditableDocument.Rows
   alias AshA2ui.EditableDocument.Value
   alias AshA2ui.L10n
@@ -133,6 +154,7 @@ defmodule AshA2ui.EditableDocument do
     fields: [],
     kinds: [],
     rows: [],
+    record_choices: [],
     __spark_metadata__: nil
   ]
 
@@ -145,6 +167,7 @@ defmodule AshA2ui.EditableDocument do
           fields: [atom],
           kinds: keyword,
           rows: [Rows.t()],
+          record_choices: [RecordChoice.t()],
           submit_label: String.t() | nil,
           success_message: String.t() | nil,
           pending_status: String.t() | nil,
@@ -189,6 +212,11 @@ defmodule AshA2ui.EditableDocument do
   @spec label(t(), L10n.t()) :: String.t()
   def label(%__MODULE__{label: label, name: name}, l10n), do: Label.resolve(l10n, label, name)
 
+  @doc "Whether any value of the document (a field or a column) is a record choice."
+  @spec record_choices?(t()) :: boolean
+  def record_choices?(%__MODULE__{record_choices: choices, rows: rows}),
+    do: choices != [] or Enum.any?(rows, &(&1.record_choices != []))
+
   @doc "The rows entity named `name`, or `nil`."
   @spec rows_entity(t(), atom | String.t()) :: Rows.t() | nil
   def rows_entity(%__MODULE__{rows: rows}, name),
@@ -228,7 +256,10 @@ defmodule AshA2ui.EditableDocument do
   @spec field_spec(t(), module, atom) :: Value.spec()
   def field_spec(document, resource, field) do
     {type, constraints} = input(resource, document.action, field) || {:string, []}
-    Value.spec(type, constraints, Keyword.get(document.kinds, field))
+
+    type
+    |> Value.spec(constraints, Keyword.get(document.kinds, field))
+    |> with_choice(choice_entity(document.record_choices, field), Atom.to_string(field))
   end
 
   @doc """
@@ -239,7 +270,64 @@ defmodule AshA2ui.EditableDocument do
   @spec column_spec(t(), Rows.t(), module, atom) :: Value.spec()
   def column_spec(document, rows, resource, column) do
     {type, constraints} = column_input(input(resource, document.action, rows.name), column)
-    Value.spec(type, constraints, Keyword.get(rows.kinds, column))
+
+    type
+    |> Value.spec(constraints, Keyword.get(rows.kinds, column))
+    |> with_choice(choice_entity(rows.record_choices, column), "#{rows.name}.#{column}")
+  end
+
+  # A value with a `record_choice` is of kind `:record`: its spec carries the
+  # choice's key (the `/document/<name>/choices/<key>` segment: the field, or
+  # `<rows>.<column>`) and its option source.
+  defp with_choice(spec, nil, _key), do: spec
+
+  defp with_choice(spec, choice, key),
+    do: Map.merge(spec, %{kind: :record, choice: %{key: key, source: RecordChoice.source(choice)}})
+
+  defp choice_entity(choices, name), do: Enum.find(choices, &(&1.name == name))
+
+  @doc """
+  The record choice a `/document/<name>/choices/<key>` key names: `{key,
+  source}` (the `AshA2ui.OptionReads` source), or `nil`.
+  """
+  @spec choice(t(), module, String.t()) :: {String.t(), map} | nil
+  def choice(document, resource, key) when is_binary(key) do
+    document
+    |> record_specs(resource)
+    |> Enum.find_value(fn %{choice: choice} -> choice.key == key && {key, choice.source} end)
+  end
+
+  def choice(_document, _resource, _key), do: nil
+
+  # The specs of every value of kind `:record`: the fields', then each rows
+  # table's columns'.
+  defp record_specs(document, resource) do
+    fields =
+      for %{name: field} <- document.record_choices,
+          field in document.fields,
+          do: field_spec(document, resource, field)
+
+    columns =
+      for rows <- document.rows,
+          %{name: column} <- rows.record_choices,
+          column in rows.columns,
+          do: column_spec(document, rows, resource, column)
+
+    fields ++ columns
+  end
+
+  @doc """
+  The Ash options a document's reads run with (its record choices'
+  options, and every re-read of a chosen value): the actor, tenant and
+  `authorize?` of `opts`, and its instant.
+  """
+  @spec read_opts(keyword) :: keyword
+  def read_opts(opts) do
+    [
+      actor: opts[:actor],
+      tenant: opts[:tenant],
+      authorize?: Keyword.get(opts, :authorize?, true)
+    ] ++ AshA2ui.AsOf.read_opt(opts)
   end
 
   defp column_input({{:array, item}, constraints}, column) do
@@ -426,13 +514,17 @@ defmodule AshA2ui.EditableDocument do
   The data model of each document of `view` for one render: a map of the
   three paths' values, keyed by document name. `loaded` is the
   `call_source/5` result per document (`:error` or `{:ok, normalized}`).
+  `opts` (`:actor`, `:tenant`, `:authorize?`) are what a record choice's
+  options and its starting values are read with.
   """
-  @spec state(t(), ResolvedView.t(), {:ok, map} | :error) :: %{
+  @spec state(t(), ResolvedView.t(), {:ok, map} | :error, keyword) :: %{
           document: map,
           draft: map,
           check: map
         }
-  def state(_document, view, :error) do
+  def state(document, view, loaded, opts \\ [])
+
+  def state(_document, view, :error, _opts) do
     %{
       document: %{
         "blocks" => [],
@@ -445,9 +537,11 @@ defmodule AshA2ui.EditableDocument do
     }
   end
 
-  def state(document, view, {:ok, loaded}) do
+  def state(document, view, {:ok, loaded}, opts) do
     resource = view.resource
     l10n = view.l10n
+    ash_opts = read_opts(opts)
+    found = starting_records(document, view, loaded, ash_opts)
 
     fields =
       Map.new(document.fields, fn field ->
@@ -459,7 +553,8 @@ defmodule AshA2ui.EditableDocument do
            "kind" => Atom.to_string(spec.kind),
            "source" => source_text(loaded.filled, field, l10n),
            "options" => options_text(spec)
-         }}
+         }
+         |> Map.merge(choice_meta(spec))}
       end)
 
     rows =
@@ -472,25 +567,101 @@ defmodule AshA2ui.EditableDocument do
         Map.new(document.fields, fn field ->
           spec = field_spec(document, resource, field)
           value = Map.get(loaded.values, field)
-          {Atom.to_string(field), cell(spec, value, Map.has_key?(loaded.filled, field), l10n)}
+          filled? = Map.has_key?(loaded.filled, field)
+          {Atom.to_string(field), cell(spec, value, filled?, l10n, found)}
         end),
       "rows" =>
         Map.new(document.rows, fn rows ->
-          {Atom.to_string(rows.name), draft_rows(document, rows, view, loaded)}
+          {Atom.to_string(rows.name), draft_rows(document, rows, view, loaded, found)}
         end)
     }
 
     %{
-      document: %{
-        "blocks" => Enum.map(loaded.blocks, &block_json/1),
-        "fields" => fields,
-        "rows" => rows,
-        "error" => ""
-      },
+      document:
+        %{
+          "blocks" => Enum.map(loaded.blocks, &block_json/1),
+          "fields" => fields,
+          "rows" => rows,
+          "error" => ""
+        }
+        |> put_choices(document, resource, ash_opts),
       draft: draft,
-      check: check(document, view, draft, loaded.currency).state
+      check: check(document, view, draft, loaded.currency, ash_opts).state
     }
   end
+
+  # A record choice's value and column meta name its options' key and say
+  # whether they are searched; other kinds carry neither.
+  defp choice_meta(%{kind: :record, choice: choice}),
+    do: %{"choice" => choice.key, "searchable" => choice.source.search_fields != []}
+
+  defp choice_meta(_spec), do: %{}
+
+  # `/document/<name>/choices`: each record choice's first page of options,
+  # read as the actor (a record the actor cannot read is not offered). Left
+  # out of a document without record choices.
+  defp put_choices(json, document, resource, ash_opts) do
+    case record_specs(document, resource) do
+      [] ->
+        json
+
+      specs ->
+        Map.put(
+          json,
+          "choices",
+          Map.new(specs, fn %{choice: choice} ->
+            {choice.key, first_options(choice.source, ash_opts)}
+          end)
+        )
+    end
+  end
+
+  defp first_options(source, ash_opts) do
+    case AshA2ui.OptionReads.search(source, "", ash_opts) do
+      {:ok, options} -> options
+      {:error, %Ash.Error.Forbidden{}} -> []
+      {:error, error} -> raise Ash.Error.to_error_class(error)
+    end
+  end
+
+  # The records behind the record choices' starting values, read as the
+  # actor in one read per choice: `%{key => %{value => record}}`. A value
+  # the actor cannot read is absent, so it starts as no value.
+  defp starting_records(document, view, loaded, ash_opts) do
+    document
+    |> record_specs(view.resource)
+    |> Map.new(fn %{choice: choice} = spec ->
+      values =
+        case String.split(choice.key, ".", parts: 2) do
+          [rows, column] ->
+            loaded.values
+            |> Map.get(String.to_existing_atom(rows))
+            |> List.wrap()
+            |> Enum.map(&Map.get(atom_keyed(&1), String.to_existing_atom(column)))
+
+          [field] ->
+            [Map.get(loaded.values, String.to_existing_atom(field))]
+        end
+
+      {choice.key, records(spec, Enum.map(values, &record_value(spec, &1)), ash_opts)}
+    end)
+  end
+
+  defp records(%{choice: choice}, values, ash_opts) do
+    values = values |> Enum.reject(&(&1 in [nil, ""])) |> Enum.uniq()
+
+    case AshA2ui.OptionReads.fetch_all(choice.source, values, ash_opts) do
+      {:ok, found} -> found
+      {:error, _error} -> %{}
+    end
+  end
+
+  # A starting value may be the record itself or its option value.
+  defp record_value(%{choice: %{source: source}}, %{__struct__: _} = record),
+    do: AshA2ui.Info.option_entry(record, source)["value"]
+
+  defp record_value(_spec, nil), do: nil
+  defp record_value(_spec, value), do: to_string(value)
 
   defp field_label(view, field) do
     case view.fields do
@@ -525,6 +696,7 @@ defmodule AshA2ui.EditableDocument do
             "label" => field_label(view, column),
             "kind" => Atom.to_string(spec.kind)
           }
+          |> Map.merge(choice_meta(spec))
         end),
       "total" => rows.total && Atom.to_string(rows.total),
       "totalLabel" => total_label(rows, l10n),
@@ -541,7 +713,7 @@ defmodule AshA2ui.EditableDocument do
   defp declared_text(nil, _l10n), do: ""
   defp declared_text(text, l10n), do: Label.translate(l10n, text)
 
-  defp draft_rows(document, rows, view, loaded) do
+  defp draft_rows(document, rows, view, loaded, found) do
     filled? = Map.has_key?(loaded.filled, rows.name)
     specs = Map.new(rows.columns, &{&1, column_spec(document, rows, view.resource, &1)})
 
@@ -557,24 +729,42 @@ defmodule AshA2ui.EditableDocument do
         "cells" =>
           Map.new(rows.columns, fn column ->
             {Atom.to_string(column),
-             cell(specs[column], Map.get(row, column), filled?, view.l10n)}
+             cell(specs[column], Map.get(row, column), filled?, view.l10n, found)}
           end)
       }
     end)
   end
 
-  defp cell(spec, value, filled?, l10n) do
+  # A record choice's value reads as its record's label and keeps the
+  # record's value beside it; a value the actor cannot read reads as none.
+  defp cell(%{kind: :record, choice: choice} = spec, value, filled?, _l10n, found) do
+    case Map.get(found[choice.key] || %{}, record_value(spec, value)) do
+      nil ->
+        %{"text" => "", "state" => cell_state(filled?, "")}
+
+      record ->
+        entry = AshA2ui.Info.option_entry(record, choice.source)
+
+        %{
+          "text" => entry["label"],
+          "state" => cell_state(filled?, entry["label"]),
+          "value" => entry["value"]
+        }
+    end
+  end
+
+  defp cell(spec, value, filled?, l10n, _found) do
     text = Value.text(spec, value, l10n)
+    %{"text" => text, "state" => cell_state(filled?, text)}
+  end
 
-    state =
-      cond do
-        text == "" and filled? -> "missing"
-        text == "" -> "empty"
-        filled? -> "filled"
-        true -> "typed"
-      end
-
-    %{"text" => text, "state" => state}
+  defp cell_state(filled?, text) do
+    cond do
+      text == "" and filled? -> "missing"
+      text == "" -> "empty"
+      filled? -> "filled"
+      true -> "typed"
+    end
   end
 
   defp block_json(%{kind: :page_break}), do: %{"kind" => "page_break"}
@@ -605,22 +795,28 @@ defmodule AshA2ui.EditableDocument do
   field's rows dropping the ones with every cell empty). Only the
   document's declared fields and columns are read; anything else the
   client sends is dropped.
+
+  A record choice's value is the draft's `value`, never its text: the
+  record is read again as the actor in `ash_opts`, and a value the actor
+  cannot read (or no record holds) is refused at the value.
   """
-  @spec check(t(), ResolvedView.t(), map, String.t() | nil) :: %{
+  @spec check(t(), ResolvedView.t(), map, String.t() | nil, keyword) :: %{
           state: map,
           params: map,
           valid?: boolean
         }
-  def check(document, view, draft, currency) do
+  def check(document, view, draft, currency, ash_opts \\ []) do
     draft = if is_map(draft), do: draft, else: %{}
     l10n = view.l10n
+    found = chosen_records(document, view.resource, draft, ash_opts)
+    read = %{l10n: l10n, currency: currency, found: found}
 
     {params, errors} =
       Enum.reduce(document.fields, {%{}, %{}}, fn field, {params, errors} ->
         spec = field_spec(document, view.resource, field)
-        text = draft |> get_map("values") |> get_map(Atom.to_string(field)) |> Map.get("text")
+        cell = draft |> get_map("values") |> get_map(Atom.to_string(field))
 
-        case Value.parse(spec, text, l10n, currency) do
+        case parse_cell(spec, cell, read) do
           {:ok, value} -> {Map.put(params, field, value), errors}
           {:error, message} -> {params, Map.put(errors, Atom.to_string(field), message)}
         end
@@ -628,7 +824,7 @@ defmodule AshA2ui.EditableDocument do
 
     {params, row_errors, totals} =
       Enum.reduce(document.rows, {params, %{}, %{}}, fn rows, {params, row_errors, totals} ->
-        {values, messages, total} = check_rows(document, rows, view, draft, currency)
+        {values, messages, total} = check_rows(document, rows, view, draft, read)
         key = Atom.to_string(rows.name)
 
         row_errors =
@@ -647,15 +843,13 @@ defmodule AshA2ui.EditableDocument do
     }
   end
 
-  defp check_rows(document, rows, view, draft, currency) do
+  defp check_rows(document, rows, view, draft, read) do
     specs = Map.new(rows.columns, &{&1, column_spec(document, rows, view.resource, &1)})
 
     parsed =
       draft
-      |> get_map("rows")
-      |> Map.get(Atom.to_string(rows.name))
-      |> then(fn list -> if is_list(list), do: list, else: [] end)
-      |> Enum.map(&check_row(&1, rows.columns, specs, view.l10n, currency))
+      |> draft_list(rows.name)
+      |> Enum.map(&check_row(&1, rows.columns, specs, read))
 
     values = for {values, _messages, false} <- parsed, do: values
     messages = Enum.map(parsed, fn {_values, messages, _blank?} -> messages end)
@@ -671,14 +865,14 @@ defmodule AshA2ui.EditableDocument do
   end
 
   # One row's values, messages, and whether every cell is blank.
-  defp check_row(row, columns, specs, l10n, currency) do
+  defp check_row(row, columns, specs, read) do
     cells = row |> ensure_map() |> get_map("cells")
 
     Enum.reduce(columns, {%{}, %{}, true}, fn column, {values, messages, blank?} ->
-      text = cells |> get_map(Atom.to_string(column)) |> Map.get("text")
-      blank? = blank? and blank_text?(text)
+      cell = get_map(cells, Atom.to_string(column))
+      blank? = blank? and blank_text?(cell["text"])
 
-      case Value.parse(specs[column], text, l10n, currency) do
+      case parse_cell(specs[column], cell, read) do
         {:ok, value} -> {Map.put(values, column, value), messages, blank?}
         {:error, message} -> {values, Map.put(messages, Atom.to_string(column), message), blank?}
       end
@@ -686,6 +880,60 @@ defmodule AshA2ui.EditableDocument do
   end
 
   defp blank_text?(text), do: not is_binary(text) or String.trim(text) == ""
+
+  defp draft_list(draft, rows) do
+    case draft |> get_map("rows") |> Map.get(Atom.to_string(rows)) do
+      list when is_list(list) -> list
+      _other -> []
+    end
+  end
+
+  # A value of any kind but a record choice is its text, parsed. A record
+  # choice's is the chosen value, found among the records read as the
+  # actor, then cast by the input's own type.
+  defp parse_cell(%{kind: :record, choice: choice} = spec, cell, read) do
+    value = cell["value"]
+
+    cond do
+      present?(value) ->
+        if Map.has_key?(read.found[choice.key] || %{}, value),
+          do: Value.parse(%{spec | kind: :text}, value, read.l10n),
+          else: {:error, L10n.t(read.l10n, msg("is not one you can choose"))}
+
+      blank_text?(cell["text"]) ->
+        {:ok, nil}
+
+      true ->
+        {:error, L10n.t(read.l10n, msg("must be picked from the list"))}
+    end
+  end
+
+  defp parse_cell(spec, cell, read),
+    do: Value.parse(spec, cell["text"], read.l10n, read.currency)
+
+  defp present?(value), do: is_binary(value) and value != ""
+
+  # The records behind every chosen value of the draft, one read per record
+  # choice as the actor: `%{key => %{value => record}}`.
+  defp chosen_records(document, resource, draft, ash_opts) do
+    document
+    |> record_specs(resource)
+    |> Map.new(fn %{choice: choice} = spec ->
+      cells =
+        case String.split(choice.key, ".", parts: 2) do
+          [rows, column] ->
+            draft
+            |> draft_list(String.to_existing_atom(rows))
+            |> Enum.map(&(&1 |> ensure_map() |> get_map("cells") |> get_map(column)))
+
+          [field] ->
+            [draft |> get_map("values") |> get_map(field)]
+        end
+
+      values = for %{"value" => value} <- cells, present?(value), do: value
+      {choice.key, records(spec, values, ash_opts)}
+    end)
+  end
 
   defp get_map(map, key) when is_map(map), do: map |> Map.get(key) |> ensure_map()
   defp get_map(_map, _key), do: %{}
@@ -702,9 +950,7 @@ defmodule AshA2ui.EditableDocument do
   @spec row_positions(map, atom) :: [integer]
   def row_positions(draft, rows) do
     draft
-    |> get_map("rows")
-    |> Map.get(Atom.to_string(rows))
-    |> then(fn list -> if is_list(list), do: list, else: [] end)
+    |> draft_list(rows)
     |> Enum.with_index()
     |> Enum.reject(fn {row, _index} ->
       row
