@@ -703,7 +703,7 @@ defmodule AshA2ui do
     confirming a waiting value reviews it and moves to the next one. Typed values are parsed by the server by the kind of
     the action input they fill (date, number, money, choice, list, text)
     and their messages shown at the value; a `record_choice` makes a value
-    one record the reader may read (catalog 3.23). Nothing is stored until the
+    one record the reader may read (catalog 3.24). Nothing is stored until the
     submit runs `action` as the actor with every value, parsed again, and
     the source's `inputs`. The admin catalog draws it (catalog 3.22); the
     basic catalog leaves it out. See `AshA2ui.EditableDocument` and the
@@ -2976,6 +2976,85 @@ defmodule AshA2ui do
     ]
   }
 
+  @flow_step %Spark.Dsl.Entity{
+    name: :flow_step,
+    describe: """
+    One page of the flow, in order. `skip_when_page` skips it for this
+    visit: the step is skipped while the host page value it names
+    (`/page/<key>`) is set.
+    """,
+    examples: [
+      ~s(flow_step :template, label: "Choose a template"),
+      ~s(flow_step :source, label: "Choose a source", skip_when_page: :from_source)
+    ],
+    target: AshA2ui.FlowProgress.Step,
+    args: [:name],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: "The step's name, unique in the flow."
+      ],
+      label: [
+        type: :string,
+        doc: """
+        The step's words, translated in the metadata domain. Defaults to the
+        humanized name.
+        """
+      ],
+      skip_when_page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`build_surface(..., page: ...)`, or
+        `page_fn` on `AshA2ui.LiveRenderer`). The step is skipped while that
+        value is set: present, and neither empty nor `false`. Not allowed on
+        the `current` step.
+        """
+      ]
+    ]
+  }
+
+  @flow_progress %Spark.Dsl.Entity{
+    name: :flow_progress,
+    describe: """
+    The surface's place in a flow of several pages (admin catalog 3.23):
+    the flow's steps in order, the one this surface is, the ones done
+    before it, and the ones skipped on this visit. Every page of the flow
+    declares the same steps and names itself as `current`. Drawn first in
+    the page body as a `flowProgress` component, which a host catalog can
+    redraw as its own stepper. The basic catalog draws none.
+
+    Not a wizard: a `:form`'s `step` entities split one form over one
+    action on one surface. A flow's steps are whole pages.
+    """,
+    examples: [
+      """
+      flow_progress do
+        current :details
+        label "Steps"
+
+        flow_step :template, label: "Choose a template"
+        flow_step :source, label: "Choose a source", skip_when_page: :from_source
+        flow_step :details, label: "Check details"
+      end
+      """
+    ],
+    target: AshA2ui.FlowProgress,
+    entities: [steps: [@flow_step]],
+    schema: [
+      current: [
+        type: :atom,
+        required: true,
+        doc: "The `flow_step` this surface is."
+      ],
+      label: [
+        type: :string,
+        default: "Progress",
+        doc: "The progress list's accessible name, translated in the metadata domain."
+      ]
+    ]
+  }
+
   @component %Spark.Dsl.Entity{
     name: :component,
     describe: """
@@ -3724,6 +3803,7 @@ defmodule AshA2ui do
       @diagram,
       @page_header,
       @section_nav,
+      @flow_progress,
       @document_pane,
       @editable_document,
       @save_bar,
@@ -3762,6 +3842,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyBulkActions,
     AshA2ui.Verifiers.VerifyDiagrams,
     AshA2ui.Verifiers.VerifyPageLayout,
+    AshA2ui.Verifiers.VerifyFlowProgress,
     AshA2ui.Verifiers.VerifyDocumentPanes,
     AshA2ui.Verifiers.VerifyEditableDocuments
   ]

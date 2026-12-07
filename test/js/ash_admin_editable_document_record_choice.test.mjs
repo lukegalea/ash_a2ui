@@ -1,4 +1,4 @@
-// The admin catalog's editableDocument (3.23): a value that is a choice of
+// The admin catalog's editableDocument (3.24): a value that is a choice of
 // records, drawn from the encoder's own output
 // (test/fixtures/editable_document/record_choice.json, pinned by
 // record_choice_test.exs). The element offers the options the server read,

@@ -133,6 +133,12 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # The host page's values: the address the page is at.
     def page_values(socket), do: %{at: socket.assigns[:ash_a2ui_uri] || "mount"}
 
+    # A flow's page values: `from_source` while the address carries `from=`.
+    def flow_page_values(socket) do
+      uri = socket.assigns[:ash_a2ui_uri] || ""
+      %{from_source: if(String.contains?(uri, "from="), do: "q-17")}
+    end
+
     def data_model(ui, opts) do
       Fixtures.notify({:data_model_fn, ui, opts})
       Fixtures.update_data_model()
@@ -509,6 +515,19 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       locale_fn: &Stubs.pseudo_locale/1,
       gettext_fn: {AshA2ui.Test.PseudoLocale, :translate},
       surface_fn: &Stubs.surface/2,
+      action_fn: &Stubs.action/3
+  end
+
+  defmodule AshA2ui.Test.FlowValuesLive do
+    @moduledoc false
+
+    alias AshA2ui.Test.LiveRendererStubs, as: Stubs
+
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.DossierFlowUI,
+      deep_link: true,
+      page_fn: &Stubs.flow_page_values/1,
+      surface_fn: &Stubs.page_surface/2,
       action_fn: &Stubs.action/3
   end
 

@@ -57,6 +57,8 @@ for the resource named by `for_resource`).
    * header_action
  * [section_nav](#a2ui-section_nav)
    * nav_item
+ * [flow_progress](#a2ui-flow_progress)
+   * flow_step
  * [document_pane](#a2ui-document_pane)
  * [editable_document](#a2ui-editable_document)
    * rows
@@ -781,6 +783,99 @@ Target: `AshA2ui.SectionNav.Item`
 
 Target: `AshA2ui.SectionNav`
 
+### a2ui.flow_progress
+
+
+The surface's place in a flow of several pages (admin catalog 3.23):
+the flow's steps in order, the one this surface is, the ones done
+before it, and the ones skipped on this visit. Every page of the flow
+declares the same steps and names itself as `current`. Drawn first in
+the page body as a `flowProgress` component, which a host catalog can
+redraw as its own stepper. The basic catalog draws none.
+
+Not a wizard: a `:form`'s `step` entities split one form over one
+action on one surface. A flow's steps are whole pages.
+
+
+### Nested DSLs
+ * [flow_step](#a2ui-flow_progress-flow_step)
+
+
+### Examples
+```
+flow_progress do
+  current :details
+  label "Steps"
+
+  flow_step :template, label: "Choose a template"
+  flow_step :source, label: "Choose a source", skip_when_page: :from_source
+  flow_step :details, label: "Check details"
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`current`](#a2ui-flow_progress-current){: #a2ui-flow_progress-current .spark-required} | `atom` |  | The `flow_step` this surface is. |
+| [`label`](#a2ui-flow_progress-label){: #a2ui-flow_progress-label } | `String.t` | `"Progress"` | The progress list's accessible name, translated in the metadata domain. |
+
+
+### a2ui.flow_progress.flow_step
+```elixir
+flow_step name
+```
+
+
+One page of the flow, in order. `skip_when_page` skips it for this
+visit: the step is skipped while the host page value it names
+(`/page/<key>`) is set.
+
+
+
+
+### Examples
+```
+flow_step :template, label: "Choose a template"
+```
+
+```
+flow_step :source, label: "Choose a source", skip_when_page: :from_source
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-flow_progress-flow_step-name){: #a2ui-flow_progress-flow_step-name .spark-required} | `atom` |  | The step's name, unique in the flow. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-flow_progress-flow_step-label){: #a2ui-flow_progress-flow_step-label } | `String.t` |  | The step's words, translated in the metadata domain. Defaults to the humanized name. |
+| [`skip_when_page`](#a2ui-flow_progress-flow_step-skip_when_page){: #a2ui-flow_progress-flow_step-skip_when_page } | `atom` |  | A key of the host page's values (`build_surface(..., page: ...)`, or `page_fn` on `AshA2ui.LiveRenderer`). The step is skipped while that value is set: present, and neither empty nor `false`. Not allowed on the `current` step. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.FlowProgress.Step`
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.FlowProgress`
+
 ### a2ui.document_pane
 ```elixir
 document_pane name
@@ -861,7 +956,7 @@ missing (the system did not find it, to fill), reviewed, typed or empty;
 confirming a waiting value reviews it and moves to the next one. Typed values are parsed by the server by the kind of
 the action input they fill (date, number, money, choice, list, text)
 and their messages shown at the value; a `record_choice` makes a value
-one record the reader may read (catalog 3.23). Nothing is stored until the
+one record the reader may read (catalog 3.24). Nothing is stored until the
 submit runs `action` as the actor with every value, parsed again, and
 the source's `inputs`. The admin catalog draws it (catalog 3.22); the
 basic catalog leaves it out. See `AshA2ui.EditableDocument` and the

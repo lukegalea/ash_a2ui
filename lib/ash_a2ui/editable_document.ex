@@ -100,7 +100,7 @@ defmodule AshA2ui.EditableDocument do
 
   A `record_choice` entity (inside the document for a field, inside a
   `rows` entity for a column) makes a value one record the person picks
-  (admin catalog 3.23, see `AshA2ui.EditableDocument.RecordChoice`):
+  (admin catalog 3.24, see `AshA2ui.EditableDocument.RecordChoice`):
 
       record_choice :site_id do
         resource MyApp.Site

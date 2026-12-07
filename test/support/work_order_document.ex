@@ -1,6 +1,6 @@
 defmodule AshA2ui.Test.ChoiceDomain do
   @moduledoc """
-  Domain of the record-choice fixtures (admin catalog 3.23): an editable
+  Domain of the record-choice fixtures (admin catalog 3.24): an editable
   document whose values are records the reader may or may not read.
   """
 
@@ -151,7 +151,7 @@ end
 
 defmodule AshA2ui.Test.WorkOrderDocumentUI do
   @moduledoc """
-  Standalone UI fixture for record choices (admin catalog 3.23): the site
+  Standalone UI fixture for record choices (admin catalog 3.24): the site
   is a searchable choice of the listed sites the reader reads; each line's
   service a choice of every service.
   """

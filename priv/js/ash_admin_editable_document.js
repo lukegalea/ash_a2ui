@@ -24,7 +24,7 @@
  * (document_submit) sends the drafts; the server parses them again and runs
  * the action.
  *
- * A value of kind `record` (3.23) is a choice of records: editing it opens a
+ * A value of kind `record` (3.24) is a choice of records: editing it opens a
  * search over its options (`/document/<name>/choices/<key>`, read by the
  * server as the actor), searched on the server through `searchAction`
  * (option_search) when the value is `searchable`, else narrowed by label
@@ -89,7 +89,7 @@ export function holeAddress(key) {
 
 /**
  * A value's `{text, state}` in `draft`, with `value` when it is a chosen
- * record (3.23); empty when it holds none.
+ * record (3.24); empty when it holds none.
  */
 export function holeOf(draft, address) {
   const cell = address?.rows !== undefined

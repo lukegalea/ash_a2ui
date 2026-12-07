@@ -215,12 +215,12 @@ defmodule AshA2ui.ActionHandler do
       `AshA2ui.EditableDocument.Value`), reading only the document's
       declared fields and columns, and writes each value's message and the
       rows' totals to `/ui/document_check/<name>`. A record choice's value
-      (admin catalog 3.23) is the draft's `value`, read again as the actor:
+      (admin catalog 3.24) is the draft's `value`, read again as the actor:
       one the actor cannot read is refused at the value. Reads nothing
       else, writes nothing else; quiet.
 
     * `"option_search"` with `"document" => name` — a record choice of that
-      editable document (admin catalog 3.23): context `"field"` is the
+      editable document (admin catalog 3.24): context `"field"` is the
       choice's key (a field, or `<rows>.<column>`) and `"search"` the text.
       Reads the choice's options as the actor, searched over its
       `option_search` attributes, and writes them to
@@ -1052,7 +1052,7 @@ defmodule AshA2ui.ActionHandler do
     target = is_binary(name) && option_select_target(view, name, Map.get(context, "prompt"))
 
     cond do
-      # An editable document's record choice (catalog 3.23).
+      # An editable document's record choice (catalog 3.24).
       Map.has_key?(context, "document") ->
         document_option_search(context, env)
 

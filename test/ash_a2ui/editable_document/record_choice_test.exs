@@ -1,7 +1,7 @@
 defmodule AshA2ui.EditableDocument.RecordChoiceTest do
   @moduledoc """
   A value of an editable document that is a choice of records (admin
-  catalog 3.23): the options read as the actor, the search, and the chosen
+  catalog 3.24): the options read as the actor, the search, and the chosen
   value read again as the actor on every check and on the submit, so a
   record the actor cannot read is neither offered nor accepted. Set
   `UPDATE_FIXTURES=1` to rewrite the JS tests' fixture
