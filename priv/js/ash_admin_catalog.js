@@ -27,7 +27,7 @@
  *   entityPage, dataGrid, emptyState, pagination, recordPanel, fieldDisplay,
  *   formSection, actionBar, statusBanner, confirmDialog, calendarView,
  *   liveDiagram, filterPicker, documentPane, documentViewer, saveBar,
- *   helpArticle
+ *   helpArticle, editableDocument, flowProgress
  *
  * and the basic kinds it renders itself (ADMIN_BASIC_KINDS): TextField,
  * CheckBox, ChoicePicker and DateTimeInput (the a11y-hardened inputs below)
@@ -172,6 +172,35 @@ import {placeMarkerGroups, separate} from "./ash_a2ui_diagram_layout.js";
 import {defineDocumentElements, REGION_ATTRIBUTE} from "./ash_admin_document.js";
 import {defineSplitElement} from "./ash_admin_split.js";
 import {defineChartElement} from "./ash_admin_chart.js";
+
+// 3.22: the editable document, and the pure helpers a host's swap draws from.
+import {defineEditableDocumentElement} from "./ash_admin_editable_document.js";
+export {
+  HOLE_ATTRIBUTE,
+  HOLE_STATES,
+  HOLE_VALUE_ATTRIBUTE,
+  PENDING_STATES,
+  addRow,
+  choiceOptions,
+  copyDraft,
+  documentSpec,
+  documentView,
+  draftRows,
+  holeAddress,
+  holeError,
+  holeKey,
+  holeOf,
+  holeOrder,
+  keepChoice,
+  keepText,
+  nextPending,
+  pendingCount,
+  pendingHole,
+  removeRow,
+  reviewHole,
+  searchSpec,
+  submitBlocked,
+} from "./ash_admin_editable_document.js";
 
 /**
  * The attribute a drawn value carries when it cites regions of a document
@@ -564,7 +593,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.22.0";
+export const ADMIN_CATALOG_VERSION = "3.26.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -663,6 +692,8 @@ const TAGS = {
   chart: "ash-admin-chart",
   saveBar: "ash-admin-save-bar",
   helpArticle: "ash-admin-help-article",
+  editableDocument: "ash-admin-editable-document",
+  flowProgress: "ash-admin-flow-progress",
 };
 
 /** Basic input kinds this catalog replaces with a11y-hardened elements. */
@@ -1179,6 +1210,14 @@ export function buildSchemas(basicCatalog = null) {
       showMe: RecordAny.optional(),
     }),
 
+    // 3.23: a surface's place in a flow of pages. steps binds /flow/steps
+    // ({name, label, state, stateLabel, number?} in order).
+    flowProgress: EmptyObject.extend({
+      label: Str,
+      steps: DynamicValueSchema.nullable().optional(),
+      weight: Num.optional(),
+    }),
+
     formSection: EmptyObject.extend({
       title: DynamicStringSchema.nullable().optional(),
       columns: Num.int().min(1).max(6).optional(),
@@ -1298,6 +1337,30 @@ export function buildSchemas(basicCatalog = null) {
       selected: DynamicStringSchema.nullable().optional(),
       regionAction: bareEvent().optional(),
       strings: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.22: an editable document. document, draft and check bind the
+    // server's document, the client's drafts and the server's check; the two
+    // envelopes are static (their bindings resolve when they are sent).
+    editableDocument: EmptyObject.extend({
+      label: Str,
+      hint: Str.optional(),
+      document: DynamicValueSchema.nullable().optional(),
+      draft: DynamicValueSchema.nullable().optional(),
+      check: DynamicValueSchema.nullable().optional(),
+      submitLabel: Str,
+      pendingStatus: Str.optional(),
+      pendingStatusOne: Str.optional(),
+      confirmLabel: Str.optional(),
+      removeRowLabel: Str.optional(),
+      // 3.25: false disables the submit while any value waits for review.
+      submitWhilePending: Bool.optional(),
+      checkAction: RecordAny.optional(),
+      submitAction: RecordAny.optional(),
+      // 3.24: a record choice's search envelope and the words for no options.
+      searchAction: RecordAny.optional(),
+      noOptionsLabel: Str.optional(),
       weight: Num.optional(),
     }),
 
@@ -1782,6 +1845,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   defineLiveDiagram();
   defineSaveBar();
   defineHelpArticle();
+  defineFlowProgress();
   defineDocumentElements({
     A2uiLitElement,
     A2uiController,
@@ -1817,6 +1881,20 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     bindingPath,
     catalogId: ASH_A2UI_CATALOG_ID,
     loadChart: deps.loadChart,
+  });
+  defineEditableDocumentElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.editableDocument,
+    tag: TAGS.editableDocument,
+    styles: [shared, buttons, content],
+    renderActionButton,
+    dispatchActionSpec,
+    markActionBusy,
+    applyWeight,
+    bindingPath,
+    catalogId: ASH_A2UI_CATALOG_ID,
   });
   defineTextField();
   defineCheckBox();
@@ -2884,6 +2962,118 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     }
 
     customElements.define(tag, AshAdminHelpArticle);
+  }
+
+  // --- FlowProgress: a surface's place in a flow of pages (3.23) -------------
+  //
+  // A nav named by `label` over an ordered list, one item per step. The
+  // current step carries aria-current="step"; every step says its state in
+  // the server's words (stateLabel), so a reader who cannot see the marks
+  // still hears done, current, not started or skipped. A skipped step keeps
+  // its place, struck through, without a number. A step that is not an
+  // object, or has no label, is not drawn. Nothing here draws a word of its
+  // own.
+
+  function defineFlowProgress() {
+    const tag = TAGS.flowProgress;
+    if (customElements.get(tag)) return;
+
+    const STATES = ["done", "current", "todo", "skipped"];
+
+    class AshAdminFlowProgress extends A2uiLitElement {
+      static styles = [
+        shared,
+        css`
+          :host {
+            display: block;
+          }
+          .flow-steps {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--am-space-s) var(--am-space-l);
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            font-size: var(--am-font-size-s);
+          }
+          .flow-step {
+            display: flex;
+            align-items: center;
+            gap: var(--am-space-xs);
+            color: var(--am-text-muted);
+          }
+          .flow-number {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 1.5rem;
+            height: 1.5rem;
+            border-radius: var(--am-radius-pill);
+            border: var(--am-border-width) solid var(--am-border-strong);
+            font-weight: var(--am-font-weight-semibold);
+          }
+          .flow-step[data-state="current"] {
+            color: var(--am-text);
+            font-weight: var(--am-font-weight-semibold);
+          }
+          .flow-step[data-state="current"] .flow-number,
+          .flow-step[data-state="done"] .flow-number {
+            border-color: var(--am-primary);
+            background: var(--am-primary);
+            color: var(--am-on-primary);
+          }
+          .flow-step[data-state="skipped"] .flow-label {
+            text-decoration: line-through;
+            color: var(--am-text-faint);
+          }
+          .flow-state {
+            color: var(--am-text-faint);
+            font-weight: var(--am-font-weight-regular);
+          }
+        `,
+      ];
+
+      createController() {
+        return new A2uiController(this, adminApis.flowProgress);
+      }
+
+      willUpdate(changedProperties) {
+        super.willUpdate(changedProperties);
+        applyWeight(this, this.controller?.props);
+      }
+
+      render() {
+        const props = this.controller?.props;
+        if (!props) return nothing;
+        const steps = (Array.isArray(props.steps) ? props.steps : []).filter(
+          (step) => step && typeof step === "object" && str(step.label).trim() !== "",
+        );
+        if (steps.length === 0) return nothing;
+        return html`<nav class="flow-progress" aria-label=${str(props.label) || nothing}>
+          <ol class="flow-steps">
+            ${steps.map((step) => this.renderStep(step))}
+          </ol>
+        </nav>`;
+      }
+
+      renderStep(step) {
+        const state = STATES.includes(step.state) ? step.state : "todo";
+        const number = Number.isInteger(step.number) && step.number > 0 ? step.number : null;
+        const stateLabel = str(step.stateLabel);
+        return html`<li
+          class="flow-step"
+          data-state=${state}
+          data-step=${str(step.name) || nothing}
+          aria-current=${state === "current" ? "step" : nothing}
+        >
+          ${number === null ? nothing : html`<span class="flow-number" aria-hidden="true">${number}</span>`}
+          <span class="flow-label">${str(step.label)}</span>
+          ${stateLabel ? html`<span class="flow-state">(${stateLabel})</span>` : nothing}
+        </li>`;
+      }
+    }
+
+    customElements.define(tag, AshAdminFlowProgress);
   }
 
   // --- DataGrid: table / card collection -----------------------------------

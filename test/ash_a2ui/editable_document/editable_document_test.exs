@@ -1,0 +1,481 @@
+defmodule AshA2ui.EditableDocumentTest do
+  @moduledoc """
+  The `editable_document` entity (admin catalog 3.22): its wire output, the
+  check and submit round trip through `AshA2ui.ActionHandler`, and the
+  pinned fixture the JS tests draw (`test/fixtures/editable_document`).
+  Set `UPDATE_FIXTURES=1` to rewrite the fixture from the encoder.
+  """
+
+  use ExUnit.Case, async: false
+
+  alias AshA2ui.ActionHandler
+  alias AshA2ui.EditableDocument
+
+  alias AshA2ui.Test.{
+    Agreement,
+    AgreementDocumentUI,
+    AgreementQuoteUI,
+    AgreementReviewedUI,
+    Messages,
+    SchemaHelper
+  }
+
+  @fixture "test/fixtures/editable_document/surface.json"
+
+  defp build(ui \\ AgreementDocumentUI, opts \\ []) do
+    [%{"createSurface" => surface} = message] =
+      AshA2ui.Info.build_surface(ui, Keyword.merge([catalog: :admin_v1, authorize?: false], opts))
+
+    {message, surface}
+  end
+
+  defp component(surface),
+    do: Enum.find(surface["components"], &(&1["component"] == "editableDocument"))
+
+  defp handle(name, context, opts \\ []), do: handle_on(AgreementDocumentUI, name, context, opts)
+
+  defp handle_on(ui, name, context, opts \\ []) do
+    surface_id =
+      case ui do
+        AgreementQuoteUI -> "agreement_quote"
+        AgreementReviewedUI -> "agreement_reviewed"
+        _document -> "agreement_document"
+      end
+
+    ActionHandler.handle(
+      ui,
+      Messages.call(name, surface_id, context),
+      Keyword.merge([catalog: :admin_v1, authorize?: false], opts)
+    )
+  end
+
+  defp write(messages, path) do
+    Enum.find_value(messages, fn
+      %{"updateDataModel" => %{"path" => ^path, "value" => value}} -> value
+      _other -> nil
+    end)
+  end
+
+  defp draft do
+    {_message, surface} = build()
+    surface["dataModel"]["ui"]["document"]["agreement"]
+  end
+
+  defp put_text(draft, field, text),
+    do: put_in(draft, ["values", field], %{"text" => text, "state" => "typed"})
+
+  defp put_cell(draft, index, column, text) do
+    update_in(draft, ["rows", "lines"], fn rows ->
+      List.update_at(
+        rows,
+        index,
+        &put_in(&1, ["cells", column], %{"text" => text, "state" => "typed"})
+      )
+    end)
+  end
+
+  describe "the wire" do
+    test "an admin surface carries the document, its drafts and its check, and validates" do
+      {message, surface} = build()
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      document = component(surface)
+      assert document["id"] == "editable_document_agreement"
+      assert document["label"] == "Service agreement"
+      assert document["submitLabel"] == "Generate"
+      assert document["pendingStatus"] == "%{count} pending review"
+      assert document["draft"] == %{"@path" => "/ui/document/agreement"}
+      assert document["checkAction"]["action"] == "document_check"
+
+      assert document["submitAction"]["context"]["draft"] == %{
+               "@path" => "/ui/document/agreement"
+             }
+
+      root = Enum.find(surface["components"], &(&1["id"] == "root"))
+      assert "editable_document_agreement" in root["children"]
+
+      data = surface["dataModel"]
+      [title, first, second, page_break, heading, rows] = data["document"]["agreement"]["blocks"]
+      assert title == %{"kind" => "title", "runs" => [%{"text" => "Service agreement"}]}
+
+      assert first["runs"] == [
+               %{"text" => "This agreement is made on "},
+               %{"field" => "starts_on"},
+               %{"text" => " with "},
+               %{"field" => "client"},
+               %{"text" => " until "},
+               %{"field" => "ends_on"},
+               %{"text" => "."}
+             ]
+
+      # A placeholder naming no field stays text.
+      assert List.last(second["runs"]) == %{"text" => ". {not_a_field} stays text."}
+      assert page_break == %{"kind" => "page_break"}
+      assert heading["kind"] == "heading"
+      assert rows == %{"kind" => "rows", "field" => "lines"}
+
+      fields = data["document"]["agreement"]["fields"]
+      assert fields["starts_on"]["label"] == "Start date"
+      assert fields["starts_on"]["kind"] == "date"
+      assert fields["starts_on"]["source"] == "From the quote request"
+      assert fields["renewal"]["options"] == ["Renew", "Extend", "End"]
+      assert fields["sites"]["kind"] == "list"
+      assert fields["fee"]["kind"] == "money"
+      assert fields["notice_days"]["kind"] == "number"
+
+      lines = data["document"]["agreement"]["rows"]["lines"]
+      assert Enum.map(lines["columns"], & &1["kind"]) == ["text", "text", "number"]
+      assert lines["total"] == "price"
+      assert lines["addable"] == true
+
+      values = data["ui"]["document"]["agreement"]["values"]
+      assert values["starts_on"] == %{"text" => "Nov 15, 2026", "state" => "filled"}
+      assert values["client"] == %{"text" => "Northern Services", "state" => "filled"}
+      # A value the source gives without saying it filled it is the host's own.
+      assert values["ends_on"] == %{"text" => "Apr 15, 2027", "state" => "typed"}
+      # A value the source was to fill and did not find waits, blank.
+      assert values["renewal"] == %{"text" => "", "state" => "missing"}
+      assert values["notice_days"] == %{"text" => "", "state" => "empty"}
+
+      [riverside, _plaza] = data["ui"]["document"]["agreement"]["rows"]["lines"]
+      assert riverside["cells"]["price"] == %{"text" => "5,000", "state" => "filled"}
+      assert data["ui"]["document_check"]["agreement"]["totals"] == %{"lines" => "5,850.50"}
+
+      # The inputs the document does not show never reach the client.
+      refute inspect(surface) =~ "quote-request-7"
+    end
+
+    test "values read in the reader's locale" do
+      {_message, surface} =
+        build(AgreementDocumentUI, locale: "fr", gettext_fn: {__MODULE__, :identity})
+
+      values = surface["dataModel"]["ui"]["document"]["agreement"]["values"]
+      assert values["starts_on"]["text"] == "15 nov 2026"
+      [riverside, _plaza] = surface["dataModel"]["ui"]["document"]["agreement"]["rows"]["lines"]
+      assert riverside["cells"]["price"]["text"] == "5 000"
+    end
+
+    test "an unavailable source draws its message and no document" do
+      {_message, surface} = build(AgreementDocumentUI, actor: %{unavailable: true})
+      document = surface["dataModel"]["document"]["agreement"]
+      assert document["blocks"] == []
+      assert document["error"] == "This document is unavailable."
+    end
+
+    test "the source is called as the render, with the surface's selections" do
+      build()
+      assert_received {:document_source, :render}
+    end
+
+    test "the fixture the JS tests draw is the encoder's output" do
+      {_message, surface} = build()
+
+      fixture = %{
+        "component" => component(surface),
+        "dataModel" =>
+          Map.take(surface["dataModel"], ["document", "ui"])
+          |> update_in(["ui"], &Map.take(&1, ["document", "document_check"]))
+      }
+
+      if System.get_env("UPDATE_FIXTURES") do
+        File.write!(@fixture, Jason.encode_to_iodata!(fixture, pretty: true))
+      end
+
+      assert fixture == @fixture |> File.read!() |> Jason.decode!()
+    end
+  end
+
+  describe "document_check" do
+    test "parses each text by its kind and answers each value's message and the totals" do
+      draft =
+        draft()
+        |> put_text("starts_on", "April 15 2027")
+        |> put_text("notice_days", "thirty")
+        |> put_text("renewal", "Extend")
+        |> put_text("sites", "North, South")
+        |> put_text("fee", "$1,200 CAD")
+        |> put_cell(1, "price", "not a price")
+
+      assert {:ok, messages} =
+               handle("document_check", %{"document" => "agreement", "draft" => draft})
+
+      check = write(messages, "/ui/document_check/agreement")
+      assert check["errors"] == %{"notice_days" => "is not a number"}
+      assert check["rowErrors"] == %{"lines" => [%{}, %{"price" => "is not a number"}]}
+      # A row that does not parse adds nothing to the total.
+      assert check["totals"] == %{"lines" => "5,000"}
+
+      # Quiet: the outcome line is left alone.
+      refute write(messages, "/ui/feedback")
+    end
+
+    test "a choice outside its values names them; a date it cannot read is refused" do
+      draft = draft() |> put_text("renewal", "lapse") |> put_text("ends_on", "04/05/2027")
+
+      {:ok, messages} = handle("document_check", %{"document" => "agreement", "draft" => draft})
+      errors = write(messages, "/ui/document_check/agreement")["errors"]
+      assert errors["renewal"] == "must be one of: Renew, Extend, End"
+      assert errors["ends_on"] == "is not a date"
+    end
+
+    test "a document the surface does not declare is refused" do
+      assert {:error, messages} =
+               handle("document_check", %{"document" => "other", "draft" => %{}})
+
+      assert write(messages, "/ui/feedback")["message"] =~ "names no editable document"
+    end
+  end
+
+  describe "document_submit" do
+    test "runs the action with every value parsed again and the source's inputs" do
+      draft =
+        draft()
+        |> put_text("renewal", "renew")
+        |> put_text("notice_days", "30")
+        |> put_text("sites", "North, South")
+        |> put_text("fee", "$1,200.50")
+        |> put_cell(0, "price", "4,800")
+
+      # A blank row added and left empty is dropped.
+      draft =
+        update_in(draft, ["rows", "lines"], fn rows ->
+          rows ++ [%{"key" => "n1", "cells" => %{"site" => %{"text" => " ", "state" => "empty"}}}]
+        end)
+
+      assert {:ok, messages} =
+               handle("document_submit", %{"document" => "agreement", "draft" => draft})
+
+      assert_received {:document_source, :submit}
+      feedback = write(messages, "/ui/feedback")
+      assert feedback["kind"] == "success"
+      assert feedback["message"] == "Agreement generated."
+
+      agreement = Ash.get!(Agreement, feedback["result"]["id"], authorize?: false)
+      assert agreement.client == "Northern Services"
+      assert agreement.starts_on == ~D[2026-11-15]
+      assert agreement.renewal == :renew
+      assert agreement.notice_days == 30
+      assert agreement.sites == ["North", "South"]
+      assert agreement.fee == %{amount: Decimal.new("1200.50"), currency: "CAD"}
+      assert agreement.origin == "quote-request-7"
+
+      assert [%{price: price, site: "Riverside"}, %{site: "Plaza"}] = agreement.lines
+      assert Decimal.equal?(price, 4800)
+    end
+
+    test "a text that does not parse refuses the submit and writes nothing" do
+      draft = put_text(draft(), "starts_on", "someday")
+      before = Ash.read!(Agreement, authorize?: false) |> length()
+
+      assert {:error, messages} =
+               handle("document_submit", %{"document" => "agreement", "draft" => draft})
+
+      assert write(messages, "/ui/document_check/agreement")["errors"] == %{
+               "starts_on" => "is not a date"
+             }
+
+      assert write(messages, "/ui/feedback")["code"] == "VALIDATION_FAILED"
+      assert length(Ash.read!(Agreement, authorize?: false)) == before
+    end
+
+    test "the action's errors land on their values, a row's at its row" do
+      draft =
+        draft()
+        |> put_text("client", "Refused")
+        |> put_cell(1, "price", "13")
+
+      # A blank row before it: errors follow the row, not its position in the action.
+      draft =
+        update_in(draft, ["rows", "lines"], fn [first, second] ->
+          [first, %{"key" => "n1", "cells" => %{}}, second]
+        end)
+
+      assert {:error, messages} =
+               handle("document_submit", %{"document" => "agreement", "draft" => draft})
+
+      check = write(messages, "/ui/document_check/agreement")
+      assert check["errors"] == %{"client" => "is not a client"}
+      assert check["rowErrors"]["lines"] |> Enum.at(2) == %{"price" => "is unlucky"}
+      assert write(messages, "/ui/feedback")["kind"] == "error"
+    end
+
+    test "a required value left empty is the action's error, at the value" do
+      draft = put_text(draft(), "client", "")
+
+      assert {:error, messages} =
+               handle("document_submit", %{"document" => "agreement", "draft" => draft})
+
+      assert write(messages, "/ui/document_check/agreement")["errors"]["client"] =~ "required"
+    end
+
+    test "keys the document does not declare are dropped" do
+      draft = put_text(draft(), "origin", "forged")
+
+      assert {:ok, messages} =
+               handle("document_submit", %{"document" => "agreement", "draft" => draft})
+
+      id = write(messages, "/ui/feedback")["result"]["id"]
+      assert Ash.get!(Agreement, id, authorize?: false).origin == "quote-request-7"
+    end
+
+    test "an unavailable source refuses the submit" do
+      assert {:error, messages} =
+               handle("document_submit", %{"document" => "agreement", "draft" => draft()},
+                 actor: %{unavailable: true}
+               )
+
+      assert write(messages, "/ui/feedback")["message"] == "This document is unavailable."
+    end
+
+    test "a generic action's map result is the feedback's result" do
+      draft = %{
+        "values" => %{"client" => %{"text" => "Acme"}, "starts_on" => %{"text" => "2027-01-02"}}
+      }
+
+      assert {:ok, messages} =
+               handle_on(AgreementQuoteUI, "document_submit", %{
+                 "document" => "quote",
+                 "draft" => draft
+               })
+
+      assert write(messages, "/ui/feedback")["result"] == %{
+               "client" => "Acme",
+               "starts" => "2027-01-02"
+             }
+    end
+
+    test "a surface pinned to an instant refuses the submit" do
+      assert {:error, messages} =
+               handle("document_submit", %{"document" => "agreement", "draft" => draft()},
+                 as_of: ~U[2026-01-01 00:00:00Z]
+               )
+
+      assert write(messages, "/ui/feedback")["code"] == "READ_ONLY_AS_OF"
+    end
+  end
+
+  describe "values waiting for review (catalog 3.25)" do
+    defp reviewed_draft do
+      {_message, surface} = build(AgreementReviewedUI)
+      surface["dataModel"]["ui"]["document"]["agreement"]
+    end
+
+    defp review_all(draft) do
+      draft
+      |> update_in(["values"], &review_cells/1)
+      |> update_in(["rows", "lines"], fn rows ->
+        Enum.map(rows, &update_in(&1, ["cells"], fn cells -> review_cells(cells) end))
+      end)
+    end
+
+    defp review_cells(cells), do: Map.new(cells, fn {key, cell} -> {key, review(cell)} end)
+
+    defp review(%{"state" => state} = cell) when state in ["filled", "missing"],
+      do: %{cell | "state" => "reviewed"}
+
+    defp review(cell), do: cell
+
+    defp document(ui), do: ui |> EditableDocument.documents() |> hd()
+
+    test "the submit waits on the wire only when the document says so, and validates" do
+      {message, surface} = build(AgreementReviewedUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+      assert component(surface)["submitWhilePending"] == false
+
+      {_message, surface} = build()
+      refute Map.has_key?(component(surface), "submitWhilePending")
+    end
+
+    test "the action receives the values still waiting, and its errors land on them" do
+      draft = reviewed_draft() |> put_text("client", "Typed Services")
+      before = Ash.read!(Agreement, authorize?: false) |> length()
+
+      assert {:error, messages} =
+               handle_on(AgreementReviewedUI, "document_submit", %{
+                 "document" => "agreement",
+                 "draft" => draft
+               })
+
+      check = write(messages, "/ui/document_check/agreement")
+
+      # client was typed: no longer waiting. renewal is missing: waiting, blank.
+      assert check["errors"] == %{
+               "starts_on" => "is pending review",
+               "renewal" => "is pending review"
+             }
+
+      assert check["rowErrors"]["lines"] == [
+               %{
+                 "site" => "is pending review",
+                 "service" => "is pending review",
+                 "price" => "is pending review"
+               },
+               %{
+                 "site" => "is pending review",
+                 "service" => "is pending review",
+                 "price" => "is pending review"
+               }
+             ]
+
+      assert length(Ash.read!(Agreement, authorize?: false)) == before
+    end
+
+    test "with every value reviewed the action receives [] and runs" do
+      assert {:ok, messages} =
+               handle_on(AgreementReviewedUI, "document_submit", %{
+                 "document" => "agreement",
+                 "draft" => review_all(reviewed_draft())
+               })
+
+      assert write(messages, "/ui/feedback")["kind"] == "success"
+    end
+
+    test "keys name fields, then rows cells by their position among the rows sent" do
+      draft =
+        reviewed_draft()
+        |> review_all()
+        |> put_in(["values", "renewal", "state"], "missing")
+        |> update_in(["rows", "lines"], fn [first, second] ->
+          second = put_in(second, ["cells", "price", "state"], "filled")
+
+          [
+            first,
+            %{"key" => "n1", "cells" => %{"site" => %{"text" => "", "state" => "empty"}}},
+            second
+          ]
+        end)
+
+      filled = %{starts_on: nil, client: nil, renewal: nil, lines: nil}
+
+      assert EditableDocument.pending(document(AgreementReviewedUI), draft, filled) ==
+               ["renewal", "lines.1.price"]
+    end
+
+    test "a value the draft leaves out, or gives no known state, waits when the source filled it" do
+      draft = %{
+        "values" => %{
+          "starts_on" => %{"text" => "2026-11-15", "state" => "approved"},
+          "ends_on" => %{"text" => "2027-04-15"},
+          "origin" => %{"text" => "x", "state" => "filled"}
+        },
+        "rows" => %{"lines" => [%{"key" => "r0", "cells" => %{"site" => %{"text" => "North"}}}]}
+      }
+
+      filled = %{starts_on: nil, client: nil, lines: nil}
+
+      # client is left out but filled; ends_on has no state and was not filled;
+      # origin is no field of the document and is never read.
+      assert EditableDocument.pending(document(AgreementReviewedUI), draft, filled) ==
+               ["starts_on", "client", "lines.0.site", "lines.0.service", "lines.0.price"]
+
+      assert EditableDocument.pending(document(AgreementReviewedUI), "nonsense", %{}) == []
+    end
+
+    test "a document without pending_argument sends nothing extra" do
+      assert {:ok, _messages} =
+               handle("document_submit", %{"document" => "agreement", "draft" => draft()})
+    end
+  end
+
+  def identity(msgid, bindings, _locale), do: AshA2ui.L10n.interpolate(msgid, bindings)
+end

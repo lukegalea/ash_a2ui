@@ -91,6 +91,14 @@ defmodule AshA2ui.Info do
     |> Enum.find(&is_struct(&1, AshA2ui.SectionNav))
   end
 
+  @doc "The `flow_progress` entity declared in the `a2ui` section, if any (admin catalog 3.23)."
+  @spec flow_progress(module | Spark.Dsl.t()) :: AshA2ui.FlowProgress.t() | nil
+  def flow_progress(resource_or_ui_module) do
+    resource_or_ui_module
+    |> Extension.get_entities([:a2ui])
+    |> Enum.find(&is_struct(&1, AshA2ui.FlowProgress))
+  end
+
   @doc "The `save_bar` entity declared in the `a2ui` section, if any (admin catalog 3.11)."
   @spec save_bar(module | Spark.Dsl.t()) :: AshA2ui.SaveBar.t() | nil
   def save_bar(resource_or_ui_module) do
@@ -332,6 +340,7 @@ defmodule AshA2ui.Info do
       |> Keyword.put(:options, load_options!(resolved_view, selected, opts))
       |> put_context_values(resolved_view, selected, fetched)
       |> put_diagram_values(resolved_view, selected)
+      |> put_editable_document_values(resolved_view, selected)
 
     {records, opts}
   end
@@ -396,6 +405,23 @@ defmodule AshA2ui.Info do
 
   defp put_diagram_values(opts, resolved_view, selected) do
     Keyword.put(opts, :diagram_values, AshA2ui.Diagram.load_all(resolved_view, selected, opts))
+  end
+
+  # Each editable document's source is called once per build, as the actor:
+  # the encoder writes its blocks, values and checks to its three paths. Its
+  # record choices' options and starting values are read as the actor too.
+  defp put_editable_document_values(opts, %{editable_documents: []}, _selected), do: opts
+
+  defp put_editable_document_values(opts, resolved_view, selected) do
+    states =
+      Map.new(resolved_view.editable_documents, fn document ->
+        loaded =
+          AshA2ui.EditableDocument.call_source(document, resolved_view, selected, opts, :render)
+
+        {document.name, AshA2ui.EditableDocument.state(document, resolved_view, loaded, opts)}
+      end)
+
+    Keyword.put(opts, :editable_document_values, states)
   end
 
   defp put_context_values(opts, %{contexts: contexts}, _selected, _fetched)

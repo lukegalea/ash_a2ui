@@ -531,6 +531,7 @@ defmodule AshA2ui do
     ]
   }
 
+
   @layout_column %Spark.Dsl.Entity{
     name: :column,
     describe: """
@@ -642,6 +643,316 @@ defmodule AshA2ui do
         type: :atom,
         required: true,
         doc: "The layout's name: the `<name>` of its component id `layout_<name>`. Unique."
+      ]
+    ]
+  }
+
+  @editable_document_record_choice %Spark.Dsl.Entity{
+    name: :record_choice,
+    describe: """
+    A value of an editable document that is one record the person can read:
+    inside `editable_document` it names one of the document's `fields`;
+    inside `rows`, one of the table's `columns`. The options are a read of
+    `resource` through `read_action` run as the actor (and tenant), so a
+    record the actor cannot read is never offered. Each option is labelled
+    by `option_label` and submitted as its `option_value` (the primary key
+    by default); with `option_search` the person searches them by text. The
+    server reads the chosen record again as the actor on every check and on
+    the submit: a value the actor cannot read is refused at the value.
+    """,
+    examples: [
+      """
+      record_choice :site_id do
+        resource MyApp.Site
+        option_label :name
+        option_search [:name, :city]
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.RecordChoice,
+    args: [:name],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: """
+        The field (inside `editable_document`) or the column (inside `rows`)
+        the choice fills. The input's own type casts the chosen value.
+        """
+      ],
+      resource: [
+        type: :atom,
+        required: true,
+        doc: "The Ash resource whose records are the options."
+      ],
+      read_action: [
+        type: :atom,
+        doc: """
+        A read action of `resource` taking no required arguments, run as the
+        actor for the options and for every re-read of a chosen value.
+        Defaults to the primary read.
+        """
+      ],
+      option_label: [
+        type: :atom,
+        doc: """
+        The public attribute an option reads as. Defaults to the first public
+        attribute of `[:name, :title, :label, :username, :email]`, else
+        `option_value`.
+        """
+      ],
+      option_value: [
+        type: :atom,
+        doc: """
+        The public attribute submitted as the value. Defaults to the primary
+        key (required explicitly when that key is composite).
+        """
+      ],
+      option_sort: [
+        type: :atom,
+        doc: "The public attribute the options are sorted by. Defaults to `option_label`."
+      ],
+      option_limit: [
+        type: :pos_integer,
+        default: 100,
+        doc: """
+        How many options are offered at once (and per search). Declare
+        `option_search` rather than raising it for a large set.
+        """
+      ],
+      option_search: [
+        type: {:list, :atom},
+        default: [],
+        doc: """
+        Public string attributes searched (a case-insensitive contains,
+        OR'd) as the person types, through the `option_search` action.
+        Without it the first `option_limit` options are offered.
+        """
+      ]
+    ]
+  }
+
+  @editable_document_rows %Spark.Dsl.Entity{
+    name: :rows,
+    describe: """
+    A table of unsaved rows inside an editable document: the action input
+    `name` (a list of maps, or of an embedded resource) drawn as a table
+    whose every cell is a value edited in place, with its states. Each row
+    can be removed; rows can be added when `add_label` is set (and the
+    source does not turn adding off). The `total` column is summed by the
+    server whenever a value is kept, before anything is saved. Rows with
+    every cell empty are dropped on submit.
+    """,
+    examples: [
+      """
+      rows :lines do
+        columns [:site, :service, :price]
+        total :price
+        total_label "Total value"
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.Rows,
+    args: [:name],
+    entities: [record_choices: [@editable_document_record_choice]],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: """
+        The input of the document's action the rows fill: an argument (or
+        accepted attribute) of type `{:array, _}`. A source block
+        `%{kind: :rows, field: name}` places the table.
+        """
+      ],
+      label: [
+        type: :string,
+        doc: "The table's accessible name. Defaults to the humanized name."
+      ],
+      columns: [
+        type: {:list, :atom},
+        required: true,
+        doc: """
+        The keys of each row, in column order. Each column's kind comes from
+        the item type: a map's `fields` constraint or an embedded resource's
+        attribute; otherwise text. Column headers are labelled by a `field`
+        entity of the same name, else by the humanized name.
+        """
+      ],
+      kinds: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        A kind per column overriding the inferred one, e.g.
+        `kinds price: :money` (see `AshA2ui.EditableDocument.Value`).
+        """
+      ],
+      total: [
+        type: :atom,
+        doc: "A number or money column the server sums under the rows."
+      ],
+      total_label: [
+        type: :string,
+        doc: ~s(The total's label. Defaults to "Total". Translated in the metadata domain.)
+      ],
+      total_note: [
+        type: :string,
+        doc: "A muted line under the total's label. Translated in the metadata domain."
+      ],
+      add_label: [
+        type: :string,
+        doc: """
+        The label of a button adding an empty row. Without it rows cannot be
+        added. Translated in the metadata domain.
+        """
+      ]
+    ]
+  }
+
+  @editable_document %Spark.Dsl.Entity{
+    name: :editable_document,
+    describe: """
+    An editable document: a template's text, returned by the host's
+    `source` for each render, with the values of `fields` edited in place
+    where they sit. Each value is filled (by the system, to review),
+    missing (the system did not find it, to fill), reviewed, typed or empty;
+    confirming a waiting value reviews it and moves to the next one. Typed values are parsed by the server by the kind of
+    the action input they fill (date, number, money, choice, list, text)
+    and their messages shown at the value; a `record_choice` makes a value
+    one record the reader may read (catalog 3.24). Nothing is stored until the
+    submit runs `action` as the actor with every value, parsed again, and
+    the source's `inputs`. The admin catalog draws it (catalog 3.22); the
+    basic catalog leaves it out. See `AshA2ui.EditableDocument` and the
+    Editable Documents section of the documents usage rules.
+    """,
+    examples: [
+      """
+      editable_document :agreement do
+        label "Service agreement"
+        source {MyApp.AgreementDocument, :document, []}
+        action :generate
+        fields [:starts_on, :ends_on, :renewal, :client]
+        submit_label "Generate"
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument,
+    args: [:name],
+    entities: [
+      rows: [@editable_document_rows],
+      record_choices: [@editable_document_record_choice]
+    ],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: """
+        The name of the document: the `<name>` of its `/document/<name>`,
+        `/ui/document/<name>` and `/ui/document_check/<name>` paths. A
+        lowercase identifier, unique across the surface's documents.
+        """
+      ],
+      label: [
+        type: :string,
+        doc: """
+        The document's name, drawn above its pages. Defaults to the
+        humanized name. Translated in the metadata domain.
+        """
+      ],
+      hint: [
+        type: :string,
+        doc: """
+        A line under the document saying how to edit it. Translated in the
+        metadata domain.
+        """
+      ],
+      source: [
+        type: {:or, [:atom, :mfa]},
+        required: true,
+        doc: """
+        The host callback returning the document: a module implementing
+        `AshA2ui.EditableDocument.Source` (`document/1`), or
+        `{module, function, args}` called as
+        `apply(module, function, [context | args])`. It returns
+        `{:ok, %{blocks: blocks, values: map, filled: list | map, inputs:
+        map}}` or `{:error, reason}`; see `AshA2ui.EditableDocument`.
+        """
+      ],
+      action: [
+        type: :atom,
+        required: true,
+        doc: """
+        The create or generic action of the surface's resource the submit
+        runs, as the actor, with the parsed values and the source's
+        `inputs`.
+        """
+      ],
+      fields: [
+        type: {:list, :atom},
+        default: [],
+        doc: """
+        The values the document edits in place: inputs of `action` (its
+        arguments, and a create action's accepted attributes). The source's
+        blocks place them; only these are read from the client. Labelled
+        (the empty placeholder) by a `field` entity of the same name, else
+        by the humanized name.
+        """
+      ],
+      kinds: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        A kind per field overriding the inferred one (`:date`, `:number`,
+        `:money`, `:choice`, `:list`, `:text`), e.g. `kinds fee: :money`.
+        """
+      ],
+      submit_label: [
+        type: :string,
+        doc: ~s(The submit button's label. Defaults to "Submit". Translated.)
+      ],
+      success_message: [
+        type: :string,
+        doc: "The feedback after a successful submit. Translated in the metadata domain."
+      ],
+      pending_status: [
+        type: :string,
+        doc: """
+        The status beside the submit while values wait for review, with
+        `%{count}`, e.g. `"%{count} pending review"`. Defaults to the
+        library's "%{count} to review". Translated in the metadata domain.
+        """
+      ],
+      pending_status_one: [
+        type: :string,
+        doc: "The status for one value waiting. Defaults to the library's."
+      ],
+      pending_argument: [
+        type: :atom,
+        doc: """
+        An argument of `action` (a list, e.g. `{:array, :string}`) that
+        receives, on every submit, the values still waiting for review:
+        a field by its name (`"starts_on"`), a rows cell as
+        `"<rows>.<position>.<column>"` (`"lines.1.price"`, the row by its
+        position among the rows submitted, as the action's own errors name
+        it). `[]` when nothing waits. The server works the list out from
+        the submitted drafts, reading only the declared fields and columns;
+        the action decides what a pending value means (refuse it, say), and
+        is the authority.
+        """
+      ],
+      submit_while_pending: [
+        type: :boolean,
+        default: true,
+        doc: """
+        Whether the submit can be pressed while values wait for review. With
+        `false` the submit is disabled until none waits. A disabled button
+        is not a rule: `false` requires `pending_argument`, and the action
+        refuses a non-empty list.
+        """
+      ]
+    ]
+  }
+
       ]
     ]
   }
@@ -1979,7 +2290,9 @@ defmodule AshA2ui do
     card's `update_action` on its record with its changed fields, all in one
     transaction). A field's `edit` names the attribute it edits when the
     field shown is a display calculation. `visible` gates editing per
-    record, on the server too. The basic catalog draws the card read-only.
+    record, on the server too, and `update_action_when` saves some records
+    through another update action. The basic catalog draws the card
+    read-only.
     """,
     examples: [
       """
@@ -2028,6 +2341,21 @@ defmodule AshA2ui do
         editing, anything else draws the card read-only. Enforced on the
         server too: a save naming a record that does not offer it is
         refused. Without it every record offers editing.
+        """
+      ],
+      update_action_when: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        `:detail` only: records that save through another update action,
+        as `field: action` pairs. A record on which `field` (a public
+        boolean attribute, calculation or aggregate) is `true` offers
+        editing whatever `visible` says, and a save of it runs `action`
+        instead of `update_action`; the first pair that holds wins. Only the
+        editable fields `action` accepts open as inputs on such a record,
+        and a save naming another is refused. For records whose edits are
+        not the same write, for instance a correction on some records and
+        an ordinary update on others.
         """
       ]
     ]
@@ -2789,6 +3117,85 @@ defmodule AshA2ui do
         doc: "The nav's accessible name, translated in the metadata domain."
       ],
       id: [type: :string, doc: "A DOM id for the nav."]
+    ]
+  }
+
+  @flow_step %Spark.Dsl.Entity{
+    name: :flow_step,
+    describe: """
+    One page of the flow, in order. `skip_when_page` skips it for this
+    visit: the step is skipped while the host page value it names
+    (`/page/<key>`) is set.
+    """,
+    examples: [
+      ~s(flow_step :template, label: "Choose a template"),
+      ~s(flow_step :source, label: "Choose a source", skip_when_page: :from_source)
+    ],
+    target: AshA2ui.FlowProgress.Step,
+    args: [:name],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: "The step's name, unique in the flow."
+      ],
+      label: [
+        type: :string,
+        doc: """
+        The step's words, translated in the metadata domain. Defaults to the
+        humanized name.
+        """
+      ],
+      skip_when_page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`build_surface(..., page: ...)`, or
+        `page_fn` on `AshA2ui.LiveRenderer`). The step is skipped while that
+        value is set: present, and neither empty nor `false`. Not allowed on
+        the `current` step.
+        """
+      ]
+    ]
+  }
+
+  @flow_progress %Spark.Dsl.Entity{
+    name: :flow_progress,
+    describe: """
+    The surface's place in a flow of several pages (admin catalog 3.23):
+    the flow's steps in order, the one this surface is, the ones done
+    before it, and the ones skipped on this visit. Every page of the flow
+    declares the same steps and names itself as `current`. Drawn first in
+    the page body as a `flowProgress` component, which a host catalog can
+    redraw as its own stepper. The basic catalog draws none.
+
+    Not a wizard: a `:form`'s `step` entities split one form over one
+    action on one surface. A flow's steps are whole pages.
+    """,
+    examples: [
+      """
+      flow_progress do
+        current :details
+        label "Steps"
+
+        flow_step :template, label: "Choose a template"
+        flow_step :source, label: "Choose a source", skip_when_page: :from_source
+        flow_step :details, label: "Check details"
+      end
+      """
+    ],
+    target: AshA2ui.FlowProgress,
+    entities: [steps: [@flow_step]],
+    schema: [
+      current: [
+        type: :atom,
+        required: true,
+        doc: "The `flow_step` this surface is."
+      ],
+      label: [
+        type: :string,
+        default: "Progress",
+        doc: "The progress list's accessible name, translated in the metadata domain."
+      ]
     ]
   }
 
@@ -3575,7 +3982,9 @@ defmodule AshA2ui do
       @diagram,
       @page_header,
       @section_nav,
+      @flow_progress,
       @document_pane,
+      @editable_document,
       @layout,
       @save_bar,
       @component,
@@ -3613,7 +4022,9 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyBulkActions,
     AshA2ui.Verifiers.VerifyDiagrams,
     AshA2ui.Verifiers.VerifyPageLayout,
+    AshA2ui.Verifiers.VerifyFlowProgress,
     AshA2ui.Verifiers.VerifyDocumentPanes,
+    AshA2ui.Verifiers.VerifyEditableDocuments,
     AshA2ui.Verifiers.VerifySurfaceLayout,
     AshA2ui.Verifiers.VerifyCharts
   ]

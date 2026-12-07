@@ -1,0 +1,116 @@
+defmodule AshA2ui.Test.Agreement do
+  @moduledoc """
+  Fixture resource for editable documents (admin catalog 3.22): an
+  agreement generated from a template whose values a person checks in
+  place. `:generate` takes the values as inputs (dates, a notice period, a
+  renewal choice, a client, a list of sites, an amount, and the pricing
+  rows), plus `origin`, an input the document never shows. `:quote` is a
+  generic action returning a map. A client named "Refused" fails the
+  action on the client field; a row priced 13 fails on its price. Each
+  key of `pending` (the values still waiting for review, as a document's
+  `pending_argument` sends them) fails at its value, as a host refusing to
+  generate while any waits would.
+  """
+
+  use Ash.Resource,
+    domain: AshA2ui.Test.Domain,
+    data_layer: Ash.DataLayer.Ets
+
+  ets do
+    private? true
+  end
+
+  attributes do
+    uuid_primary_key :id
+
+    attribute :client, :string, public?: true, allow_nil?: false
+    attribute :starts_on, :date, public?: true
+    attribute :ends_on, :date, public?: true
+    attribute :notice_days, :integer, public?: true
+
+    attribute :renewal, :atom do
+      public? true
+      constraints one_of: [:renew, :extend, :end]
+    end
+
+    attribute :sites, {:array, :string}, public?: true, default: []
+    attribute :origin, :string, public?: true
+    attribute :fee, :map, public?: true
+    attribute :lines, {:array, :map}, public?: true, default: []
+  end
+
+  actions do
+    defaults [:read, :destroy]
+
+    create :generate do
+      accept [:client, :starts_on, :ends_on, :notice_days, :renewal, :sites, :origin, :fee]
+
+      argument :lines, {:array, :map} do
+        constraints items: [
+                      fields: [
+                        site: [type: :string],
+                        service: [type: :string],
+                        price: [type: :decimal]
+                      ]
+                    ]
+      end
+
+      argument :pending, {:array, :string}
+
+      change fn changeset, _context ->
+        lines = Ash.Changeset.get_argument(changeset, :lines) || []
+
+        changeset =
+          changeset
+          |> Ash.Changeset.get_argument(:pending)
+          |> List.wrap()
+          |> Enum.reduce(changeset, fn key, changeset ->
+            at =
+              case String.split(key, ".") do
+                [rows, index, column] ->
+                  [
+                    field: String.to_existing_atom(column),
+                    path: [String.to_existing_atom(rows), String.to_integer(index)]
+                  ]
+
+                [field] ->
+                  [field: String.to_existing_atom(field)]
+              end
+
+            Ash.Changeset.add_error(changeset, [message: "is pending review"] ++ at)
+          end)
+
+        changeset =
+          lines
+          |> Enum.with_index()
+          |> Enum.reduce(changeset, fn {line, index}, changeset ->
+            price = line[:price] || line["price"]
+
+            if price && Decimal.equal?(price, 13),
+              do:
+                Ash.Changeset.add_error(changeset,
+                  field: :price,
+                  path: [:lines, index],
+                  message: "is unlucky"
+                ),
+              else: changeset
+          end)
+
+        changeset = Ash.Changeset.force_change_attribute(changeset, :lines, lines)
+
+        if Ash.Changeset.get_attribute(changeset, :client) == "Refused",
+          do: Ash.Changeset.add_error(changeset, field: :client, message: "is not a client"),
+          else: changeset
+      end
+    end
+
+    action :quote, :map do
+      argument :client, :string, allow_nil?: false
+      argument :starts_on, :date
+
+      run fn input, _context ->
+        {:ok, %{client: input.arguments.client, starts: to_string(input.arguments.starts_on)}}
+      end
+    end
+  end
+end

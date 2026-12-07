@@ -260,11 +260,15 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
   end
 
   # The update actions editable blocks commit through (declared, or the
-  # primary update they fall back to when the resource is resolvable).
+  # primary update they fall back to when the resource is resolvable, and
+  # the actions of their `update_action_when`).
   defp editable_actions(components, target) do
     components
     |> Enum.filter(& &1.editable)
-    |> Enum.flat_map(&editable_action(&1.editable.update_action, target))
+    |> Enum.flat_map(fn %{editable: editable} ->
+      editable_action(editable.update_action, target) ++
+        Keyword.values(editable.update_action_when || [])
+    end)
   end
 
   defp editable_action(nil, nil), do: []

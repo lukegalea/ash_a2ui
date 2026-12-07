@@ -277,7 +277,7 @@ defmodule AshA2ui.Encoder do
   # The admin catalog's own components (priv/a2ui/admin_v1/catalog.json).
   # Every other component the encoder emits is a basic-catalog component.
   @admin_components ~w(actionBar alertBanner calendarView chart confirmDialog dataGrid documentPane
-                       documentViewer emptyState entityPage fieldDisplay filterPicker formSection
+                       documentViewer editableDocument emptyState entityPage fieldDisplay filterPicker flowProgress formSection
                        liveDiagram pagination recordPanel saveBar splitView statusBanner)
 
   @numeric_types [Ash.Type.Integer, Ash.Type.Decimal, Ash.Type.Float]
@@ -611,7 +611,17 @@ defmodule AshA2ui.Encoder do
     |> put_wizard_state(view)
     |> put_diagram_state(view, opts)
     |> put_document_state(view, opts)
+    |> put_editable_document_state(view, opts)
     |> put_page_values(view, opts)
+    |> put_flow_state(view, opts)
+  end
+
+  # Catalog 3.23: the flow's steps at /flow, their states read from the
+  # host page's values (`:page`), which a step's `skip_when_page` names.
+  defp put_flow_state(model, %{flow_progress: nil}, _opts), do: model
+
+  defp put_flow_state(model, %{flow_progress: flow} = view, opts) do
+    Map.put(model, "flow", AshA2ui.FlowProgress.value(flow, page_values(opts[:page]), view.l10n))
   end
 
   # Catalog 3.4: each document pane's own state at /ui/documents/<name>,
@@ -1023,7 +1033,10 @@ defmodule AshA2ui.Encoder do
     detail_sections = Enum.flat_map(view.details, &admin_detail_components(view, &1))
     report_sections = Enum.flat_map(view.reports, &report_components(view, &1))
     chart_sections = Enum.flat_map(view.charts, &chart_components(view, &1))
-    diagram_sections = Enum.map(view.diagrams, &admin_diagram_component(view, &1))
+
+    diagram_sections =
+      Enum.map(view.diagrams, &admin_diagram_component(view, &1)) ++
+        Enum.map(view.editable_documents, &editable_document_component(view, &1))
 
     {form_sections, form_children} = admin_form_sections(view, form, options)
 
@@ -1032,7 +1045,10 @@ defmodule AshA2ui.Encoder do
     # 3.4: a document pane holds the surface's sections beside its document;
     # 3.5: the lead components sit above them, out of the pane.
     {body_children, pane_components} =
-      admin_document_pane(view, diagram_children(view) ++ (section_children -- lead))
+      admin_document_pane(
+        view,
+        diagram_children(view) ++ editable_document_children(view) ++ (section_children -- lead)
+      )
 
     # 3.13: a declared `layout` places its columns' sections side by side
     # (one `splitView`); the split view's id takes the first placed entry's
@@ -1051,7 +1067,8 @@ defmodule AshA2ui.Encoder do
         # front-and-center), the typed-feedback banner right below it (the
         # near-action outcome home), then context pickers, tables, details.
         "children" =>
-          form_children ++
+          flow_progress_children(view) ++
+            form_children ++
             ["status_banner"] ++
             (context_children(view) -- placed_contexts) ++
             body_children ++ ["action_result_panel"] ++ save_bar_children(view)
@@ -1062,7 +1079,8 @@ defmodule AshA2ui.Encoder do
 
     [
       root
-      | context_sections ++
+      | flow_progress_components(view) ++
+          context_sections ++
           diagram_sections ++
           table_sections ++
           detail_sections ++
@@ -1338,6 +1356,16 @@ defmodule AshA2ui.Encoder do
     |> Map.put("lead", lead)
     |> maybe_put("leadVisible", if(visible == %{}, do: nil, else: visible))
   end
+
+  # Catalog 3.23: the surface's place in a flow of pages (`flow_progress`),
+  # first in the page body. Its steps bind /flow/steps.
+  defp flow_progress_children(%{flow_progress: nil}), do: []
+  defp flow_progress_children(_view), do: [AshA2ui.FlowProgress.component_id()]
+
+  defp flow_progress_components(%{flow_progress: nil}), do: []
+
+  defp flow_progress_components(%{flow_progress: flow} = view),
+    do: [AshA2ui.FlowProgress.component(flow, view.l10n)]
 
   # Catalog 3.5: the section nav (`section_nav`), each entry naming the
   # section wrapper it reaches (`section_<component>`) and its #anchor.
@@ -2608,7 +2636,9 @@ defmodule AshA2ui.Encoder do
       display
       |> Map.put("edit", edit)
       |> Map.put("editValue", %{"@path" => "#{base}/_edit_#{field}"})
-      |> Map.put("editVisible", %{"@path" => "#{base}/_editable_#{detail.name}"})
+      |> Map.put("editVisible", %{
+        "@path" => "#{base}/#{edit_visible_key(editable, detail, field)}"
+      })
       |> Map.put("editDraft", %{"@path" => "/ui/edits/#{detail.name}/values/#{field}"})
       |> Map.put("editError", %{"@path" => "/ui/edit_errors/#{detail.name}/#{field}"})
     else
@@ -2617,6 +2647,15 @@ defmodule AshA2ui.Encoder do
   end
 
   defp put_edit(display, _view, _detail, _field), do: display
+
+  # Whether a field opens as an input follows its card, unless some of the
+  # card's update actions do not accept it (`update_action_when`): then its
+  # own flag, `_editable_<card>_<field>`.
+  defp edit_visible_key(editable, detail, field) do
+    if Map.has_key?(Map.get(editable, :partial, %{}), field),
+      do: "_editable_#{detail.name}_#{field}",
+      else: "_editable_#{detail.name}"
+  end
 
   # Catalog 3.15: a recalculated field binds its value worked out again
   # with the unsaved changes applied (`/ui/preview/<context>/<field>`, a map
@@ -3609,6 +3648,99 @@ defmodule AshA2ui.Encoder do
     case AshA2ui.Calendar.switchable(table.calendar) do
       [_only] -> component
       sizes -> Map.put(component, "granularities", Enum.map(sizes, &Atom.to_string/1))
+    end
+  end
+
+  # --- editable documents (see AshA2ui.EditableDocument) ---
+
+  # Catalog 3.22: each document's server state at /document/<name>, its
+  # drafts at /ui/document/<name> and its check at /ui/document_check/<name>,
+  # from the source called once per build (`:editable_document_values`).
+  # Omitted entirely on surfaces without documents.
+  defp put_editable_document_state(value, %{editable_documents: []}, _opts), do: value
+
+  defp put_editable_document_state(value, view, opts) do
+    loaded = Keyword.get(opts, :editable_document_values) || %{}
+
+    states =
+      Map.new(view.editable_documents, fn document ->
+        {to_string(document.name),
+         Map.get(loaded, document.name) ||
+           AshA2ui.EditableDocument.state(document, view, :error)}
+      end)
+
+    value
+    |> Map.put("document", Map.new(states, fn {name, state} -> {name, state.document} end))
+    |> Map.update!("ui", fn ui ->
+      Map.merge(ui, %{
+        "document" => Map.new(states, fn {name, state} -> {name, state.draft} end),
+        "document_check" => Map.new(states, fn {name, state} -> {name, state.check} end)
+      })
+    end)
+  end
+
+  defp editable_document_children(view),
+    do: Enum.map(view.editable_documents, &editable_document_id/1)
+
+  defp editable_document_id(document), do: "editable_document_#{document.name}"
+
+  # The admin catalog's editableDocument (catalog 3.22): the document, the
+  # drafts and the check as bindings, and the two envelopes the element
+  # sends: document_check (quiet) with the drafts whenever a value is kept,
+  # document_submit with the drafts and the surface's selections.
+  defp editable_document_component(view, document) do
+    name = to_string(document.name)
+    draft = %{"@path" => AshA2ui.EditableDocument.draft_path(document)}
+    l10n = view.l10n
+
+    %{
+      "id" => editable_document_id(document),
+      "component" => "editableDocument",
+      "label" => AshA2ui.EditableDocument.label(document, l10n),
+      "document" => %{"@path" => AshA2ui.EditableDocument.data_path(document)},
+      "draft" => draft,
+      "check" => %{"@path" => AshA2ui.EditableDocument.check_path(document)},
+      "submitLabel" =>
+        translate_declared(l10n, document.submit_label) || L10n.t(l10n, msg("Submit")),
+      "pendingStatus" =>
+        translate_declared(l10n, document.pending_status) ||
+          L10n.t(l10n, msg("%{count} to review")),
+      "pendingStatusOne" =>
+        translate_declared(l10n, document.pending_status_one) ||
+          L10n.t(l10n, msg("1 to review")),
+      "confirmLabel" => L10n.t(l10n, msg("Mark as reviewed")),
+      "removeRowLabel" => L10n.t(l10n, msg("Remove row")),
+      "checkAction" => %{
+        "action" => "document_check",
+        "context" => %{"document" => name, "draft" => draft}
+      },
+      "submitAction" => %{
+        "action" => "document_submit",
+        "context" => put_contexts_binding(%{"document" => name, "draft" => draft}, view)
+      }
+    }
+    |> maybe_put("hint", translate_declared(l10n, document.hint))
+    # 3.25: the submit waits until no value does. Sent only when declared,
+    # so a document that lets the submit through keeps its 3.22 wire.
+    |> maybe_put("submitWhilePending", if(document.submit_while_pending, do: nil, else: false))
+    |> put_record_choice_props(view, document)
+  end
+
+  # Catalog 3.24: a document with record choices carries the search envelope
+  # (option_search, with the document's name; the element adds the choice's
+  # key and the text) and the words for an empty option list. A document
+  # without them carries neither, so its wire is unchanged.
+  defp put_record_choice_props(component, view, document) do
+    if AshA2ui.EditableDocument.record_choices?(document) do
+      Map.merge(component, %{
+        "searchAction" => %{
+          "action" => "option_search",
+          "context" => %{"document" => to_string(document.name)}
+        },
+        "noOptionsLabel" => L10n.t(view.l10n, msg("No matches"))
+      })
+    else
+      component
     end
   end
 

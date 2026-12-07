@@ -57,7 +57,13 @@ for the resource named by `for_resource`).
    * header_action
  * [section_nav](#a2ui-section_nav)
    * nav_item
+ * [flow_progress](#a2ui-flow_progress)
+   * flow_step
  * [document_pane](#a2ui-document_pane)
+ * [editable_document](#a2ui-editable_document)
+   * rows
+     * record_choice
+   * record_choice
  * [save_bar](#a2ui-save_bar)
    * confirm
  * [component](#a2ui-component)
@@ -777,6 +783,99 @@ Target: `AshA2ui.SectionNav.Item`
 
 Target: `AshA2ui.SectionNav`
 
+### a2ui.flow_progress
+
+
+The surface's place in a flow of several pages (admin catalog 3.23):
+the flow's steps in order, the one this surface is, the ones done
+before it, and the ones skipped on this visit. Every page of the flow
+declares the same steps and names itself as `current`. Drawn first in
+the page body as a `flowProgress` component, which a host catalog can
+redraw as its own stepper. The basic catalog draws none.
+
+Not a wizard: a `:form`'s `step` entities split one form over one
+action on one surface. A flow's steps are whole pages.
+
+
+### Nested DSLs
+ * [flow_step](#a2ui-flow_progress-flow_step)
+
+
+### Examples
+```
+flow_progress do
+  current :details
+  label "Steps"
+
+  flow_step :template, label: "Choose a template"
+  flow_step :source, label: "Choose a source", skip_when_page: :from_source
+  flow_step :details, label: "Check details"
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`current`](#a2ui-flow_progress-current){: #a2ui-flow_progress-current .spark-required} | `atom` |  | The `flow_step` this surface is. |
+| [`label`](#a2ui-flow_progress-label){: #a2ui-flow_progress-label } | `String.t` | `"Progress"` | The progress list's accessible name, translated in the metadata domain. |
+
+
+### a2ui.flow_progress.flow_step
+```elixir
+flow_step name
+```
+
+
+One page of the flow, in order. `skip_when_page` skips it for this
+visit: the step is skipped while the host page value it names
+(`/page/<key>`) is set.
+
+
+
+
+### Examples
+```
+flow_step :template, label: "Choose a template"
+```
+
+```
+flow_step :source, label: "Choose a source", skip_when_page: :from_source
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-flow_progress-flow_step-name){: #a2ui-flow_progress-flow_step-name .spark-required} | `atom` |  | The step's name, unique in the flow. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-flow_progress-flow_step-label){: #a2ui-flow_progress-flow_step-label } | `String.t` |  | The step's words, translated in the metadata domain. Defaults to the humanized name. |
+| [`skip_when_page`](#a2ui-flow_progress-flow_step-skip_when_page){: #a2ui-flow_progress-flow_step-skip_when_page } | `atom` |  | A key of the host page's values (`build_surface(..., page: ...)`, or `page_fn` on `AshA2ui.LiveRenderer`). The step is skipped while that value is set: present, and neither empty nor `false`. Not allowed on the `current` step. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.FlowProgress.Step`
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.FlowProgress`
+
 ### a2ui.document_pane
 ```elixir
 document_pane name
@@ -843,6 +942,244 @@ end
 ### Introspection
 
 Target: `AshA2ui.DocumentPane`
+
+### a2ui.editable_document
+```elixir
+editable_document name
+```
+
+
+An editable document: a template's text, returned by the host's
+`source` for each render, with the values of `fields` edited in place
+where they sit. Each value is filled (by the system, to review),
+missing (the system did not find it, to fill), reviewed, typed or empty;
+confirming a waiting value reviews it and moves to the next one. Typed values are parsed by the server by the kind of
+the action input they fill (date, number, money, choice, list, text)
+and their messages shown at the value; a `record_choice` makes a value
+one record the reader may read (catalog 3.24). Nothing is stored until the
+submit runs `action` as the actor with every value, parsed again, and
+the source's `inputs`. The admin catalog draws it (catalog 3.22); the
+basic catalog leaves it out. See `AshA2ui.EditableDocument` and the
+Editable Documents section of the documents usage rules.
+
+
+### Nested DSLs
+ * [rows](#a2ui-editable_document-rows)
+   * record_choice
+ * [record_choice](#a2ui-editable_document-record_choice)
+
+
+### Examples
+```
+editable_document :agreement do
+  label "Service agreement"
+  source {MyApp.AgreementDocument, :document, []}
+  action :generate
+  fields [:starts_on, :ends_on, :renewal, :client]
+  submit_label "Generate"
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-editable_document-name){: #a2ui-editable_document-name .spark-required} | `atom` |  | The name of the document: the `<name>` of its `/document/<name>`, `/ui/document/<name>` and `/ui/document_check/<name>` paths. A lowercase identifier, unique across the surface's documents. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`source`](#a2ui-editable_document-source){: #a2ui-editable_document-source .spark-required} | `atom \| mfa` |  | The host callback returning the document: a module implementing `AshA2ui.EditableDocument.Source` (`document/1`), or `{module, function, args}` called as `apply(module, function, [context \| args])`. It returns `{:ok, %{blocks: blocks, values: map, filled: list \| map, inputs: map}}` or `{:error, reason}`; see `AshA2ui.EditableDocument`. |
+| [`action`](#a2ui-editable_document-action){: #a2ui-editable_document-action .spark-required} | `atom` |  | The create or generic action of the surface's resource the submit runs, as the actor, with the parsed values and the source's `inputs`. |
+| [`label`](#a2ui-editable_document-label){: #a2ui-editable_document-label } | `String.t` |  | The document's name, drawn above its pages. Defaults to the humanized name. Translated in the metadata domain. |
+| [`hint`](#a2ui-editable_document-hint){: #a2ui-editable_document-hint } | `String.t` |  | A line under the document saying how to edit it. Translated in the metadata domain. |
+| [`fields`](#a2ui-editable_document-fields){: #a2ui-editable_document-fields } | `list(atom)` | `[]` | The values the document edits in place: inputs of `action` (its arguments, and a create action's accepted attributes). The source's blocks place them; only these are read from the client. Labelled (the empty placeholder) by a `field` entity of the same name, else by the humanized name. |
+| [`kinds`](#a2ui-editable_document-kinds){: #a2ui-editable_document-kinds } | `keyword` | `[]` | A kind per field overriding the inferred one (`:date`, `:number`, `:money`, `:choice`, `:list`, `:text`), e.g. `kinds fee: :money`. |
+| [`submit_label`](#a2ui-editable_document-submit_label){: #a2ui-editable_document-submit_label } | `String.t` |  | The submit button's label. Defaults to "Submit". Translated. |
+| [`success_message`](#a2ui-editable_document-success_message){: #a2ui-editable_document-success_message } | `String.t` |  | The feedback after a successful submit. Translated in the metadata domain. |
+| [`pending_status`](#a2ui-editable_document-pending_status){: #a2ui-editable_document-pending_status } | `String.t` |  | The status beside the submit while values wait for review, with `%{count}`, e.g. `"%{count} pending review"`. Defaults to the library's "%{count} to review". Translated in the metadata domain. |
+| [`pending_status_one`](#a2ui-editable_document-pending_status_one){: #a2ui-editable_document-pending_status_one } | `String.t` |  | The status for one value waiting. Defaults to the library's. |
+| [`pending_argument`](#a2ui-editable_document-pending_argument){: #a2ui-editable_document-pending_argument } | `atom` |  | An argument of `action` (a list, e.g. `{:array, :string}`) that receives, on every submit, the values still waiting for review: a field by its name (`"starts_on"`), a rows cell as `"<rows>.<position>.<column>"` (`"lines.1.price"`, the row by its position among the rows submitted, as the action's own errors name it). `[]` when nothing waits. The server works the list out from the submitted drafts, reading only the declared fields and columns; the action decides what a pending value means (refuse it, say), and is the authority. |
+| [`submit_while_pending`](#a2ui-editable_document-submit_while_pending){: #a2ui-editable_document-submit_while_pending } | `boolean` | `true` | Whether the submit can be pressed while values wait for review. With `false` the submit is disabled until none waits. A disabled button is not a rule: `false` requires `pending_argument`, and the action refuses a non-empty list. |
+
+
+### a2ui.editable_document.rows
+```elixir
+rows name
+```
+
+
+A table of unsaved rows inside an editable document: the action input
+`name` (a list of maps, or of an embedded resource) drawn as a table
+whose every cell is a value edited in place, with its states. Each row
+can be removed; rows can be added when `add_label` is set (and the
+source does not turn adding off). The `total` column is summed by the
+server whenever a value is kept, before anything is saved. Rows with
+every cell empty are dropped on submit.
+
+
+### Nested DSLs
+ * [record_choice](#a2ui-editable_document-rows-record_choice)
+
+
+### Examples
+```
+rows :lines do
+  columns [:site, :service, :price]
+  total :price
+  total_label "Total value"
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-editable_document-rows-name){: #a2ui-editable_document-rows-name .spark-required} | `atom` |  | The input of the document's action the rows fill: an argument (or accepted attribute) of type `{:array, _}`. A source block `%{kind: :rows, field: name}` places the table. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`columns`](#a2ui-editable_document-rows-columns){: #a2ui-editable_document-rows-columns .spark-required} | `list(atom)` |  | The keys of each row, in column order. Each column's kind comes from the item type: a map's `fields` constraint or an embedded resource's attribute; otherwise text. Column headers are labelled by a `field` entity of the same name, else by the humanized name. |
+| [`label`](#a2ui-editable_document-rows-label){: #a2ui-editable_document-rows-label } | `String.t` |  | The table's accessible name. Defaults to the humanized name. |
+| [`kinds`](#a2ui-editable_document-rows-kinds){: #a2ui-editable_document-rows-kinds } | `keyword` | `[]` | A kind per column overriding the inferred one, e.g. `kinds price: :money` (see `AshA2ui.EditableDocument.Value`). |
+| [`total`](#a2ui-editable_document-rows-total){: #a2ui-editable_document-rows-total } | `atom` |  | A number or money column the server sums under the rows. |
+| [`total_label`](#a2ui-editable_document-rows-total_label){: #a2ui-editable_document-rows-total_label } | `String.t` |  | The total's label. Defaults to "Total". Translated in the metadata domain. |
+| [`total_note`](#a2ui-editable_document-rows-total_note){: #a2ui-editable_document-rows-total_note } | `String.t` |  | A muted line under the total's label. Translated in the metadata domain. |
+| [`add_label`](#a2ui-editable_document-rows-add_label){: #a2ui-editable_document-rows-add_label } | `String.t` |  | The label of a button adding an empty row. Without it rows cannot be added. Translated in the metadata domain. |
+
+
+### a2ui.editable_document.rows.record_choice
+```elixir
+record_choice name
+```
+
+
+A value of an editable document that is one record the person can read:
+inside `editable_document` it names one of the document's `fields`;
+inside `rows`, one of the table's `columns`. The options are a read of
+`resource` through `read_action` run as the actor (and tenant), so a
+record the actor cannot read is never offered. Each option is labelled
+by `option_label` and submitted as its `option_value` (the primary key
+by default); with `option_search` the person searches them by text. The
+server reads the chosen record again as the actor on every check and on
+the submit: a value the actor cannot read is refused at the value.
+
+
+
+
+### Examples
+```
+record_choice :site_id do
+  resource MyApp.Site
+  option_label :name
+  option_search [:name, :city]
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-editable_document-rows-record_choice-name){: #a2ui-editable_document-rows-record_choice-name .spark-required} | `atom` |  | The field (inside `editable_document`) or the column (inside `rows`) the choice fills. The input's own type casts the chosen value. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`resource`](#a2ui-editable_document-rows-record_choice-resource){: #a2ui-editable_document-rows-record_choice-resource .spark-required} | `atom` |  | The Ash resource whose records are the options. |
+| [`read_action`](#a2ui-editable_document-rows-record_choice-read_action){: #a2ui-editable_document-rows-record_choice-read_action } | `atom` |  | A read action of `resource` taking no required arguments, run as the actor for the options and for every re-read of a chosen value. Defaults to the primary read. |
+| [`option_label`](#a2ui-editable_document-rows-record_choice-option_label){: #a2ui-editable_document-rows-record_choice-option_label } | `atom` |  | The public attribute an option reads as. Defaults to the first public attribute of `[:name, :title, :label, :username, :email]`, else `option_value`. |
+| [`option_value`](#a2ui-editable_document-rows-record_choice-option_value){: #a2ui-editable_document-rows-record_choice-option_value } | `atom` |  | The public attribute submitted as the value. Defaults to the primary key (required explicitly when that key is composite). |
+| [`option_sort`](#a2ui-editable_document-rows-record_choice-option_sort){: #a2ui-editable_document-rows-record_choice-option_sort } | `atom` |  | The public attribute the options are sorted by. Defaults to `option_label`. |
+| [`option_limit`](#a2ui-editable_document-rows-record_choice-option_limit){: #a2ui-editable_document-rows-record_choice-option_limit } | `pos_integer` | `100` | How many options are offered at once (and per search). Declare `option_search` rather than raising it for a large set. |
+| [`option_search`](#a2ui-editable_document-rows-record_choice-option_search){: #a2ui-editable_document-rows-record_choice-option_search } | `list(atom)` | `[]` | Public string attributes searched (a case-insensitive contains, OR'd) as the person types, through the `option_search` action. Without it the first `option_limit` options are offered. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.RecordChoice`
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.Rows`
+
+### a2ui.editable_document.record_choice
+```elixir
+record_choice name
+```
+
+
+A value of an editable document that is one record the person can read:
+inside `editable_document` it names one of the document's `fields`;
+inside `rows`, one of the table's `columns`. The options are a read of
+`resource` through `read_action` run as the actor (and tenant), so a
+record the actor cannot read is never offered. Each option is labelled
+by `option_label` and submitted as its `option_value` (the primary key
+by default); with `option_search` the person searches them by text. The
+server reads the chosen record again as the actor on every check and on
+the submit: a value the actor cannot read is refused at the value.
+
+
+
+
+### Examples
+```
+record_choice :site_id do
+  resource MyApp.Site
+  option_label :name
+  option_search [:name, :city]
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-editable_document-record_choice-name){: #a2ui-editable_document-record_choice-name .spark-required} | `atom` |  | The field (inside `editable_document`) or the column (inside `rows`) the choice fills. The input's own type casts the chosen value. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`resource`](#a2ui-editable_document-record_choice-resource){: #a2ui-editable_document-record_choice-resource .spark-required} | `atom` |  | The Ash resource whose records are the options. |
+| [`read_action`](#a2ui-editable_document-record_choice-read_action){: #a2ui-editable_document-record_choice-read_action } | `atom` |  | A read action of `resource` taking no required arguments, run as the actor for the options and for every re-read of a chosen value. Defaults to the primary read. |
+| [`option_label`](#a2ui-editable_document-record_choice-option_label){: #a2ui-editable_document-record_choice-option_label } | `atom` |  | The public attribute an option reads as. Defaults to the first public attribute of `[:name, :title, :label, :username, :email]`, else `option_value`. |
+| [`option_value`](#a2ui-editable_document-record_choice-option_value){: #a2ui-editable_document-record_choice-option_value } | `atom` |  | The public attribute submitted as the value. Defaults to the primary key (required explicitly when that key is composite). |
+| [`option_sort`](#a2ui-editable_document-record_choice-option_sort){: #a2ui-editable_document-record_choice-option_sort } | `atom` |  | The public attribute the options are sorted by. Defaults to `option_label`. |
+| [`option_limit`](#a2ui-editable_document-record_choice-option_limit){: #a2ui-editable_document-record_choice-option_limit } | `pos_integer` | `100` | How many options are offered at once (and per search). Declare `option_search` rather than raising it for a large set. |
+| [`option_search`](#a2ui-editable_document-record_choice-option_search){: #a2ui-editable_document-record_choice-option_search } | `list(atom)` | `[]` | Public string attributes searched (a case-insensitive contains, OR'd) as the person types, through the `option_search` action. Without it the first `option_limit` options are offered. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.RecordChoice`
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument`
 
 ### a2ui.save_bar
 
@@ -1501,7 +1838,9 @@ every other unsaved change on the surface, until the surface's
 card's `update_action` on its record with its changed fields, all in one
 transaction). A field's `edit` names the attribute it edits when the
 field shown is a display calculation. `visible` gates editing per
-record, on the server too. The basic catalog draws the card read-only.
+record, on the server too, and `update_action_when` saves some records
+through another update action. The basic catalog draws the card
+read-only.
 
 
 
@@ -1539,6 +1878,7 @@ end
 | [`fields`](#a2ui-component-editable-fields){: #a2ui-component-editable-fields .spark-required} | `list(atom)` |  | The fields a person edits. Each must be one of the component's fields, and its attribute (a detail field's `edit`, else the field) accepted by the resolved `update_action`. |
 | [`update_action`](#a2ui-component-editable-update_action){: #a2ui-component-editable-update_action } | `atom` |  | The update action the edits run (with only the changed fields' values). Defaults to the primary update of the record's resource: the table's, or the detail card's context's. |
 | [`visible`](#a2ui-component-editable-visible){: #a2ui-component-editable-visible } | `atom` |  | `:detail` only: a public attribute, calculation or aggregate of the card's record saying whether a person may edit it: `true` offers editing, anything else draws the card read-only. Enforced on the server too: a save naming a record that does not offer it is refused. Without it every record offers editing. |
+| [`update_action_when`](#a2ui-component-editable-update_action_when){: #a2ui-component-editable-update_action_when } | `keyword` | `[]` | `:detail` only: records that save through another update action, as `field: action` pairs. A record on which `field` (a public boolean attribute, calculation or aggregate) is `true` offers editing whatever `visible` says, and a save of it runs `action` instead of `update_action`; the first pair that holds wins. Only the editable fields `action` accepts open as inputs on such a record, and a save naming another is refused. For records whose edits are not the same write, for instance a correction on some records and an ordinary update on others. |
 
 
 

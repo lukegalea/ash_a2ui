@@ -395,6 +395,8 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
     @dispatch_names [
       "document_pane",
       "document_region",
+      "document_check",
+      "document_submit",
       "submit_form",
       "invoke",
       "prompt",

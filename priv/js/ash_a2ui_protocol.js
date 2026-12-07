@@ -55,6 +55,7 @@ export const QUIET_ACTIONS = Object.freeze([
   "document_pane",
   "document_region",
   "preview_changes",
+  "document_check",
 ]);
 
 /** Whether `ashAction` args name a quiet action (see `QUIET_ACTIONS`). */
@@ -441,6 +442,45 @@ export function keepUnsavedEdits(messages, editsOf, previewOf = () => null) {
       return keep ? {...message, createSurface: {...create, dataModel: withEdits(create.dataModel, keep)}} : message;
     }
     return message;
+  });
+}
+
+/**
+ * Admin catalog 3.22: where a surface holds the drafts of its editable
+ * documents (`{<document>: {values, rows}}`), until a submit.
+ */
+export const DOCUMENT_DRAFTS_PATH = "/ui/document";
+
+/**
+ * Rewrites the writes in `messages` that would replace a surface's
+ * editable-document drafts so they keep them: a write of the whole data
+ * model (`/`) or of `/ui` (a refresh). A surface created again starts from
+ * the server's drafts (its document may be another one), and so does the
+ * server's own write of a `/ui/document/<name>`. `draftsOf(surfaceId)`
+ * returns the surface's current drafts, or null/undefined/{} when it has
+ * none. Returns a new array; the messages themselves are not modified.
+ */
+export function keepDocumentDrafts(messages, draftsOf) {
+  const kept = new Map();
+  const keptFor = (surfaceId) => {
+    if (!kept.has(surfaceId)) {
+      const drafts = draftsOf(surfaceId);
+      kept.set(surfaceId, drafts && typeof drafts === "object" && Object.keys(drafts).length > 0 ? drafts : null);
+    }
+    return kept.get(surfaceId);
+  };
+  const withDrafts = (ui, drafts) => ({...(ui && typeof ui === "object" ? ui : {}), document: drafts});
+
+  return messages.map((message) => {
+    const update = message && message.updateDataModel;
+    if (!update) return message;
+    const whole = update.path === "/" || update.path === "" || update.path === undefined;
+    if (!whole && update.path !== "/ui") return message;
+    const drafts = keptFor(update.surfaceId);
+    if (!drafts) return message;
+    if (update.path === "/ui") return {...message, updateDataModel: {...update, value: withDrafts(update.value, drafts)}};
+    const base = update.value && typeof update.value === "object" ? update.value : {};
+    return {...message, updateDataModel: {...update, value: {...base, ui: withDrafts(base.ui, drafts)}}};
   });
 }
 

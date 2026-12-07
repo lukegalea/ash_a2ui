@@ -12,6 +12,90 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: an editable document tells its action which values still wait for review (admin catalog 3.25.0)
+
+`editable_document` takes `pending_argument :pending`: on every submit the
+named list argument of the action receives the values the submitted drafts
+still hold as filled or missing, a field by name (`"starts_on"`) and a rows
+cell as `"lines.1.price"` (the row by its position among the rows
+submitted, the path the action's own errors use). Only declared fields and
+columns are read; a value the source filled stays pending when the draft
+leaves it out or gives no known state. The action is the authority: it
+refuses a non-empty list, at each value. `submit_while_pending false`
+disables the submit while any value waits (`submitWhilePending: false`
+on `editableDocument`, admin catalog 3.25.0, sent only when declared) and
+requires `pending_argument`. New pure helper `submitBlocked`, and the view's
+`submitDisabled`, for a host's swap. ADR 0013.
+
+### Added: an editable document value can be a choice of records (admin catalog 3.24.0)
+
+A `record_choice` entity, inside `editable_document` for a field or inside
+`rows` for a column, makes a value one record the person picks: the options
+are a read of `resource` through `read_action` (the primary read by
+default) run as the actor and tenant, labelled by `option_label` and
+submitted as `option_value` (the primary key by default). With
+`option_search` the person searches them by text: the `option_search`
+action, with `"document"` in its context, writes the options to
+`/document/<name>/choices/<key>`. A picked value is drafted with its
+`value` beside its label, and `document_check` and `document_submit` read
+it again as the actor: a record the actor cannot read is never offered and
+is refused at the value on submit. A starting value the actor cannot read
+starts as no value. A document without record choices carries none of the
+new keys. The option reads behind searchable selects, scoped prompt fields
+and record choices are now one module (`AshA2ui.OptionReads`).
+
+### Added: `flow_progress`, a surface's place in a flow of pages (admin catalog 3.23.0)
+
+A flow whose steps are whole pages, each its own surface, can show where a
+page sits. `flow_progress` declares the steps in order (`flow_step`, with a
+label translated in the metadata domain) and the one this surface is
+(`current`). Steps before it are done and steps after it are todo. A step
+with `skip_when_page` is skipped while the host page value it names
+(`/page/<key>`) is set, so one visit can leave out a step another needs.
+
+The data model carries `/flow/steps`: `{name, label, state, stateLabel,
+number?}` per step, `state` one of `done`, `current`, `todo` or `skipped`,
+`number` counting the steps not skipped. `AshA2ui.LiveRenderer` re-sends
+`/flow` with `/page` when the page values change. The admin catalog's new
+`flowProgress` component, first in the entityPage body, binds it; the stock
+element draws a nav over an ordered list with the current step marked
+`aria-current="step"`, and a host catalog can redraw it as its own stepper.
+The basic catalog draws none. Additive under the same catalog id.
+
+### Added: `update_action_when`, a detail card's records saved through different update actions
+
+`editable` on a `:detail` card takes `update_action_when`, pairs of a
+boolean field of the record and an update action. On a record where a
+pair's field holds (the first that does), the card offers editing whatever
+`visible` says and `save_changes` runs that pair's action, casting the
+values against it. Only the editable fields that action accepts open as
+inputs on that record (`_editable_<card>_<field>`); a save naming another
+is refused and nothing is written. The verifier refuses it on a table, a
+field the resource does not have, an action that is not an update, and an
+action that accepts none of the editable fields.
+
+### Added: `editable_document`, a template's values edited in place (admin catalog 3.22.0)
+
+A template's text with the values of an action's inputs edited where they
+sit, before anything is saved. The host's `source` returns the blocks (a
+title, headings, paragraphs whose `{field}` placeholders name the declared
+`fields`, a rows table, page breaks), the values to start from, which of
+them it filled in and from where, and the action's other `inputs`. Each
+value is filled (to review), missing (to fill: the system did not find it),
+reviewed, typed or empty; confirming a waiting value reviews it and moves
+focus to the next one. A `rows` entity is a table
+of unsaved rows filling an `{:array, _}` input, removable (and addable with
+`add_label`), with a `total` the server works out.
+
+Drafts live at `/ui/document/<name>` (kept across a whole-model refresh).
+The browser never parses: a kept value sends `document_check` (quiet), and
+the server parses every text by its kind (date, number, money, choice, list,
+text, from the input's Ash type or `kinds`) and writes the messages and
+totals to `/ui/document_check/<name>`. `document_submit` parses again, adds
+the source's `inputs` and runs the create or generic action as the actor;
+its errors land on their values. The admin catalog's `editableDocument`
+draws it, with pure helpers exported for a host's swap. ADR 0012.
+
 ### Fixed: a grouped list's labels are extracted
 
 `AshA2ui.Sections.expand_static/1` expands a set grouped by its own rows
