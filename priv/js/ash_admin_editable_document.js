@@ -22,7 +22,7 @@
  * (document_check, quiet), for the server to write each value's message
  * and the rows' totals to the `check` binding. `submitAction`
  * (document_submit) sends the drafts; the server parses them again and runs
- * the action. 3.23: with `submitWhilePending: false` the submit is disabled
+ * the action. 3.24: with `submitWhilePending: false` the submit is disabled
  * while any value waits; the server hands the action the values still
  * waiting, from the same drafts, and the action is the rule.
  *
@@ -142,7 +142,7 @@ export function pendingCount(document, draft) {
 }
 
 /**
- * 3.23: whether the submit is disabled: the document says it waits
+ * 3.24: whether the submit is disabled: the document says it waits
  * (`submitWhilePending: false`) and some value still waits. The server's
  * action refuses too; this only keeps the button from being pressed.
  */
@@ -221,7 +221,7 @@ export function holeError(check, draft, address) {
  * (an address key, or null): `label`, `hint`, `error` (the unavailable
  * message), `pages` (a list of pages, each a list of blocks: `{kind,
  * runs}` with each run `{text}` or `{hole}`, or `{kind: "rows", rows}`),
- * `pending`, `pendingText`, `submitLabel`, `submitDisabled` (3.23: the
+ * `pending`, `pendingText`, `submitLabel`, `submitDisabled` (3.24: the
  * submit waits until no value does). A hole is `{address, key, label,
  * kind, text, state, source, error, editing, placeholder}`; a rows view is
  * `{field, label, columns, rows: [{key, cells: [hole]}], total, totalLabel,
@@ -540,7 +540,7 @@ export function defineEditableDocumentElement({
       if (added && column) this.startEdit({rows, key: added.key, column: column.field});
     }
 
-    /** Sends the submit, with the drafts; nothing while it waits for reviews (3.23). */
+    /** Sends the submit, with the drafts; nothing while it waits for reviews (3.24). */
     submit() {
       if (this._amSubmitBusy) return;
       const props = this.controller?.props;

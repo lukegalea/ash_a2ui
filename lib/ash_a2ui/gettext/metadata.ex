@@ -93,6 +93,7 @@ defmodule AshA2ui.Gettext.Metadata do
       Enum.each(view.details, &collect_detail(&1, view))
       Enum.each(view.document_panes, &collect_document_pane(&1, view.l10n))
       Enum.each(view.editable_documents, &collect_editable_document(&1, view))
+      collect_flow_progress(view.flow_progress, view.l10n)
     end
 
     drain([]) |> Enum.reverse() |> Enum.uniq()
@@ -188,6 +189,16 @@ defmodule AshA2ui.Gettext.Metadata do
     end
 
     for rows <- document.rows, do: Label.resolve(l10n, rows.label, rows.name)
+  end
+
+  # A flow's words: only the admin catalog draws its flowProgress, and its
+  # steps are written to the data model, so the basic encoder run above
+  # never translates the list's accessible name.
+  defp collect_flow_progress(nil, _l10n), do: :ok
+
+  defp collect_flow_progress(flow, l10n) do
+    AshA2ui.FlowProgress.component(flow, l10n)
+    AshA2ui.FlowProgress.value(flow, %{}, l10n)
   end
 
   # A detail card's badge fields: their texts and help show only once a record

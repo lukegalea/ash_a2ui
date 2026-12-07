@@ -738,18 +738,27 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       page = socket.assigns[:ash_a2ui_page]
 
       if sent != nil and page != nil and sent != page do
-        message = %{
-          "version" => "1.0",
-          "updateDataModel" => %{
-            "surfaceId" => AshA2ui.ResolvedView.surface_id(config.ui),
-            "path" => "/page",
-            "value" => page
-          }
-        }
+        surface_id = AshA2ui.ResolvedView.surface_id(config.ui)
+        message = AshA2ui.Encoder.update_data_model(surface_id, "/page", page)
 
-        socket |> assign(:ash_a2ui_page_sent, page) |> push_messages([message])
+        socket
+        |> assign(:ash_a2ui_page_sent, page)
+        |> push_messages([message | flow_messages(socket, config, surface_id, page)])
       else
         socket
+      end
+    end
+
+    # A flow step's `skip_when_page` reads the page values: /flow follows them.
+    defp flow_messages(socket, config, surface_id, page) do
+      case AshA2ui.Info.flow_progress(config.ui) do
+        nil ->
+          []
+
+        flow ->
+          l10n = AshA2ui.L10n.new(socket.assigns[:ash_a2ui_l10n] || [])
+          value = AshA2ui.FlowProgress.value(flow, page, l10n)
+          [AshA2ui.Encoder.update_data_model(surface_id, "/flow", value)]
       end
     end
 

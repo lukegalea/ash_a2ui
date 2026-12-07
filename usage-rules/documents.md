@@ -184,7 +184,7 @@ of an action's inputs edited where they sit, submitted through that action
   `field: :starts_on`, or `field: :price, path: [:lines, 1]`. Match the
   keys against the action's inputs; never `String.to_atom/1` them.
 - `submit_while_pending false` disables the submit while any value waits
-  (admin catalog 3.23). It needs `pending_argument`: the button is not the
+  (admin catalog 3.24). It needs `pending_argument`: the button is not the
   rule, the action is. Leave it out on a page whose submit may go ahead
   with values waiting (a Next).
 - The list is the client's word on the person's progress. Use it to stop
@@ -197,7 +197,7 @@ of an action's inputs edited where they sit, submitted through that action
   `startEdit`, `keepEdit`, `cancelEdit`, `confirm`, `removeRow`, `addRow`
   and `submit`. Or override only its seams: `renderHole`, `renderRows`,
   `renderBlock` and `renderBar`. A swapped bar disables its submit on
-  the view's `submitDisabled` (3.23).
+  the view's `submitDisabled` (3.24).
 - Put `data-a2ui-hole` (the value's `key`) on each drawn value and
   `data-a2ui-hole-value` on its focusable control: confirming moves focus
   through them.

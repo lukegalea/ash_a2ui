@@ -12,7 +12,7 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
-### Added: an editable document tells its action which values still wait for review (admin catalog 3.23.0)
+### Added: an editable document tells its action which values still wait for review (admin catalog 3.24.0)
 
 `editable_document` takes `pending_argument :pending`: on every submit the
 named list argument of the action receives the values the submitted drafts
@@ -23,9 +23,27 @@ columns are read; a value the source filled stays pending when the draft
 leaves it out or gives no known state. The action is the authority: it
 refuses a non-empty list, at each value. `submit_while_pending false`
 disables the submit while any value waits (`submitWhilePending: false`
-on `editableDocument`, admin catalog 3.23.0, sent only when declared) and
+on `editableDocument`, admin catalog 3.24.0, sent only when declared) and
 requires `pending_argument`. New pure helper `submitBlocked`, and the view's
 `submitDisabled`, for a host's swap. ADR 0013.
+
+### Added: `flow_progress`, a surface's place in a flow of pages (admin catalog 3.23.0)
+
+A flow whose steps are whole pages, each its own surface, can show where a
+page sits. `flow_progress` declares the steps in order (`flow_step`, with a
+label translated in the metadata domain) and the one this surface is
+(`current`). Steps before it are done and steps after it are todo. A step
+with `skip_when_page` is skipped while the host page value it names
+(`/page/<key>`) is set, so one visit can leave out a step another needs.
+
+The data model carries `/flow/steps`: `{name, label, state, stateLabel,
+number?}` per step, `state` one of `done`, `current`, `todo` or `skipped`,
+`number` counting the steps not skipped. `AshA2ui.LiveRenderer` re-sends
+`/flow` with `/page` when the page values change. The admin catalog's new
+`flowProgress` component, first in the entityPage body, binds it; the stock
+element draws a nav over an ordered list with the current step marked
+`aria-current="step"`, and a host catalog can redraw it as its own stepper.
+The basic catalog draws none. Additive under the same catalog id.
 
 ### Added: `update_action_when`, a detail card's records saved through different update actions
 

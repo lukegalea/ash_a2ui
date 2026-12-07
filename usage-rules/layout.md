@@ -75,6 +75,46 @@ topics for the full contracts.
   (`AshA2ui.Dynamic`) specs have no step vocabulary; the importer rejects
   them visibly.
 
+## A page's place in a flow of pages (`flow_progress`)
+
+- A flow whose steps are whole pages (each its own surface, with its own
+  tables, documents and actions) shows where a page sits with
+  `flow_progress` (admin catalog 3.23). Every page declares the same steps
+  and names itself as `current`:
+
+  ```elixir
+  flow_progress do
+    current :details
+    label "Steps"                  # the list's accessible name; default "Progress"
+
+    flow_step :template, label: "Choose a template"
+    flow_step :source, label: "Choose a source", skip_when_page: :from_source
+    flow_step :details, label: "Check details"
+  end
+  ```
+
+- Steps before `current` are done, steps after it are todo. A step with
+  `skip_when_page` is skipped while that host page value is set (present,
+  and neither empty nor `false`): pass it with `build_surface(..., page:
+  %{from_source: id})` or `page_fn` on `AshA2ui.LiveRenderer`. A change of
+  the page values re-sends `/flow` with `/page`.
+- The surface carries a `flowProgress` component (`flow_progress`), first
+  in the entityPage body, its `steps` bound to `/flow/steps`: each
+  `{name, label, state, stateLabel, number?}`, `state` one of `done`,
+  `current`, `todo`, `skipped`. `number` counts the steps not skipped; a
+  skipped step has none. `stateLabel` is the state in the reader's words.
+  A host catalog redraws `flowProgress` as its own stepper (an ADR 0001
+  swap); the stock element draws a nav over an ordered list, the current
+  step marked `aria-current="step"`.
+- Labels are translated in the metadata domain; the state words are the
+  library's. The basic catalog draws none.
+- `current` must name a step, step names are unique, and the current step
+  takes no `skip_when_page` (all compile-verified).
+- Not a wizard: `step` entities on a `:form` split one form over one action
+  on one surface. Use `flow_progress` when a step is a page of its own.
+  Moving between pages is the host's (links, buttons, `push_navigate`); the
+  flow progress only shows the place.
+
 ## Card-style table rows
 
 - Give a table the record-card shape (title + status badge header, labeled
