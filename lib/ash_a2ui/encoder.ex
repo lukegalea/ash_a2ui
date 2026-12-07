@@ -277,7 +277,7 @@ defmodule AshA2ui.Encoder do
   # The admin catalog's own components (priv/a2ui/admin_v1/catalog.json).
   # Every other component the encoder emits is a basic-catalog component.
   @admin_components ~w(actionBar alertBanner calendarView confirmDialog dataGrid documentPane
-                       documentViewer editableDocument emptyState entityPage fieldDisplay filterPicker formSection
+                       documentViewer editableDocument emptyState entityPage fieldDisplay filterPicker flowProgress formSection
                        liveDiagram pagination recordPanel saveBar statusBanner)
 
   @numeric_types [Ash.Type.Integer, Ash.Type.Decimal, Ash.Type.Float]

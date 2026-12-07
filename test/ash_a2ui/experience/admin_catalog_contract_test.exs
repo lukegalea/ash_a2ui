@@ -340,7 +340,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
   test "catalog 3.22 adds editableDocument, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
-    assert changelog(catalog)["3.23.0"] =~ "Additive: editableDocument"
+    assert changelog(catalog)["3.22.0"] =~ "Additive: editableDocument"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
 
     assert %{"$ref" => "#/components/editableDocument"} in catalog["$defs"]["anyComponent"][
