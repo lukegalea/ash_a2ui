@@ -677,5 +677,11 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     manifest = File.read!("lib/ash_a2ui/manifest.ex")
     assert manifest =~ ~s(.reveal.actions")
     assert manifest =~ ~s([data-a2ui-reveal="actions"])
+
+    # 3.22 also names the resting column: splitView.listColumn, and the
+    # changelog says so.
+    split = catalog["components"]["splitView"]["properties"]
+    assert Map.has_key?(split, "listColumn")
+    assert changelog(catalog)["3.22.0"] =~ "listColumn"
   end
 end

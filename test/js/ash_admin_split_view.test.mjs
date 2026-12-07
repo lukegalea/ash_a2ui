@@ -31,7 +31,7 @@ const COLUMNS = [
   {id: "layout_review_evidence", name: "evidence", label: "Evidence", weight: 1, min: 280, expanded: false, collapse: true, childIds: ["evidence_text"]},
 ];
 
-function surfaceMessages() {
+function surfaceMessages({value = ""} = {}) {
   return [
     {
       version: "1.0",
@@ -45,21 +45,22 @@ function surfaceMessages() {
             component: "splitView",
             columns: COLUMNS,
             activateOn: {"@path": "/context/word_ctx/value"},
+            listColumn: "queue",
             children: ["queue_text", "record_text", "evidence_text"],
           },
           {id: "queue_text", component: "Text", text: "queue section"},
           {id: "record_text", component: "Text", text: "record section"},
           {id: "evidence_text", component: "Text", text: "evidence section"},
         ],
-        dataModel: {context: {word_ctx: {value: ""}}},
+        dataModel: {context: {word_ctx: {value}}},
       },
     },
   ];
 }
 
-async function mountSplit({width = 360} = {}) {
+async function mountSplit({width = 360, value = ""} = {}) {
   const hook = mountHook({catalogs: [mergedCatalog, admin]});
-  hook.processMessages(surfaceMessages());
+  hook.processMessages(surfaceMessages({value}));
   const element = document.createElement("a2ui-surface");
   document.body.replaceChildren(element);
   element.surface = hook.processor.getSurface("s1");
@@ -85,14 +86,14 @@ test("narrow: the tab strip shows three tabs and only the active panel draws", a
     [...tabs].map((tab) => tab.getAttribute("data-a2ui-tab")),
     ["queue", "record", "evidence"],
   );
-  assert.equal(split.renderRoot.querySelector("button[role='tab'][aria-selected='true']")?.getAttribute("data-a2ui-tab"), "record");
-  assert.equal(split.getAttribute("data-active"), "record");
+  assert.equal(split.renderRoot.querySelector("button[role='tab'][aria-selected='true']")?.getAttribute("data-a2ui-tab"), "queue");
+  assert.equal(split.getAttribute("data-active"), "queue");
 
   const panels = [...split.renderRoot.querySelectorAll("section[role='tabpanel']")];
   assert.equal(panels.length, 3);
   const shown = panels.filter((panel) => !panel.hidden);
   assert.equal(shown.length, 1);
-  assert.match(shown[0].textContent, /record section/);
+  assert.match(shown[0].textContent, /queue section/);
   // Each panel draws exactly its childIds slice.
   assert.deepEqual(
     panels.map((panel) => panel.textContent.trim()),
@@ -129,12 +130,12 @@ test("ArrowRight moves the roving selection to the next tab", async () => {
   );
   await settle();
 
-  assert.equal(split.getAttribute("data-active"), "evidence");
+  assert.equal(split.getAttribute("data-active"), "record");
 });
 
 test("activateOn turning from empty to a value moves the active column to the expanded one, focus inside its panel", async () => {
   const {hook, split} = await mountSplit({width: 360});
-  assert.equal(split.getAttribute("data-active"), "record", "starts on the expanded column");
+  assert.equal(split.getAttribute("data-active"), "queue", "starts on the list column");
 
   const model = hook.processor.getSurface("s1").dataModel;
   model.set("/context/word_ctx/value", "cand_1");
@@ -143,6 +144,23 @@ test("activateOn turning from empty to a value moves the active column to the ex
   assert.equal(split.getAttribute("data-active"), "record");
   const active = split.renderRoot.querySelector("section[data-a2ui-tabpanel='record']");
   assert.ok(active && !active.hidden);
+});
+
+test("a value that clears returns to the list column below wide", async () => {
+  const {hook, split} = await mountSplit({width: 360});
+  const model = hook.processor.getSurface("s1").dataModel;
+  model.set("/context/word_ctx/value", "cand_1");
+  await settle();
+  assert.equal(split.getAttribute("data-active"), "record");
+
+  model.set("/context/word_ctx/value", "");
+  await settle();
+  assert.equal(split.getAttribute("data-active"), "queue");
+});
+
+test("a mounted value opens on the expanded column", async () => {
+  const {split} = await mountSplit({width: 360, value: "cand_9"});
+  assert.equal(split.getAttribute("data-active"), "record");
 });
 
 test("a collapse column shows at medium width only when it is the active one", async () => {
@@ -154,9 +172,9 @@ test("a collapse column shows at medium width only when it is the active one", a
       .filter((panel) => !panel.hidden)
       .map((panel) => panel.getAttribute("data-a2ui-tabpanel"));
 
-  // Default active is the expanded column: the active one and the expanded
-  // one are the same column, so it fills the row alone.
-  assert.deepEqual(names(), ["record"]);
+  // Default active is the resting list column: the active one and the
+  // expanded one draw, so Queue and Record share the row.
+  assert.deepEqual(names(), ["queue", "record"]);
 
   split.activate("evidence");
   await settle();

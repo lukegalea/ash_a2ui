@@ -20,6 +20,9 @@
  * a value while the container is below the wide breakpoint, the active
  * column becomes the expanded one and focus moves into that panel, so a
  * person who selects a queue row on a narrow surface lands on the record.
+ * `listColumn` (3.22) names the column the element rests on while
+ * `activateOn` is empty — the list beside the record; below the wide
+ * breakpoint a cleared selection returns to it.
  */
 
 export function defineSplitElement({A2uiLitElement, A2uiController, apis, lit, styles, childRefs, str}) {
@@ -32,6 +35,15 @@ export function defineSplitElement({A2uiLitElement, A2uiController, apis, lit, s
   const expandedName = (props) => {
     const expanded = columnsOf(props).find((column) => column.expanded);
     return str(expanded?.name) || str(columnsOf(props)[0]?.name);
+  };
+
+  // The column a person opens on while activateOn is empty (3.22
+  // listColumn): the list beside the record. Falls back to the expanded
+  // column when the layout names none or the name is not a column.
+  const restingName = (props) => {
+    const name = str(props?.listColumn);
+    const known = columnsOf(props).some((column) => str(column.name) === name);
+    return name && known ? name : expandedName(props);
   };
 
   const tabIndex = (props) => {
@@ -169,10 +181,16 @@ export function defineSplitElement({A2uiLitElement, A2uiController, apis, lit, s
             this._active = expandedName(this.props);
             this.focusPanel(this._active);
           }
+          // A value that clears: below the wide breakpoint the element
+          // returns to the list column — the record pane's selection gone.
+          if (!activate && had && this._mode !== "wide") {
+            this._active = restingName(this.props);
+            this.focusPanel(this._active);
+          }
         }
 
         if (!this._active || !columnsOf(this.props).some((column) => str(column.name) === this._active)) {
-          this._active = expandedName(this.props);
+          this._active = activate ? expandedName(this.props) : restingName(this.props);
         }
         this.setAttribute("data-active", this._active);
       }

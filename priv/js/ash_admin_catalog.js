@@ -1279,10 +1279,12 @@ export function buildSchemas(basicCatalog = null) {
     // 3.13: a work surface `layout`: the placed sections side by side in
     // `columns` (each with its `childIds` slice of `children`). The element
     // slices by `childIds` — the exact ids the encoder built. `activateOn`
-    // binds the record column's context value.
+    // binds the record column's context value; 3.22 `listColumn` names the
+    // column the element rests on while that value is empty.
     splitView: EmptyObject.extend({
       columns: DynamicValueSchema.optional(),
       activateOn: DynamicValueSchema.nullable().optional(),
+      listColumn: DynamicValueSchema.nullable().optional(),
       children: ChildListSchema.optional(),
       weight: Num.optional(),
     }),

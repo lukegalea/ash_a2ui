@@ -1122,7 +1122,27 @@ defmodule AshA2ui.Encoder do
          "columns" => columns
        }
        |> maybe_put("activateOn", activate_on(view, layout))
+       |> maybe_put("listColumn", list_column(layout))
      ]}
+  end
+
+  # The column a person opens on while `activateOn` is empty — the list
+  # beside the record. Below the wide breakpoint the element returns to it
+  # when the selection clears. The first column whose contexts hold the
+  # activation context.
+  defp list_column(layout) do
+    case AshA2ui.Layout.activate_context(layout) do
+      nil ->
+        nil
+
+      name ->
+        layout.columns
+        |> Enum.find(&Enum.member?(&1.contexts, name))
+        |> case do
+          nil -> nil
+          column -> Atom.to_string(column.name)
+        end
+    end
   end
 
   defp split_column(view, layout, column, roots) do

@@ -43,7 +43,9 @@ defmodule AshA2ui.Layout do
   Selection stays in the address (`?ctx[<context>]=<id>`); layout state is
   not persisted — it follows the container, so a reload keeps the
   selection and resets the active column to the expanded one. A saved set
-  saves the query and the selected context, never layout state.
+  saves the query and the selected context, never layout state. A layout
+  whose columns name the activation context opens on the column that names
+  it until something is selected (`splitView.listColumn`).
 
   A surface declares either a `layout` or a `document_pane`, never both.
   """

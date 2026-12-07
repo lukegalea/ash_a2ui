@@ -82,6 +82,55 @@ defmodule AshA2ui.EncoderSplitViewTest do
     split = components(:admin_v1)["layout_review"]
 
     assert split["activateOn"] == %{"@path" => "/context/word_ctx/value"}
+    # 3.22: while nothing is selected the surface opens on the column that
+    # names the context — the list beside the record.
+    assert split["listColumn"] == "queue"
+  end
+
+  test "a layout whose columns name no context carries no listColumn" do
+    defmodule ContextlessLayoutUI do
+      @moduledoc false
+      use AshA2ui.Standalone
+
+      a2ui do
+        for_resource AshA2ui.Test.BucketWord
+        surface_id "contextless_layout"
+
+        component :table do
+          fields [:word, :state]
+          read_action :read
+        end
+
+        component :detail, :pair do
+          context :word_ctx
+          fields [:word]
+        end
+
+        context :word_ctx do
+          resource AshA2ui.Test.BucketWord
+          option_label :word
+          picker false
+        end
+
+        layout :browse do
+          column :list, weight: 1, components: [:table]
+          column :record, weight: 2, expanded: true, components: [:pair]
+        end
+      end
+    end
+
+    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+
+    assert surface =
+             ContextlessLayoutUI
+             |> AshA2ui.Info.build_surface(authorize?: false)
+             |> Enum.find_value(& &1["createSurface"])
+
+    split = Enum.find(surface["components"], &(&1["component"] == "splitView"))
+    assert split["columns"] |> Enum.map(& &1["name"]) == ["list", "record"]
+    refute Map.has_key?(split, "listColumn")
+    refute Map.has_key?(split, "activateOn")
   end
 
   test "the basic catalog carries no splitView" do
