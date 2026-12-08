@@ -57,7 +57,7 @@ defmodule AshA2ui.Manifest do
         label: "Referral",                # the grid's accessible name (admin catalog)
         resource: MyApp.Referral,         # the resource the table reads
         read_action: :read,               # the read without a preset
-        display: :list,                   # :list | :rows | :cards | :board | :calendar | :timeline | :matrix
+        display: :list,                   # :list | :rows | :cards | :compact | :board | :calendar | :timeline | :matrix
         sectioned: false,                 # true: one rendered table per section record
         component_id: "data_grid",        # the element carrying the rows (see Selectors)
         row_frame: %{selector: "[data-a2ui-row-id]", visible_only: true} | nil,
@@ -586,8 +586,33 @@ defmodule AshA2ui.Manifest do
       page_header: page_header(view),
       sections: sections(view),
       locators: locators(view),
-      anchors: anchors
+      anchors: anchors ++ layout_anchors(view)
     }
+  end
+
+  # A work surface's columns, one tab anchor per column (`l.tab.<column>`):
+  # a journey step or a tour can name a column as it names a table's preset
+  # tab. The split element draws each column's tab with
+  # `data-a2ui-tab="<column>"` when the container is below the wide
+  # breakpoint, and hides the strip above it.
+  defp layout_anchors(%{layout: nil}), do: []
+
+  defp layout_anchors(view) do
+    for column <- view.layout.columns do
+      name = to_string(column.name)
+
+      %{
+        id: "l.tab.#{name}",
+        kind: :tab,
+        table: nil,
+        preset: column.name,
+        label: AshA2ui.Layout.label(column, view.l10n),
+        drawn_by: :catalog,
+        row: false,
+        selector: ~s([data-a2ui-tab="#{name}"]),
+        state: nil
+      }
+    end
   end
 
   @doc """
@@ -936,11 +961,12 @@ defmodule AshA2ui.Manifest do
   # forms. Only a table whose rows and query live at static paths has them (a
   # sectioned table's are known only at runtime).
   defp anchors(view, {table, %{id: id} = described}) do
-    if table.sections || table.component.display not in [:list, :rows, :cards] do
+    if table.sections || table.component.display not in [:list, :rows, :cards, :compact] do
       []
     else
       primary_action_anchor(id, described) ++
         reveal_anchors(view, table, id) ++
+        actions_reveal_anchor(view, table, id) ++
         sort_anchors(view, table, id) ++
         page_anchor(view, table, id) ++
         tab_anchors(view, table, id) ++
@@ -992,6 +1018,31 @@ defmodule AshA2ui.Manifest do
           state: nil
         }
       end
+    else
+      []
+    end
+  end
+
+  # The row's "More actions" menu (the table contract): a table with more
+  # than two row actions draws the overflow button every third-and-later
+  # action sits behind. `revealed_selector` finds the open menu, the way a
+  # column's reveal anchor finds the revealed list. A journey step or a
+  # tour names it `<table>.reveal.actions`.
+  defp actions_reveal_anchor(view, table, id) do
+    if Experience.admin?(view) and length(table.row_actions) > 2 do
+      [
+        %{
+          id: "#{id}.reveal.actions",
+          kind: :reveal,
+          table: id,
+          label: L10n.t(view.l10n, msg("More actions")),
+          drawn_by: :catalog,
+          row: true,
+          selector: ~s([data-a2ui-reveal="actions"]),
+          revealed_selector: ~s([data-a2ui-menu="actions"]),
+          state: nil
+        }
+      ]
     else
       []
     end
@@ -1137,7 +1188,7 @@ defmodule AshA2ui.Manifest do
   # runtime suffix per section).
   defp component_id(view, table) do
     cond do
-      table.sections || table.component.display not in [:list, :rows, :cards] -> nil
+      table.sections || table.component.display not in [:list, :rows, :cards, :compact] -> nil
       Experience.admin?(view) -> "data_grid#{table_suffix(view, table)}"
       table.component.row_layout -> "record_row#{table_suffix(view, table)}_body"
       true -> "record_row#{table_suffix(view, table)}_content"

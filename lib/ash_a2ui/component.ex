@@ -43,6 +43,10 @@ defmodule AshA2ui.Component do
     :cell_field,
     :granularity,
     :granularities,
+    :type,
+    :x,
+    :y,
+    :band,
     :alert,
     :review_summary,
     :visible,
@@ -65,7 +69,7 @@ defmodule AshA2ui.Component do
   # `as` is an atom in the DSL; the per-section component copies
   # `AshA2ui.Sections.expand/2` produces carry their runtime string name.
   @type t :: %__MODULE__{
-          name: :table | :form | :detail | :report,
+          name: :table | :form | :detail | :report | :chart,
           as: atom | String.t() | nil,
           label: String.t() | nil,
           section: String.t() | nil,
@@ -97,7 +101,7 @@ defmodule AshA2ui.Component do
           hide_empty: [atom],
           row_actions: [atom],
           bulk_actions: [atom],
-          display: :list | :rows | :cards | :board | :calendar | :timeline | :matrix,
+          display: :list | :rows | :cards | :compact | :board | :calendar | :timeline | :matrix,
           column_order: :layout | :fields,
           date_field: atom | nil,
           end_date_field: atom | nil,

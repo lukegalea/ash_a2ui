@@ -276,9 +276,9 @@ defmodule AshA2ui.Encoder do
 
   # The admin catalog's own components (priv/a2ui/admin_v1/catalog.json).
   # Every other component the encoder emits is a basic-catalog component.
-  @admin_components ~w(actionBar alertBanner calendarView confirmDialog dataGrid documentPane
+  @admin_components ~w(actionBar alertBanner calendarView chart confirmDialog dataGrid documentPane
                        documentViewer editableDocument emptyState entityPage fieldDisplay filterPicker flowProgress formSection
-                       liveDiagram pagination recordPanel saveBar statusBanner)
+                       liveDiagram pagination recordPanel saveBar splitView statusBanner)
 
   @numeric_types [Ash.Type.Integer, Ash.Type.Decimal, Ash.Type.Float]
 
@@ -602,6 +602,7 @@ defmodule AshA2ui.Encoder do
     |> put_select_state(view)
     |> put_context_data(view, opts)
     |> put_report_state(view)
+    |> put_chart_state(view)
     |> put_export_state(view)
     |> put_bulk_state(view)
     |> put_experience_state(view)
@@ -829,6 +830,15 @@ defmodule AshA2ui.Encoder do
     end
   end
 
+  # The reserved /chart state (per-chart points). Omitted entirely on
+  # surfaces without :chart components (frozen shape unchanged).
+  defp put_chart_state(value, view) do
+    case ResolvedView.chart_state(view) do
+      state when state == %{} -> value
+      state -> Map.put(value, "chart", state)
+    end
+  end
+
   # The reserved /export state (per-component column selection, all checked
   # initially). Omitted entirely on surfaces without column-selectable
   # exports (frozen shape unchanged).
@@ -1016,13 +1026,13 @@ defmodule AshA2ui.Encoder do
 
     table_sections = List.flatten(table_section_lists)
 
-    {section_children, section_wrappers} =
-      view
-      |> admin_section_children(Enum.zip(view.tables, table_children_lists))
-      |> group_sections(view)
+    pairs = admin_section_children(view, Enum.zip(view.tables, table_children_lists))
+    {section_children, section_wrappers} = group_sections(pairs, view)
+    roots = component_roots(pairs)
 
     detail_sections = Enum.flat_map(view.details, &admin_detail_components(view, &1))
     report_sections = Enum.flat_map(view.reports, &report_components(view, &1))
+    chart_sections = Enum.flat_map(view.charts, &chart_components(view, &1))
 
     diagram_sections =
       Enum.map(view.diagrams, &admin_diagram_component(view, &1)) ++
@@ -1040,6 +1050,14 @@ defmodule AshA2ui.Encoder do
         diagram_children(view) ++ editable_document_children(view) ++ (section_children -- lead)
       )
 
+    # 3.13: a declared `layout` places its columns' sections side by side
+    # (one `splitView`); the split view's id takes the first placed entry's
+    # place in the root, the other placed entries drop out of it, and a
+    # context the layout places (a picker in a column) leaves the root's
+    # context row for its column.
+    {body_children, placed_contexts, split_components} =
+      admin_split_view(view, body_children, roots)
+
     root =
       %{
         "id" => "root",
@@ -1052,7 +1070,7 @@ defmodule AshA2ui.Encoder do
           flow_progress_children(view) ++
             form_children ++
             ["status_banner"] ++
-            context_children(view) ++
+            (context_children(view) -- placed_contexts) ++
             body_children ++ ["action_result_panel"] ++ save_bar_children(view)
       }
       |> put_page_header(view)
@@ -1066,8 +1084,137 @@ defmodule AshA2ui.Encoder do
           diagram_sections ++
           table_sections ++
           detail_sections ++
-          report_sections ++ section_wrappers ++ pane_components ++ form_sections
+          report_sections ++
+          chart_sections ++
+          section_wrappers ++ pane_components ++ split_components ++ form_sections
     ] ++ [admin_status_banner() | action_result_components()] ++ save_bar_components(view)
+  end
+
+  # 3.13: each placed component's root id, keyed by component name — the
+  # exact key-to-root mapping the split view's columns slice, with no
+  # suffix matching. A component inside a declared `section` contributes
+  # its wrapper's `section_<first key>` (the same id `group_sections`
+  # puts in the root); every other component contributes the ids
+  # `component_root_children/2` emits for it.
+  defp component_roots(pairs) do
+    pairs
+    |> Enum.reject(fn {_component, ids} -> ids == [] end)
+    |> Enum.chunk_by(fn {component, _ids} -> Map.get(component, :section) end)
+    |> Enum.flat_map(&run_pairs/1)
+    |> Map.new()
+  end
+
+  defp run_pairs(run) do
+    first = elem(hd(run), 0)
+
+    case Map.get(first, :section) do
+      nil ->
+        for {component, ids} <- run, key = AshA2ui.Component.key(component), do: {key, ids}
+
+      _section ->
+        base = "section_#{AshA2ui.Component.key(first)}"
+
+        for {component, _ids} <- run, key = AshA2ui.Component.key(component) do
+          {key, [base]}
+        end
+    end
+  end
+
+  defp admin_split_view(%{layout: nil}, children, _roots), do: {children, [], []}
+
+  defp admin_split_view(%{layout: layout} = view, children, roots) do
+    split_id = "layout_#{layout.name}"
+    columns = Enum.map(layout.columns, &split_column(view, layout, &1, roots))
+    placed = Enum.flat_map(columns, & &1["childIds"])
+    children = place_split(children, placed, split_id)
+
+    placed_contexts =
+      for name <- layout.columns |> Enum.flat_map(& &1.contexts),
+          view.contexts[name].picker,
+          do: "context_#{name}"
+
+    {children, placed_contexts,
+     [
+       %{
+         "id" => split_id,
+         "component" => "splitView",
+         "children" => placed,
+         "columns" => columns
+       }
+       |> maybe_put("activateOn", activate_on(view, layout))
+       |> maybe_put("listColumn", list_column(layout))
+     ]}
+  end
+
+  # The column a person opens on while `activateOn` is empty — the list
+  # beside the record. Below the wide breakpoint the element returns to it
+  # when the selection clears. The first column whose contexts hold the
+  # activation context.
+  defp list_column(layout) do
+    case AshA2ui.Layout.activate_context(layout) do
+      nil ->
+        nil
+
+      name ->
+        layout.columns
+        |> Enum.find(&Enum.member?(&1.contexts, name))
+        |> case do
+          nil -> nil
+          column -> Atom.to_string(column.name)
+        end
+    end
+  end
+
+  defp split_column(view, layout, column, roots) do
+    component_ids = Enum.flat_map(column.components, &Map.get(roots, &1, []))
+
+    context_ids =
+      for name <- column.contexts, view.contexts[name].picker do
+        "context_#{name}"
+      end
+
+    %{
+      "id" => AshA2ui.Layout.column_id(layout, column),
+      "name" => Atom.to_string(column.name),
+      "label" => AshA2ui.Layout.label(column, view.l10n),
+      "weight" => column.weight,
+      "min" => column.min,
+      "expanded" => column.expanded,
+      "collapse" => column.collapse,
+      "childIds" => component_ids ++ context_ids
+    }
+  end
+
+  # The split view's id takes the first placed entry's place in the root's
+  # children; the other placed entries drop out of it (they render inside
+  # the split view). Unplaced siblings keep their order around it.
+  defp place_split(children, [], _split_id), do: children
+
+  defp place_split(children, [first | rest], split_id) do
+    {replaced, _seen} =
+      Enum.map_reduce(children, false, fn
+        id, true -> {id, true}
+        ^first, false -> {split_id, true}
+        id, acc -> {id, acc}
+      end)
+
+    Enum.reject(replaced, &(&1 in rest))
+  end
+
+  # The context whose selection activates the record column: the first
+  # named across the columns, in declaration order.
+  defp activate_on(view, layout) do
+    case AshA2ui.Layout.activate_context(layout) do
+      nil ->
+        nil
+
+      name ->
+        context = view.contexts[name]
+
+        if context do
+          %{"@path" => "/context/#{name}/value"}
+        end
+    end
   end
 
   # Catalog 3.4: the surface's document pane. Its `documentPane` holds the
@@ -1326,6 +1473,9 @@ defmodule AshA2ui.Encoder do
   defp card_children(%{name: :report} = component),
     do: ["report_#{AshA2ui.Component.key(component)}"]
 
+  defp card_children(%{name: :chart} = component),
+    do: ["chart_#{AshA2ui.Component.key(component)}"]
+
   defp card_children(_table_or_form), do: []
 
   # A table whose whole subtree upgrades to the semantic components: no
@@ -1412,6 +1562,10 @@ defmodule AshA2ui.Encoder do
         "children" => ["empty_state#{sfx}" | pagination_children] ++ prompt_ids
       }
       |> maybe_put("actionsLabel", if(row_actions != [], do: t(view, msg("Actions"))))
+      |> maybe_put(
+        "moreActionsLabel",
+        if(length(row_actions) > 2, do: t(view, msg("More actions")))
+      )
       |> put_row_click(view, table)
       |> maybe_put("layout", grid_layout(table.component.display))
       |> maybe_put("expandLabel", expand_label(view, table.component.row_layout))
@@ -1618,6 +1772,7 @@ defmodule AshA2ui.Encoder do
   # instead of its grid.
   defp grid_layout(:rows), do: "rows"
   defp grid_layout(:cards), do: "cards"
+  defp grid_layout(:compact), do: "compact"
   defp grid_layout(_display), do: nil
 
   # Catalog 1.16: the words on the disclosure that opens the expand fields.
@@ -2731,6 +2886,9 @@ defmodule AshA2ui.Encoder do
 
   defp component_root_children(_view, %{name: :report} = component),
     do: ["report_#{AshA2ui.Component.key(component)}"]
+
+  defp component_root_children(_view, %{name: :chart} = component),
+    do: ["chart_#{AshA2ui.Component.key(component)}"]
 
   defp component_root_children(_view, _form), do: []
 
@@ -5745,12 +5903,61 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  # --- CSV export (see AshA2ui.Export) ---
+  # --- charts ---
 
-  # A table's export controls: the section-level Row referenced from the
-  # root children ("export<sfx>_controls"). The action context carries the
-  # source component plus the table conventions (current query state,
-  # active contexts) so the export honors what the user sees.
+  # A :chart component renders as a Card (`chart_<name>`, the root child)
+  # over the admin catalog's `chart`: the declared shape (type, x, series,
+  # band), the points bound to the reserved /chart/<name>/points, the
+  # declared params as TextFields, and a Run Button dispatching the
+  # `"chart"` action carried on the chart component itself. The renderer
+  # draws the plot and the captioned, visually hidden data table; the
+  # encoder ships structure only.
+  defp chart_components(view, chart) do
+    base = "chart_#{chart.name}"
+    title = AshA2ui.Experience.component_label(view, chart.component, chart.name)
+
+    [
+      %{
+        "id" => base,
+        "component" => "chart",
+        "type" => to_string(chart.type),
+        "title" => title,
+        "x" => %{"key" => Atom.to_string(chart.x), "label" => report_field_label(view, chart.x)},
+        "series" =>
+          Enum.map(
+            chart.y,
+            &%{"key" => Atom.to_string(&1), "label" => report_field_label(view, &1)}
+          ),
+        "points" => %{"@path" => "#{chart.path}/points"},
+        # The controls the element draws: one input per declared param,
+        # bound to the reserved /chart/<name>/params/<param> paths, and the
+        # Run button's action envelope.
+        "params" =>
+          Enum.map(chart.params, fn param ->
+            %{
+              "key" => Atom.to_string(param),
+              "label" => report_field_label(view, param),
+              "path" => "#{chart.path}/params/#{param}"
+            }
+            |> maybe_put(
+              "placeholder",
+              translate_declared(view.l10n, Keyword.get(chart.param_placeholders, param))
+            )
+          end),
+        # A bare event, the documentPane's toggleAction shape: the element
+        # sends it through dispatchActionSpec, which wraps the catalog id.
+        "runAction" => %{
+          "name" => "chart",
+          "context" => %{
+            "component" => to_string(chart.name),
+            "params" => %{"@path" => "#{chart.path}/params"}
+          }
+        }
+      }
+      |> maybe_put("band", AshA2ui.Chart.band_shape(chart.band))
+    ]
+  end
+
   defp table_export_components(_view, %{export: nil}, _sfx), do: []
 
   defp table_export_components(view, table, sfx) do

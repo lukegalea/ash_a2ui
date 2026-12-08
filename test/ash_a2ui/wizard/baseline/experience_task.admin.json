@@ -108,6 +108,7 @@
           "component": "dataGrid",
           "id": "data_grid",
           "label": "Task",
+          "moreActionsLabel": "More actions",
           "rowActions": [
             {
               "action": "view_record",

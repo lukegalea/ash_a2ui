@@ -125,6 +125,7 @@ msgstr ""
 #: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/referral.ex:1
 #: test/support/review_item.ex:1
+#: test/support/work_surface_ui.ex:1
 msgid "Approve"
 msgstr ""
 
@@ -266,7 +267,13 @@ msgstr ""
 #: test/support/editable_words_ui.ex:1
 #: test/support/editable_words_ui.ex:26
 #: test/support/word_report_ui.ex:48
+#: test/support/work_surface_ui.ex:1
 msgid "Bucket word"
+msgstr ""
+
+#: test/support/work_surface_ui.ex:1
+msgctxt "one_of:state"
+msgid "Bucketed"
 msgstr ""
 
 #: test/support/paginated.ex:1
@@ -531,6 +538,7 @@ msgid "Count"
 msgstr ""
 
 #: test/support/word_report_ui.ex:121
+#: test/support/work_surface_ui.ex:1
 msgid "Counts"
 msgstr ""
 
@@ -986,6 +994,7 @@ msgstr ""
 #: test/support/word_report_ui.ex:100
 #: test/support/word_report_ui.ex:121
 #: test/support/word_report_ui.ex:23
+#: test/support/work_surface_ui.ex:1
 msgid "Length"
 msgstr ""
 
@@ -1143,6 +1152,7 @@ msgid "Name (standalone)"
 msgstr ""
 
 #: test/support/review_item.ex:1
+#: test/support/work_surface_ui.ex:1
 msgctxt "one_of:state"
 msgid "New"
 msgstr ""
@@ -1354,6 +1364,10 @@ msgstr ""
 msgid "Paginated"
 msgstr ""
 
+#: test/support/work_surface_ui.ex:1
+msgid "Pair"
+msgstr ""
+
 #: test/support/links.ex:267
 msgid "Participant links"
 msgstr ""
@@ -1473,6 +1487,10 @@ msgstr ""
 
 #: test/support/promotion.ex:1
 msgid "Promotion"
+msgstr ""
+
+#: test/support/work_surface_ui.ex:1
+msgid "Proof"
 msgstr ""
 
 #: test/support/hub_ui.ex:1
@@ -1757,6 +1775,11 @@ msgctxt "select_context"
 msgid "Select visit"
 msgstr ""
 
+#: test/support/work_surface_ui.ex:1
+msgctxt "select_context"
+msgid "Select word ctx"
+msgstr ""
+
 #: test/support/dossier_flow_ui.ex:1
 msgid "Send"
 msgstr ""
@@ -1864,6 +1887,7 @@ msgstr ""
 #: test/support/word_report_ui.ex:1
 #: test/support/word_report_ui.ex:100
 #: test/support/word_report_ui.ex:23
+#: test/support/work_surface_ui.ex:1
 msgid "State"
 msgstr ""
 
@@ -2155,6 +2179,7 @@ msgid "Unmeasured"
 msgstr ""
 
 #: test/support/word_report_ui.ex:121
+#: test/support/work_surface_ui.ex:1
 msgid "Up to"
 msgstr ""
 
@@ -2275,7 +2300,12 @@ msgstr ""
 #: test/support/word_report_ui.ex:121
 #: test/support/word_report_ui.ex:23
 #: test/support/word_report_ui.ex:48
+#: test/support/work_surface_ui.ex:1
 msgid "Word"
+msgstr ""
+
+#: test/support/work_surface_ui.ex:1
+msgid "Word ctx"
 msgstr ""
 
 #: test/support/lease_edit_ui.ex:1

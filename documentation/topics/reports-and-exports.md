@@ -179,3 +179,51 @@ call is for.
 CSV encoding is RFC-4180 (CRLF rows, quote-doubling; see `AshA2ui.Csv`),
 with humanized field labels (or declared `field ... label`s) as the header
 row.
+
+## `:chart` components
+
+A `:chart` draws a generic action's rows as a line or a stacked bar,
+declared like a `:report` (admin catalog 3.13):
+
+```elixir
+component :chart, :curve do
+  action :curve          # a generic action returning a list of row maps
+  params [:date]         # defaults to all of the action's arguments
+  type :line             # :line | :stacked_bar
+  x :at                  # the x-axis row key
+  y [:mg_dl]             # the series, in declared order
+  band 70, 180           # optional: a constant range on the y axis
+end
+
+component :chart, :forecast do
+  action :cash_forecast
+  type :line
+  x :date
+  y [:p50]
+  band [:p10, :p90]      # or two row keys: a range per x (a forecast band)
+end
+```
+
+- `action` runs actor-scoped under the surface's `authorize?`, exactly like
+  a report run; rows are trimmed to `[x | y | band keys]` and written to
+  the reserved `/chart/<name>/points`. Params render as inputs bound to
+  `/chart/<name>/params/<param>`; Run dispatches the `"chart"` action and
+  the response rewrites the points.
+- `band` takes two numbers (a constant range) or two row keys (a range per
+  x: a forecast band, percentiles) — never one of each, and `:line` only
+  (all compile-verified). A band is a range, not advice: a simulated
+  series is labelled as simulated through its `field` label.
+- The element draws a `figure[role="img"]` with the title as its caption
+  and accessible name, and the captioned, visually hidden data table as
+  its SIBLING (`role="img"` makes descendants presentational, and the
+  table is what assistive technology reads). Series colours come from the
+  theme's tone tokens (primary, success, warning, pending, error, gray,
+  accent, repeating), re-resolved when the theme changes.
+- The engine is Observable Plot (ISC), imported only by the host's
+  `ash_a2ui_chart.js` esbuild entry and loaded on first use, like Mermaid
+  and pdf.js. The plot draws a time scale when every x parses as a date or
+  time, else a category scale in first-appearance order.
+- More types are additive (`:dots` for a distribution, `:calibration` for
+  a reliability diagram); they are not separate components. Charts cannot
+  carry table or form options, `AshA2ui.Dynamic` plans cannot declare one
+  (the importer rejects it), and the basic catalog leaves them out.

@@ -170,6 +170,8 @@ import {placeMarkerGroups, separate} from "./ash_a2ui_diagram_layout.js";
 
 // 3.4: the document pane and viewer (pdf.js loaded through deps.loadPdf).
 import {defineDocumentElements, REGION_ATTRIBUTE} from "./ash_admin_document.js";
+import {defineSplitElement} from "./ash_admin_split.js";
+import {defineChartElement} from "./ash_admin_chart.js";
 
 // 3.22: the editable document, and the pure helpers a host's swap draws from.
 import {defineEditableDocumentElement} from "./ash_admin_editable_document.js";
@@ -591,7 +593,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.25.0";
+export const ADMIN_CATALOG_VERSION = "3.26.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -686,6 +688,8 @@ const TAGS = {
   filterPicker: "ash-admin-filter-picker",
   documentPane: "ash-admin-document-pane",
   documentViewer: "ash-admin-document-viewer",
+  splitView: "ash-admin-split-view",
+  chart: "ash-admin-chart",
   saveBar: "ash-admin-save-bar",
   helpArticle: "ash-admin-help-article",
   editableDocument: "ash-admin-editable-document",
@@ -743,6 +747,14 @@ function focusedAround(element) {
 // card list below it (CSS container query on the grid host).
 const GRID_TABLE_MIN = "48rem";
 void GRID_TABLE_MIN;
+
+// The root font size in px, default 16. 48rem thresholds are read from the
+// document, not hardcoded: a reader's larger root font moves the compact
+// band with it.
+function rootRem() {
+  const px = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return Number.isFinite(px) && px > 0 ? px : 16;
+}
 
 /**
  * Builds the admin catalog. See the module docs for the `deps` contract:
@@ -1001,8 +1013,9 @@ export function buildSchemas(basicCatalog = null) {
         }),
       ),
       // 1.12: "rows" asks for list rows instead of a grid (display :rows).
-      // 1.16: "cards", one card per row.
-      layout: EnumOf(["rows", "cards"]).optional(),
+      // 1.16: "cards", one card per row. 3.22: "compact", a narrow
+      // column's grid kept at every container width (display :compact).
+      layout: EnumOf(["rows", "cards", "compact"]).optional(),
       // 1.16: the words on the disclosure opening the expand columns.
       expandLabel: Str.optional(),
       // 1.18: the header of the table's own card and the caption under it,
@@ -1023,6 +1036,9 @@ export function buildSchemas(basicCatalog = null) {
       label: DynamicStringSchema.nullable().optional(),
       // 3.18: the row actions column's accessible name, translated.
       actionsLabel: Str.optional(),
+      // 3.22: the row's "More actions" menu button label, translated
+      // (table contract: actions beyond the first two live in the menu).
+      moreActionsLabel: Str.optional(),
       // Flat envelope shape the admin encoder emits (`admin_row_actions/2`):
       // `action` is the client action NAME string ("view_record",
       // "start_edit", "invoke") and `context` carries literal +
@@ -1281,6 +1297,33 @@ export function buildSchemas(basicCatalog = null) {
       regionHref: Str.optional(),
       toggleAction: bareEvent().optional(),
       viewer: Str.optional(),
+      children: ChildListSchema.optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.13: a chart: a generic action's rows drawn as a line or a
+    // stacked bar. `points` binds /chart/<name>/points; the run button
+    // beside it (a standard Button) dispatches the "chart" action and the
+    // response rewrites points, re-rendering the figure.
+    chart: EmptyObject.extend({
+      type: Str.optional(),
+      title: Str.optional(),
+      x: DynamicValueSchema.optional(),
+      series: DynamicValueSchema.optional(),
+      band: DynamicValueSchema.optional(),
+      points: DynamicValueSchema.optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.13: a work surface `layout`: the placed sections side by side in
+    // `columns` (each with its `childIds` slice of `children`). The element
+    // slices by `childIds` — the exact ids the encoder built. `activateOn`
+    // binds the record column's context value; 3.22 `listColumn` names the
+    // column the element rests on while that value is empty.
+    splitView: EmptyObject.extend({
+      columns: DynamicValueSchema.optional(),
+      activateOn: DynamicValueSchema.nullable().optional(),
+      listColumn: DynamicValueSchema.nullable().optional(),
       children: ChildListSchema.optional(),
       weight: Num.optional(),
     }),
@@ -1566,7 +1609,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    *   onClick        (event) => void, called for an enabled button
    */
   function stockActionButton(opts) {
-    const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, onClick} = opts;
+    const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, hasPopup = false, expanded = false, menuItem = false, revealKey, onClick} = opts;
     const classes = ["am-btn"];
     if (tone === "primary") classes.push(destructive ? "am-btn-destructive" : "am-btn-primary");
     if (tone === "quiet") classes.push("am-btn-quiet");
@@ -1580,6 +1623,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       ?disabled=${disabled || busy === true}
       aria-busy=${busy === undefined ? nothing : busy ? "true" : "false"}
       aria-pressed=${pressed === undefined ? nothing : pressed ? "true" : "false"}
+      aria-haspopup=${hasPopup ? "menu" : nothing}
+      aria-expanded=${hasPopup ? (expanded ? "true" : "false") : nothing}
+      role=${menuItem ? "menuitem" : nothing}
+      data-a2ui-reveal=${revealKey || nothing}
       @click=${onClick}
     >
       ${busy === true ? html`<span class="am-spinner" aria-hidden="true"></span>` : nothing}
@@ -1595,7 +1642,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    * The element it draws must be the focusable control itself (or a host that
    * delegates focus), honour `disabled` and `aria-busy`, call `onClick(event)`
    * only while enabled, and carry the `data-am-button` attribute, which the
-   * dialogs' focus traps look for.
+   * dialogs' focus traps look for. `hasPopup`/`expanded` draw the "More
+   * actions" menu state, `menuItem` the role inside the open menu, and
+   * `revealKey` the data-a2ui-reveal anchor value.
    */
   function renderActionButton(opts) {
     if (typeof deps.renderActionButton === "function") {
@@ -1811,6 +1860,27 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     childRefs,
     catalogId: ASH_A2UI_CATALOG_ID,
     loadPdf: deps.loadPdf,
+  });
+  defineSplitElement({
+    A2uiLitElement,
+    A2uiController,
+    apis: adminApis,
+    lit,
+    styles: {shared, buttons},
+    childRefs,
+    str,
+  });
+  defineChartElement({
+    A2uiLitElement,
+    A2uiController,
+    apis: adminApis,
+    lit,
+    styles: {shared, buttons},
+    renderActionButton,
+    dispatchActionSpec,
+    bindingPath,
+    catalogId: ASH_A2UI_CATALOG_ID,
+    loadChart: deps.loadChart,
   });
   defineEditableDocumentElement({
     A2uiLitElement,
@@ -3026,6 +3096,15 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // The open prompt dialog of a prompt_fields row action:
         // {entry, rowIdentity, busy, error, restoreFocus, focused}.
         this._amPrompt = null;
+        // Table contract: the identity of the row whose "More actions"
+        // menu is open (null = none).
+        this._amMenuRow = null;
+        // Table contract: roving tabindex — the identity of the row the
+        // arrow keys last focused (null = the first row).
+        this._amRoving = null;
+        // Table contract: a dispatched row action's {identity, index} —
+        // when a refresh drops that row, focus hands to its neighbour.
+        this._amHandoffFrom = null;
       }
 
       static styles = [
@@ -3054,6 +3133,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               --ash-admin-grid-row-active,
               color-mix(in srgb, var(--am-hover-tint) 70%, var(--am-primary))
             );
+            /* Table contract: row density. xs 24 / sm 32 (default) / md 40 /
+             * lg 48 px; the header, the toolbar line and the pager follow
+             * the same size. */
+            --am-grid-row-size: var(--ash-admin-grid-row-size, 32px);
+            /* Table contract: the sticky offset — the header sticks below
+             * the surface's own sticky navigation. */
+            --am-grid-sticky-top: var(--ash-admin-nav-top, 0px);
           }
           /* Scroll frame: the table scrolls inside it (both axes) and the
            * header sticks — opaque, so rows never show through it. */
@@ -3074,8 +3160,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           .grid-table thead th {
             position: sticky;
-            top: 0;
+            top: var(--am-grid-sticky-top);
             z-index: 1;
+            height: var(--am-grid-row-size);
             text-align: left;
             font-size: var(--am-grid-header-size);
             font-weight: var(--am-grid-header-weight);
@@ -3083,7 +3170,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             text-transform: var(--am-grid-header-transform);
             color: var(--am-grid-header-text);
             background: var(--am-grid-header-bg);
-            padding: var(--am-space-s) var(--am-space-m);
+            /* The block padding fits the cell inside the row-size token: the
+             * row's height is the token, not content plus fixed padding. */
+            padding-block: calc((var(--am-grid-row-size) - 1.5rem) / 2);
+            padding-inline: var(--am-space-m);
             border-bottom: var(--am-border-width) solid var(--am-border-strong);
             white-space: nowrap;
           }
@@ -3118,13 +3208,23 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .grid-table tbody tr.is-clickable:active {
             background: var(--am-grid-row-active);
           }
+          /* 3.22: the row whose record is open stays marked while it shows
+           * in the record pane. */
+          .grid-table tbody tr.is-current,
+          .card.is-current {
+            background: var(--am-grid-row-active);
+          }
           .grid-table tbody tr.is-clickable:focus-visible {
             outline: 2px solid var(--am-focus);
             outline-offset: -2px;
           }
           .grid-table td,
           .grid-table th[scope="row"] {
-            padding: var(--am-space-s) var(--am-space-m);
+            height: var(--am-grid-row-size);
+            /* The block padding fits the cell inside the row-size token: the
+             * row's height is the token, not content plus fixed padding. */
+            padding-block: calc((var(--am-grid-row-size) - 1.5rem) / 2);
+            padding-inline: var(--am-space-m);
             border-bottom: var(--am-border-width) solid var(--am-border);
             text-align: left;
             vertical-align: top;
@@ -3132,6 +3232,20 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .grid-table th[scope="row"] {
             font-weight: var(--am-font-weight-medium);
             white-space: nowrap;
+          }
+          /* Table contract: controls inside a row fit its density. A button
+           * and a field in a cell are 1.5rem tall — the sm row's content
+           * budget — so the row keeps the token's height, never the
+           * control's default. */
+          .grid-table td .am-btn,
+          .grid-table td input,
+          .grid-table td select {
+            min-height: 1.5rem;
+            padding: var(--am-space-2xs) var(--am-space-s);
+            font-size: var(--am-font-size-s);
+            /* The control's own line keeps the 1.5rem budget: a button's
+             * inherited 1.5 line-height would push the row past the token. */
+            line-height: 1.1;
           }
           .grid-table tbody tr:last-child td,
           .grid-table tbody tr:last-child th {
@@ -3146,6 +3260,46 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           .cell-actions {
             text-align: right;
+          }
+          /* Table contract: the row's actions cell is the anchor of the
+           * "More actions" menu; the cell positions the open menu. */
+          .cell-actions .row-actions {
+            position: relative;
+          }
+          /* Table contract: a row left with no runnable action says why —
+           * one muted line, server-translated (_row_actions_reason). */
+          .row-actions-reason {
+            color: var(--am-text-muted);
+            font-size: var(--am-font-size-s);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 22rem;
+            display: inline-block;
+            vertical-align: middle;
+          }
+          /* The row's "More actions" menu: a floating list over the cell. */
+          .am-row-menu {
+            position: absolute;
+            top: calc(100% + var(--am-space-2xs));
+            right: 0;
+            z-index: 20;
+            min-width: 12rem;
+            display: grid;
+            padding: var(--am-space-2xs);
+            gap: 2px;
+            background: var(--am-surface);
+            color: var(--am-text);
+            border: var(--am-border-width) solid var(--am-border);
+            border-radius: var(--am-radius-m);
+            box-shadow: var(--am-shadow-2);
+          }
+          .am-row-menu:focus {
+            outline: none;
+          }
+          .am-row-menu [role="menuitem"] {
+            justify-content: flex-start;
+            width: 100%;
           }
           .cell-primary {
             text-align: right;
@@ -3306,17 +3460,101 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .grid-pagination {
             display: flex;
             justify-content: center;
+            align-items: center;
+            min-height: var(--am-grid-row-size);
             margin-top: var(--am-space-m);
           }
           /* Real table at ≥ 48rem, card list below. Browsers without
-           * container queries degrade to the table. */
+           * container queries degrade to the table. Two DOM modes, as
+           * separate rules so an unusable selector in one rule never
+           * invalidates the other: :host … is the shadow-DOM mode; the
+           * tag-prefixed form is the light-DOM mode, whose style scoping
+           * prefixes the base rules ("ash-admin-data-grid .grid-cards",
+           * specificity 0,2,0) but passes @container rules through
+           * unscoped, so the container rule carries the tag to tie that
+           * specificity and win by source order. Same specificity, later
+           * in source: this wins. */
           @container (max-width: 47.99rem) {
-            .grid-frame {
+            :host .grid-frame {
               display: none;
             }
-            .grid-cards {
+            :host .grid-cards {
               display: grid;
               grid-template-columns: 1fr;
+            }
+            ash-admin-data-grid .grid-frame {
+              display: none;
+            }
+            ash-admin-data-grid .grid-cards {
+              display: grid;
+              grid-template-columns: 1fr;
+            }
+          }
+          /* 3.22 display :compact: the grid stays a grid at every
+           * container width — cards only under 48rem of *window*. Rules
+           * inside @media and @container are written twice, as separate
+           * rules with the same declarations: the :host(...) form is the
+           * shadow-DOM mode, the tag-prefixed form the light-DOM mode
+           * (whose @container rules pass through unscoped, so the tag ties
+           * the scoped base rules' specificity there). The two plain rules
+           * outside the @-wrappers need only the :host() form: the
+           * light-DOM scoping rewrites :host(...) to the tag there, as the
+           * split view's :host([data-mode="narrow"]) .tabs shows.
+           * Specificity 0,3,0 beats the card-mode container rule in both
+           * modes; the media rule comes after the plain ones and wins on a
+           * narrow window. */
+          :host([data-grid-layout="compact"]) .grid-frame {
+            display: block;
+          }
+          :host([data-grid-layout="compact"]) .grid-cards {
+            display: none;
+          }
+          @media (max-width: 47.99rem) {
+            :host([data-grid-layout="compact"]) .grid-frame {
+              display: none;
+            }
+            :host([data-grid-layout="compact"]) .grid-cards {
+              display: grid;
+              grid-template-columns: 1fr;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-frame {
+              display: none;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-cards {
+              display: grid;
+              grid-template-columns: 1fr;
+            }
+          }
+          @container (max-width: 47.99rem) {
+            :host([data-grid-layout="compact"]) .grid-table thead tr > th:first-child,
+            :host([data-grid-layout="compact"]) .grid-table tbody tr > th[scope="row"] {
+              overflow: hidden;
+              text-overflow: ellipsis;
+              max-width: 0;
+            }
+            :host([data-grid-layout="compact"]) .grid-table td:not(.cell-actions):not(.cell-primary) {
+              white-space: nowrap;
+            }
+            :host([data-grid-layout="compact"]) .cell-actions {
+              white-space: nowrap;
+            }
+            :host([data-grid-layout="compact"]) .cell-actions .row-actions {
+              flex-wrap: nowrap;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-table thead tr > th:first-child,
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-table tbody tr > th[scope="row"] {
+              overflow: hidden;
+              text-overflow: ellipsis;
+              max-width: 0;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-table td:not(.cell-actions):not(.cell-primary) {
+              white-space: nowrap;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .cell-actions {
+              white-space: nowrap;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .cell-actions .row-actions {
+              flex-wrap: nowrap;
             }
           }
         `,
@@ -3330,6 +3568,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
         this.watchSort(this.controller?.props);
+        this.watchCurrent();
       }
 
       updated(changedProperties) {
@@ -3340,18 +3579,45 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // renderRowActions).
         const componentId = this.context?.componentModel?.id;
         if (componentId) this.setAttribute("data-a2ui-id", componentId);
+        // display :compact: the attribute names the layout the CSS keys on
+        // (shadow and light DOM). A grid without "compact" carries none.
+        if (this.controller?.props?.layout === "compact") {
+          this.setAttribute("data-grid-layout", "compact");
+        } else {
+          this.removeAttribute("data-grid-layout");
+        }
         this.syncConfirmDialog();
+        if (this._amMenuFocusPending !== null && this._amMenuRow === this._amMenuFocusPending) {
+          // `a` opened the menu from the row: focus moves to its items.
+          const pending = this._amMenuFocusPending;
+          this._amMenuFocusPending = null;
+          const firstItem = this.renderRoot.querySelector(
+            '[data-a2ui-menu="actions"] [role="menuitem"]',
+          );
+          (firstItem ?? this.rowMenuButton(pending))?.focus();
+        }
         if (this._amPrompt && !this._amPrompt.focused) {
           // Prompt opened: move focus into the dialog.
           this._amPrompt.focused = true;
           this.renderRoot?.querySelector("[data-prompt-heading]")?.focus();
         }
+        this.refit();
+      }
+
+      connectedCallback() {
+        super.connectedCallback();
+        this._amCompact = false;
+        this._amColumns = null;
+        this._amResize = new ResizeObserver(() => this.refit());
+        this._amResize.observe(this);
       }
 
       disconnectedCallback() {
         super.disconnectedCallback();
         dropActionBusySubscriptions(this);
         this.unwatchSort();
+        this.unwatchCurrent();
+        this._amResize?.disconnect();
         if (this._confirmEl && this._confirmEl.parentNode) {
           this._confirmEl.parentNode.removeChild(this._confirmEl);
         }
@@ -3391,10 +3657,125 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this._amSort = null;
       }
 
+      /**
+       * display :compact: a list that sits in a narrow work-surface column
+       * stays a grid. Judged against the *window* (below 48rem the cards
+       * take over), the grid draws compact while its own container is
+       * narrower than 48rem: `data-compact` marks it and fitColumns prunes
+       * the trailing columns to what fits. The ResizeObserver refits when
+       * the column resizes; updated() refits on every render.
+       */
+      refit() {
+        const compact =
+          this.controller?.props?.layout === "compact" &&
+          window.innerWidth >= 48 * rootRem() &&
+          this.clientWidth < 48 * rootRem();
+        this.toggleAttribute("data-compact", compact);
+        if (compact !== this._amCompact) {
+          this._amCompact = compact;
+          if (!compact) this._amColumns = null;
+          this.requestUpdate();
+          return;
+        }
+        if (compact) this.fitColumns();
+      }
+
+      /**
+       * The compact band: unhide every column, measure, and hide the
+       * trailing ones while the frame overflows — one synchronous pass, no
+       * paint between the unhide and the hides. The first column stays.
+       */
+      fitColumns() {
+        const frame = this.renderRoot?.querySelector(".grid-frame");
+        if (!frame) return;
+        const cells = frame.querySelectorAll("[data-col]");
+        for (const cell of cells) cell.hidden = false;
+        const shown = new Set(Array.from(cells, (cell) => cell.getAttribute("data-col"))).size;
+        let keep = shown;
+        while (keep > 1 && frame.scrollWidth > frame.clientWidth) {
+          keep -= 1;
+          for (const cell of cells) {
+            if (Number(cell.getAttribute("data-col")) >= keep) cell.hidden = true;
+          }
+        }
+        this._amColumns = keep;
+      }
+
+      /** A column hidden by the compact band (a header or a row cell). */
+      isHiddenColumn(index) {
+        return this._amCompact === true && this._amColumns !== null && index >= this._amColumns;
+      }
+
+      /** The row action that selects a row into a context, if declared. */
+      selectEntry() {
+        return (this.controller?.props?.rowActions || []).find(
+          (action) => action?.action === "context_select",
+        );
+      }
+
+      /**
+       * The row whose record is open: a `context_select` row action writes
+       * the selected id at `/context/<name>/value`, a static prop the
+       * controller does not subscribe to — like the sort path, the grid
+       * subscribes itself (3.22) and marks the row on every change.
+       */
+      watchCurrent() {
+        const context = this.selectEntry()?.context?.context;
+        const dataModel = this.surface?.dataModel;
+        if (typeof context !== "string" || !dataModel || typeof dataModel.subscribe !== "function") {
+          this.unwatchCurrent();
+          return;
+        }
+        const path = `/context/${context}/value`;
+        if (this._amCurrentWatch?.path === path && this._amCurrentWatch.dataModel === dataModel) {
+          return;
+        }
+        this.unwatchCurrent();
+        this._amCurrentWatch = {
+          path,
+          dataModel,
+          subscription: dataModel.subscribe(path, () => {
+            const value = this.surface?.dataModel?.get(path);
+            const current = value ? value : null;
+            if (current !== this._amCurrent) {
+              this._amCurrent = current;
+              this.requestUpdate();
+            }
+          }),
+        };
+        const initial = this.surface?.dataModel?.get(path);
+        this._amCurrent = initial ? initial : null;
+      }
+
+      unwatchCurrent() {
+        try {
+          this._amCurrentWatch?.subscription?.unsubscribe();
+        } catch {
+          // The data model may already be gone (surface torn down).
+        }
+        this._amCurrentWatch = null;
+        this._amCurrent = null;
+      }
+
+      /** Whether `row` holds the open record (3.22): its select key — the
+       * entry's `context.value` path, "id" by default — is the current
+       * selection. */
+      isCurrentRow(row) {
+        const entry = this.selectEntry();
+        if (!entry || this._amCurrent === null) return false;
+        const key = entry.context?.value?.["@path"] || "id";
+        return getByPath(row, key) === this._amCurrent;
+      }
+
       onActionSettled() {
         this._amBusyRowAction = null;
+        const handoff = this._amHandoffFrom;
+        this._amHandoffFrom = null;
         const prompt = this._amPrompt;
-        if (!prompt || !prompt.busy) return;
+        if (!prompt || !prompt.busy) {
+          if (handoff) this.handoffFocus(handoff);
+          return;
+        }
         // The outcome batch is processed synchronously; read it once the
         // whole batch has landed.
         Promise.resolve().then(() => {
@@ -3408,6 +3789,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             prompt.error = str(dataModel?.get("/ui/feedback/message"));
             this.requestUpdate();
           }
+          if (handoff) this.handoffFocus(handoff);
         });
       }
 
@@ -3469,7 +3851,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const body =
           rows.length === 0
             ? html`
-                <div class="grid-empty">
+                <div class="grid-empty" tabindex="-1">
                   ${empty.length > 0
                     ? empty.map((ref) => html`${this.renderNode(ref)}`)
                     : html`<p class="no-records">
@@ -3525,11 +3907,11 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const hasActions = rowActions.length > 0;
         const primary = this.inlinePrimary();
         return html`
-          <div class="grid-frame" part="frame">
+          <div class="grid-frame" part="frame" tabindex="-1">
             <table class="grid-table" aria-label=${label || "Records"}>
               <thead>
                 <tr>
-                  ${columns.map((column) => this.renderHeader(column))}
+                  ${columns.map((column, index) => this.renderHeader(column, index))}
                   ${primary
                     ? html`<th scope="col"><span class="sr-only">${str(primary.label)}</span></th>`
                     : nothing}
@@ -3582,18 +3964,19 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
        * A header cell: plain text, or (1.7) for a sortable column a button
        * with the label and a sort mark, the th carrying aria-sort.
        */
-      renderHeader(column) {
+      renderHeader(column, index) {
         const label = str(column.label);
         const help = this.renderColumnHelp(column);
-        // 1.10: a fixed column width.
+        // 1.10: a fixed column width. 3.22: `data-col` names the column for
+        // the compact band, which hides the trailing ones that overflow.
         const width = Number.isInteger(column.width) ? `width: ${column.width}px` : nothing;
         if (!column.sortable || !this.controller?.props?.sort) {
-          return html`<th scope="col" class=${alignClass(column)} style=${width}>${label}${help}</th>`;
+          return html`<th scope="col" data-col=${index} ?hidden=${this.isHiddenColumn(index)} class=${alignClass(column)} style=${width}>${label}${help}</th>`;
         }
         const dir = this.sortDirection(column);
         const ariaSort = dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none";
         const mark = dir === "asc" ? "\u2191" : dir === "desc" ? "\u2193" : "\u2195";
-        return html`<th scope="col" class=${alignClass(column)} aria-sort=${ariaSort} style=${width}>
+        return html`<th scope="col" data-col=${index} ?hidden=${this.isHiddenColumn(index)} class=${alignClass(column)} aria-sort=${ariaSort} style=${width}>
           <button
             type="button"
             class="sort-button"
@@ -3635,21 +4018,26 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       renderTableRow(row, index, columns, rowActions, hasActions) {
         const rowId = this.rowIdentity(row, index);
         const clickable = this.rowClickable();
+        const current = this.isCurrentRow(row);
+        const rowClass = [clickable ? "is-clickable" : "", current ? "is-current" : ""]
+          .filter(Boolean)
+          .join(" ");
         return html`
           <tr
             id="row-${rowId}"
             data-a2ui-row-id=${rowId}
             data-a2ui-region=${regionAddresses(rowReviews(row, columns)) || nothing}
-            class=${clickable ? "is-clickable" : ""}
-            tabindex=${clickable ? "0" : nothing}
+            class=${rowClass}
+            aria-current=${current ? "true" : nothing}
+            tabindex=${clickable ? (this.isRovingTarget(rowId, index) ? "0" : "-1") : nothing}
             @click=${clickable ? (event) => this.onRowClick(event, index) : nothing}
             @keydown=${clickable ? (event) => this.onRowKey(event, index) : nothing}
           >
             ${columns.map((column, columnIndex) => {
               const cell = this.renderCell(row, column);
               return columnIndex === 0
-                ? html`<th scope="row" class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</th>`
-                : html`<td class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</td>`;
+                ? html`<th scope="row" data-col=${columnIndex} ?hidden=${this.isHiddenColumn(columnIndex)} class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</th>`
+                : html`<td data-col=${columnIndex} ?hidden=${this.isHiddenColumn(columnIndex)} class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</td>`;
             })}
             ${this.inlinePrimary()
               ? html`<td class="cell-primary">${this.renderPrimaryAction(row, index)}</td>`
@@ -3672,9 +4060,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       renderCard(row, index, columns, rowActions) {
         const hasActions = rowActions.length > 0;
         const clickable = this.rowClickable();
+        const current = this.isCurrentRow(row);
+        const cardClass = ["card", clickable ? "is-clickable" : "", current ? "is-current" : ""]
+          .filter(Boolean)
+          .join(" ");
         return html`
           <li
-            class="card ${clickable ? "is-clickable" : ""}"
+            class=${cardClass}
+            aria-current=${current ? "true" : nothing}
             data-a2ui-row-id=${this.rowIdentity(row, index)}
             data-a2ui-region=${regionAddresses(rowReviews(row, columns)) || nothing}
             @click=${clickable ? (event) => this.onRowClick(event, index) : nothing}
@@ -4104,33 +4497,260 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       }
 
       onRowKey(event, index) {
-        if (event.key !== "Enter" || event.target !== event.currentTarget) return;
+        const rows = this.controller?.props?.rows || [];
+        if (event.key === "Enter") {
+          if (event.target !== event.currentTarget) return;
+          event.preventDefault();
+          this.onRowAction(this.controller?.props?.rowClick, index);
+          return;
+        }
+        // Table contract: `a` on a focused row opens its "More actions"
+        // menu (when the row has actions beyond the first two).
+        if (event.key === "a" && event.target === event.currentTarget) {
+          const overflow = this.overflowActions(rows[index], index);
+          if (overflow.length > 0) {
+            event.preventDefault();
+            this.openRowMenu(this.rowIdentity(rows[index], index));
+          }
+          return;
+        }
+        // Table contract: roving focus — ArrowDown/ArrowUp move row to
+        // row, Home/End to the first and last.
+        const target = this.rovingTarget(event.key, index, rows);
+        if (target === null) return;
         event.preventDefault();
-        this.onRowAction(this.controller?.props?.rowClick, index);
+        this.focusRow(target);
       }
+
+      /** The row index a roving key lands on, or null when the key is not
+       * one (movement never wraps: the list ends where it ends). */
+      rovingTarget(key, index, rows) {
+        const last = rows.length - 1;
+        if (key === "ArrowDown") return index < last ? index + 1 : null;
+        if (key === "ArrowUp") return index > 0 ? index - 1 : null;
+        if (key === "Home") return last >= 0 ? 0 : null;
+        if (key === "End") return last;
+        return null;
+      }
+
+      /** Which row holds the roving tabindex: the arrow-key target, else
+       * the first row until a key or a click moves it. */
+      isRovingTarget(rowId, index) {
+        return this._amRoving === null ? index === 0 : this._amRoving === rowId;
+      }
+
+      focusRow(index) {
+        const rows = this.controller?.props?.rows || [];
+        if (index < 0 || index >= rows.length) return;
+        const rowId = this.rowIdentity(rows[index], index);
+        this._amRoving = rowId;
+        this.requestUpdate();
+        // Focus after the re-render: the row may have been re-rendered by
+        // the same refresh that dropped its neighbour, and a removed row
+        // cannot take focus.
+        this.updateComplete?.then?.(() => {
+          const tr = [...this.renderRoot.querySelectorAll("tr[data-a2ui-row-id]")].find(
+            (element) => element.getAttribute("data-a2ui-row-id") === rowId,
+          );
+          (tr ?? this.renderRoot.querySelector('tr[tabindex="0"]'))?.focus();
+        });
+      }
+
+      /** The row's actions beyond the first two (the menu's contents). */
+      overflowActions(row, index) {
+        const rowActions = this.controller?.props?.rowActions || [];
+        return rowActions
+          .filter((action) => rowActionVisible(action, row))
+          .slice(2);
+      }
+
+      // --- the row's "More actions" menu (table contract) ----------------
+
+      toggleRowMenu(rowIdentity, button) {
+        if (this._amMenuRow === rowIdentity) {
+          this.closeRowMenu();
+          return;
+        }
+        this._amMenuRow = rowIdentity;
+        this._amMenuButton = button ?? null;
+        this.requestUpdate();
+      }
+
+      openRowMenu(rowIdentity) {
+        this._amMenuRow = rowIdentity;
+        this._amMenuButton = null;
+        // Focus lands on the menu once it renders (opened from the row, so
+        // the overflow button is not focused to restore to).
+        this._amMenuFocusPending = rowIdentity;
+        this.requestUpdate();
+      }
+
+      closeRowMenu({restoreFocus = false} = {}) {
+        const rowIdentity = this._amMenuRow;
+        const button = this._amMenuButton;
+        this._amMenuRow = null;
+        this._amMenuButton = null;
+        this._amMenuFocusPending = null;
+        this.requestUpdate();
+        if (restoreFocus && rowIdentity !== null) {
+          // Restore after the menu has left the DOM: focus set before the
+          // re-render is lost with the removed element.
+          this.updateComplete?.then?.(() => {
+            const target =
+              (button && button.isConnected ? button : null) ??
+              this.rowMenuButton(rowIdentity);
+            target?.focus();
+          });
+        }
+      }
+
+      /** The row's "More actions" button, found again by identity (a
+       * refresh may have re-rendered the row). */
+      rowMenuButton(rowIdentity) {
+        const tr = [...this.renderRoot.querySelectorAll("tr[data-a2ui-row-id]")].find(
+          (element) => element.getAttribute("data-a2ui-row-id") === rowIdentity,
+        );
+        return tr?.querySelector('[data-a2ui-reveal="actions"]') ?? null;
+      }
+
+      onMenuKey(event) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          this.closeRowMenu({restoreFocus: true});
+          return;
+        }
+        const items = [...event.currentTarget.querySelectorAll('[role="menuitem"]')].filter(
+          (button) => !button.disabled,
+        );
+        if (items.length === 0) return;
+        const active = items.indexOf(focusedIn(this));
+        let target = null;
+        if (event.key === "ArrowDown") target = items[(Math.max(active, 0) + 1) % items.length];
+        else if (event.key === "ArrowUp") target = items[active <= 0 ? items.length - 1 : active - 1];
+        else if (event.key === "Home") target = items[0];
+        else if (event.key === "End") target = items[items.length - 1];
+        if (target) {
+          event.preventDefault();
+          target.focus();
+        }
+      }
+
+      /**
+       * Table contract: when a dispatched row action's row leaves the grid
+       * (the outcome's refresh dropped it), focus moves to the next row's
+       * primary control, else the previous row's, else the grid's first
+       * control. Evaluated once, from the action's settle.
+       */
+      handoffFocus(handoff) {
+        const rows = this.controller?.props?.rows || [];
+        const index = rows.findIndex(
+          (row, rowIndex) => this.rowIdentity(row, rowIndex) === handoff.identity,
+        );
+        if (index !== -1) return;
+        const fallback = Math.min(handoff.index, rows.length - 1);
+        if (fallback >= 0) {
+          this._amRoving = null;
+          this.focusRow(fallback);
+          return;
+        }
+        // No row is left: the grid's first control takes focus, looked up
+        // after the refresh's render (the rows write and the outcome land
+        // in one batch, ahead of the render).
+        this.updateComplete?.then?.(() => {
+          const first = this.renderRoot.querySelector(
+            "[data-am-button]:not([disabled]), .grid-frame, .grid-empty",
+          );
+          first?.focus();
+        });
+      }
+
 
       renderRowActions(row, index, rowActions) {
         const rowIdentity = this.rowIdentity(row, index);
         const offered = rowActions.filter((action) => rowActionVisible(action, row));
-        return html`<div class="row-actions">${offered.map((action) => {
-          const label = str(action?.label);
-          const destructive = action?.destructive === true;
-          const busy =
-            this._amBusyRowAction !== null &&
-            this._amBusyRowAction.row === rowIdentity &&
-            this._amBusyRowAction.label === label;
-          // The wrapper (display: contents) names the action — a declared
-          // row action's name, else the entry's own ("view_record", ...) —
-          // whatever draws the button (renderActionButton's host seam).
-          return html`<span class="row-action" data-a2ui-action=${rowActionKey(action)}>${renderActionButton({
+        // Table contract: a row left with no runnable action shows the
+        // server's one-line reason instead of controls (_row_actions_reason,
+        // translated; the row carries it only when every action hid).
+        if (offered.length === 0) {
+          const reason = str(getByPath(row, "_row_actions_reason"));
+          return reason
+            ? html`<div class="row-actions">
+                <span class="row-actions-reason">${reason}</span>
+              </div>`
+            : html`<div class="row-actions"></div>`;
+        }
+        // Table contract: the first two declared row actions are quiet
+        // buttons in the row; the rest sit in the row's "More actions"
+        // menu (opened by the button, or by `a` on the focused row). In a
+        // compact list (3.22) the column is narrow: the first action
+        // alone beside More actions.
+        const keep = this._amCompact === true ? 1 : 2;
+        const inline = offered.slice(0, keep);
+        const overflow = offered.slice(keep);
+        const menuOpen = this._amMenuRow === rowIdentity;
+        return html`<div class="row-actions">
+          ${inline.map((action) => this.renderRowAction(action, row, index))}
+          ${overflow.length > 0
+            ? html`
+                ${renderActionButton({
+                  label: str(this.controller?.props?.moreActionsLabel) || "More actions",
+                  tone: "quiet",
+                  size: "sm",
+                  hasPopup: true,
+                  expanded: menuOpen,
+                  revealKey: "actions",
+                  onClick: (event) => {
+                    event.stopPropagation();
+                    this.toggleRowMenu(rowIdentity, event.currentTarget);
+                  },
+                })}
+                ${menuOpen
+                  ? html`<div
+                      class="am-row-menu"
+                      role="menu"
+                      tabindex="-1"
+                      data-a2ui-menu="actions"
+                      aria-label=${str(this.controller?.props?.moreActionsLabel) || "More actions"}
+                      @keydown=${(event) => this.onMenuKey(event)}
+                    >
+                      ${overflow.map((action) =>
+                        this.renderRowAction(action, row, index, {menuItem: true}),
+                      )}
+                    </div>`
+                  : nothing}
+              `
+            : nothing}
+        </div>`;
+      }
+
+      /** One row-action button in its manifest wrapper (the wrapper names
+       * the action, whatever draws the button); inside the menu the button
+       * is a menuitem and the wrapper steps aside. */
+      renderRowAction(action, row, index, {menuItem = false} = {}) {
+        const rowIdentity = this.rowIdentity(row, index);
+        const label = str(action?.label);
+        const destructive = action?.destructive === true;
+        const busy =
+          this._amBusyRowAction !== null &&
+          this._amBusyRowAction.row === rowIdentity &&
+          this._amBusyRowAction.label === label;
+        return html`<span
+          role=${menuItem ? "none" : nothing}
+          class="row-action"
+          data-a2ui-action=${rowActionKey(action)}
+          >${renderActionButton({
             label,
             tone: "quiet",
             size: "sm",
             destructive,
             busy,
-            onClick: () => this.onRowAction(action, index),
-          })}</span>`;
-        })}</div>`;
+            menuItem,
+            onClick: () => {
+              this.closeRowMenu();
+              this.onRowAction(action, index);
+            },
+          })}</span
+        >`;
       }
 
       // --- prompt dialog (prompt_fields row actions) -----------------------
@@ -4296,6 +4916,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       onRowAction(action, index) {
         if (!action) return;
+        if (this._amMenuRow !== null) this.closeRowMenu();
         const envelope = adminActionSpec(action);
         if (!envelope) return;
 
@@ -4332,6 +4953,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       }
 
       markRowActionBusyByIdentity(action, rowIdentity) {
+        // Table contract: remember where the action ran from — when the
+        // outcome's refresh drops the row, focus hands to its neighbour
+        // (handoffFocus, from the action's settle).
+        const rows = this.controller?.props?.rows || [];
+        const index = rows.findIndex(
+          (row, rowIndex) => this.rowIdentity(row, rowIndex) === rowIdentity,
+        );
+        this._amHandoffFrom = {identity: rowIdentity, index};
         this._amBusyRowAction = {row: rowIdentity, label: str(action?.label)};
         markActionBusy(this);
         this.requestUpdate();

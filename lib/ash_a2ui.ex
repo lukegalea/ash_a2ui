@@ -531,6 +531,121 @@ defmodule AshA2ui do
     ]
   }
 
+  @layout_column %Spark.Dsl.Entity{
+    name: :column,
+    describe: """
+    One column of a work surface `layout` (see `AshA2ui.Layout`). Columns
+    hold components the surface already declares — `:table`, `:detail`,
+    `:report` (and, from catalog 3.13, `:chart`) by component name — and
+    contexts whose picker moves into the column. Exactly one column is
+    `expanded`; columns are never equal: each track is
+    `minmax(<min>px, <weight>fr)`.
+    """,
+    examples: [
+      """
+      column :queue, weight: 1, min: 280, components: [:table], contexts: [:candidate]
+      """,
+      """
+      column :record, weight: 2, expanded: true, components: [:pair]
+      """
+    ],
+    target: AshA2ui.Layout.Column,
+    args: [:name],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: """
+        The column's name: the `<column>` of its anchor (`l.tab.<column>`,
+        `layout_<layout>_<column>`), a lowercase identifier, unique across
+        the layout's columns.
+        """
+      ],
+      label: [
+        type: :string,
+        doc: """
+        The column's label on the narrow-width tab strip. Defaults to the
+        humanized name. Translated in the metadata domain.
+        """
+      ],
+      weight: [
+        type: :pos_integer,
+        default: 1,
+        doc: "The column's flex weight: its track is `minmax(min, weight fr)`."
+      ],
+      min: [
+        type: :non_neg_integer,
+        default: 0,
+        doc: "The column's minimum width in px: its track is `minmax(min, weight fr)`."
+      ],
+      expanded: [
+        type: :boolean,
+        default: false,
+        doc: """
+        The column shown wide by default. Exactly one column of a layout is
+        expanded; the expanded column cannot `collapse`.
+        """
+      ],
+      collapse: [
+        type: :boolean,
+        default: false,
+        doc: """
+        The first column hides when there is no room (two-column range)
+        unless it is the active one. The expanded column cannot declare it.
+        """
+      ],
+      components: [
+        type: {:list, :atom},
+        default: [],
+        doc: """
+        The surface's components placed in this column, by component name:
+        every `:table`, `:detail` or `:report` component key the encoder
+        builds a root id for. No component sits in two columns.
+        """
+      ],
+      contexts: [
+        type: {:list, :atom},
+        default: [],
+        doc: """
+        The surface's contexts whose pickers render in this column. A
+        context with `picker false` contributes no picker but still counts
+        for the split view's `activateOn` (its first named context).
+        """
+      ]
+    ]
+  }
+
+  @layout %Spark.Dsl.Entity{
+    name: :layout,
+    describe: """
+    A work surface: two or three columns of the surface's existing
+    components side by side (see `AshA2ui.Layout`). One column below 48rem
+    of container, two from 48rem, three from 64rem — the container, not the
+    viewport, decides. The admin catalog draws it as one `splitView`
+    (catalog 3.13); the basic catalog leaves it out. A surface declares
+    either a `layout` or a `document_pane`, never both.
+    """,
+    examples: [
+      """
+      layout :review do
+        column :queue, weight: 1, min: 280, components: [:table], contexts: [:candidate]
+        column :record, weight: 2, expanded: true, components: [:pair]
+        column :evidence, weight: 1, min: 280, collapse: true, components: [:evidence]
+      end
+      """
+    ],
+    target: AshA2ui.Layout,
+    args: [:name],
+    entities: [columns: [@layout_column]],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: "The layout's name: the `<name>` of its component id `layout_<name>`. Unique."
+      ]
+    ]
+  }
+
   @editable_document_record_choice %Spark.Dsl.Entity{
     name: :record_choice,
     describe: """
@@ -3086,9 +3201,10 @@ defmodule AshA2ui do
     `:form` renders create/update forms; `:detail` renders the record selected
     into a `context` as a read-only field grid; `:report` renders the computed
     rows of a declared generic action (aggregate/report queries — see the
-    `action` and `params` options). A surface may declare several `:table`,
-    `:detail` or `:report` components (sections) by giving each one a
-    distinguishing name via the optional second argument, e.g.
+    `action` and `params` options); `:chart` draws a generic action's rows as
+    a line or a stacked bar (see `type`, `x`, `y` and `band`). A surface may
+    declare several `:table`, `:detail`, `:report` or `:chart` components
+    (sections) by giving each one a distinguishing name via the optional second argument, e.g.
     `component :table, :new_items do ... end`.
     """,
     examples: [
@@ -3133,9 +3249,9 @@ defmodule AshA2ui do
     ],
     schema: [
       name: [
-        type: {:one_of, [:table, :form, :detail, :report]},
+        type: {:one_of, [:table, :form, :detail, :report, :chart]},
         required: true,
-        doc: "The kind of component. One of `:table`, `:form`, `:detail` or `:report`."
+        doc: "The kind of component. One of `:table`, `:form`, `:detail`, `:report` or `:chart`."
       ],
       section: [
         type: :string,
@@ -3278,6 +3394,33 @@ defmodule AshA2ui do
         `"label"` as its accessible name. Keys must be among `params`.
         """
       ],
+      type: [
+        type: {:one_of, [:line, :stacked_bar]},
+        doc:
+          "How a `:chart` draws its rows: `:line` or `:stacked_bar`. Required on `:chart` components."
+      ],
+      x: [
+        type: :atom,
+        doc: "The `:chart`'s x-axis row key. Required on `:chart` components."
+      ],
+      y: [
+        type: {:list, :atom},
+        doc: """
+        The `:chart`'s series, one row key each, in declared order. Required
+        on `:chart` components.
+        """
+      ],
+      band: [
+        type: {:custom, AshA2ui.Chart, :band, []},
+        doc: """
+        An optional shaded range on a `:chart` `:line`'s y axis: two numbers
+        (`band 70, 180` — a constant range) or two atoms (`band [:p10, :p90]`
+        — row keys of the returned rows, a range per x: a forecast band,
+        percentiles). Never one of each; `:line` only. The band is a range,
+        never advice: a simulated series is labelled as simulated through
+        its `field` label.
+        """
+      ],
       create_action: [
         type: :atom,
         doc: "The create action submitted by the form."
@@ -3308,7 +3451,7 @@ defmodule AshA2ui do
         """
       ],
       display: [
-        type: {:one_of, [:list, :rows, :cards, :board, :calendar, :timeline, :matrix]},
+        type: {:one_of, [:list, :rows, :cards, :compact, :board, :calendar, :timeline, :matrix]},
         default: :list,
         doc: """
         How a `:table` lays out its records. `:list` (default) renders rows
@@ -3322,7 +3465,14 @@ defmodule AshA2ui do
         the card, its `meta` fields are labeled rows, and its `expand` fields
         fold under a disclosure named by `expand_label`. The admin dataGrid
         carries `"layout": "cards"`; renderers that ignore it draw the grid.
-        `:board` renders a
+        `:compact` is `:list` for a list that sits in a narrow column (a
+        work surface's list beside its record): the grid stays at every
+        container width — cards only when the *window* is narrower than
+        48rem — and where the grid's own container is narrower than 48rem
+        it draws compact: single-line rows, the leading columns that fit,
+        and the first row action alone beside More actions. The admin
+        dataGrid carries `"layout": "compact"`; renderers that ignore it
+        draw the grid. `:board` renders a
         sectioned table's sections side by side as lanes, each with its
         heading and total, card list and pagination; it requires a
         `sections` block and a `row_layout`, and cards move between lanes
@@ -3830,6 +3980,7 @@ defmodule AshA2ui do
       @flow_progress,
       @document_pane,
       @editable_document,
+      @layout,
       @save_bar,
       @component,
       @field,
@@ -3868,7 +4019,9 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyPageLayout,
     AshA2ui.Verifiers.VerifyFlowProgress,
     AshA2ui.Verifiers.VerifyDocumentPanes,
-    AshA2ui.Verifiers.VerifyEditableDocuments
+    AshA2ui.Verifiers.VerifyEditableDocuments,
+    AshA2ui.Verifiers.VerifySurfaceLayout,
+    AshA2ui.Verifiers.VerifyCharts
   ]
 
   @moduledoc """

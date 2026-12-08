@@ -401,6 +401,7 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
       "invoke",
       "prompt",
       "report",
+      "chart",
       "export",
       "edit_cell",
       "save_changes",

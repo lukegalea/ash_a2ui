@@ -113,6 +113,8 @@ defmodule AshA2ui.ResolvedView do
     recalculated: %{},
     document_panes: [],
     editable_documents: [],
+    layout: nil,
+    charts: [],
     l10n: nil
   ]
 
@@ -335,6 +337,8 @@ defmodule AshA2ui.ResolvedView do
           save_bar: AshA2ui.SaveBar.t() | nil,
           document_panes: [AshA2ui.DocumentPane.t()],
           editable_documents: [AshA2ui.EditableDocument.t()],
+          layout: AshA2ui.Layout.t() | nil,
+          charts: [map],
           l10n: AshA2ui.L10n.t()
         }
 
@@ -456,6 +460,8 @@ defmodule AshA2ui.ResolvedView do
       save_bar: resolve_save_bar(resource_or_ui_module, l10n),
       document_panes: AshA2ui.DocumentPane.panes(resource_or_ui_module),
       editable_documents: AshA2ui.EditableDocument.documents(resource_or_ui_module),
+      layout: AshA2ui.Layout.layout(resource_or_ui_module),
+      charts: resolve_charts(resource, components),
       l10n: l10n
     }
   end
@@ -1254,6 +1260,47 @@ defmodule AshA2ui.ResolvedView do
       %{arguments: arguments} -> Enum.map(arguments, & &1.name)
       _missing -> []
     end
+  end
+
+  # One resolved chart per `:chart` component: the generic action, the
+  # rendered params (defaulting to all of the action's arguments), the
+  # declared shape and the frozen /chart/<name> data-model path.
+  defp resolve_charts(resource, components) do
+    components
+    |> Enum.filter(&(&1.name == :chart))
+    |> Enum.map(fn component ->
+      name = AshA2ui.Component.key(component)
+
+      %{
+        name: name,
+        component: component,
+        action: component.action,
+        params: component.params || default_report_params(resource, component),
+        param_placeholders: component.param_placeholders || [],
+        type: component.type,
+        x: component.x,
+        y: component.y || [],
+        band: normalize_band(component.band),
+        row_keys:
+          AshA2ui.Chart.row_keys(%{x: component.x, y: component.y || [], band: component.band}),
+        path: "/chart/#{name}"
+      }
+    end)
+  end
+
+  defp normalize_band([low, high]) when is_number(low), do: [low, high]
+  defp normalize_band([low, high]) when is_atom(low), do: [low, high]
+  defp normalize_band(band) when is_list(band), do: band
+  defp normalize_band(_), do: nil
+
+  @doc """
+  The initial `/chart` state: one `%{"points" => []}` entry per `:chart`
+  component. Empty on surfaces without charts (which carry no `"chart"`
+  key at all — the frozen data-model shape is unchanged).
+  """
+  @spec chart_state(t()) :: %{String.t() => map}
+  def chart_state(%__MODULE__{charts: charts}) do
+    Map.new(charts, fn chart -> {to_string(chart.name), %{"points" => []}} end)
   end
 
   @doc """
