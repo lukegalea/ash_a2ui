@@ -12,6 +12,15 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: `EditableDocument.pending_error_at/2` decodes a pending key
+
+The inverse of the `pending_argument` keys: `pending_error_at("lines.1.price",
+action)` is `[field: :price, path: [:lines, 1]]`, and a field's key is
+`[field: :starts_on]`. Names are matched against the action's inputs and a
+rows argument's item fields, so nothing sent becomes an atom; a name that is
+none of them stays a string. An action refusing while values wait uses it
+instead of parsing the format itself (#188).
+
 ### Added: an editable document tells its action which values still wait for review (admin catalog 3.25.0)
 
 `editable_document` takes `pending_argument :pending`: on every submit the

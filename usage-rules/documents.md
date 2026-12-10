@@ -230,8 +230,10 @@ of an action's inputs edited where they sit, submitted through that action
   rows cell as `"<rows>.<position>.<column>"` (`"lines.1.price"`, the row
   by its position among the rows submitted). `[]` when nothing waits.
 - Refuse in the action, each key at its value, so the message lands there:
-  `field: :starts_on`, or `field: :price, path: [:lines, 1]`. Match the
-  keys against the action's inputs; never `String.to_atom/1` them.
+  `field: :starts_on`, or `field: :price, path: [:lines, 1]`.
+  `AshA2ui.EditableDocument.pending_error_at(key, changeset.action)` gives
+  that location; don't parse the keys yourself. It matches names against
+  the action's inputs and never makes an atom from what was sent.
 - `submit_while_pending false` disables the submit while any value waits
   (admin catalog 3.25). It needs `pending_argument`: the button is not the
   rule, the action is. Leave it out on a page whose submit may go ahead

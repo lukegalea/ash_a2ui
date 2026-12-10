@@ -1012,6 +1012,70 @@ defmodule AshA2ui.EditableDocument do
     fields ++ Enum.flat_map(document.rows, &pending_cells(&1, draft, filled))
   end
 
+  @doc """
+  Where an action's error for one key of its `pending_argument` belongs, so
+  a refusal lands on that value: `[field: :starts_on]` for a field, or
+  `[field: :price, path: [:lines, 1]]` for a rows cell. The inverse of
+  `pending/3`'s keys.
+
+  Names are matched against `action`'s own inputs (its arguments and
+  accepted attributes) and a rows argument's item fields; nothing sent is
+  turned into an atom. A name that is none of them stays the string it was
+  sent as, and a key that is not a rows cell (no numeric position) is read
+  as a field.
+
+      def validate(changeset, _opts, _context) do
+        case Ash.Changeset.get_argument(changeset, :pending) do
+          [_ | _] = pending ->
+            {:error,
+             Enum.map(pending, fn key ->
+               [message: "review this value first"] ++
+                 AshA2ui.EditableDocument.pending_error_at(key, changeset.action)
+             end)}
+
+          _none ->
+            :ok
+        end
+      end
+  """
+  @spec pending_error_at(String.t(), map) :: keyword
+  def pending_error_at(key, action) when is_binary(key) do
+    inputs = action_inputs(action)
+
+    with [rows, position, column] <- String.split(key, "."),
+         {index, ""} <- Integer.parse(position) do
+      rows_name = Map.get(inputs, rows, rows)
+      [field: rows_column(action, rows_name, column), path: [rows_name, index]]
+    else
+      _a_field -> [field: Map.get(inputs, key, key)]
+    end
+  end
+
+  defp action_inputs(action) do
+    names =
+      Enum.map(Map.get(action, :arguments) || [], & &1.name) ++ (Map.get(action, :accept) || [])
+
+    Map.new(names, &{Atom.to_string(&1), &1})
+  end
+
+  # A column is the rows argument's item field of that name, when the
+  # argument declares its fields; otherwise the name as sent.
+  defp rows_column(action, rows_name, column) when is_atom(rows_name) do
+    fields =
+      with %{constraints: constraints} <-
+             Enum.find(Map.get(action, :arguments) || [], &(&1.name == rows_name)),
+           items when is_list(items) <- constraints[:items],
+           fields when is_list(fields) <- items[:fields] do
+        Keyword.keys(fields)
+      else
+        _undeclared -> []
+      end
+
+    Enum.find(fields, column, &(Atom.to_string(&1) == column))
+  end
+
+  defp rows_column(_action, _rows_name, column), do: column
+
   defp pending_cells(rows, draft, filled) do
     filled? = Map.has_key?(filled, rows.name)
     name = Atom.to_string(rows.name)
