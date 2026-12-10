@@ -471,6 +471,46 @@ defmodule AshA2ui.EditableDocumentTest do
       assert EditableDocument.pending(document(AgreementReviewedUI), "nonsense", %{}) == []
     end
 
+    test "each key pending/3 sends decodes to the value's error field and path" do
+      draft =
+        reviewed_draft()
+        |> review_all()
+        |> put_in(["values", "renewal", "state"], "missing")
+        |> update_in(["rows", "lines"], fn [first, second] ->
+          [first, put_in(second, ["cells", "price", "state"], "filled")]
+        end)
+
+      filled = %{starts_on: nil, client: nil, renewal: nil, lines: nil}
+      action = Ash.Resource.Info.action(AshA2ui.Test.Agreement, :generate)
+
+      keys = EditableDocument.pending(document(AgreementReviewedUI), draft, filled)
+      assert keys == ["renewal", "lines.1.price"]
+
+      assert Enum.map(keys, &EditableDocument.pending_error_at(&1, action)) == [
+               [field: :renewal],
+               [field: :price, path: [:lines, 1]]
+             ]
+    end
+
+    test "a pending key naming no input keeps its name, and makes no atom" do
+      action = Ash.Resource.Info.action(AshA2ui.Test.Agreement, :generate)
+      unknown = "no_such_input_#{System.unique_integer([:positive])}"
+
+      assert EditableDocument.pending_error_at(unknown, action) == [field: unknown]
+
+      assert EditableDocument.pending_error_at("lines.0.#{unknown}", action) ==
+               [field: unknown, path: [:lines, 0]]
+
+      assert EditableDocument.pending_error_at("#{unknown}.2.price", action) ==
+               [field: "price", path: [unknown, 2]]
+
+      # No numeric position: read as a field name.
+      assert EditableDocument.pending_error_at("lines.first.price", action) ==
+               [field: "lines.first.price"]
+
+      assert_raise ArgumentError, fn -> String.to_existing_atom(unknown) end
+    end
+
     test "a document without pending_argument sends nothing extra" do
       assert {:ok, _messages} =
                handle("document_submit", %{"document" => "agreement", "draft" => draft()})

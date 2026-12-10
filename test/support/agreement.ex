@@ -65,18 +65,7 @@ defmodule AshA2ui.Test.Agreement do
           |> Ash.Changeset.get_argument(:pending)
           |> List.wrap()
           |> Enum.reduce(changeset, fn key, changeset ->
-            at =
-              case String.split(key, ".") do
-                [rows, index, column] ->
-                  [
-                    field: String.to_existing_atom(column),
-                    path: [String.to_existing_atom(rows), String.to_integer(index)]
-                  ]
-
-                [field] ->
-                  [field: String.to_existing_atom(field)]
-              end
-
+            at = AshA2ui.EditableDocument.pending_error_at(key, changeset.action)
             Ash.Changeset.add_error(changeset, [message: "is pending review"] ++ at)
           end)
 
