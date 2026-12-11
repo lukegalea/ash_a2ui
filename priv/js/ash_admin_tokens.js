@@ -630,7 +630,8 @@ export function cellIcon(name) {
 
 /** 3.39: a row link's address from the row (`_row_link_href`): the
  * string, or "" for none. An address with a script scheme (`javascript:`,
- * `vbscript:`, `data:`) is never followed: "". */
+ * `vbscript:`, `data:`) is never followed: "". 3.42: an alert's message
+ * link reads its address through it too. */
 export function rowLinkHref(value) {
   if (typeof value !== "string") return "";
   const href = value.trim();

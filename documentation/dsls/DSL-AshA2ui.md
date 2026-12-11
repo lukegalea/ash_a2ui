@@ -93,6 +93,7 @@ for the resource named by `for_resource`).
    * primary_action
    * row_link
    * alert
+     * message_link
    * review_summary
  * [field](#a2ui-field)
  * [argument](#a2ui-argument)
@@ -2152,6 +2153,7 @@ declare several `:table`, `:detail`, `:report` or `:chart` components
  * [primary_action](#a2ui-component-primary_action)
  * [row_link](#a2ui-component-row_link)
  * [alert](#a2ui-component-alert)
+   * message_link
  * [review_summary](#a2ui-component-review_summary)
 
 
@@ -2896,7 +2898,13 @@ link, toned by `variant`. For a notice about the record the page shows
 the page header. Give the component a `visible` field to show it only
 on some records.
 
+The message may instead be declared text (admin catalog 3.42) with a
+link inside it: a `%{link}` placeholder that the alert's `message_link`
+fills with a link read from the record.
 
+
+### Nested DSLs
+ * [message_link](#a2ui-component-alert-message_link)
 
 
 ### Examples
@@ -2927,10 +2935,66 @@ end
 | [`variant`](#a2ui-component-alert-variant){: #a2ui-component-alert-variant } | `:info \| :success \| :warning \| :danger \| :neutral \| :ai` | `:info` | The alert's tone. `:ai` (admin catalog 3.32) marks content filled in for the person ("These values were filled in for you; check them"), so it reads apart from an ordinary notice. The stock catalogs draw it as `:info`; a host that swaps the alert draws its own. |
 | [`layout`](#a2ui-component-alert-layout){: #a2ui-component-alert-layout } | `:inline \| :section` | `:inline` | `:inline` sits with the content around it; `:section` spans the page with its link at the end, for a notice that is about the whole page. |
 | [`title`](#a2ui-component-alert-title){: #a2ui-component-alert-title } | `String.t` |  | The alert's title, translated in the metadata domain. |
-| [`message`](#a2ui-component-alert-message){: #a2ui-component-alert-message } | `atom` |  | A public attribute, calculation or aggregate of the context's record holding the alert's text. Read with the record at `/detail/<context>/<field>`. |
+| [`message`](#a2ui-component-alert-message){: #a2ui-component-alert-message } | `atom \| String.t` |  | The alert's text. An atom names a public attribute, calculation or aggregate of the context's record holding it, read with the record at `/detail/<context>/<field>`. A string (admin catalog 3.42) is the text itself, translated in the metadata domain; its `%{link}` placeholder is the alert's `message_link`, which it then requires. |
 | [`link_href`](#a2ui-component-alert-link_href){: #a2ui-component-alert-link_href } | `atom` |  | A field of the context's record holding the address of the alert's link (a page, or `#<anchor>` for a place on this page). No value, no link. |
 | [`link_label`](#a2ui-component-alert-link_label){: #a2ui-component-alert-link_label } | `atom` |  | A field of the context's record holding the link's words. |
 
+
+### a2ui.component.alert.message_link
+
+
+A link inside an alert's message (admin catalog 3.42), in place of the
+`%{link}` placeholder of the alert's `message` text. Its words and its
+address come from the context's record, so the sentence names the
+record it links to ("Filled in from the *Spring audit* request."). The
+text is translated as a pattern, the placeholder kept, so a translation
+places the link where its language puts it.
+
+The stock admin alert draws it as an inline link; a host that swaps
+the alert gets the parts: the words before the link, its words, its
+address, whether it opens a new tab, and the words after it. A record
+with no address draws the link's words as plain text. An address with
+a script scheme (`javascript:`, `vbscript:`, `data:`) is never
+followed. The alert's own `link_href`/`link_label` link is separate and
+unchanged.
+
+
+
+
+### Examples
+```
+alert do
+  variant :ai
+  title "These values were filled in for you"
+  message "Filled in from the %{link} request."
+
+  message_link do
+    label :request_title
+    href :request_url
+    new_tab true
+  end
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-component-alert-message_link-label){: #a2ui-component-alert-message_link-label .spark-required} | `atom` |  | A public attribute, calculation or aggregate of the context's record holding the link's words. Read with the record at `/detail/<context>/<field>`. |
+| [`href`](#a2ui-component-alert-message_link-href){: #a2ui-component-alert-message_link-href .spark-required} | `atom` |  | A public attribute, calculation or aggregate of the context's record holding the link's address (a page, or an absolute address). No value, no link: the words are drawn as plain text. |
+| [`new_tab`](#a2ui-component-alert-message_link-new_tab){: #a2ui-component-alert-message_link-new_tab } | `boolean` | `false` | Open the address in a new browser tab. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.Alert.MessageLink`
 
 
 

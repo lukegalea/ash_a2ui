@@ -3461,6 +3461,67 @@ defmodule AshA2ui do
     ]
   }
 
+  @alert_message_link %Spark.Dsl.Entity{
+    name: :message_link,
+    describe: """
+    A link inside an alert's message (admin catalog 3.42), in place of the
+    `%{link}` placeholder of the alert's `message` text. Its words and its
+    address come from the context's record, so the sentence names the
+    record it links to ("Filled in from the *Spring audit* request."). The
+    text is translated as a pattern, the placeholder kept, so a translation
+    places the link where its language puts it.
+
+    The stock admin alert draws it as an inline link; a host that swaps
+    the alert gets the parts: the words before the link, its words, its
+    address, whether it opens a new tab, and the words after it. A record
+    with no address draws the link's words as plain text. An address with
+    a script scheme (`javascript:`, `vbscript:`, `data:`) is never
+    followed. The alert's own `link_href`/`link_label` link is separate and
+    unchanged.
+    """,
+    examples: [
+      """
+      alert do
+        variant :ai
+        title "These values were filled in for you"
+        message "Filled in from the %{link} request."
+
+        message_link do
+          label :request_title
+          href :request_url
+          new_tab true
+        end
+      end
+      """
+    ],
+    target: AshA2ui.Alert.MessageLink,
+    schema: [
+      label: [
+        type: :atom,
+        required: true,
+        doc: """
+        A public attribute, calculation or aggregate of the context's record
+        holding the link's words. Read with the record at
+        `/detail/<context>/<field>`.
+        """
+      ],
+      href: [
+        type: :atom,
+        required: true,
+        doc: """
+        A public attribute, calculation or aggregate of the context's record
+        holding the link's address (a page, or an absolute address). No
+        value, no link: the words are drawn as plain text.
+        """
+      ],
+      new_tab: [
+        type: :boolean,
+        default: false,
+        doc: "Open the address in a new browser tab."
+      ]
+    ]
+  }
+
   @alert %Spark.Dsl.Entity{
     name: :alert,
     describe: """
@@ -3470,6 +3531,10 @@ defmodule AshA2ui do
     ("This order is on hold"), usually declared `lead true` so it sits under
     the page header. Give the component a `visible` field to show it only
     on some records.
+
+    The message may instead be declared text (admin catalog 3.42) with a
+    link inside it: a `%{link}` placeholder that the alert's `message_link`
+    fills with a link read from the record.
     """,
     examples: [
       """
@@ -3513,11 +3578,13 @@ defmodule AshA2ui do
         doc: "The alert's title, translated in the metadata domain."
       ],
       message: [
-        type: :atom,
+        type: {:or, [:atom, :string]},
         doc: """
-        A public attribute, calculation or aggregate of the context's record
-        holding the alert's text. Read with the record at
-        `/detail/<context>/<field>`.
+        The alert's text. An atom names a public attribute, calculation or
+        aggregate of the context's record holding it, read with the record
+        at `/detail/<context>/<field>`. A string (admin catalog 3.42) is the
+        text itself, translated in the metadata domain; its `%{link}`
+        placeholder is the alert's `message_link`, which it then requires.
         """
       ],
       link_href: [
@@ -3532,7 +3599,9 @@ defmodule AshA2ui do
         type: :atom,
         doc: "A field of the context's record holding the link's words."
       ]
-    ]
+    ],
+    entities: [message_link: [@alert_message_link]],
+    singleton_entity_keys: [:message_link]
   }
 
   @review_summary %Spark.Dsl.Entity{

@@ -608,7 +608,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.41.0";
+export const ADMIN_CATALOG_VERSION = "3.42.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1293,6 +1293,16 @@ export function buildSchemas(basicCatalog = null) {
       linkLabel: DynamicStringSchema.nullable().optional(),
       // 3.6: a review summary's count of fields still waiting.
       count: DynamicValueSchema.nullable().optional(),
+      // 3.42: a link inside the message, sent as its parts: the words
+      // before and after it (static, translated) and its words and address
+      // (bound to the record).
+      messageLink: EmptyObject.extend({
+        before: Str.optional(),
+        label: DynamicStringSchema.nullable().optional(),
+        href: DynamicStringSchema.nullable().optional(),
+        newTab: Bool.optional(),
+        after: Str.optional(),
+      }).optional(),
       weight: Num.optional(),
     }),
 
@@ -2913,8 +2923,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const props = this.controller?.props;
         if (!props) return nothing;
         const title = str(props.title);
-        const message = str(props.message);
-        if (title === "" && message === "") return nothing;
+        const message = this.renderMessage(props);
+        if (title === "" && message === nothing) return nothing;
         const href = str(props.linkHref);
         // 3.32: ai (content filled in for the person) has no style of its
         // own here: it draws as info, the base style. data-variant keeps
@@ -2924,10 +2934,38 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return html`<div class="alert" role=${role} data-variant=${props.variant || "info"} data-layout=${props.layout || "inline"} data-count=${count}>
           <div>
             ${title ? html`<p class="alert-title">${title}</p>` : nothing}
-            ${message ? html`<p class="alert-message">${message}</p>` : nothing}
+            ${message}
           </div>
           ${href ? html`<a class="am-link" href=${href}>${str(props.linkLabel) || href}</a>` : nothing}
         </div>`;
+      }
+
+      /** The message paragraph, or nothing for no words. 3.42: a
+       * messageLink draws its link inline, between the words around it; a
+       * record with no address (or a script one) leaves its words plain. */
+      renderMessage(props) {
+        const link = props.messageLink;
+        if (!link || typeof link !== "object") {
+          const message = str(props.message);
+          return message ? html`<p class="alert-message">${message}</p>` : nothing;
+        }
+        const before = str(link.before);
+        const after = str(link.after);
+        const href = rowLinkHref(link.href);
+        const label = str(link.label) || href;
+        if (before === "" && label === "" && after === "") return nothing;
+        const newTab = link.newTab === true;
+        const inline = href
+          ? html`<a
+              class="am-link"
+              href=${href}
+              target=${newTab ? "_blank" : nothing}
+              rel=${newTab ? "noopener noreferrer" : nothing}
+              data-a2ui-message-link
+              >${label}</a
+            >`
+          : label;
+        return html`<p class="alert-message">${before}${inline}${after}</p>`;
       }
     }
 

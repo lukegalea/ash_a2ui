@@ -219,8 +219,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.41.0"
-    assert Experience.admin_catalog_version() == "3.41.0"
+    assert contract(catalog)["version"] == "3.42.0"
+    assert Experience.admin_catalog_version() == "3.42.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -244,7 +244,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.41.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.42.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -327,6 +327,22 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     document = catalog["components"]["editableDocument"]
     assert document["properties"]["submitWhilePending"]["type"] == "boolean"
     refute "submitWhilePending" in document["required"]
+  end
+
+  test "catalog 3.42 adds alertBanner's messageLink, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.42.0"] =~ "Additive: alertBanner's optional messageLink"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    alert = catalog["components"]["alertBanner"]
+    link = alert["properties"]["messageLink"]
+    assert link["required"] == ~w(before label href after)
+    assert link["properties"] |> Map.keys() |> Enum.sort() == ~w(after before href label newTab)
+    # The button link is unchanged.
+    assert Map.has_key?(alert["properties"], "linkHref")
+    assert Map.has_key?(alert["properties"], "linkLabel")
+    assert alert["required"] == ~w(component variant layout)
   end
 
   test "catalog 3.41 adds fileUpload, under the same id" do
