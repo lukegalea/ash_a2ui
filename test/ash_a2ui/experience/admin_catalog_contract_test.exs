@@ -343,6 +343,20 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     refute Enum.any?(~w(nextStep carried carryKey), &(&1 in document["required"]))
   end
 
+  test "catalog 3.38 adds a dataGrid column's tag, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.38.0"] =~ "Additive"
+    assert changelog(catalog)["3.38.0"] =~ "catalogId is unchanged"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    column = catalog["components"]["dataGrid"]["properties"]["columns"]["items"]
+    tag = column["properties"]["tag"]
+    assert tag["required"] == ["path"]
+    assert Map.keys(tag["properties"]) |> Enum.sort() == ["path", "tonePath"]
+    refute "tag" in column["required"]
+  end
+
   test "catalog 3.37 adds the stepBar and the dataGrid selectRow, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
