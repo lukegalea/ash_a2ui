@@ -489,7 +489,9 @@ defmodule AshA2ui.ResolvedView do
       save_bar: resolve_save_bar(resource_or_ui_module, l10n),
       step_bar: AshA2ui.Info.step_bar(resource_or_ui_module),
       document_panes: AshA2ui.DocumentPane.panes(resource_or_ui_module),
-      editable_documents: AshA2ui.EditableDocument.documents(resource_or_ui_module),
+      editable_documents:
+        AshA2ui.EditableDocument.documents(resource_or_ui_module) ++
+          AshA2ui.EditableDocument.carried(resource_or_ui_module),
       layout: AshA2ui.Layout.layout(resource_or_ui_module),
       charts: resolve_charts(resource, components),
       l10n: l10n

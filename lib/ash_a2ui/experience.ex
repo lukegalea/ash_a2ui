@@ -227,10 +227,12 @@ defmodule AshA2ui.Experience do
   step's previous link and its ways on, pinned to the bottom) and the
   dataGrid `selectRow` (one row selected at a time); 3.38 a dataGrid
   column's `tag` (a status tag after the cell's text); 3.39 the dataGrid
-  `rowLink` (a secondary link in each row) and the `eye` icon.
+  `rowLink` (a secondary link in each row) and the `eye` icon; 3.40
+  `editableDocument` as a step of a flow (`nextStep`, and `carried` and
+  `carryKey` on the later page that runs its action).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.39.0"
+  def admin_catalog_version, do: "3.40.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

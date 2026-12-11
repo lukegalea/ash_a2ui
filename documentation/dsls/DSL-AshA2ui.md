@@ -71,6 +71,9 @@ for the resource named by `for_resource`).
    * submit_failed
    * leave_guard
    * secondary_action
+   * next_step
+ * [carried_document](#a2ui-carried_document)
+   * secondary_action
  * [layout](#a2ui-layout)
    * column
  * [save_bar](#a2ui-save_bar)
@@ -1102,6 +1105,7 @@ Editable Documents section of the documents usage rules.
  * [submit_failed](#a2ui-editable_document-submit_failed)
  * [leave_guard](#a2ui-editable_document-leave_guard)
  * [secondary_action](#a2ui-editable_document-secondary_action)
+ * [next_step](#a2ui-editable_document-next_step)
 
 
 ### Examples
@@ -1565,12 +1569,178 @@ secondary_action "‹ Previous",
 
 Target: `AshA2ui.EditableDocument.SecondaryAction`
 
+### a2ui.editable_document.next_step
+```elixir
+next_step label
+```
+
+
+Makes the document a step of a flow (admin catalog 3.40). The bar's
+primary button is this link, in place of the submit: it keeps the
+drafts (values, their states, rows, the check) in the browser's
+session for this tab, without running the action, and goes to the
+next page, whose `carried_document` runs the action with them. Coming
+back shows the document as it was left. Addressed as
+`secondary_action` is: `href`, or `page` (a host page value at
+`/page/<key>`), followed inside the LiveView with `live`. It is not
+leaving: a `leave_guard` does not ask.
+
+
+
+
+### Examples
+```
+next_step "Next: Attachments", href: "/agreements/new/attachments", live: :navigate
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-editable_document-next_step-label){: #a2ui-editable_document-next_step-label .spark-required} | `String.t` |  | The button's words, translated in the metadata domain. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`href`](#a2ui-editable_document-next_step-href){: #a2ui-editable_document-next_step-href } | `String.t` |  | The next page's address. |
+| [`page`](#a2ui-editable_document-next_step-page){: #a2ui-editable_document-next_step-page } | `atom` |  | A key of the host page's values (`/page/<key>`): its value, when present, is the address instead of `href`. |
+| [`live`](#a2ui-editable_document-next_step-live){: #a2ui-editable_document-next_step-live } | `:navigate \| :patch` |  | Follow it inside the LiveView: `:navigate` as `push_navigate`, `:patch` as `push_patch`. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.NextStep`
+
 
 
 
 ### Introspection
 
 Target: `AshA2ui.EditableDocument`
+
+### a2ui.carried_document
+```elixir
+carried_document name
+```
+
+
+A later page of a flow that runs an editable document's action with
+the drafts its `next_step` carried (admin catalog 3.40). `from` names
+the resource or UI module declaring the `editable_document` of the
+same name. The surface draws the document's bar only: its submit (in
+the document's words), the confirmation, working and failed dialogs
+and the leave guard the document declares, and this entity's own
+`secondary_action`. The submit runs the document's action exactly as
+the document's own submit does: every value parsed again, the source
+called again (`phase: :submit`, with this surface's selections) for
+its `inputs`, the values still waiting and the confirmation under
+their arguments. Nothing carried (the page opened directly), the
+submit is disabled.
+
+
+### Nested DSLs
+ * [secondary_action](#a2ui-carried_document-secondary_action)
+
+
+### Examples
+```
+carried_document :agreement do
+  from MyApp.AgreementDetailsUi
+  secondary_action "‹ Previous: Check details", href: "/agreements/new/details", live: :navigate
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-carried_document-name){: #a2ui-carried_document-name .spark-required} | `atom` |  | The name of the `editable_document` in `from`: its drafts carry under it, and this surface's paths take it. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`from`](#a2ui-carried_document-from){: #a2ui-carried_document-from .spark-required} | `module` |  | The resource or UI module that declares the `editable_document`. |
+
+
+### a2ui.carried_document.secondary_action
+```elixir
+secondary_action label
+```
+
+
+A second action in the document's bar, before the submit (admin catalog
+3.31): a link to another page, such as the previous step of a flow. It
+takes the breadcrumb step's addresses: `href`, or `page`, a value the
+host page writes at `/page/<key>`, which replaces `href` when set; and
+`live` follows it inside the LiveView. With a `leave_guard`, following
+it with unsaved edits asks first, like any link off the page.
+
+Admin catalog 3.36: its words can follow the host page too.
+`label_page` names a page value and `labels` the words for each of its
+values, each translated; a value with no entry (or none) keeps
+`label`. For a flow reached from different starts, whose step before
+is not always the same one.
+
+
+
+
+### Examples
+```
+secondary_action "‹ Previous: Choose a template", href: "/agreements/new", live: :navigate
+```
+
+```
+secondary_action "‹ Back", page: :back
+```
+
+```
+secondary_action "‹ Previous",
+  page: :previous_href,
+  label_page: :previous,
+  labels: [template: "‹ Previous: Choose a template", order: "‹ Previous: Choose an order"],
+  live: :navigate
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-carried_document-secondary_action-label){: #a2ui-carried_document-secondary_action-label .spark-required} | `String.t` |  | The action's words, translated in the metadata domain. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`href`](#a2ui-carried_document-secondary_action-href){: #a2ui-carried_document-secondary_action-href } | `String.t` |  | The action's address. |
+| [`page`](#a2ui-carried_document-secondary_action-page){: #a2ui-carried_document-secondary_action-page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present, is the address instead of `href`. |
+| [`live`](#a2ui-carried_document-secondary_action-live){: #a2ui-carried_document-secondary_action-live } | `:navigate \| :patch` |  | Follow it inside the LiveView: `:navigate` as `push_navigate`, `:patch` as `push_patch`, as a breadcrumb step's `live`. |
+| [`label_page`](#a2ui-carried_document-secondary_action-label_page){: #a2ui-carried_document-secondary_action-label_page } | `atom` |  | A key of the host page's values (`/page/<key>`) whose value picks the words from `labels` (admin catalog 3.36). Needs `labels`. |
+| [`labels`](#a2ui-carried_document-secondary_action-labels){: #a2ui-carried_document-secondary_action-labels } | `keyword` | `[]` | The action's words per `label_page` value, e.g. `labels template: "‹ Previous: Choose a template"`, each translated in the metadata domain. A value with no entry keeps `label`. Needs `label_page`. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.SecondaryAction`
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.Carried`
 
 ### a2ui.layout
 ```elixir

@@ -244,6 +244,9 @@ defmodule AshA2ui.ActionHandler do
       and the rest read in the outcome. A success clears the check and
       reports the document's `success_message`, with the created record's
       `id` (or a generic action's map result) as the feedback's `result`.
+      A `carried_document` (catalog 3.40) names the document of its
+      `from`: the same submit, its values read and its action run on that
+      module's resource, the source given this surface's selections.
 
     * `"document_pane"` / `"document_region"` — a `document_pane` (admin
       catalog 3.4, see `AshA2ui.DocumentPane`) shown or hidden, and a region
@@ -4789,7 +4792,7 @@ defmodule AshA2ui.ActionHandler do
   # --- editable documents (admin catalog 3.22, see AshA2ui.EditableDocument) ---
 
   defp document_check(context, %{view: view, ash_opts: ash_opts}) do
-    with {:ok, document} <- editable_document(view, context, "document_check") do
+    with {:ok, document, view} <- editable_document(view, context, "document_check") do
       check = AshA2ui.EditableDocument.check(document, view, context["draft"], nil, ash_opts)
       path = AshA2ui.EditableDocument.check_path(document)
       {:ok, [update_data_model(view, path, check.state)]}
@@ -4797,7 +4800,7 @@ defmodule AshA2ui.ActionHandler do
   end
 
   defp document_submit(context, %{view: view, ash_opts: ash_opts, selected: selected}) do
-    with {:ok, document} <- editable_document(view, context, "document_submit") do
+    with {:ok, document, view} <- editable_document(view, context, "document_submit") do
       case AshA2ui.EditableDocument.call_source(document, view, selected, ash_opts, :submit) do
         :error ->
           {:error, [status(view, t(view, msg("This document is unavailable.")), "ACTION_FAILED")]}
@@ -4904,7 +4907,7 @@ defmodule AshA2ui.ActionHandler do
   defp document_option_search(context, %{view: view, ash_opts: ash_opts}) do
     search = Map.get(context, "search") || ""
 
-    with {:ok, document} <- editable_document(view, context, "option_search") do
+    with {:ok, document, view} <- editable_document(view, context, "option_search") do
       case AshA2ui.EditableDocument.choice(document, view.resource, context["field"]) do
         {key, %{search_fields: [_ | _]} = source} when is_binary(search) ->
           path = "#{AshA2ui.EditableDocument.data_path(document)}/choices/#{key}"
@@ -4940,8 +4943,10 @@ defmodule AshA2ui.ActionHandler do
         {:error,
          [status(view, ~s(Malformed #{name} action: "document" names no editable document.))]}
 
+      # 3.40: a carried document's values are read, and its action run, on
+      # the resource of the module declaring it.
       document ->
-        {:ok, document}
+        {:ok, document, AshA2ui.EditableDocument.action_view(document, view)}
     end
   end
 

@@ -15,14 +15,17 @@ import {keepDocumentDrafts} from "../../priv/js/ash_a2ui_protocol.js";
 
 const {
   addRow,
+  carriedStore,
   documentView,
   holeKey,
   holeOf,
   holeOrder,
   keepText,
   nextPending,
+  nextStep,
   pendingCount,
   removeRow,
+  restoredCarry,
   reviewHole,
   documentLabel,
   documentTitle,
@@ -848,6 +851,186 @@ test("a waiting value carries its state's help as its tooltip and description", 
   await settle();
   assert.equal(control("field:starts_on").getAttribute("aria-describedby"), null);
   assert.equal(control("field:starts_on").getAttribute("title"), null);
+});
+
+// --- 3.40: the document as a step of a flow -----------------------------------------
+
+const step = {label: "Next: Attachments", href: "/agreements/new/attachments", live: "navigate"};
+const carryKey = "agreement_step:agreement";
+const nextButton = (root) => [...root.querySelectorAll("[data-am-button]")].find((b) => b.textContent.includes("Next: Attachments"));
+
+// Records (and stops) the next link click the element makes.
+function catchFollow() {
+  const caught = [];
+  const listener = (event) => {
+    const link = event.composedPath().find((node) => node?.tagName === "A");
+    if (link?.hasAttribute("data-a2ui-carry")) {
+      caught.push({href: link.getAttribute("href"), live: link.getAttribute("data-a2ui-live")});
+      event.preventDefault();
+    }
+  };
+  globalThis.addEventListener("click", listener);
+  return {caught, stop: () => globalThis.removeEventListener("click", listener)};
+}
+
+test("3.40: the next step's address, as the secondary action's", () => {
+  const props = {nextStep: {label: "Next", href: "/next", pagePath: "/page/next", live: "patch"}};
+  assert.deepEqual(nextStep(props), {label: "Next", href: "/next", live: "patch"});
+  assert.equal(nextStep(props, (path) => (path === "/page/next" ? "/next?q=1" : null)).href, "/next?q=1");
+  assert.equal(nextStep({nextStep: {label: "Next", pagePath: "/page/next"}}), null);
+  assert.equal(nextStep({}), null);
+});
+
+test("3.40: the carried store keeps a value per key, in memory where storage is refused", () => {
+  const memory = null;
+  assert.equal(carriedStore.read("k", memory), null);
+  carriedStore.write("k", {draft: {values: {}}}, memory);
+  assert.deepEqual(carriedStore.read("k", memory), {draft: {values: {}}});
+  carriedStore.clear("k", memory);
+  assert.equal(carriedStore.read("k", memory), null);
+  assert.equal(carriedStore.write("", {}, memory), false, "no key, nothing kept");
+});
+
+test("3.40: drafts are restored only over the same loaded drafts", () => {
+  const document = {...documentOf(), loaded: draftOf()};
+  const draft = reviewHole(draftOf(), {field: "client"});
+  const carried = {document, draft, check: {errors: {fee: "bad"}}};
+  assert.deepEqual(restoredCarry({document}, carried), {draft, check: {errors: {fee: "bad"}}});
+  const otherLoaded = keepText(draftOf(), {field: "client"}, "Other");
+  assert.equal(restoredCarry({document: {...documentOf(), loaded: otherLoaded}}, carried), null, "another document");
+  assert.equal(restoredCarry({document: documentOf()}, carried), null, "nothing loaded to compare with");
+  assert.equal(restoredCarry({document}, null), null);
+});
+
+test("3.40: a carried page with nothing carried cannot submit", () => {
+  assert.equal(submitBlocked({carried: true, document: {blocks: []}}, 0), true);
+  assert.equal(submitBlocked({carried: true, document: {loaded: draftOf()}}, 0), false);
+});
+
+test("3.40: Next carries the drafts and follows the link, without submitting or asking", async () => {
+  carriedStore.clear(carryKey);
+  const {hook, element, root} = await mount({...fixture.component, nextStep: step, carryKey, leaveGuard}, withLoaded);
+  await reviewClient(root);
+  assert.equal(element.dirty(), true);
+  assert.equal(submitButton(root), undefined, "Next takes the submit's place");
+  const before = sent(hook).length;
+  const follow = catchFollow();
+
+  nextButton(root).click();
+  await settle();
+  follow.stop();
+
+  assert.deepEqual(follow.caught, [{href: "/agreements/new/attachments", live: "navigate"}]);
+  assert.equal(sent(hook).length, before, "nothing is sent to the server");
+  assert.equal(element.dialog(), null, "the leave guard does not ask");
+  const carried = carriedStore.read(carryKey);
+  assert.equal(carried.draft.values.client.state, "reviewed");
+  assert.deepEqual(carried.document.loaded, draftOf());
+  assert.equal(element.dirty(), false, "LiveView's navigation goes through too");
+  carriedStore.clear(carryKey);
+});
+
+test("3.40: a step drawn again shows the document as it was left", async () => {
+  const draft = keepText(draftOf(), {field: "client"}, "Acme");
+  carriedStore.write(carryKey, {document: {...documentOf(), loaded: draftOf()}, draft, check: {errors: {client: "is taken"}, rowErrors: {}, totals: {}}});
+  const {dataModel, root} = await mount({...fixture.component, nextStep: step, carryKey}, withLoaded);
+  await settle();
+  assert.deepEqual(dataModel.get("/ui/document/agreement").values.client, {text: "Acme", state: "typed"});
+  assert.equal(dataModel.get("/ui/document_check/agreement").errors.client, "is taken");
+  assert.match(hole(root, "field:client").textContent, /Acme/);
+  carriedStore.clear(carryKey);
+});
+
+test("3.40: carried drafts over other loaded drafts are not restored", async () => {
+  const otherLoaded = keepText(draftOf(), {field: "client"}, "Someone else");
+  carriedStore.write(carryKey, {document: {...documentOf(), loaded: otherLoaded}, draft: otherLoaded, check: null});
+  const {dataModel} = await mount({...fixture.component, nextStep: step, carryKey}, withLoaded);
+  await settle();
+  assert.deepEqual(dataModel.get("/ui/document/agreement"), draftOf());
+  carriedStore.clear(carryKey);
+});
+
+const carriedPage = {
+  ...fixture.component,
+  carried: true,
+  carryKey,
+  confirmPending,
+  leaveGuard,
+  secondaryAction: {label: "‹ Previous: Check details", href: "/agreements/new/details", live: "navigate"},
+};
+const emptyDocument = (model) => ({
+  ...model,
+  document: {agreement: {blocks: [], fields: {}, rows: {}, error: ""}},
+  ui: {...model.ui, document: {agreement: {values: {}, rows: {}}}, document_check: {agreement: {errors: {}, rowErrors: {}, totals: {}}}},
+});
+
+async function carry(draft = reviewHole(draftOf(), {field: "client"})) {
+  carriedStore.write(carryKey, {document: {...documentOf(), loaded: draftOf()}, draft, check: null});
+  const mounted = await mount(carriedPage, emptyDocument);
+  await settle();
+  return mounted;
+}
+
+test("3.40: a carried page draws the bar only and submits the carried drafts, confirmed", async () => {
+  const {hook, root, dataModel} = await carry();
+  assert.equal(root.querySelector("article.page"), null, "no pages");
+  assert.equal(root.querySelector(".am-badge"), null, "no pending tag");
+  assert.match(root.querySelector("a.doc-secondary").textContent, /Previous: Check details/);
+  assert.equal(dataModel.get("/ui/document/agreement").values.client.state, "reviewed");
+
+  submitButton(root).click();
+  await settle();
+  assert.equal(dialogOf(root).title, "Generate with 8 values not reviewed?", "the carried values waiting");
+  dialogOf(root).confirm();
+  await settle();
+  const call = sent(hook).at(-1).callAgentFunction.callFunction.args;
+  assert.equal(call.name, "document_submit");
+  assert.equal(call.context.confirmed, true);
+  assert.equal(call.context.draft.values.client.state, "reviewed");
+
+  await outcome(hook, {kind: "success"});
+  assert.equal(carriedStore.read(carryKey), null, "a successful submit clears what was carried");
+});
+
+test("3.40: a refused submit keeps its messages with the carried drafts", async () => {
+  const {hook, root, dataModel} = await carry(reviewedDraft());
+  submitButton(root).click();
+  await settle();
+  dataModel.set("/ui/document_check/agreement", {errors: {fee: "is too high"}, rowErrors: {}, totals: {}});
+  await outcome(hook, {kind: "error", code: "VALIDATION_FAILED"});
+  assert.equal(carriedStore.read(carryKey).check.errors.fee, "is too high");
+  carriedStore.clear(carryKey);
+});
+
+test("3.40: a carried page with nothing carried disables its submit", async () => {
+  carriedStore.clear(carryKey);
+  const {root} = await mount(carriedPage, emptyDocument);
+  await settle();
+  assert.equal(submitButton(root).disabled, true);
+});
+
+test("3.40: on a carried page the way back keeps the drafts; leaving asks, and discard drops them", async () => {
+  const {element, root} = await carry();
+  assert.equal(element.dirty(), true, "the carried values are unsaved");
+
+  const back = root.querySelector("a.doc-secondary");
+  back.addEventListener("click", (event) => event.preventDefault(), {once: true});
+  back.click();
+  await settle();
+  assert.equal(element.dialog(), null, "going back to the document does not ask");
+  assert.ok(carriedStore.read(carryKey), "and keeps what was carried");
+
+  element._amCarrying = false;
+  const link = watchedLink();
+  link.click();
+  await settle();
+  assert.equal(element.dialog(), "leave");
+  assert.equal(link.followed, 0);
+  dialogOf(root).confirm();
+  await settle();
+  assert.equal(link.followed, 1);
+  assert.equal(carriedStore.read(carryKey), null, "discard drops what was carried");
+  document.body.replaceChildren();
 });
 
 // --- 3.33: the document's title in its label -------------------------------------
