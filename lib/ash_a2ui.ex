@@ -1153,7 +1153,11 @@ defmodule AshA2ui do
         type: :string,
         doc: """
         The document's name, drawn above its pages. Defaults to the
-        humanized name. Translated in the metadata domain.
+        humanized name. Translated in the metadata domain. It may hold
+        `%{title}` (admin catalog 3.33), which the element fills in with the
+        document's title block, as `submit_working`'s body does: a flow where
+        the person picks the document can name it there (`"%{title} · Click
+        any value to edit it"`). Translated as a pattern, `%{title}` kept.
         """
       ],
       hint: [
@@ -2972,7 +2976,7 @@ defmodule AshA2ui do
       icon: [
         type: :atom,
         doc: """
-        An icon drawn in the button beside its label (admin catalog 3.32),
+        An icon drawn in the button beside its label (admin catalog 3.35),
         from `AshA2ui.Column.icons/0` (`:chevron_right` for a row that moves
         on to a next step). Decorative: the label stays the button's name.
         """
@@ -3082,9 +3086,14 @@ defmodule AshA2ui do
     target: AshA2ui.Alert,
     schema: [
       variant: [
-        type: {:one_of, [:info, :success, :warning, :danger, :neutral]},
+        type: {:one_of, [:info, :success, :warning, :danger, :neutral, :ai]},
         default: :info,
-        doc: "The alert's tone."
+        doc: """
+        The alert's tone. `:ai` (admin catalog 3.32) marks content filled in
+        for the person ("These values were filled in for you; check them"),
+        so it reads apart from an ordinary notice. The stock catalogs draw it
+        as `:info`; a host that swaps the alert draws its own.
+        """
       ],
       layout: [
         type: {:one_of, [:inline, :section]},
@@ -3358,6 +3367,47 @@ defmodule AshA2ui do
       title: [
         type: :string,
         doc: "A tooltip on the button, translated in the metadata domain."
+      ]
+    ]
+  }
+
+  @description %Spark.Dsl.Entity{
+    name: :description,
+    describe: """
+    One short line under the page's title (admin catalog 3.34), and under
+    the "Step N of M" eyebrow when the surface's `flow_progress` draws one.
+    The plain heading and a declared `page_header` draw it alike. The text
+    is translated in the metadata domain; each `%{name}` placeholder in it
+    is filled on the client from the source `bind` gives it, and follows
+    that value when it changes. See `AshA2ui.Description`.
+    """,
+    examples: [
+      ~s(description "Only the records your team can open."),
+      ~s(description "Only records in %{group}'s library.", bind: [group: {:page, :group_name}]),
+      ~s(description "Records of %{owner}.", bind: [owner: {:context, :account, :name}])
+    ],
+    target: AshA2ui.Description,
+    args: [:text],
+    schema: [
+      text: [
+        type: :string,
+        required: true,
+        doc: """
+        The line's words, translated in the metadata domain. A `%{name}`
+        placeholder needs a source in `bind`.
+        """
+      ],
+      bind: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        A source for each placeholder of `text`, by name:
+        `{:page, key}`, a host page value (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`), or
+        `{:context, context, field}`, a public attribute, calculation or
+        aggregate of the record selected into a declared context. An empty
+        value reads as nothing.
+        """
       ]
     ]
   }
@@ -4415,6 +4465,7 @@ defmodule AshA2ui do
       @context,
       @query,
       @diagram,
+      @description,
       @page_header,
       @section_nav,
       @flow_progress,
@@ -4460,6 +4511,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyDiagrams,
     AshA2ui.Verifiers.VerifyPageLayout,
     AshA2ui.Verifiers.VerifyFlowProgress,
+    AshA2ui.Verifiers.VerifyDescription,
     AshA2ui.Verifiers.VerifyDocumentPanes,
     AshA2ui.Verifiers.VerifyEditableDocuments,
     AshA2ui.Verifiers.VerifySurfaceLayout,

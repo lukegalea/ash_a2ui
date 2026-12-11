@@ -50,6 +50,7 @@ for the resource named by `for_resource`).
    * preset
    * card
  * [diagram](#a2ui-diagram)
+ * [description](#a2ui-description)
  * [page_header](#a2ui-page_header)
    * crumb
    * tag
@@ -448,6 +449,56 @@ end
 ### Introspection
 
 Target: `AshA2ui.Diagram`
+
+### a2ui.description
+```elixir
+description text
+```
+
+
+One short line under the page's title (admin catalog 3.34), and under
+the "Step N of M" eyebrow when the surface's `flow_progress` draws one.
+The plain heading and a declared `page_header` draw it alike. The text
+is translated in the metadata domain; each `%{name}` placeholder in it
+is filled on the client from the source `bind` gives it, and follows
+that value when it changes. See `AshA2ui.Description`.
+
+
+
+
+### Examples
+```
+description "Only the records your team can open."
+```
+
+```
+description "Only records in %{group}'s library.", bind: [group: {:page, :group_name}]
+```
+
+```
+description "Records of %{owner}.", bind: [owner: {:context, :account, :name}]
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`text`](#a2ui-description-text){: #a2ui-description-text .spark-required} | `String.t` |  | The line's words, translated in the metadata domain. A `%{name}` placeholder needs a source in `bind`. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`bind`](#a2ui-description-bind){: #a2ui-description-bind } | `keyword` | `[]` | A source for each placeholder of `text`, by name: `{:page, key}`, a host page value (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`), or `{:context, context, field}`, a public attribute, calculation or aggregate of the record selected into a declared context. An empty value reads as nothing. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.Description`
 
 ### a2ui.page_header
 
@@ -1074,7 +1125,7 @@ end
 |------|------|---------|------|
 | [`source`](#a2ui-editable_document-source){: #a2ui-editable_document-source .spark-required} | `atom \| mfa` |  | The host callback returning the document: a module implementing `AshA2ui.EditableDocument.Source` (`document/1`), or `{module, function, args}` called as `apply(module, function, [context \| args])`. It returns `{:ok, %{blocks: blocks, values: map, filled: list \| map, inputs: map}}` or `{:error, reason}`; see `AshA2ui.EditableDocument`. |
 | [`action`](#a2ui-editable_document-action){: #a2ui-editable_document-action .spark-required} | `atom` |  | The create or generic action of the surface's resource the submit runs, as the actor, with the parsed values and the source's `inputs`. |
-| [`label`](#a2ui-editable_document-label){: #a2ui-editable_document-label } | `String.t` |  | The document's name, drawn above its pages. Defaults to the humanized name. Translated in the metadata domain. |
+| [`label`](#a2ui-editable_document-label){: #a2ui-editable_document-label } | `String.t` |  | The document's name, drawn above its pages. Defaults to the humanized name. Translated in the metadata domain. It may hold `%{title}` (admin catalog 3.33), which the element fills in with the document's title block, as `submit_working`'s body does: a flow where the person picks the document can name it there (`"%{title} · Click any value to edit it"`). Translated as a pattern, `%{title}` kept. |
 | [`hint`](#a2ui-editable_document-hint){: #a2ui-editable_document-hint } | `String.t` |  | A line under the document saying how to edit it. Translated in the metadata domain. |
 | [`fields`](#a2ui-editable_document-fields){: #a2ui-editable_document-fields } | `list(atom)` | `[]` | The values the document edits in place: inputs of `action` (its arguments, and a create action's accepted attributes). The source's blocks place them; only these are read from the client. Labelled (the empty placeholder) by an `argument` or `field` entity of the same name, else by the humanized name. |
 | [`kinds`](#a2ui-editable_document-kinds){: #a2ui-editable_document-kinds } | `keyword` | `[]` | A kind per field overriding the inferred one (`:date`, `:number`, `:money`, `:choice`, `:list`, `:text`), e.g. `kinds fee: :money`. |
@@ -2420,7 +2471,7 @@ end
 | [`label`](#a2ui-component-primary_action-label){: #a2ui-component-primary_action-label } | `String.t` |  | The label for rows whose value has no `labels` entry (and for every row without `label_from`). Defaults to the row click's own label. |
 | [`variant`](#a2ui-component-primary_action-variant){: #a2ui-component-primary_action-variant } | `:default \| :primary \| :borderless` | `:default` | The variant for rows whose value has no `variants` entry. |
 | [`width`](#a2ui-component-primary_action-width){: #a2ui-component-primary_action-width } | `pos_integer` |  | A fixed width in pixels for the button column (`rowClick.width`). |
-| [`icon`](#a2ui-component-primary_action-icon){: #a2ui-component-primary_action-icon } | `atom` |  | An icon drawn in the button beside its label (admin catalog 3.32), from `AshA2ui.Column.icons/0` (`:chevron_right` for a row that moves on to a next step). Decorative: the label stays the button's name. |
+| [`icon`](#a2ui-component-primary_action-icon){: #a2ui-component-primary_action-icon } | `atom` |  | An icon drawn in the button beside its label (admin catalog 3.35), from `AshA2ui.Column.icons/0` (`:chevron_right` for a row that moves on to a next step). Decorative: the label stays the button's name. |
 | [`icon_position`](#a2ui-component-primary_action-icon_position){: #a2ui-component-primary_action-icon_position } | `:leading \| :trailing` |  | Where the icon sits: `:leading` (before the label, the default) or `:trailing` (after it). Needs `icon`. |
 
 
@@ -2469,7 +2520,7 @@ end
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`variant`](#a2ui-component-alert-variant){: #a2ui-component-alert-variant } | `:info \| :success \| :warning \| :danger \| :neutral` | `:info` | The alert's tone. |
+| [`variant`](#a2ui-component-alert-variant){: #a2ui-component-alert-variant } | `:info \| :success \| :warning \| :danger \| :neutral \| :ai` | `:info` | The alert's tone. `:ai` (admin catalog 3.32) marks content filled in for the person ("These values were filled in for you; check them"), so it reads apart from an ordinary notice. The stock catalogs draw it as `:info`; a host that swaps the alert draws its own. |
 | [`layout`](#a2ui-component-alert-layout){: #a2ui-component-alert-layout } | `:inline \| :section` | `:inline` | `:inline` sits with the content around it; `:section` spans the page with its link at the end, for a notice that is about the whole page. |
 | [`title`](#a2ui-component-alert-title){: #a2ui-component-alert-title } | `String.t` |  | The alert's title, translated in the metadata domain. |
 | [`message`](#a2ui-component-alert-message){: #a2ui-component-alert-message } | `atom` |  | A public attribute, calculation or aggregate of the context's record holding the alert's text. Read with the record at `/detail/<context>/<field>`. |

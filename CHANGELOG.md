@@ -12,7 +12,7 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
-### Added: an icon on a table's primary action button (admin catalog 3.32.0)
+### Added: an icon on a table's primary action button (admin catalog 3.35.0)
 
 `primary_action` takes `icon`, a name from `AshA2ui.Column.icons/0`
 (verified), and `icon_position`, `:leading` (default) or `:trailing`: a
@@ -21,6 +21,37 @@ icon vocabulary gains `:chevron_right`. On the wire, the dataGrid
 `rowClick` gains `icon` and `iconPosition`, sent only when declared. The
 stock admin button draws the icon beside its label, decorative; a host's
 `renderActionButton` receives `icon` and `iconPosition` (#212).
+
+### Added: a line under the page's title, able to read a value (admin catalog 3.34.0)
+
+A surface takes `description`, one short line under its title and under
+the "Step N of M" eyebrow, drawn by the plain heading and by a declared
+`page_header` alike. Its `%{name}` placeholders are filled on the client
+from `bind`: `{:page, key}`, a host page value, or `{:context, context,
+field}`, a field of a context's selected record. The text is translated in
+the metadata domain with its placeholders kept. On the wire, the
+entityPage's existing `description`: the text, or a `formatString` call
+over the values' paths; the admin catalog's entityPage now draws it under
+a declared header's title too, and `headerModel()` carries it (#210).
+
+### Added: an editable document's label can name the document (admin catalog 3.33.0)
+
+`editable_document`'s `label` may hold `%{title}`, which the element fills
+in with the document's title block as it stands, as `submit_working`'s
+body does: a flow where the person picks the document names it in the
+header (`label "%{title} · Click any value to edit it"`). The label is
+translated as a pattern, `%{title}` kept; a document without a title block
+fills in nothing. On the wire, `editableDocument.label` carries the
+placeholder; the new pure helper `documentLabel` draws it (#211).
+
+### Added: an `:ai` alert variant, for content filled in for the person (admin catalog 3.32.0)
+
+`alert`'s `variant` takes `:ai`, for a notice about values filled in for
+the person to check, so it reads apart from an ordinary notice. On the
+wire, `alertBanner.variant` gains `"ai"`. The stock admin catalog draws it
+as `:info` (role `status`, `data-variant="ai"`), and the basic catalog
+draws an alert as a card as before; a host that swaps the alert draws its
+own icon and colour (#209).
 
 ### Added: aids to an editable document's review (admin catalog 3.31)
 

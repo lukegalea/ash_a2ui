@@ -196,6 +196,7 @@ export {
   keepText,
   nextPending,
   pendingCount,
+  documentLabel,
   documentTitle,
   draftChanged,
   leaveConfirm,
@@ -602,7 +603,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.32.0";
+export const ADMIN_CATALOG_VERSION = "3.35.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1093,7 +1094,7 @@ export function buildSchemas(basicCatalog = null) {
         inline: Bool.optional(),
         // 1.10: the inline button column's fixed width in px.
         width: Num.optional(),
-        // 3.32: an icon beside the inline button's label (a cell icon
+        // 3.35: an icon beside the inline button's label (a cell icon
         // name), leading or trailing.
         icon: Str.optional(),
         iconPosition: Str.optional(),
@@ -1635,7 +1636,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    *   icon           optional icon name (3.2, a field action's): a host may draw
    *                  the button as that icon, the label becoming its accessible
    *                  name and tooltip; the stock button draws the label
-   *   iconPosition   optional, "leading" | "trailing" (3.32, a table's primary
+   *   iconPosition   optional, "leading" | "trailing" (3.35, a table's primary
    *                  action): the icon is drawn beside the label, before or
    *                  after it, and the label stays the button's name; the stock
    *                  button draws a cell icon (CELL_ICONS) there
@@ -1643,7 +1644,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    */
   function stockActionButton(opts) {
     const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, hasPopup = false, expanded = false, menuItem = false, revealKey, icon, iconPosition, onClick} = opts;
-    // 3.32: an icon beside the label (decorative), only with a position.
+    // 3.35: an icon beside the label (decorative), only with a position.
     const paths = iconPosition === "leading" || iconPosition === "trailing" ? cellIcon(icon) : null;
     const drawnIcon = paths
       ? html`<svg class="am-btn-icon" data-position=${iconPosition} viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${paths.join(" ")}></path></svg>`
@@ -2251,6 +2252,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           ],
           title: value(header.title),
           eyebrow: str(this.controller?.props?.eyebrow),
+          description: str(this.controller?.props?.description),
           tags: (header.tags || []).map((entry) => item(entry, "tag")).filter((entry) => entry.text !== ""),
           meta: (header.meta || []).map((entry) => item(entry, "meta")).filter((entry) => entry.text !== ""),
           actions: (header.actions || [])
@@ -2314,6 +2316,11 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return eyebrow ? html`<p class="page-eyebrow" data-a2ui-eyebrow>${eyebrow}</p>` : nothing;
       }
 
+      /** The description under a title (3.34: on a declared header too); nothing when empty. */
+      renderDescription(description) {
+        return description ? html`<p class="page-description" data-a2ui-description>${description}</p>` : nothing;
+      }
+
       /** Runs a header button's action: its envelope, bindings resolved now. */
       onHeaderAction(action) {
         const spec = adminActionSpec(action?.entry);
@@ -2353,6 +2360,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             </nav>
             ${this.renderEyebrow(model.eyebrow)}
             <h1 class="page-title">${model.title}</h1>
+            ${this.renderDescription(model.description)}
             ${model.tags.length + model.meta.length > 0
               ? html`<div class="page-meta">
                   ${model.tags.map(
@@ -2498,9 +2506,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             : html`<header class="page-header">
                 ${this.renderEyebrow(str(props.eyebrow))}
                 <h1 class="page-title">${str(props.title)}</h1>
-                ${props.description
-                  ? html`<p class="page-description">${str(props.description)}</p>`
-                  : nothing}
+                ${this.renderDescription(str(props.description))}
               </header>`;
 
         return html`
@@ -2847,6 +2853,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const message = str(props.message);
         if (title === "" && message === "") return nothing;
         const href = str(props.linkHref);
+        // 3.32: ai (content filled in for the person) has no style of its
+        // own here: it draws as info, the base style. data-variant keeps
+        // "ai" so a host stylesheet can tell it apart.
         const role = props.variant === "danger" || props.variant === "warning" ? "alert" : "status";
         const count = typeof props.count === "number" ? props.count : nothing;
         return html`<div class="alert" role=${role} data-variant=${props.variant || "info"} data-layout=${props.layout || "inline"} data-count=${count}>
@@ -4575,7 +4584,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           this._amBusyRowAction.label === label;
         // The wrapper (display: contents) carries data-a2ui-primary-action,
         // naming what the click sends, whatever draws the button.
-        // 3.32: an icon beside the label, sent only when declared.
+        // 3.35: an icon beside the label, sent only when declared.
         const icon =
           typeof rowClick.icon === "string" && rowClick.icon !== ""
             ? {icon: rowClick.icon, iconPosition: rowClick.iconPosition === "trailing" ? "trailing" : "leading"}

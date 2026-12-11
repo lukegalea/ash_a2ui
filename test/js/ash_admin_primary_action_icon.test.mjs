@@ -1,4 +1,4 @@
-// Admin catalog 3.32: a table's primary action button with an icon beside
+// Admin catalog 3.35: a table's primary action button with an icon beside
 // its label. rowClick's icon (a cell icon name) and iconPosition (leading
 // or trailing) draw the icon before or after the label in the inline
 // button; the label stays the button's name and the envelope is unchanged.

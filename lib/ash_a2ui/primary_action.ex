@@ -10,7 +10,7 @@ defmodule AshA2ui.PrimaryAction do
   `variant`. Variants are the A2UI Button's: `:default`, `:primary` and
   `:borderless`.
 
-  `icon` (admin catalog 3.32) draws an icon from `AshA2ui.Column.icons/0`
+  `icon` (admin catalog 3.35) draws an icon from `AshA2ui.Column.icons/0`
   in the button beside its label, at `icon_position` (`:leading`, the
   default, or `:trailing`).
   """

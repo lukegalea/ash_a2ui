@@ -1,7 +1,7 @@
 defmodule AshA2ui.Test.SubmissionSelectUI do
   @moduledoc """
   Standalone UI fixture for a primary action with an icon (admin catalog
-  3.32): each submission's "Select" button with a trailing chevron.
+  3.35): each submission's "Select" button with a trailing chevron.
   """
 
   use AshA2ui.Standalone
@@ -32,7 +32,7 @@ end
 defmodule AshA2ui.Test.SubmissionLeadingIconUI do
   @moduledoc """
   Standalone UI fixture for a primary action with an icon and no declared
-  position (admin catalog 3.32): the icon leads.
+  position (admin catalog 3.35): the icon leads.
   """
 
   use AshA2ui.Standalone

@@ -111,7 +111,7 @@ defmodule AshA2ui.PrimaryActionTest do
     refute Enum.any?(data["records"], &Map.has_key?(&1, "_primary_label"))
   end
 
-  describe "an icon beside the label (catalog 3.32)" do
+  describe "an icon beside the label (catalog 3.35)" do
     test "the row click carries the icon and its position, and validates" do
       {by_id, _data} = surface(SubmissionSelectUI)
       grid = by_id["data_grid"]
