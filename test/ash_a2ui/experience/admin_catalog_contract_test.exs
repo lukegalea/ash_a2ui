@@ -723,6 +723,22 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     end)
   end
 
+  test "catalog 3.27.0 is additive: the file icons" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.27.0"] =~ "Additive"
+    assert changelog(catalog)["3.27.0"] =~ "catalogId is unchanged"
+
+    icon =
+      catalog["components"]["dataGrid"]["properties"]["columns"]["items"]["properties"]["icon"]
+
+    for name <- ~w(file file_pdf file_doc file_image) do
+      assert changelog(catalog)["3.27.0"] =~ name
+      assert icon["description"] =~ name
+      assert String.to_existing_atom(name) in AshA2ui.Column.icons()
+    end
+  end
+
   @tag ac: "ADR 0095"
   test "catalog 3.26.0 is additive: splitView, chart, and the table interaction contract" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()

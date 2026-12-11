@@ -61,6 +61,23 @@ and `closeDialog` for a host's swap. It cannot be declared with
 with `%{count}` bound to itself, as a save bar's status is, so a Gettext
 translator logs nothing and the element still fills in the count (#199).
 
+### Added: file icons for table columns (admin catalog 3.27.0)
+
+`AshA2ui.Column.icons/0` gains `:file`, `:file_pdf`, `:file_doc` (a
+word-processing document) and `:file_image`, and the stock data grid draws
+them. A column already picks its icon per row from a field's value, so a
+list of files marks each one by its kind:
+
+```elixir
+column :file_name do
+  icon :file_kind
+  icon_names pdf: :file_pdf, docx: :file_doc, png: :file_image, other: :file
+end
+```
+
+Unknown names still fail to compile. Admin catalog 3.27.0 lists the new
+names in the dataGrid column icon vocabulary (#198).
+
 ### Added: `EditableDocument.pending_error_at/2` decodes a pending key
 
 The inverse of the `pending_argument` keys: `pending_error_at("lines.1.price",
