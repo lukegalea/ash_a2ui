@@ -126,6 +126,12 @@ of an action's inputs edited where they sit, submitted through that action
   end
   ```
 
+- `label` may hold `%{title}` (catalog 3.31): the element fills it in with
+  the document's title block as it stands, as `submit_working`'s body does,
+  so a flow where the person picks a document names it in the header
+  (`label "%{title} · Click any value to edit it"`). It is translated as a
+  pattern, `%{title}` kept; a document without a title block fills in
+  nothing.
 - `fields` and `rows` are the allowlist: only those inputs are read from
   the client. Every other input the action needs (the record the document
   was started from) comes from the source's `inputs`, read again on submit

@@ -201,14 +201,31 @@ export function submitSpec(props, {confirmed = false} = {}, catalogId) {
 /**
  * 3.30: the document's title as the person sees it: its first title
  * block's text, each value as its text (or its label in brackets); the
- * document's label when it has no title block.
+ * document's label (see documentLabel) when it has no title block.
  */
 export function documentTitle(props) {
+  const title = titleBlockText(props);
+  return title === null ? documentLabel(props) : title;
+}
+
+/**
+ * 3.31: the document's label as drawn: `%{title}` in it is the document's
+ * title block as it stands (as documentTitle reads it), or nothing while
+ * the document has no title block.
+ */
+export function documentLabel(props) {
+  const label = str(props?.label);
+  if (!label.includes("%{title}")) return label;
+  return label.replaceAll("%{title}", titleBlockText(props) ?? "").trim();
+}
+
+// The first title block's text, or null when the document has none.
+function titleBlockText(props) {
   const document = obj(props?.document);
   const draft = obj(props?.draft);
   const fields = obj(document.fields);
   const block = list(document.blocks).find((candidate) => candidate?.kind === "title");
-  if (!block) return str(props?.label);
+  if (!block) return null;
   return list(block.runs)
     .map((run) => {
       if (typeof run?.field !== "string") return str(run?.text);
@@ -434,7 +451,7 @@ export function documentView(props, editing = null) {
     pending === 0 ? "" : str(pending === 1 && one ? one : props?.pendingStatus).replaceAll("%{count}", String(pending));
 
   return {
-    label: str(props?.label),
+    label: documentLabel(props),
     hint: str(props?.hint),
     error: str(document.error),
     pages: pages.filter((page, index) => page.length > 0 || index === 0),

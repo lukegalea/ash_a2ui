@@ -21,6 +21,7 @@ defmodule AshA2ui.EditableDocumentTest do
     AgreementQuoteUI,
     AgreementReviewedUI,
     AgreementStatesUI,
+    AgreementTitledUI,
     Messages,
     SchemaHelper
   }
@@ -605,6 +606,35 @@ defmodule AshA2ui.EditableDocumentTest do
     end
   end
 
+  describe "the document's title in its label (catalog 3.31)" do
+    test "the label keeps %{title} for the element, and validates" do
+      {message, surface} = build(AgreementTitledUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+      assert component(surface)["label"] == "%{title} · Click any value to edit it"
+
+      # A label without the placeholder is sent as before.
+      {_message, surface} = build()
+      assert component(surface)["label"] == "Service agreement"
+    end
+
+    test "the label is translated as a pattern, %{title} kept" do
+      {_message, surface} =
+        build(AgreementTitledUI, locale: "fr", gettext_fn: {__MODULE__, :marked})
+
+      assert component(surface)["label"] == "[fr] %{title} · Click any value to edit it"
+
+      log =
+        capture_log(fn ->
+          translator = [gettext_backend: {AshA2ui.Test.Gettext, "ash_a2ui"}, locale: "fr"]
+          {_message, surface} = build(AgreementTitledUI, translator)
+          assert component(surface)["label"] == "%{title} · Click any value to edit it"
+        end)
+
+      refute log =~ "missing"
+      refute log =~ "binding"
+    end
+  end
+
   describe "the submit's working and failed states (catalog 3.30)" do
     defp submit_on(ui, draft),
       do: handle_on(ui, "document_submit", %{"document" => "agreement", "draft" => draft})
@@ -675,4 +705,7 @@ defmodule AshA2ui.EditableDocumentTest do
   end
 
   def identity(msgid, bindings, _locale), do: AshA2ui.L10n.interpolate(msgid, bindings)
+
+  def marked(msgid, bindings, locale),
+    do: AshA2ui.L10n.interpolate("[#{locale}] " <> msgid, bindings)
 end

@@ -332,3 +332,29 @@ defmodule AshA2ui.Test.AgreementDraftUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.AgreementTitledUI do
+  @moduledoc """
+  The agreement's document named in its header (admin catalog 3.31): the
+  label holds `%{title}`, which the element fills in with the title block.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Agreement
+    surface_id "agreement_titled"
+
+    editable_document :agreement do
+      label "%{title} · Click any value to edit it"
+      source AshA2ui.Test.AgreementDocument
+      action :generate
+      fields [:starts_on, :ends_on, :client, :renewal, :notice_days, :sites, :fee]
+      kinds fee: :money
+
+      rows :lines do
+        columns [:site, :service, :price]
+      end
+    end
+  end
+end

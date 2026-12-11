@@ -24,6 +24,7 @@ const {
   pendingCount,
   removeRow,
   reviewHole,
+  documentLabel,
   documentTitle,
   pendingConfirm,
   submitBlocked,
@@ -494,4 +495,34 @@ test("without the declarations the submit shows only its busy button", async () 
   assert.equal(dialogOf(root), null);
   await outcome(hook, {kind: "error", code: "ACTION_FAILED"});
   assert.equal(element.dialog(), null);
+});
+
+// --- 3.31: the document's title in its label -------------------------------------
+
+test("%{title} in the label is the title block as it stands, nothing without one", () => {
+  const titled = {
+    label: "%{title} · Click any value to edit it",
+    document: {blocks: [{kind: "title", runs: [{text: "Agreement with "}, {field: "client"}]}], fields: {client: {label: "Client"}}},
+    draft: {values: {client: {text: "Acme", state: "typed"}}},
+  };
+  assert.equal(documentLabel(titled), "Agreement with Acme · Click any value to edit it");
+  assert.equal(documentLabel({...titled, draft: {}}), "Agreement with [Client] · Click any value to edit it");
+  assert.equal(documentLabel({...titled, document: {blocks: []}}), "· Click any value to edit it");
+  assert.equal(documentLabel({label: "Service agreement", document: documentOf(), draft: draftOf()}), "Service agreement");
+  // The working dialog's %{title} never reads the placeholder back.
+  assert.equal(documentTitle({...titled, document: {blocks: []}}), "· Click any value to edit it");
+  assert.equal(documentTitle(titled), "Agreement with Acme");
+});
+
+test("the header bar names the document, and follows its title", async () => {
+  const {root, dataModel} = await mount({...fixture.component, label: "%{title} · Click any value to edit it"});
+  const bar = () => root.querySelector(".doc-bar");
+  assert.equal(bar().textContent.trim(), "Service agreement · Click any value to edit it");
+  assert.equal(root.querySelector("section").getAttribute("aria-label"), "Service agreement · Click any value to edit it");
+
+  const document = documentOf();
+  document.blocks[0] = {kind: "title", runs: [{text: "Lease renewal"}]};
+  dataModel.set("/document/agreement", document);
+  await settle();
+  assert.equal(bar().textContent.trim(), "Lease renewal · Click any value to edit it");
 });

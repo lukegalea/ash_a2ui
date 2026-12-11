@@ -142,7 +142,7 @@ defmodule AshA2ui.EditableDocument do
 
   `submit_working` (admin catalog 3.30) shows a blocking dialog while the
   submit runs; its body may name the document (`%{title}`, its title block
-  as it stands). `submit_failed` shows a dialog when the submit fails for a
+  as it stands). The document's `label` may too (admin catalog 3.31). `submit_failed` shows a dialog when the submit fails for a
   reason that is not a value's error, with a retry and a way back, every
   value kept. `validation_message` replaces the generic feedback when every
   error lands on a value, or (`false`) leaves it out.
@@ -256,9 +256,16 @@ defmodule AshA2ui.EditableDocument do
   def check_path(%__MODULE__{name: name}), do: check_path(name)
   def check_path(name), do: "/ui/document_check/#{name}"
 
-  @doc "The document's label: the declared one, else its humanized name."
+  @doc """
+  The document's label: the declared one, else its humanized name. A
+  declared label is translated as a pattern, `%{title}` kept for the
+  element to fill in with the document's title (admin catalog 3.31).
+  """
   @spec label(t(), L10n.t()) :: String.t()
-  def label(%__MODULE__{label: label, name: name}, l10n), do: Label.resolve(l10n, label, name)
+  def label(%__MODULE__{label: label}, l10n) when is_binary(label),
+    do: L10n.kept(l10n, label, [:title])
+
+  def label(%__MODULE__{name: name}, l10n), do: Label.resolve(l10n, nil, name)
 
   @doc "Whether any value of the document (a field or a column) is a record choice."
   @spec record_choices?(t()) :: boolean
