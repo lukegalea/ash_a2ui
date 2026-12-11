@@ -10,7 +10,9 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
       table's resource,
     * `labels` and `variants` are declared only alongside `label_from`,
       `labels` values are strings and `variants` values are
-      `AshA2ui.PrimaryAction.variants/0`.
+      `AshA2ui.PrimaryAction.variants/0`,
+    * `icon` is one of `AshA2ui.Column.icons/0`, and `icon_position` is
+      declared only alongside `icon`.
 
   Skipped for the resource checks when no resource can be resolved
   (standalone UI module without a compilable `for_resource`).
@@ -49,7 +51,8 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
 
     with :ok <- verify_table(component, key, module),
          :ok <- verify_row_click(component, form?, key, module),
-         :ok <- verify_mappings(action, key, module) do
+         :ok <- verify_mappings(action, key, module),
+         :ok <- verify_icon(action, key, module) do
       verify_label_from(action, component, target, key, module)
     end
   end
@@ -116,6 +119,30 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
 
       true ->
         :ok
+    end
+  end
+
+  defp verify_icon(%{icon: nil, icon_position: position}, key, module)
+       when not is_nil(position) do
+    error(
+      module,
+      key,
+      "the primary_action of table #{inspect(key)} declares icon_position without icon"
+    )
+  end
+
+  defp verify_icon(%{icon: nil}, _key, _module), do: :ok
+
+  defp verify_icon(%{icon: icon}, key, module) do
+    if icon in AshA2ui.Column.icons() do
+      :ok
+    else
+      error(
+        module,
+        key,
+        "the primary_action of table #{inspect(key)} has an unknown icon #{inspect(icon)} " <>
+          "(icons are #{inspect(AshA2ui.Column.icons())})"
+      )
     end
   end
 

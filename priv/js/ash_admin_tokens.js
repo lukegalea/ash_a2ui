@@ -617,7 +617,9 @@ export const CELL_ICONS = {
     "M8 10a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5z",
     "M6.5 15.5l2.5-2.5 1.5 1.5 1.5-1.5 1.5 1.5",
   ],
-  // 3.32: an eye, for a link that shows a record (a row link's "Preview").
+  // 3.35: points on to a next step (a table's primary action button).
+  chevron_right: ["M8 5l5 5-5 5"],
+  // 3.39: an eye, for a link that shows a record (a row link's "Preview").
   eye: ["M1.5 10s3-5.5 8.5-5.5S18.5 10 18.5 10s-3 5.5-8.5 5.5S1.5 10 1.5 10z", "M10 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"],
 };
 
@@ -626,7 +628,7 @@ export function cellIcon(name) {
   return typeof name === "string" && Object.hasOwn(CELL_ICONS, name) ? CELL_ICONS[name] : null;
 }
 
-/** 3.32: a row link's address from the row (`_row_link_href`): the
+/** 3.39: a row link's address from the row (`_row_link_href`): the
  * string, or "" for none. An address with a script scheme (`javascript:`,
  * `vbscript:`, `data:`) is never followed: "". */
 export function rowLinkHref(value) {

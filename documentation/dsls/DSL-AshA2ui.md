@@ -50,6 +50,7 @@ for the resource named by `for_resource`).
    * preset
    * card
  * [diagram](#a2ui-diagram)
+ * [description](#a2ui-description)
  * [page_header](#a2ui-page_header)
    * crumb
    * tag
@@ -74,6 +75,9 @@ for the resource named by `for_resource`).
    * column
  * [save_bar](#a2ui-save_bar)
    * confirm
+ * [step_bar](#a2ui-step_bar)
+   * previous
+   * step_action
  * [component](#a2ui-component)
    * nested_form
    * group
@@ -449,6 +453,56 @@ end
 ### Introspection
 
 Target: `AshA2ui.Diagram`
+
+### a2ui.description
+```elixir
+description text
+```
+
+
+One short line under the page's title (admin catalog 3.34), and under
+the "Step N of M" eyebrow when the surface's `flow_progress` draws one.
+The plain heading and a declared `page_header` draw it alike. The text
+is translated in the metadata domain; each `%{name}` placeholder in it
+is filled on the client from the source `bind` gives it, and follows
+that value when it changes. See `AshA2ui.Description`.
+
+
+
+
+### Examples
+```
+description "Only the records your team can open."
+```
+
+```
+description "Only records in %{group}'s library.", bind: [group: {:page, :group_name}]
+```
+
+```
+description "Records of %{owner}.", bind: [owner: {:context, :account, :name}]
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`text`](#a2ui-description-text){: #a2ui-description-text .spark-required} | `String.t` |  | The line's words, translated in the metadata domain. A `%{name}` placeholder needs a source in `bind`. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`bind`](#a2ui-description-bind){: #a2ui-description-bind } | `keyword` | `[]` | A source for each placeholder of `text`, by name: `{:page, key}`, a host page value (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`), or `{:context, context, field}`, a public attribute, calculation or aggregate of the record selected into a declared context. An empty value reads as nothing. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.Description`
 
 ### a2ui.page_header
 
@@ -1075,7 +1129,7 @@ end
 |------|------|---------|------|
 | [`source`](#a2ui-editable_document-source){: #a2ui-editable_document-source .spark-required} | `atom \| mfa` |  | The host callback returning the document: a module implementing `AshA2ui.EditableDocument.Source` (`document/1`), or `{module, function, args}` called as `apply(module, function, [context \| args])`. It returns `{:ok, %{blocks: blocks, values: map, filled: list \| map, inputs: map}}` or `{:error, reason}`; see `AshA2ui.EditableDocument`. |
 | [`action`](#a2ui-editable_document-action){: #a2ui-editable_document-action .spark-required} | `atom` |  | The create or generic action of the surface's resource the submit runs, as the actor, with the parsed values and the source's `inputs`. |
-| [`label`](#a2ui-editable_document-label){: #a2ui-editable_document-label } | `String.t` |  | The document's name, drawn above its pages. Defaults to the humanized name. Translated in the metadata domain. |
+| [`label`](#a2ui-editable_document-label){: #a2ui-editable_document-label } | `String.t` |  | The document's name, drawn above its pages. Defaults to the humanized name. Translated in the metadata domain. It may hold `%{title}` (admin catalog 3.33), which the element fills in with the document's title block, as `submit_working`'s body does: a flow where the person picks the document can name it there (`"%{title} · Click any value to edit it"`). Translated as a pattern, `%{title}` kept. |
 | [`hint`](#a2ui-editable_document-hint){: #a2ui-editable_document-hint } | `String.t` |  | A line under the document saying how to edit it. Translated in the metadata domain. |
 | [`fields`](#a2ui-editable_document-fields){: #a2ui-editable_document-fields } | `list(atom)` | `[]` | The values the document edits in place: inputs of `action` (its arguments, and a create action's accepted attributes). The source's blocks place them; only these are read from the client. Labelled (the empty placeholder) by an `argument` or `field` entity of the same name, else by the humanized name. |
 | [`kinds`](#a2ui-editable_document-kinds){: #a2ui-editable_document-kinds } | `keyword` | `[]` | A kind per field overriding the inferred one (`:date`, `:number`, `:money`, `:choice`, `:list`, `:text`), e.g. `kinds fee: :money`. |
@@ -1459,6 +1513,12 @@ host page writes at `/page/<key>`, which replaces `href` when set; and
 `live` follows it inside the LiveView. With a `leave_guard`, following
 it with unsaved edits asks first, like any link off the page.
 
+Admin catalog 3.36: its words can follow the host page too.
+`label_page` names a page value and `labels` the words for each of its
+values, each translated; a value with no entry (or none) keeps
+`label`. For a flow reached from different starts, whose step before
+is not always the same one.
+
 
 
 
@@ -1469,6 +1529,15 @@ secondary_action "‹ Previous: Choose a template", href: "/agreements/new", liv
 
 ```
 secondary_action "‹ Back", page: :back
+```
+
+```
+secondary_action "‹ Previous",
+  page: :previous_href,
+  label_page: :previous,
+  labels: [template: "‹ Previous: Choose a template", order: "‹ Previous: Choose an order"],
+  live: :navigate
+
 ```
 
 
@@ -1485,6 +1554,8 @@ secondary_action "‹ Back", page: :back
 | [`href`](#a2ui-editable_document-secondary_action-href){: #a2ui-editable_document-secondary_action-href } | `String.t` |  | The action's address. |
 | [`page`](#a2ui-editable_document-secondary_action-page){: #a2ui-editable_document-secondary_action-page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present, is the address instead of `href`. |
 | [`live`](#a2ui-editable_document-secondary_action-live){: #a2ui-editable_document-secondary_action-live } | `:navigate \| :patch` |  | Follow it inside the LiveView: `:navigate` as `push_navigate`, `:patch` as `push_patch`, as a breadcrumb step's `live`. |
+| [`label_page`](#a2ui-editable_document-secondary_action-label_page){: #a2ui-editable_document-secondary_action-label_page } | `atom` |  | A key of the host page's values (`/page/<key>`) whose value picks the words from `labels` (admin catalog 3.36). Needs `labels`. |
+| [`labels`](#a2ui-editable_document-secondary_action-labels){: #a2ui-editable_document-secondary_action-labels } | `keyword` | `[]` | The action's words per `label_page` value, e.g. `labels template: "‹ Previous: Choose a template"`, each translated in the metadata domain. A value with no entry keeps `label`. Needs `label_page`. |
 
 
 
@@ -1731,6 +1802,157 @@ Target: `AshA2ui.SaveBar.Confirm`
 
 Target: `AshA2ui.SaveBar`
 
+### a2ui.step_bar
+
+
+The bar pinned to the bottom of a page that is one step of a flow
+(admin catalog 3.37): `previous` at the start, the `step_action`s at
+the end. A primary action can wait for a row selected in the surface's
+table (`selection`, with the table's `select_row`). Drawn by the admin
+catalog's `stepBar`, which a host can swap; the basic catalog draws
+none. See `AshA2ui.StepBar`.
+
+
+### Nested DSLs
+ * [previous](#a2ui-step_bar-previous)
+ * [step_action](#a2ui-step_bar-step_action)
+
+
+### Examples
+```
+step_bar do
+  separator "or"
+  previous "Previous: Choose a template", href: "/records/new"
+
+  step_action :blank, label: "Start blank", href: "/records/new/details"
+
+  step_action :proceed do
+    label "Proceed with selected"
+    variant :primary
+    selection :table
+    href_field :continue_href
+  end
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-step_bar-label){: #a2ui-step_bar-label } | `String.t` | `"Step actions"` | The bar's accessible name, translated in the metadata domain. |
+| [`separator`](#a2ui-step_bar-separator){: #a2ui-step_bar-separator } | `String.t` |  | Words drawn between the secondary and the primary actions, when the bar has both (e.g. "or"). Translated in the metadata domain. |
+
+
+### a2ui.step_bar.previous
+```elixir
+previous label
+```
+
+
+The link back to the step before, at the start of the step bar
+(addressed like a breadcrumb `crumb`). The stock bar draws it with a
+leading chevron.
+
+
+
+
+### Examples
+```
+previous "Previous: Choose a template", href: "/records/new", live: :navigate
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-step_bar-previous-label){: #a2ui-step_bar-previous-label .spark-required} | `String.t` |  | The link's words, translated in the metadata domain. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`href`](#a2ui-step_bar-previous-href){: #a2ui-step_bar-previous-href } | `String.t` |  | The address. |
+| [`page`](#a2ui-step_bar-previous-page){: #a2ui-step_bar-previous-page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present, is the address instead of `href`. |
+| [`live`](#a2ui-step_bar-previous-live){: #a2ui-step_bar-previous-live } | `:navigate \| :patch` |  | Follow the link inside the LiveView (`:navigate` or `:patch`), as a breadcrumb `crumb`'s `live`. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.StepBar.Previous`
+
+### a2ui.step_bar.step_action
+```elixir
+step_action name
+```
+
+
+A way on from the step, at the end of the step bar, in declaration
+order (the secondary ones, the `separator`, then the primary ones). A
+navigation (`href`, `page`, or `href_field` with a `selection`) or an
+action (`run`, with a `selection`). With `selection` it is drawn
+disabled while that table has no selected row.
+
+
+
+
+### Examples
+```
+step_action :blank, label: "Start blank", href: "/records/new/details"
+```
+
+```
+step_action :proceed do
+  label "Proceed with selected"
+  variant :primary
+  selection :table
+  href_field :continue_href
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-step_bar-step_action-name){: #a2ui-step_bar-step_action-name .spark-required} | `atom` |  | The action's name, unique in the bar. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-step_bar-step_action-label){: #a2ui-step_bar-step_action-label } | `String.t` |  | The button's words, translated in the metadata domain. Defaults to the humanized name. |
+| [`variant`](#a2ui-step_bar-step_action-variant){: #a2ui-step_bar-step_action-variant } | `:primary \| :secondary` | `:secondary` | The button's emphasis. The primary ones are drawn last, after the `separator`. |
+| [`href`](#a2ui-step_bar-step_action-href){: #a2ui-step_bar-step_action-href } | `String.t` |  | The address. |
+| [`page`](#a2ui-step_bar-step_action-page){: #a2ui-step_bar-step_action-page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present, is the address instead of `href`. |
+| [`live`](#a2ui-step_bar-step_action-live){: #a2ui-step_bar-step_action-live } | `:navigate \| :patch` |  | Follow the link inside the LiveView (`:navigate` or `:patch`), as a breadcrumb `crumb`'s `live`. |
+| [`selection`](#a2ui-step_bar-step_action-selection){: #a2ui-step_bar-step_action-selection } | `atom` |  | A `:table` component of the surface (its name, or `as` when it has one) declared `select_row true`: the action waits for a row to be selected there, and `href_field` and `run` read that row. |
+| [`href_field`](#a2ui-step_bar-step_action-href_field){: #a2ui-step_bar-step_action-href_field } | `atom` |  | A field of the selected row (one the table loads) holding the address, instead of `href`. Needs `selection`. |
+| [`run`](#a2ui-step_bar-step_action-run){: #a2ui-step_bar-step_action-run } | `atom` |  | One of the `selection` table's `row_actions`, run on the selected row through the `"invoke"` envelope its own row button sends. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.StepBar.Action`
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.StepBar`
+
 ### a2ui.component
 ```elixir
 component name, as \\ nil
@@ -1828,7 +2050,9 @@ end
 | [`require_context`](#a2ui-component-require_context){: #a2ui-component-require_context } | `list(atom)` | `[]` | Context names (a subset of this table's `context_filter` contexts) of which **at least one** must be selected before the table reads — otherwise it renders no records (and no read is executed). |
 | [`context_record`](#a2ui-component-context_record){: #a2ui-component-context_record } | `keyword` | `[]` | Hands the table's reads the record a context selected, so a row calculation can use what is already loaded on it instead of reading it again. Keys are context names from this table's `context_filter`, values the loads the record must carry (`context_record order: [:totals]`). The surface fetches each selected record once, with these loads added to those of the context's `:detail` components and page header, before the table reads, and puts it in the read's query context; a calculation reads it with `AshA2ui.ContextRunner.context_record/2`. A context with nothing selected hands nothing. `AshA2ui.Info.build_surface/2` and `build_data_model/2` hand it; a read the action handler runs alone (a page, a sort, a search) does not, so the calculation must still work without it. |
 | [`column_order`](#a2ui-component-column_order){: #a2ui-component-column_order } | `:layout \| :fields` | `:layout` | The order of the admin data grid's columns on a table with a `row_layout`. `:layout` (the default) is the layout's title, badge, then meta fields; `:fields` keeps the component's `fields` order (the fields `column` entities read from still fold into their columns). The badge column keeps its `badge_text`/`badge_tones` wherever it sits. |
+| [`select_row`](#a2ui-component-select_row){: #a2ui-component-select_row } | `boolean` | `false` | `:table` components only (admin catalog 3.37): one row at a time can be selected, by its "Select" button or the row itself, and chosen again to clear it. The client keeps the selected row at `/ui/selected/<table>`; a `step_bar` action reads it through its `selection`. Not with `select_context` or `primary_action`. |
 | [`select_context`](#a2ui-component-select_context){: #a2ui-component-select_context } | `atom` |  | A declared context (over the same resource as this table) the table's per-row "Select <context>" button selects into — the master/detail pattern: the button sends `"context_select"` with the row's record id, and the detail panels and related tables bound to the context follow. On a board (`display :board`) every card carries the button; other sectioned tables do not take `select_context`. |
+| [`hide_when_empty`](#a2ui-component-hide_when_empty){: #a2ui-component-hide_when_empty } | `boolean` | `false` | `:table` components only: leave the table out of the surface while its read returns no rows, its own headings (`heading`, `description`, and the basic catalog's heading from `label`) and empty state included, instead of showing "No … records yet."; it comes back when a re-read returns rows. For optional parts of a page (a record's attachments, its notes). The table's root children sit in a zero-or-one `List` over the `_rows_visible<suffix>` sentinel, so every catalog and swap draws it. A `section` heading the table shares with other components stays. Not with `display :board` or `:calendar`, a `sections` block, or a `query` with search, filters or presets (a search with no results would hide its own box). |
 | [`hide_empty`](#a2ui-component-hide_empty){: #a2ui-component-hide_empty } | `list(atom)` | `[]` | `:detail` components only: fields whose row is left out of the card while the record has no value for them (`nil` or `""`), instead of showing a blank or the field's `empty_text` — "Cancelled by" on an order that was never cancelled. Admin catalog (`fieldDisplay`'s `hideWhenEmpty`); the basic catalog shows the row. |
 | [`context`](#a2ui-component-context){: #a2ui-component-context } | `atom` |  | The declared context a `:detail` component renders: its selected record's fields are written to `/detail/<context>` and displayed as a read-only label/value grid. Required on `:detail` components. |
 | [`lead`](#a2ui-component-lead){: #a2ui-component-lead } | `boolean` | `false` | `:detail` components only: draw it full width right under the page header, before the surface's other sections and beside none of them (admin catalog 3.5, the entityPage's `lead`). Lead components keep their declaration order. The basic catalog draws them in place. |
@@ -2118,7 +2342,7 @@ end
 |------|------|---------|------|
 | [`subtitle`](#a2ui-component-column-subtitle){: #a2ui-component-column-subtitle } | `atom` |  | A table field drawn as a second line under the value. |
 | [`icon`](#a2ui-component-column-icon){: #a2ui-component-column-icon } | `atom` |  | A table field whose value picks an icon drawn before the value (`icon_names`). Rows carry the icon at the reserved `_icon_<column>` key, its tone at `_icon_tone_<column>` and its accessible label at `_icon_label_<column>` (`""` when the value has no icon). |
-| [`icon_names`](#a2ui-component-column-icon_names){: #a2ui-component-column-icon_names } | `keyword` | `[]` | The icon per `icon` value, from `AshA2ui.Column.icons/0` (`:check`, `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`, `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`, `:file_doc`, `:file_image`, and `:eye`). A value without an entry gets no icon. |
+| [`icon_names`](#a2ui-component-column-icon_names){: #a2ui-component-column-icon_names } | `keyword` | `[]` | The icon per `icon` value, from `AshA2ui.Column.icons/0` (`:check`, `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`, `:refresh`, `:extend`, the file icons `:file`, `:file_pdf`, `:file_doc`, `:file_image`, `:chevron_right`, and `:eye`). A value without an entry gets no icon. |
 | [`icon_tones`](#a2ui-component-column-icon_tones){: #a2ui-component-column-icon_tones } | `keyword` | `[]` | The tone per `icon` value, from the badge tone vocabulary (`AshA2ui.RowLayout.tones/0`). Unmatched values are `:neutral`. |
 | [`icon_labels`](#a2ui-component-column-icon_labels){: #a2ui-component-column-icon_labels } | `keyword` | `[]` | The accessible label per `icon` value. Defaults to the humanized value. |
 | [`more`](#a2ui-component-column-more){: #a2ui-component-column-more } | `atom` |  | A table field holding how many values the cell's field has (a `count` aggregate beside a `first` one): when it is 2 or more the grid adds a "+N more" tag, N being the count minus one. Rows carry the tag's text, translated and pluralized, at `_more_text_<column>` (the binding's `textPath`). |
@@ -2400,6 +2624,15 @@ end
 
 ```
 
+```
+primary_action do
+  label "Select"
+  icon :chevron_right
+  icon_position :trailing
+end
+
+```
+
 
 
 
@@ -2413,6 +2646,8 @@ end
 | [`label`](#a2ui-component-primary_action-label){: #a2ui-component-primary_action-label } | `String.t` |  | The label for rows whose value has no `labels` entry (and for every row without `label_from`). Defaults to the row click's own label. |
 | [`variant`](#a2ui-component-primary_action-variant){: #a2ui-component-primary_action-variant } | `:default \| :primary \| :borderless` | `:default` | The variant for rows whose value has no `variants` entry. |
 | [`width`](#a2ui-component-primary_action-width){: #a2ui-component-primary_action-width } | `pos_integer` |  | A fixed width in pixels for the button column (`rowClick.width`). |
+| [`icon`](#a2ui-component-primary_action-icon){: #a2ui-component-primary_action-icon } | `atom` |  | An icon drawn in the button beside its label (admin catalog 3.35), from `AshA2ui.Column.icons/0` (`:chevron_right` for a row that moves on to a next step). Decorative: the label stays the button's name. |
+| [`icon_position`](#a2ui-component-primary_action-icon_position){: #a2ui-component-primary_action-icon_position } | `:leading \| :trailing` |  | Where the icon sits: `:leading` (before the label, the default) or `:trailing` (after it). Needs `icon`. |
 
 
 
@@ -2506,7 +2741,7 @@ end
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`variant`](#a2ui-component-alert-variant){: #a2ui-component-alert-variant } | `:info \| :success \| :warning \| :danger \| :neutral` | `:info` | The alert's tone. |
+| [`variant`](#a2ui-component-alert-variant){: #a2ui-component-alert-variant } | `:info \| :success \| :warning \| :danger \| :neutral \| :ai` | `:info` | The alert's tone. `:ai` (admin catalog 3.32) marks content filled in for the person ("These values were filled in for you; check them"), so it reads apart from an ordinary notice. The stock catalogs draw it as `:info`; a host that swaps the alert draws its own. |
 | [`layout`](#a2ui-component-alert-layout){: #a2ui-component-alert-layout } | `:inline \| :section` | `:inline` | `:inline` sits with the content around it; `:section` spans the page with its link at the end, for a notice that is about the whole page. |
 | [`title`](#a2ui-component-alert-title){: #a2ui-component-alert-title } | `String.t` |  | The alert's title, translated in the metadata domain. |
 | [`message`](#a2ui-component-alert-message){: #a2ui-component-alert-message } | `atom` |  | A public attribute, calculation or aggregate of the context's record holding the alert's text. Read with the record at `/detail/<context>/<field>`. |

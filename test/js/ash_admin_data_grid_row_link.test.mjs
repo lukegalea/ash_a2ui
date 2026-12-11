@@ -1,4 +1,4 @@
-// 3.32: dataGrid's rowLink, a secondary link in each row ("Preview"), drawn
+// 3.39: dataGrid's rowLink, a secondary link in each row ("Preview"), drawn
 // before the row's primary action, its address read off the row.
 
 import test from "node:test";

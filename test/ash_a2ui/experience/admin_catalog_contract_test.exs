@@ -20,7 +20,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
   # Kinds added after 1.0, each additive within the catalog id.
   @additive_kinds ~w(calendarView liveDiagram filterPicker documentPane documentViewer alertBanner
-                     saveBar helpArticle editableDocument flowProgress splitView chart)
+                     saveBar helpArticle editableDocument flowProgress splitView chart stepBar)
 
   # The pinned property names per kind, straight from the contract.
   @pinned_props %{
@@ -219,8 +219,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.32.0"
-    assert Experience.admin_catalog_version() == "3.32.0"
+    assert contract(catalog)["version"] == "3.39.0"
+    assert Experience.admin_catalog_version() == "3.39.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -244,7 +244,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.32.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.39.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -329,11 +329,11 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     refute "submitWhilePending" in document["required"]
   end
 
-  test "catalog 3.32 adds dataGrid's rowLink and the eye icon, under the same id" do
+  test "catalog 3.39 adds dataGrid's rowLink and the eye icon, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
-    assert changelog(catalog)["3.32.0"] =~ "Additive"
-    assert changelog(catalog)["3.32.0"] =~ "catalogId is unchanged"
+    assert changelog(catalog)["3.39.0"] =~ "Additive"
+    assert changelog(catalog)["3.39.0"] =~ "catalogId is unchanged"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
 
     grid = catalog["components"]["dataGrid"]
@@ -344,6 +344,89 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
     icon = grid["properties"]["columns"]["items"]["properties"]["icon"]
     assert icon["description"] =~ "eye"
+  end
+
+  test "catalog 3.37 adds the stepBar and the dataGrid selectRow, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.37.0"] =~ "Additive: the stepBar component"
+    assert changelog(catalog)["3.37.0"] =~ "selectRow"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    assert %{"$ref" => "#/components/stepBar"} in catalog["$defs"]["anyComponent"]["oneOf"]
+    bar = catalog["components"]["stepBar"]
+    assert bar["properties"]["component"]["const"] == "stepBar"
+    assert bar["required"] == ~w(component label actions)
+    assert bar["properties"]["actions"]["items"]["required"] == ~w(name label variant)
+    assert bar["properties"]["previous"]["required"] == ~w(label)
+
+    grid = catalog["components"]["dataGrid"]
+    assert grid["properties"]["selectRow"]["required"] == ~w(path label selectedLabel)
+    refute "selectRow" in grid["required"]
+  end
+
+  test "catalog 3.36 adds the secondary action's words from a page value, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.36.0"] =~ "Additive"
+    assert changelog(catalog)["3.36.0"] =~ "labelPagePath"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    action = catalog["components"]["editableDocument"]["properties"]["secondaryAction"]
+    assert action["properties"]["labelPagePath"]["type"] == "string"
+    assert action["properties"]["labels"]["additionalProperties"] == %{"type" => "string"}
+    assert action["required"] == ["label"]
+  end
+
+  test "catalog 3.35 adds an icon to the dataGrid rowClick, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.35.0"] =~ "Additive: a table's primary action button"
+    assert changelog(catalog)["3.35.0"] =~ "chevron_right"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    grid = catalog["components"]["dataGrid"]["properties"]
+    row_click = grid["rowClick"]["properties"]
+    assert row_click["icon"]["type"] == "string"
+    assert row_click["iconPosition"]["enum"] == ~w(leading trailing)
+    refute "icon" in grid["rowClick"]["required"]
+
+    icon = grid["columns"]["items"]["properties"]["icon"]
+    assert icon["description"] =~ "chevron_right"
+  end
+
+  test "catalog 3.34 draws the entityPage description under a declared header, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.34.0"] =~ "Additive: entityPage description"
+    assert changelog(catalog)["3.34.0"] =~ "formatString"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    page = catalog["components"]["entityPage"]
+    assert page["properties"]["description"]["$ref"] == "common_types.json#/$defs/DynamicString"
+    assert page["properties"]["description"]["description"] =~ "declared header"
+    refute "description" in page["required"]
+  end
+
+  test "catalog 3.33 adds %{title} in editableDocument's label, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.33.0"] =~ "Additive: editableDocument's label may hold %{title}"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    label = catalog["components"]["editableDocument"]["properties"]["label"]
+    assert label["type"] == "string"
+    assert label["description"] =~ "%{title}"
+  end
+
+  test "catalog 3.32 adds the alertBanner ai variant, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.32.0"] =~ "Additive: alertBanner variant gains ai"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    variants = catalog["components"]["alertBanner"]["properties"]["variant"]["enum"]
+    assert variants == ~w(info success warning danger neutral ai)
   end
 
   test "catalog 3.31 adds editableDocument's leaveGuard, under the same id" do

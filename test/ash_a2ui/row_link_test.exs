@@ -1,6 +1,6 @@
 defmodule AshA2ui.RowLinkTest do
   @moduledoc """
-  A table's `row_link` (admin catalog 3.32): a secondary link in each row,
+  A table's `row_link` (admin catalog 3.39): a secondary link in each row,
   its address read from the row, drawn before the row's primary action.
   """
 
