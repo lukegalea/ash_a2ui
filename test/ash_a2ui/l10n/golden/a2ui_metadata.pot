@@ -28,6 +28,10 @@ msgstr ""
 msgid "%{count} values still wait."
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:181
+msgid "0.00"
+msgstr ""
+
 #: test/support/statement_edit_ui.ex:1
 msgid "1 checked"
 msgstr ""
@@ -173,6 +177,10 @@ msgstr ""
 
 #: test/support/article.ex:1
 msgid "Article"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:217
+msgid "As on their order"
 msgstr ""
 
 #: test/support/adoption.ex:243
@@ -350,6 +358,10 @@ msgstr ""
 msgid "Check what was read"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:181
+msgid "Choose a day"
+msgstr ""
+
 #: test/support/dossier_flow_ui.ex:1
 msgid "Choose a source"
 msgstr ""
@@ -406,6 +418,7 @@ msgstr ""
 
 #: test/support/agreement_document_ui.ex:117
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:217
 #: test/support/agreement_document_ui.ex:75
 msgid "Client"
 msgstr ""
@@ -720,6 +733,10 @@ msgstr ""
 msgid "Each visit for this owner. Details come from the latest."
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:181
+msgid "Effective from"
+msgstr ""
+
 #: test/support/appointments_ui.ex:1
 #: test/support/enrollment.ex:1
 #: test/support/enrollment.ex:79
@@ -946,6 +963,14 @@ msgstr ""
 
 #: test/support/promotion.ex:1
 msgid "Is active"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:181
+msgid "Item"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:181
+msgid "Items"
 msgstr ""
 
 #: test/support/adoption.ex:243
@@ -1448,6 +1473,10 @@ msgstr ""
 msgid "Price"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:181
+msgid "Price each"
+msgstr ""
+
 #: test/support/export_contract.ex:103
 msgid "Priced name"
 msgstr ""
@@ -1662,6 +1691,7 @@ msgstr ""
 msgid "Saved and finished."
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:181
 #: test/support/appointment_page_ui.ex:1
 #: test/support/headed_visits_ui.ex:1
 msgid "Schedule"
@@ -2046,9 +2076,21 @@ msgstr ""
 msgid "Terms"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:181
+msgid "The first day the prices apply."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:181
+msgid "The item being priced."
+msgstr ""
+
 #: test/support/links.ex:267
 #: test/support/links.ex:333
 msgid "Their notes"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:217
+msgid "Their reference"
 msgstr ""
 
 #: test/support/masked_canvas.ex:59
@@ -2148,6 +2190,7 @@ msgid "To do"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:181
 #: test/support/work_order_document.ex:152
 msgid "Total"
 msgstr ""

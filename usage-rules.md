@@ -245,6 +245,10 @@ end
   list fields explicitly.
 - Use `field` blocks for presentation (`label`, `widget`, `order`, `hidden`,
   `format`) instead of renaming attributes or adding calculated duplicates.
+- Name an action argument with an `argument` block (`label`, `help`,
+  `placeholder`), and the keys of a list-of-maps argument's items with
+  `column` inside it. A `field` names a resource field; a name is declared
+  by one or the other, never both.
 - `belongs_to` form fields (name matching the relationship's
   `source_attribute`) render as selects automatically; `source` field paths
   render table columns through loaded relationships — see

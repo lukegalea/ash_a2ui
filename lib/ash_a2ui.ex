@@ -21,7 +21,8 @@ defmodule AshA2ui do
         doc: """
         The name of the resource attribute/calculation/aggregate this field
         maps to, or a param or row key of a `:report` component (only `label`
-        applies to a report name).
+        applies to a report name). An action argument is named by an
+        `argument` entity instead.
         """
       ],
       label: [
@@ -372,6 +373,95 @@ defmodule AshA2ui do
         """
       ]
     ]
+  }
+
+  @argument_texts [
+    label: [
+      type: :string,
+      doc: """
+      Human-readable label. Defaults to the `field` override of the same
+      name, else the humanized name. Translated in the metadata domain.
+      """
+    ],
+    help: [
+      type: :string,
+      doc: """
+      A line of help about the value. An editable document's value and
+      rows column header show it as their tooltip. Translated in the
+      metadata domain.
+      """
+    ],
+    placeholder: [
+      type: :string,
+      doc: """
+      The text an empty input shows: a form's text field, and an editable
+      document's empty value in place of its label in brackets. Translated
+      in the metadata domain.
+      """
+    ]
+  ]
+
+  @argument_column %Spark.Dsl.Entity{
+    name: :column,
+    describe: """
+    How the surface names one key of a list-of-maps argument's items: an
+    editable document's rows column, for one.
+    """,
+    examples: [
+      """
+      column :site_id, label: "Site"
+      """
+    ],
+    target: AshA2ui.Argument.Column,
+    args: [:name],
+    schema:
+      [
+        name: [
+          type: :atom,
+          required: true,
+          doc: """
+          A key of the argument's items: a field of a map's `fields`
+          constraint, or an attribute of an embedded resource.
+          """
+        ]
+      ] ++ @argument_texts
+  }
+
+  @argument %Spark.Dsl.Entity{
+    name: :argument,
+    describe: """
+    How the surface names an action argument wherever it draws it as an
+    input: a form field, a prompt field, a report or chart param, an
+    editable document's value, and, through `column`, the keys of a
+    list-of-maps argument's items (an editable document's rows columns).
+    The argument counterpart of `field`, which names a field of the
+    resource; a name is declared by one or the other.
+    """,
+    examples: [
+      """
+      argument :starts_on do
+        label "Effective from"
+        help "The first day the terms apply."
+      end
+      """,
+      """
+      argument :lines do
+        column :site_id, label: "Site"
+        column :unit_price, label: "Price", placeholder: "0.00"
+      end
+      """
+    ],
+    target: AshA2ui.Argument,
+    args: [:name],
+    entities: [columns: [@argument_column]],
+    schema:
+      [
+        name: [
+          type: :atom,
+          required: true,
+          doc: "An argument of one of the resource's actions."
+        ]
+      ] ++ @argument_texts
   }
 
   @diagram %Spark.Dsl.Entity{
@@ -774,7 +864,8 @@ defmodule AshA2ui do
         doc: """
         The keys of each row, in column order. Each column's kind comes from
         the item type: a map's `fields` constraint or an embedded resource's
-        attribute; otherwise text. Column headers are labelled by a `field`
+        attribute; otherwise text. Column headers are labelled by the
+        `column` of an `argument` entity of the rows' name, else by a `field`
         entity of the same name, else by the humanized name.
         """
       ],
@@ -893,8 +984,8 @@ defmodule AshA2ui do
         The values the document edits in place: inputs of `action` (its
         arguments, and a create action's accepted attributes). The source's
         blocks place them; only these are read from the client. Labelled
-        (the empty placeholder) by a `field` entity of the same name, else
-        by the humanized name.
+        (the empty placeholder) by an `argument` or `field` entity of the
+        same name, else by the humanized name.
         """
       ],
       kinds: [
@@ -3389,7 +3480,7 @@ defmodule AshA2ui do
         (bound to the reserved `/report/<name>/params/<param>` paths and
         submitted by the Run button). Defaults to all of the action's
         arguments, in declaration order. Each input is labelled by a `field`
-        override of the same name, else by the humanized name.
+        or `argument` override of the same name, else by the humanized name.
         """
       ],
       param_placeholders: [
@@ -3992,6 +4083,7 @@ defmodule AshA2ui do
       @save_bar,
       @component,
       @field,
+      @argument,
       @action
     ]
   }
@@ -4010,6 +4102,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifySteps,
     AshA2ui.Verifiers.VerifyContexts,
     AshA2ui.Verifiers.VerifyFields,
+    AshA2ui.Verifiers.VerifyArguments,
     AshA2ui.Verifiers.VerifyActions,
     AshA2ui.Verifiers.VerifyQueries,
     AshA2ui.Verifiers.VerifySections,
