@@ -136,6 +136,7 @@ spark_locals_without_parens = [
   hidden_filters: 1,
   hide_controls: 1,
   hide_empty: 1,
+  hide_when_empty: 1,
   hint: 1,
   href: 1,
   icon: 1,

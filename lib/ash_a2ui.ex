@@ -4034,6 +4034,24 @@ defmodule AshA2ui do
         sectioned tables do not take `select_context`.
         """
       ],
+      hide_when_empty: [
+        type: :boolean,
+        default: false,
+        doc: """
+        `:table` components only: leave the table out of the surface while
+        its read returns no rows, its own headings (`heading`,
+        `description`, and the basic catalog's heading from `label`) and
+        empty state included, instead of showing "No … records yet."; it
+        comes back when a re-read returns rows. For optional parts of a
+        page (a record's attachments, its notes). The table's root
+        children sit in a zero-or-one `List` over the
+        `_rows_visible<suffix>` sentinel, so every catalog and swap draws
+        it. A `section` heading the table shares with other components
+        stays. Not with `display :board` or `:calendar`, a `sections` block,
+        or a `query` with search, filters or presets (a search with no
+        results would hide its own box).
+        """
+      ],
       hide_empty: [
         type: {:list, :atom},
         default: [],

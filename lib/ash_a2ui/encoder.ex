@@ -950,7 +950,8 @@ defmodule AshA2ui.Encoder do
           calendar_components(view, table, sfx) ++
           table_export_components(view, table, sfx) ++
           table_descendants(view, table, sfx) ++
-          empty_state_components(view, table, sfx)
+          empty_state_components(view, table, sfx) ++
+          table_gate_components(view, table, sfx, table_root_ids(view, table, sfx))
       end)
       |> Kernel.++(board_components(view))
 
@@ -1517,9 +1518,16 @@ defmodule AshA2ui.Encoder do
     {board_lane_components(view, table), component_root_children(view, table.component)}
   end
 
-  defp admin_table_section(view, table, _options) do
+  defp admin_table_section(view, table, options) do
     sfx = table_suffix(view, table)
+    {components, ids} = admin_table_subtree(view, table, sfx, options)
 
+    if table.component.hide_when_empty,
+      do: {components ++ table_gate_components(view, table, sfx, ids), [table_gate_id(sfx)]},
+      else: {components, ids}
+  end
+
+  defp admin_table_subtree(view, table, sfx, _options) do
     if admin_core_table?(table) do
       {query_control_components(view, table, sfx) ++
          create_button_components(view, table, sfx) ++
@@ -1536,7 +1544,7 @@ defmodule AshA2ui.Encoder do
          calendar_components(view, table, sfx) ++
          table_export_components(view, table, sfx) ++
          table_descendants(view, table, sfx) ++
-         empty_state_components(view, table, sfx), component_root_children(view, table.component)}
+         empty_state_components(view, table, sfx), table_root_ids(view, table, sfx)}
     end
   end
 
@@ -2888,16 +2896,9 @@ defmodule AshA2ui.Encoder do
     table = Enum.find(view.tables, &(&1.component == component))
     sfx = table_suffix(view, table)
 
-    [heading_id(table, sfx)] ++
-      child_if(query_controls?(table), "query#{sfx}_controls") ++
-      create_button_ids(view, table, sfx) ++
-      child_if(AshA2ui.Bulk.enabled?(table), AshA2ui.Bulk.toolbar_id(sfx)) ++
-      child_if(AshA2ui.Calendar.calendar?(table), "calendar#{sfx}") ++
-      card_header_ids(component, sfx) ++
-      [collection_id(table, sfx)] ++
-      empty_state_ids(view, table, sfx) ++
-      child_if(table.query, "query#{sfx}_pagination") ++
-      child_if(table.export, "export#{sfx}_controls")
+    if component.hide_when_empty,
+      do: [table_gate_id(sfx)],
+      else: table_root_ids(view, table, sfx)
   end
 
   defp component_root_children(_view, %{name: :detail} = component),
@@ -2910,6 +2911,44 @@ defmodule AshA2ui.Encoder do
     do: ["chart_#{AshA2ui.Component.key(component)}"]
 
   defp component_root_children(_view, _form), do: []
+
+  defp table_root_ids(view, %{component: component} = table, sfx) do
+    [heading_id(table, sfx)] ++
+      child_if(query_controls?(table), "query#{sfx}_controls") ++
+      create_button_ids(view, table, sfx) ++
+      child_if(AshA2ui.Bulk.enabled?(table), AshA2ui.Bulk.toolbar_id(sfx)) ++
+      child_if(AshA2ui.Calendar.calendar?(table), "calendar#{sfx}") ++
+      card_header_ids(component, sfx) ++
+      [collection_id(table, sfx)] ++
+      empty_state_ids(view, table, sfx) ++
+      child_if(table.query, "query#{sfx}_pagination") ++
+      child_if(table.export, "export#{sfx}_controls")
+  end
+
+  # `hide_when_empty`: the table's root children sit in a zero-or-one List
+  # over its `_rows_visible` sentinel (see AshA2ui.Experience), so the
+  # table, its headings and its empty state leave the surface while its
+  # read is empty, in every catalog. The template is a Column of the ids
+  # the table would otherwise put in the root.
+  defp table_gate_id(sfx), do: "table_gate#{sfx}"
+
+  defp table_gate_components(view, table, sfx, ids) do
+    if table.component.hide_when_empty do
+      [
+        %{
+          "id" => table_gate_id(sfx),
+          "component" => "List",
+          "children" => %{
+            "componentId" => "#{table_gate_id(sfx)}_body",
+            "path" => Experience.rows_visible_path(view, table)
+          }
+        },
+        %{"id" => "#{table_gate_id(sfx)}_body", "component" => "Column", "children" => ids}
+      ]
+    else
+      []
+    end
+  end
 
   defp collection_id(table, sfx) do
     if AshA2ui.Matrix.matrix?(table), do: "matrix#{sfx}", else: "records_list#{sfx}"
@@ -6572,8 +6611,14 @@ defmodule AshA2ui.Encoder do
       acc
       |> Map.put("_empty_visible#{sfx}", Experience.sentinel(rows == []))
       |> Map.put("_empty_message#{sfx}", Experience.empty_message(view, table))
+      |> put_rows_visible(table, sfx, rows)
     end)
   end
+
+  defp put_rows_visible(value, %{component: %{hide_when_empty: true}}, sfx, rows),
+    do: Map.put(value, "_rows_visible#{sfx}", Experience.sentinel(rows != []))
+
+  defp put_rows_visible(value, _table, _sfx, _rows), do: value
 
   defp put_pagination_sentinels(value, view) do
     query_tables = Enum.filter(view.tables, & &1.query)

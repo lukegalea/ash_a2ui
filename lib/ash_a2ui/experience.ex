@@ -64,7 +64,9 @@ defmodule AshA2ui.Experience do
   multi-table surfaces) — the same sentinel shape, `[]` while records exist —
   and `"_empty_message"` with the humanized "No <resource> records yet."
   text. Every records rewrite refreshes the sentinel, so the empty state
-  toggles with the data.
+  toggles with the data. A `hide_when_empty` table also has
+  `"_rows_visible"` (`"_rows_visible_<table>"`), the opposite: `[]` while
+  the table has no rows. Its root children are templated over it.
 
   ## Task-panel client actions
 
@@ -386,6 +388,17 @@ defmodule AshA2ui.Experience do
       "/_empty_visible_#{table.name}"
     else
       "/_empty_visible"
+    end
+  end
+
+  @doc false
+  # The root data-model path of a `hide_when_empty` table's `_rows_visible`
+  # sentinel, on while the table has rows (the `_empty_visible` scheme).
+  def rows_visible_path(view, table) do
+    if ResolvedView.multi_table?(view) do
+      "/_rows_visible_#{table.name}"
+    else
+      "/_rows_visible"
     end
   end
 

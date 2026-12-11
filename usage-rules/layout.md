@@ -847,6 +847,36 @@ topics for the full contracts.
 - Tables only, and not on a board (a lane has no card): elsewhere they do
   not compile.
 
+## Optional tables (`hide_when_empty`)
+
+- A table that is one optional part of a page (a record's attachments, its
+  notes) can leave the page while it has no rows, instead of showing its
+  empty state:
+
+  ```elixir
+  component :table, :attachments do
+    heading "Attachments"
+    hide_when_empty true
+    resource MyApp.Attachment
+    fields [:file_name, :size]
+    context_filter record_id: :record
+  end
+  ```
+
+- Everything the table puts on the page leaves with it: its `heading` and
+  `description`, the basic catalog's heading from `label`, its empty state,
+  pagination and create button. It comes back when a re-read (a context
+  selection, a refresh after an action) returns rows. A `section` heading
+  the table shares with other components stays.
+- On the wire the table's root children sit in a zero-or-one `List`
+  (`table_gate<suffix>`) over the `_rows_visible<suffix>` sentinel
+  (`[{"id": "on"}]` while there are rows, `[]` while there are none),
+  written with every records rewrite beside `_empty_visible`. Only basic
+  components, so every catalog and swap draws it; no catalog change.
+- Tables only, and not with `display :board` or `:calendar`, a `sections`
+  block, or a `query` with search, filters or presets: a search with no
+  results would hide its own box. Those do not compile.
+
 ## Table columns
 
 - A `column` entity on a `:table` says how the admin data grid draws one
