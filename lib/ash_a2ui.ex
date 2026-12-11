@@ -1153,7 +1153,11 @@ defmodule AshA2ui do
         type: :string,
         doc: """
         The document's name, drawn above its pages. Defaults to the
-        humanized name. Translated in the metadata domain.
+        humanized name. Translated in the metadata domain. It may hold
+        `%{title}` (admin catalog 3.33), which the element fills in with the
+        document's title block, as `submit_working`'s body does: a flow where
+        the person picks the document can name it there (`"%{title} · Click
+        any value to edit it"`). Translated as a pattern, `%{title}` kept.
         """
       ],
       hint: [
