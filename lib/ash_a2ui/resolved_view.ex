@@ -60,6 +60,11 @@ defmodule AshA2ui.ResolvedView do
       declaration order (see `AshA2ui.DocumentPane`)
     * `editable_documents` lists the surface's `editable_document`
       entities in declaration order (see `AshA2ui.EditableDocument`)
+    * `arguments` maps every `argument` entity's name to it (see
+      `AshA2ui.Argument`), its and its columns' `label`, `help` and
+      `placeholder` translated (`nil` where not declared). An argument's
+      label also labels that name in `fields` and `prompts` where no
+      `field` entity does
 
   FROZEN CONTRACT — the struct fields and `resolve/2` signature are the
   interface every parallel track codes against; do not change outside an
@@ -90,6 +95,7 @@ defmodule AshA2ui.ResolvedView do
     sectioned?: false,
     components: [],
     fields: %{},
+    arguments: %{},
     row_actions: [],
     bulk_actions: [],
     selects: %{},
@@ -311,6 +317,7 @@ defmodule AshA2ui.ResolvedView do
           sectioned?: boolean,
           components: [AshA2ui.Component.t()],
           fields: %{atom => AshA2ui.Field.t()},
+          arguments: %{atom => AshA2ui.Argument.t()},
           read_action: atom | nil,
           create_action: atom | nil,
           update_action: atom | nil,
@@ -396,11 +403,21 @@ defmodule AshA2ui.ResolvedView do
     resource = AshA2ui.Info.resource!(resource_or_ui_module)
     components = AshA2ui.Info.components(resource_or_ui_module)
     declared_fields = AshA2ui.Info.fields(resource_or_ui_module)
+    declared_arguments = Map.new(AshA2ui.Info.arguments(resource_or_ui_module), &{&1.name, &1})
 
     form = Enum.find(components, &(&1.name == :form))
     selects = resolve_selects(resource, form, Map.new(declared_fields, &{&1.name, &1}))
 
-    fields = normalize_fields(resource, components, declared_fields, Map.keys(selects), l10n)
+    fields =
+      normalize_fields(
+        resource,
+        components,
+        declared_fields,
+        declared_arguments,
+        Map.keys(selects),
+        l10n
+      )
+
     components = Enum.map(components, &normalize_component(&1, fields, l10n))
 
     form = Enum.find(components, &(&1.name == :form))
@@ -417,6 +434,7 @@ defmodule AshA2ui.ResolvedView do
     contexts = resolve_contexts(resource_or_ui_module, l10n)
     declared = Map.new(declared_fields, &{&1.name, &1})
     prompt_selects = resolve_prompt_selects(resource, actions, declared)
+    prompt_labels = with_argument_labels(declared, declared_arguments)
     page_header = resolve_page_header(resource_or_ui_module, actions, l10n)
     details = resolve_details(components, contexts, fields)
 
@@ -430,6 +448,10 @@ defmodule AshA2ui.ResolvedView do
       sectioned?: sectioned?,
       components: components,
       fields: fields,
+      arguments:
+        Map.new(declared_arguments, fn {name, argument} ->
+          {name, translate_argument(argument, l10n)}
+        end),
       read_action: single && single.read_action,
       create_action: create_action,
       update_action: update_action,
@@ -451,7 +473,7 @@ defmodule AshA2ui.ResolvedView do
           resolve_page_reads(page_header, components, contexts, fields) ++
           resolve_save_bar_reads(AshA2ui.Info.save_bar(resource_or_ui_module), contexts, fields),
       reports: resolve_reports(resource, components),
-      prompts: resolve_prompts(resource, actions, declared, prompt_selects, l10n),
+      prompts: resolve_prompts(resource, actions, prompt_labels, prompt_selects, l10n),
       prompt_selects: prompt_selects,
       diagrams: AshA2ui.Info.diagrams(resource_or_ui_module),
       page_header: page_header,
@@ -2027,7 +2049,7 @@ defmodule AshA2ui.ResolvedView do
   # Effective field metadata for every field referenced by a component or
   # declared as a `field` entity, with label/widget defaults applied
   # (relationship-select fields default to `:choice_picker`).
-  defp normalize_fields(resource, components, declared_fields, select_names, l10n) do
+  defp normalize_fields(resource, components, declared_fields, arguments, select_names, l10n) do
     declared = Map.new(declared_fields, &{&1.name, &1})
 
     components
@@ -2035,7 +2057,7 @@ defmodule AshA2ui.ResolvedView do
     |> Enum.concat(Map.keys(declared))
     |> Enum.uniq()
     |> Map.new(fn name ->
-      field = declared[name] || %AshA2ui.Field{name: name}
+      field = declared[name] || %AshA2ui.Field{name: name, label: argument_label(arguments, name)}
 
       default_widget =
         if name in select_names do
@@ -2051,6 +2073,42 @@ defmodule AshA2ui.ResolvedView do
            widget: field.widget || default_widget
        }}
     end)
+  end
+
+  defp argument_label(arguments, name) do
+    case arguments do
+      %{^name => %AshA2ui.Argument{label: label}} -> label
+      _undeclared -> nil
+    end
+  end
+
+  # A prompt field's label comes from its `field` entity, else from its
+  # `argument` entity: an argument without a field entity lends its label
+  # to a bare one. (The verifiers keep a name from being declared as both.)
+  defp with_argument_labels(declared, arguments) do
+    Enum.reduce(arguments, declared, fn
+      {name, %AshA2ui.Argument{label: label}}, acc when is_binary(label) ->
+        Map.put_new(acc, name, %AshA2ui.Field{name: name, label: label})
+
+      _argument, acc ->
+        acc
+    end)
+  end
+
+  defp translate_argument(argument, l10n) do
+    %{
+      translate_texts(argument, l10n)
+      | columns: Enum.map(argument.columns, &translate_texts(&1, l10n))
+    }
+  end
+
+  defp translate_texts(entity, l10n) do
+    %{
+      entity
+      | label: entity.label && Label.translate(l10n, entity.label),
+        help: entity.help && Label.translate(l10n, entity.help),
+        placeholder: entity.placeholder && Label.translate(l10n, entity.placeholder)
+    }
   end
 
   # Effective rendering list: hidden fields dropped, ordered by field order

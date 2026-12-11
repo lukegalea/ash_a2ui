@@ -353,6 +353,18 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert source =~ "eyebrow: DynamicStringSchema.nullable().optional()"
   end
 
+  test "catalog 3.28 adds a value's and a column's optional help and placeholder, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.28.0"] =~ "Additive"
+    assert changelog(catalog)["3.28.0"] =~ "placeholder"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    document = catalog["components"]["editableDocument"]["properties"]["document"]
+    assert document["description"] =~ "3.28"
+    assert document["description"] =~ "help"
+  end
+
   test "catalog 3.23 adds flowProgress, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 

@@ -5916,8 +5916,9 @@ defmodule AshA2ui.Encoder do
   end
 
   defp report_field_label(view, field) do
-    case view.fields[field] do
-      %{label: label} when is_binary(label) -> label
+    case {view.fields[field], view.arguments[field]} do
+      {%{label: label}, _argument} when is_binary(label) -> label
+      {_field, %{label: label}} when is_binary(label) -> label
       _undeclared -> Label.resolve(view.l10n, nil, field)
     end
   end
@@ -6275,13 +6276,24 @@ defmodule AshA2ui.Encoder do
         |> Map.put("enableTime", not date_only?(view.resource, field_name))
 
       _text_field ->
-        text_field = Map.put(base, "component", "TextField")
+        text_field =
+          base
+          |> Map.put("component", "TextField")
+          |> maybe_put("placeholder", argument_placeholder(view, field_name))
 
         if numeric?(view.resource, field_name) do
           Map.put(text_field, "variant", "number")
         else
           text_field
         end
+    end
+  end
+
+  # An action argument's declared placeholder (`argument` entity), translated.
+  defp argument_placeholder(view, name) do
+    case view.arguments do
+      %{^name => %{placeholder: placeholder}} -> placeholder
+      _undeclared -> nil
     end
   end
 

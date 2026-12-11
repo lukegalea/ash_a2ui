@@ -228,8 +228,8 @@ defmodule AshA2ui.Verifiers.VerifyFields do
             field #{inspect(field.name)} does not exist on the resource.
 
             Every field override must name a public attribute, calculation, or aggregate, \
-            or a param or row key of a `:report` component. \
-            Available fields: #{inspect(MapSet.to_list(known))}
+            or a param or row key of a `:report` component. An action argument is named \
+            by an `argument` entity. Available fields: #{inspect(MapSet.to_list(known))}
             """
           )}}
       end
