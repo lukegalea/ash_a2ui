@@ -4,8 +4,10 @@ defmodule AshA2ui.Test.Agreement do
   agreement generated from a template whose values a person checks in
   place. `:generate` takes the values as inputs (dates, a notice period, a
   renewal choice, a client, a list of sites, an amount, and the pricing
-  rows), plus `origin`, an input the document never shows. `:quote` is a
-  generic action returning a map. A client named "Refused" fails the
+  rows), plus `origin`, an input the document never shows. `:quote` and
+  `:schedule` are generic actions returning a map (`:schedule` takes a date
+  and priced items, arguments only); `:draft` creates one with an
+  `origin` argument. A client named "Refused" fails the
   action on the client field, and one named "Unreachable" fails it with
   no field; a row priced 13 fails on its price. Each
   key of `pending` (the values still waiting for review, as a document's
@@ -104,6 +106,29 @@ defmodule AshA2ui.Test.Agreement do
           _client ->
             changeset
         end
+      end
+    end
+
+    create :draft do
+      accept [:client]
+      argument :origin, :string
+      change set_attribute(:origin, arg(:origin))
+    end
+
+    action :schedule, :map do
+      argument :effective_on, :date
+
+      argument :items, {:array, :map} do
+        constraints items: [
+                      fields: [
+                        item_id: [type: :string],
+                        unit_price: [type: :decimal]
+                      ]
+                    ]
+      end
+
+      run fn input, _context ->
+        {:ok, %{items: length(input.arguments[:items] || [])}}
       end
     end
 

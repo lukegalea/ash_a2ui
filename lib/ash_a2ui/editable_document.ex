@@ -637,12 +637,13 @@ defmodule AshA2ui.EditableDocument do
 
         {Atom.to_string(field),
          %{
-           "label" => field_label(view, field),
+           "label" => value_label(view, field),
            "kind" => Atom.to_string(spec.kind),
            "source" => source_text(loaded.filled, field, l10n),
            "options" => options_text(spec)
          }
-         |> Map.merge(choice_meta(spec))}
+         |> Map.merge(choice_meta(spec))
+         |> Map.merge(declared_texts(view.arguments[field]))}
       end)
 
     rows =
@@ -757,12 +758,48 @@ defmodule AshA2ui.EditableDocument do
   defp record_value(_spec, nil), do: nil
   defp record_value(_spec, value), do: to_string(value)
 
-  defp field_label(view, field) do
-    case view.fields do
-      %{^field => %{label: label}} when is_binary(label) -> Label.translate(view.l10n, label)
-      _undeclared -> Label.resolve(view.l10n, nil, field)
+  @doc """
+  The label of a document's value `field`: its `argument` entity's, else
+  its `field` entity's, else the humanized name, translated.
+  """
+  @spec value_label(AshA2ui.ResolvedView.t(), atom) :: String.t()
+  def value_label(view, field) do
+    case {view.arguments, view.fields} do
+      {%{^field => %{label: label}}, _fields} when is_binary(label) ->
+        label
+
+      {_arguments, %{^field => %{label: label}}} when is_binary(label) ->
+        Label.translate(view.l10n, label)
+
+      _undeclared ->
+        Label.resolve(view.l10n, nil, field)
     end
   end
+
+  @doc """
+  The header of a rows table's `column`: the `column` of the `argument`
+  entity of the rows' name, else the column's value label.
+  """
+  @spec column_label(AshA2ui.ResolvedView.t(), Rows.t(), atom) :: String.t()
+  def column_label(view, rows, column) do
+    case AshA2ui.Argument.column(view.arguments[rows.name], column) do
+      %{label: label} when is_binary(label) -> label
+      _undeclared -> value_label(view, column)
+    end
+  end
+
+  # A declared (and already translated) help and placeholder: sent only
+  # when declared, so a renderer keeps its own defaults otherwise.
+  defp declared_texts(nil), do: %{}
+
+  defp declared_texts(entity) do
+    %{}
+    |> put_text("help", entity.help)
+    |> put_text("placeholder", entity.placeholder)
+  end
+
+  defp put_text(map, _key, nil), do: map
+  defp put_text(map, key, text), do: Map.put(map, key, text)
 
   defp source_text(filled, field, l10n) do
     case Map.fetch(filled, field) do
@@ -787,10 +824,11 @@ defmodule AshA2ui.EditableDocument do
 
           %{
             "field" => Atom.to_string(column),
-            "label" => field_label(view, column),
+            "label" => column_label(view, rows, column),
             "kind" => Atom.to_string(spec.kind)
           }
           |> Map.merge(choice_meta(spec))
+          |> Map.merge(declared_texts(AshA2ui.Argument.column(view.arguments[rows.name], column)))
         end),
       "total" => rows.total && Atom.to_string(rows.total),
       "totalLabel" => total_label(rows, l10n),

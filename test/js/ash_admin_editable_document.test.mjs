@@ -120,6 +120,22 @@ test("the view: pages split at a page break, the pending tag counted, labels in 
   assert.equal(rows.rows[0].cells[2].text, "5,000");
 });
 
+test("3.28: a declared placeholder replaces the label in brackets, and help is carried to the value and column", () => {
+  const document = documentOf();
+  document.fields.notice_days = {...document.fields.notice_days, placeholder: "Days", help: "Counted before the end."};
+  document.rows.lines.columns[2] = {...document.rows.lines.columns[2], help: "Before tax."};
+  const view = documentView({...fixture.component, document, draft: draftOf(), check: fixture.dataModel.ui.document_check.agreement});
+  const notice = view.pages[0][2].runs.find((run) => run.hole?.address.field === "notice_days").hole;
+  assert.equal(notice.placeholder, "Days");
+  assert.equal(notice.help, "Counted before the end.");
+  const renewal = view.pages[0][2].runs.find((run) => run.hole?.address.field === "renewal").hole;
+  assert.equal(renewal.placeholder, "[Renewal]");
+  assert.equal(renewal.help, "");
+  const rows = view.pages[1].find((block) => block.kind === "rows").rows;
+  assert.equal(rows.columns[2].help, "Before tax.");
+  assert.equal(rows.columns[0].help, "");
+});
+
 test("a refresh of the whole data model keeps the drafts; a surface created again does not", () => {
   const drafts = {agreement: {values: {client: {text: "Acme", state: "typed"}}}};
   const refreshed = keepDocumentDrafts(

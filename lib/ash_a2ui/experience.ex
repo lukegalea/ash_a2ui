@@ -207,7 +207,8 @@ defmodule AshA2ui.Experience do
   record choices (a value that is one record the person can read, searched
   by text); 3.25 its `submitWhilePending` (the submit disabled while values
   wait for review); 3.27 the file icons in the dataGrid column icon
-  vocabulary; 3.30 `editableDocument`'s `confirmPending` (a confirmation
+  vocabulary; 3.28 a value's and a rows column's declared `help` and
+  `placeholder`; 3.30 `editableDocument`'s `confirmPending` (a confirmation
   before a submit while values wait); 3.31 its `leaveGuard` (a question
   before leaving the page with unsaved edits) and its review aids
   (`secondaryAction`, `firstPendingLabel`, `stateHelp`).

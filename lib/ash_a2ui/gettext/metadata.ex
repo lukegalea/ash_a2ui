@@ -184,14 +184,12 @@ defmodule AshA2ui.Gettext.Metadata do
 
     for text <- declared, is_binary(text), do: Label.translate(l10n, text)
 
-    names = document.fields ++ Enum.flat_map(document.rows, & &1.columns)
+    # An `argument` entity's texts were translated when the view resolved.
+    for field <- document.fields, do: AshA2ui.EditableDocument.value_label(view, field)
 
-    for name <- names do
-      case view.fields do
-        %{^name => %{label: label}} when is_binary(label) -> Label.translate(l10n, label)
-        _undeclared -> Label.resolve(l10n, nil, name)
-      end
-    end
+    for rows <- document.rows,
+        column <- rows.columns,
+        do: AshA2ui.EditableDocument.column_label(view, rows, column)
 
     for rows <- document.rows, do: Label.resolve(l10n, rows.label, rows.name)
   end

@@ -86,6 +86,8 @@ for the resource named by `for_resource`).
    * alert
    * review_summary
  * [field](#a2ui-field)
+ * [argument](#a2ui-argument)
+   * column
  * [action](#a2ui-action)
    * prompt_options
 
@@ -1008,7 +1010,7 @@ end
 | [`action`](#a2ui-editable_document-action){: #a2ui-editable_document-action .spark-required} | `atom` |  | The create or generic action of the surface's resource the submit runs, as the actor, with the parsed values and the source's `inputs`. |
 | [`label`](#a2ui-editable_document-label){: #a2ui-editable_document-label } | `String.t` |  | The document's name, drawn above its pages. Defaults to the humanized name. Translated in the metadata domain. |
 | [`hint`](#a2ui-editable_document-hint){: #a2ui-editable_document-hint } | `String.t` |  | A line under the document saying how to edit it. Translated in the metadata domain. |
-| [`fields`](#a2ui-editable_document-fields){: #a2ui-editable_document-fields } | `list(atom)` | `[]` | The values the document edits in place: inputs of `action` (its arguments, and a create action's accepted attributes). The source's blocks place them; only these are read from the client. Labelled (the empty placeholder) by a `field` entity of the same name, else by the humanized name. |
+| [`fields`](#a2ui-editable_document-fields){: #a2ui-editable_document-fields } | `list(atom)` | `[]` | The values the document edits in place: inputs of `action` (its arguments, and a create action's accepted attributes). The source's blocks place them; only these are read from the client. Labelled (the empty placeholder) by an `argument` or `field` entity of the same name, else by the humanized name. |
 | [`kinds`](#a2ui-editable_document-kinds){: #a2ui-editable_document-kinds } | `keyword` | `[]` | A kind per field overriding the inferred one (`:date`, `:number`, `:money`, `:choice`, `:list`, `:text`), e.g. `kinds fee: :money`. |
 | [`submit_label`](#a2ui-editable_document-submit_label){: #a2ui-editable_document-submit_label } | `String.t` |  | The submit button's label. Defaults to "Submit". Translated. |
 | [`success_message`](#a2ui-editable_document-success_message){: #a2ui-editable_document-success_message } | `String.t` |  | The feedback after a successful submit. Translated in the metadata domain. |
@@ -1062,7 +1064,7 @@ end
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`columns`](#a2ui-editable_document-rows-columns){: #a2ui-editable_document-rows-columns .spark-required} | `list(atom)` |  | The keys of each row, in column order. Each column's kind comes from the item type: a map's `fields` constraint or an embedded resource's attribute; otherwise text. Column headers are labelled by a `field` entity of the same name, else by the humanized name. |
+| [`columns`](#a2ui-editable_document-rows-columns){: #a2ui-editable_document-rows-columns .spark-required} | `list(atom)` |  | The keys of each row, in column order. Each column's kind comes from the item type: a map's `fields` constraint or an embedded resource's attribute; otherwise text. Column headers are labelled by the `column` of an `argument` entity of the rows' name, else by a `field` entity of the same name, else by the humanized name. |
 | [`label`](#a2ui-editable_document-rows-label){: #a2ui-editable_document-rows-label } | `String.t` |  | The table's accessible name. Defaults to the humanized name. |
 | [`kinds`](#a2ui-editable_document-rows-kinds){: #a2ui-editable_document-rows-kinds } | `keyword` | `[]` | A kind per column overriding the inferred one, e.g. `kinds price: :money` (see `AshA2ui.EditableDocument.Value`). |
 | [`total`](#a2ui-editable_document-rows-total){: #a2ui-editable_document-rows-total } | `atom` |  | A number or money column the server sums under the rows. |
@@ -1735,7 +1737,7 @@ end
 | [`resource`](#a2ui-component-resource){: #a2ui-component-resource } | `atom` |  | A **related table**: the Ash resource this `:table` reads, when it is not the surface's own (`component :table, :messages do resource MyApp.Message; context_filter thread_id: :thread; require_context [:thread] end`). Its fields, `read_action`, `query`, `context_filter` keys, `source` paths and links are resolved against this resource, read as the surface's actor like every other table. Related tables are read-only: no `row_actions`, `editable` or `sections`, and a `select_context` must name a context over this resource. Defaults to the surface resource. |
 | [`read_action`](#a2ui-component-read_action){: #a2ui-component-read_action } | `atom` |  | The read action used to load records (tables). Defaults to the primary read. |
 | [`action`](#a2ui-component-action){: #a2ui-component-action } | `atom` |  | The generic Ash action a `:report` component runs (actor-scoped, authorized like any other invocation). Must return a list of row maps; the declared `fields` select and order the rendered columns. Required on `:report` components. |
-| [`params`](#a2ui-component-params){: #a2ui-component-params } | `list(atom)` |  | The arguments of a `:report` component's `action` rendered as inputs (bound to the reserved `/report/<name>/params/<param>` paths and submitted by the Run button). Defaults to all of the action's arguments, in declaration order. Each input is labelled by a `field` override of the same name, else by the humanized name. |
+| [`params`](#a2ui-component-params){: #a2ui-component-params } | `list(atom)` |  | The arguments of a `:report` component's `action` rendered as inputs (bound to the reserved `/report/<name>/params/<param>` paths and submitted by the Run button). Defaults to all of the action's arguments, in declaration order. Each input is labelled by a `field` or `argument` override of the same name, else by the humanized name. |
 | [`param_placeholders`](#a2ui-component-param_placeholders){: #a2ui-component-param_placeholders } | `keyword` |  | A placeholder per `:report` param, e.g. `param_placeholders search: "Search suppliers", status: "Any status"`. Emitted as that param's TextField `"placeholder"` on the admin catalog (the basic TextField takes none); the field keeps its `"label"` as its accessible name. Keys must be among `params`. |
 | [`type`](#a2ui-component-type){: #a2ui-component-type } | `:line \| :stacked_bar` |  | How a `:chart` draws its rows: `:line` or `:stacked_bar`. Required on `:chart` components. |
 | [`x`](#a2ui-component-x){: #a2ui-component-x } | `atom` |  | The `:chart`'s x-axis row key. Required on `:chart` components. |
@@ -2493,7 +2495,7 @@ end
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`name`](#a2ui-field-name){: #a2ui-field-name .spark-required} | `atom` |  | The name of the resource attribute/calculation/aggregate this field maps to, or a param or row key of a `:report` component (only `label` applies to a report name). |
+| [`name`](#a2ui-field-name){: #a2ui-field-name .spark-required} | `atom` |  | The name of the resource attribute/calculation/aggregate this field maps to, or a param or row key of a `:report` component (only `label` applies to a report name). An action argument is named by an `argument` entity instead. |
 ### Options
 
 | Name | Type | Default | Docs |
@@ -2535,6 +2537,105 @@ end
 ### Introspection
 
 Target: `AshA2ui.Field`
+
+### a2ui.argument
+```elixir
+argument name
+```
+
+
+How the surface names an action argument wherever it draws it as an
+input: a form field, a prompt field, a report or chart param, an
+editable document's value, and, through `column`, the keys of a
+list-of-maps argument's items (an editable document's rows columns).
+The argument counterpart of `field`, which names a field of the
+resource; a name is declared by one or the other.
+
+
+### Nested DSLs
+ * [column](#a2ui-argument-column)
+
+
+### Examples
+```
+argument :starts_on do
+  label "Effective from"
+  help "The first day the terms apply."
+end
+
+```
+
+```
+argument :lines do
+  column :site_id, label: "Site"
+  column :unit_price, label: "Price", placeholder: "0.00"
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-argument-name){: #a2ui-argument-name .spark-required} | `atom` |  | An argument of one of the resource's actions. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-argument-label){: #a2ui-argument-label } | `String.t` |  | Human-readable label. Defaults to the `field` override of the same name, else the humanized name. Translated in the metadata domain. |
+| [`help`](#a2ui-argument-help){: #a2ui-argument-help } | `String.t` |  | A line of help about the value. An editable document's value and rows column header show it as their tooltip. Translated in the metadata domain. |
+| [`placeholder`](#a2ui-argument-placeholder){: #a2ui-argument-placeholder } | `String.t` |  | The text an empty input shows: a form's text field, and an editable document's empty value in place of its label in brackets. Translated in the metadata domain. |
+
+
+### a2ui.argument.column
+```elixir
+column name
+```
+
+
+How the surface names one key of a list-of-maps argument's items: an
+editable document's rows column, for one.
+
+
+
+
+### Examples
+```
+column :site_id, label: "Site"
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-argument-column-name){: #a2ui-argument-column-name .spark-required} | `atom` |  | A key of the argument's items: a field of a map's `fields` constraint, or an attribute of an embedded resource. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-argument-column-label){: #a2ui-argument-column-label } | `String.t` |  | Human-readable label. Defaults to the `field` override of the same name, else the humanized name. Translated in the metadata domain. |
+| [`help`](#a2ui-argument-column-help){: #a2ui-argument-column-help } | `String.t` |  | A line of help about the value. An editable document's value and rows column header show it as their tooltip. Translated in the metadata domain. |
+| [`placeholder`](#a2ui-argument-column-placeholder){: #a2ui-argument-column-placeholder } | `String.t` |  | The text an empty input shows: a form's text field, and an editable document's empty value in place of its label in brackets. Translated in the metadata domain. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.Argument.Column`
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.Argument`
 
 ### a2ui.action
 ```elixir

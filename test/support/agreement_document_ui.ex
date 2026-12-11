@@ -257,6 +257,82 @@ defmodule AshA2ui.Test.AgreementQuietUI do
   end
 end
 
+defmodule AshA2ui.Test.AgreementScheduleDocument do
+  @moduledoc "The source of a schedule's document: its start and its priced items."
+
+  @behaviour AshA2ui.EditableDocument.Source
+
+  @impl true
+  def document(_context) do
+    {:ok,
+     %{
+       blocks: [
+         %{kind: :paragraph, text: "Prices apply from {effective_on}."},
+         %{kind: :rows, field: :items}
+       ],
+       values: %{items: [%{item_id: "A-1", unit_price: Decimal.new("12.50")}]},
+       filled: %{}
+     }}
+  end
+end
+
+defmodule AshA2ui.Test.AgreementScheduleUI do
+  @moduledoc """
+  An editable document over a generic action's arguments, named by
+  `argument` entities: a value and the columns of a rows argument carry
+  their own label, help and placeholder.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Agreement
+    surface_id "agreement_schedule"
+
+    editable_document :schedule do
+      source AshA2ui.Test.AgreementScheduleDocument
+      action :schedule
+      fields [:effective_on]
+
+      rows :items do
+        columns [:item_id, :unit_price]
+      end
+    end
+
+    argument :effective_on do
+      label "Effective from"
+      help "The first day the prices apply."
+      placeholder "Choose a day"
+    end
+
+    argument :items do
+      column :item_id, label: "Item", help: "The item being priced."
+      column :unit_price, label: "Price each", placeholder: "0.00"
+    end
+  end
+end
+
+defmodule AshA2ui.Test.AgreementDraftUI do
+  @moduledoc "A form drawing an action argument named by an `argument` entity."
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Agreement
+    surface_id "agreement_draft"
+
+    component :form do
+      create_action :draft
+      fields [:client, :origin]
+    end
+
+    argument :origin do
+      label "Their reference"
+      placeholder "As on their order"
+    end
+  end
+end
+
 defmodule AshA2ui.Test.AgreementGuardedUI do
   @moduledoc """
   The agreement's document asking before the person leaves the page with
