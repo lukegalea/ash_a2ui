@@ -17,7 +17,7 @@ defmodule AshA2ui.RecordPageTest do
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
   alias AshA2ui.Gettext.Metadata
-  alias AshA2ui.Test.{Dossier, DossierPageUI, Messages, SchemaHelper}
+  alias AshA2ui.Test.{Dossier, DossierAiAlertUI, DossierPageUI, Messages, SchemaHelper}
 
   @manager %{id: "m1", role: :manager}
   @clerk %{id: "c1", role: :clerk}
@@ -208,6 +208,27 @@ defmodule AshA2ui.RecordPageTest do
       {_components, model} = surface(:admin_v1, closed)
       assert model["detail"]["dossier"]["closed_note"] == "Nothing more is done on it."
       assert model["detail"]["dossier"]["closed?"] == true
+    end
+
+    test "an :ai alert is an alertBanner with the ai variant (3.31)", %{dossier: dossier} do
+      Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+
+      [%{"createSurface" => surface} = message] =
+        AshA2ui.Info.build_surface(DossierAiAlertUI,
+          actor: @manager,
+          context_state: selection(dossier)
+        )
+
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      assert Enum.find(surface["components"], &(&1["id"] == "detail_filled")) == %{
+               "id" => "detail_filled",
+               "component" => "alertBanner",
+               "variant" => "ai",
+               "layout" => "inline",
+               "title" => "These values were filled in for you",
+               "message" => %{"@path" => "/detail/dossier/notes"}
+             }
     end
 
     test "an alert infers no field rows: its record reads only what the alert names",

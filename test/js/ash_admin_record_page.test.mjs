@@ -369,3 +369,37 @@ test("an alert with a review summary carries its count", async () => {
   assert.equal(alert.getAttribute("data-count"), "2");
   assert.equal(deep(element, "a.am-link").getAttribute("href"), "#facts");
 });
+
+test("an ai alert draws as info and keeps its variant for a host stylesheet (3.31)", async () => {
+  const hook = mountHook({catalogs: [mergedCatalog, admin]});
+  hook.processMessages([
+    {
+      version: "1.0",
+      createSurface: {
+        surfaceId: "s3",
+        catalogId: admin.id,
+        components: [
+          {id: "root", component: "Column", children: ["filled"]},
+          {
+            id: "filled",
+            component: "alertBanner",
+            variant: "ai",
+            layout: "inline",
+            title: "These values were filled in for you",
+            message: {"@path": "/detail/d/notes"},
+          },
+        ],
+        dataModel: {detail: {d: {notes: "Check them before you go on."}}, ui: {feedback: feedback()}},
+      },
+    },
+  ]);
+  const element = document.createElement("a2ui-surface");
+  document.body.replaceChildren(element);
+  element.surface = hook.processor.getSurface("s3");
+  await settle();
+  const alert = deep(element, ".alert");
+  assert.equal(alert.getAttribute("data-variant"), "ai");
+  assert.equal(alert.getAttribute("role"), "status");
+  assert.match(alert.textContent, /These values were filled in for you/);
+  assert.match(alert.textContent, /Check them before you go on\./);
+});

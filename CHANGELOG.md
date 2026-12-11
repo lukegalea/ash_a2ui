@@ -12,6 +12,15 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: an `:ai` alert variant, for content filled in for the person (admin catalog 3.31.0)
+
+`alert`'s `variant` takes `:ai`, for a notice about values filled in for
+the person to check, so it reads apart from an ordinary notice. On the
+wire, `alertBanner.variant` gains `"ai"`. The stock admin catalog draws it
+as `:info` (role `status`, `data-variant="ai"`), and the basic catalog
+draws an alert as a card as before; a host that swaps the alert draws its
+own icon and colour (#209).
+
 ### Added: `AshA2ui.LiveRenderer` hands the host an editable document's submit result
 
 `use AshA2ui.LiveRenderer` takes `on_document_submit`, a 3-arity function
