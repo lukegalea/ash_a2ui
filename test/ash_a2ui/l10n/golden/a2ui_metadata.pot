@@ -132,6 +132,7 @@ msgstr ""
 #: test/support/appointment_page_ui.ex:1
 #: test/support/appointments_ui.ex:1
 #: test/support/linked_visits_ui.ex:1
+#: test/support/previewed_visits_ui.ex:1
 #: test/support/visit_document_ui.ex:1
 #: test/support/visit_progress_ui.ex:1
 #: test/support/visit_review_ui.ex:1
@@ -549,6 +550,7 @@ msgstr ""
 #: test/support/linked_visits_ui.ex:1
 #: test/support/optional_visits_ui.ex:1
 #: test/support/owner_visits_ui.ex:1
+#: test/support/previewed_visits_ui.ex:1
 #: test/support/record_page_ui.ex:1
 #: test/support/visit_review_table_ui.ex:1
 #: test/support/word_report_ui.ex:78
@@ -1893,6 +1895,7 @@ msgstr ""
 #: test/support/linked_visits_ui.ex:1
 #: test/support/optional_visits_ui.ex:1
 #: test/support/owner_visits_ui.ex:1
+#: test/support/previewed_visits_ui.ex:1
 #: test/support/record_page_ui.ex:1
 #: test/support/visit_review_table_ui.ex:1
 #: test/support/word_report_ui.ex:78
@@ -2196,6 +2199,7 @@ msgstr ""
 #: test/support/optional_visits_ui.ex:1
 #: test/support/owner_visits_ui.ex:1
 #: test/support/paginated.ex:1
+#: test/support/previewed_visits_ui.ex:1
 #: test/support/record_page_ui.ex:1
 #: test/support/referral.ex:1
 #: test/support/sort_only_ui.ex:1
@@ -2410,6 +2414,7 @@ msgstr ""
 #: test/support/packet.ex:64
 #: test/support/packet.ex:92
 #: test/support/post.ex:1
+#: test/support/previewed_visits_ui.ex:1
 #: test/support/prompt_scope.ex:132
 #: test/support/prompt_scope.ex:161
 #: test/support/prompt_scope.ex:190

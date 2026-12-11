@@ -226,7 +226,8 @@ defmodule AshA2ui.Experience do
   value (`labelPagePath`, `labels`); 3.37 the `stepBar` component (a
   step's previous link and its ways on, pinned to the bottom) and the
   dataGrid `selectRow` (one row selected at a time); 3.38 a dataGrid
-  column's `tag` (a status tag after the cell's text); 3.41 the
+  column's `tag` (a status tag after the cell's text); 3.39 the dataGrid
+  `rowLink` (a secondary link in each row) and the `eye` icon; 3.41 the
   `fileUpload` component (a form field that takes files).
   """
   @spec admin_catalog_version() :: String.t()

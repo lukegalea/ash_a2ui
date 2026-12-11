@@ -1618,6 +1618,7 @@ defmodule AshA2ui.Encoder do
       )
       |> put_row_click(view, table)
       |> put_select_row(view, table)
+      |> put_row_link(view, table)
       |> maybe_put("layout", grid_layout(table.component.display))
       |> maybe_put("expandLabel", expand_label(view, table.component.row_layout))
       |> maybe_put(
@@ -1708,6 +1709,19 @@ defmodule AshA2ui.Encoder do
       "iconPosition" => to_string(position || :leading)
     })
   end
+
+  # Catalog 3.39: a secondary link in each row, drawn before the primary
+  # action. Its address is the row's own (`_row_link_href`, `""` for none).
+  defp put_row_link(grid, view, %{component: %{row_link: %AshA2ui.RowLink{} = link}}) do
+    entry =
+      %{"label" => Label.translate(view.l10n, link.label), "hrefPath" => "_row_link_href"}
+      |> maybe_put("icon", link.icon && to_string(link.icon))
+      |> maybe_put("newTab", if(link.new_tab, do: true))
+
+    Map.put(grid, "rowLink", entry)
+  end
+
+  defp put_row_link(grid, _view, _table), do: grid
 
   # The inline button already is the row click, so the rowActions entry the
   # row click mirrors (View, or the select_context entry) is left out: one
@@ -6908,10 +6922,17 @@ defmodule AshA2ui.Encoder do
     |> Map.merge(AshA2ui.Calendar.row_data(table, record))
     |> Map.merge(AshA2ui.Timeline.row_data(table, record))
     |> Map.merge(primary_action_data(view, table, record))
+    |> Map.merge(row_link_data(table, record))
     |> Map.merge(review_row_data(view, field_names, record))
     |> Map.merge(ResolvedView.detail_field_action_data(view, record, field_names))
     |> Map.merge(ResolvedView.pairs_data(view, record, field_names))
   end
+
+  # Catalog 3.39: the row's own address for the table's `row_link`.
+  defp row_link_data(%{component: component}, record),
+    do: AshA2ui.RowLink.row_data(Map.get(component, :row_link), record)
+
+  defp row_link_data(_table, _record), do: %{}
 
   # Catalog 3.3: the review of each review field a row draws, at the
   # `_review_<field>` its column binds (`nil` for a row with none).
