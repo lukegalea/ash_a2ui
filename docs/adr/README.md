@@ -20,4 +20,4 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0011](0011-values-recalculated-from-unsaved-changes.md) | Values recalculated from unsaved changes: the save's own actions, rolled back | proposed |
 | [0012](0012-editable-documents.md) | Editable documents: a template's values edited in place, parsed and submitted on the server | proposed |
 | [0013](0013-values-pending-review-reach-the-action.md) | Values still waiting for review reach the action; the action is the rule | proposed |
-| [0014](0014-the-submit-lifecycle-of-an-editable-document.md) | An editable document's submit: a confirmation the action hears, and host words for its states | proposed |
+| [0014](0014-the-submit-lifecycle-of-an-editable-document.md) | An editable document's submit: a confirmation the action hears, host words for its states, its result to the host | proposed |

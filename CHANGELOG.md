@@ -12,6 +12,15 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: `AshA2ui.LiveRenderer` hands the host an editable document's submit result
+
+`use AshA2ui.LiveRenderer` takes `on_document_submit`, a 3-arity function
+`(result, document_name, socket) -> socket` called after a document's
+submit succeeds, with the result its outcome carries (`%{"id" => id}` for
+a create action, a generic action's map). A create flow can now open the
+record it made (`push_navigate`) instead of re-reading the newest one. A
+refused or failed submit never calls it (#193).
+
 ### Added: host words for an editable document's submit while it runs and when it fails (admin catalog 3.28.0)
 
 `editable_document` takes `submit_working` (a blocking dialog, with no

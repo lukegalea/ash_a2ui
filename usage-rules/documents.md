@@ -219,7 +219,11 @@ of an action's inputs edited where they sit, submitted through that action
   values (a row's at its row).
 - A success writes `/ui/feedback` with the `success_message` and, as its
   `result`, the created record's `id` (or a generic action's map result).
-  Navigating to it is the host's.
+  Navigating to it is the host's: give `AshA2ui.LiveRenderer`
+  `on_document_submit: &open_created/3`, called with that result, the
+  document's name and the socket, and return the socket (a
+  `push_navigate` to the new record). Never re-read "the newest record"
+  to find what a submit made.
 
 ## Values still waiting for review
 

@@ -112,6 +112,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         `rendererFunctionResponse` body that answers a
         `callRendererFunction` this LiveView pushed. See "Renderer function
         calls".
+      * `:on_document_submit` (optional) — a 3-arity function
+        `(result, document_name, socket) -> socket` called after an
+        editable document's submit succeeds, with the action's result as
+        the outcome carries it. See "Editable documents".
       * `:surfaces` (optional) — more surfaces this LiveView builds, pushes,
         answers and refreshes beside the main one, as `name: [ui: module,
         context: fun]`. `:ui` is required; `:context` is an optional
@@ -276,6 +280,28 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     page whose layout follows the pane (wider while it is drawn) reads this
     one.
 
+    ## Editable documents
+
+    When an `editable_document`'s submit succeeds (`"document_submit"`,
+    see `AshA2ui.EditableDocument`), the `:on_document_submit` callback,
+    when set, is called with the action's result, the document's name and
+    the socket, after the outcome is pushed. The result is the one the
+    outcome's `/ui/feedback` carries: `%{"id" => id}` for the record a
+    create action made, or a generic action's map result. Return the
+    socket, so a create flow can open what it made:
+
+        use AshA2ui.LiveRenderer,
+          ui: MyApp.UI.AgreementDraftUI,
+          on_document_submit: &__MODULE__.open_created/3
+
+        def open_created(%{"id" => id}, "agreement", socket),
+          do: Phoenix.LiveView.push_navigate(socket, to: ~p"/agreements/\#{id}")
+
+        def open_created(_result, _document, socket), do: socket
+
+    A refused or failed submit never calls it. The same applies to the
+    documents of the `:surfaces`.
+
     ## Time travel
 
     With `time_travel: true` the surface reads as of the instant in the
@@ -438,6 +464,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         open_surface: Keyword.get(opts, :open_surface),
         open_surface_url: Keyword.get(opts, :open_surface_url),
         on_function_response: Keyword.get(opts, :on_function_response),
+        on_document_submit: Keyword.get(opts, :on_document_submit),
         header: Keyword.get(opts, :header, true),
         page_fn: Keyword.get(opts, :page_fn),
         surfaces: normalize_surfaces(Keyword.get(opts, :surfaces, [])),
@@ -1016,6 +1043,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         socket
         |> update_surface_state(surface.name, &track_states(&1, messages))
         |> push_messages(messages)
+        |> maybe_document_submitted(config, outcome, message, messages)
 
       maybe_open_surface(config, outcome, message, socket)
     end
@@ -1040,9 +1068,43 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
             |> maybe_patch_context(config, previous_context)
             |> maybe_patch_query(config, previous_query)
             |> maybe_patch_document(config, outcome, message)
+            |> maybe_document_submitted(config, outcome, message, messages)
 
           maybe_open_surface(config, outcome, message, socket)
       end
+    end
+
+    # An editable document's submit that succeeded hands its result to the
+    # host's `:on_document_submit`: the result its outcome carries.
+    defp maybe_document_submitted(socket, %{on_document_submit: callback}, :ok, message, messages)
+         when is_function(callback, 3) do
+      case action_name(message) do
+        {"document_submit", %{"document" => name}} when is_binary(name) ->
+          case document_submit_result(messages) do
+            nil -> socket
+            result -> callback.(result, name, socket)
+          end
+
+        _other ->
+          socket
+      end
+    end
+
+    defp maybe_document_submitted(socket, _config, _outcome, _message, _messages), do: socket
+
+    defp document_submit_result(messages) do
+      Enum.find_value(messages, fn
+        %{
+          "updateDataModel" => %{
+            "path" => "/ui/feedback",
+            "value" => %{"kind" => "success"} = feedback
+          }
+        } ->
+          Map.get(feedback, "result", %{})
+
+        _message ->
+          nil
+      end)
     end
 
     # A basic-catalog reference link arrives as an "open_surface" ashAction

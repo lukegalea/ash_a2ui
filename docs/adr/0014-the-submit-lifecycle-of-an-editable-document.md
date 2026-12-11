@@ -1,4 +1,4 @@
-# 0014. An editable document's submit: a confirmation the action hears, and host words for its states
+# 0014. An editable document's submit: a confirmation the action hears, host words for its states, its result to the host
 
 - Status: proposed
 - Date: 2026-12-11
@@ -15,6 +15,10 @@ action may refuse each waiting value), or the submit is disabled until none wait
 want a third: the person may go ahead with values unreviewed, but only after saying so, and
 the action must know they said so. A host cannot put a step between the submit button and the
 submit without replacing the component, since the component owns both.
+
+The rest of the submit is the component's too: while it runs the person sees the button's
+busy state, when it fails the library's feedback, and when it succeeds only the browser
+learns what was made, so a host that opens the new record has to guess which one it is.
 
 ## Decision
 
@@ -49,6 +53,14 @@ submit without replacing the component, since the component owns both.
    the library would write it, which is only when every error lands on a value. `false`
    writes the idle feedback, still coded `VALIDATION_FAILED`, so the outcome settles the
    submit and the banner shows nothing; the messages at the values say it.
+8. **The host LiveView receives the submit's result.** `AshA2ui.LiveRenderer` takes
+   `:on_document_submit`, `(result, document_name, socket) -> socket`, called after a
+   successful submit's outcome is pushed, with the result that outcome carries (`%{"id" =>
+   id}` for a create, a generic action's map). It follows `:on_function_response`, the
+   LiveRenderer's existing host callback, rather than a declared `then: {:navigate, fun}` on
+   the DSL: where to go is the page's decision, and a non-LiveView transport already reads
+   the same result from `/ui/feedback`. The action handler is unchanged and stays
+   transport-agnostic.
 
 ## Consequences
 
@@ -59,5 +71,7 @@ submit without replacing the component, since the component owns both.
 - `submitWorking` and `submitFailed` are optional objects sent only when declared; the
   confirm dialog element gains `blocking`. A renderer without them shows its busy button
   and the feedback, as before.
+- A host stops guessing what a submit made (re-reading "the newest record since the
+  submit"): the result is the action's own.
 - A value an Ash input requires, left blank, is not counted: confirming could not make the
   action accept it, so asking would only lead to a refusal at the value.
