@@ -215,10 +215,12 @@ defmodule AshA2ui.Experience do
   before leaving the page with unsaved edits) and its review aids
   (`secondaryAction`, `firstPendingLabel`, `stateHelp`); 3.32 the alertBanner `ai` variant
   (content filled in for the person); 3.33 `%{title}` in
-  `editableDocument`'s `label` (the document's title in its header).
+  `editableDocument`'s `label` (the document's title in its header); 3.34
+  the entityPage `description` under a declared header's title too (a
+  surface's `description`).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.33.0"
+  def admin_catalog_version, do: "3.34.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

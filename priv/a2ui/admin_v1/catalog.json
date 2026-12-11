@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.33.0",
+        "version": "3.34.0",
         "changelog": {
+          "3.34.0": "Additive: entityPage description is drawn under the title of a declared header too (it was drawn only under the plain heading), and under the eyebrow when there is one. It may be a formatString call whose value fills a surface description's placeholders from the data model (/page/<key>, /detail/<context>/<field>). No property is added or changed; the catalogId is unchanged.",
           "3.33.0": "Additive: editableDocument's label may hold %{title}, which the renderer replaces with the document's title as submitWorking's body does (its first title block as it stands, each value its text or its label in brackets; nothing while there is no title block), so the header can name the document the person picked. The server translates the label as a pattern, %{title} kept. A renderer that ignores it draws the label as sent. The catalogId is unchanged.",
           "3.32.0": "Additive: alertBanner variant gains ai, for content filled in for the person (values to check), so it reads apart from an ordinary notice. The stock renderer draws it as info, with role status and data-variant ai; a renderer that does not know it draws its default tone. The catalogId is unchanged.",
           "3.31.0": "Additive: editableDocument's optional leaveGuard {title, body?, keepLabel, discardLabel}. While the drafts differ from /document/<name>/loaded (the drafts as the source loaded them, written only with a leaveGuard: a value's text, state or chosen value, a row added or removed), a plain primary click on a link out of the page (any <a href> in the click's composed path: LiveView patch and navigate links, live links, plain links; not a fragment of this page, a modified or middle click, target or download) is stopped before LiveView or the hook sees it and opens the catalog's confirm dialog: keepLabel (with Escape and the backdrop) stays, discardLabel follows the link. LiveView's cancellable phx:before-navigate (1.2.8 and later) is asked the same for back and forward; beforeunload asks with the browser's own prompt. A success outcome of the submit stands the guard down until the next edit. Absent, nothing is asked, as in 3.30. Also three optional aids to the review: secondaryAction {label, href?, pagePath?, live?}, a link drawn before the submit (pagePath, a /page/<key> value, replaces href when set; live navigate or patch as a breadcrumb step's); firstPendingLabel, a control beside the pending status, while any value waits, that scrolls to the first value waiting in document order and focuses its control; stateHelp {filled?, missing?}, the help on a value in that state, drawn as its tooltip and accessible description. No existing component changes; the catalogId is unchanged.",
@@ -85,7 +86,7 @@
         },
         "description": {
           "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Optional page description: a literal string or a data-model path binding."
+          "description": "Optional page description: a literal string, a data-model path binding or a formatString call. Drawn under the title, of the plain heading and (3.33) of a declared header alike, and under the eyebrow when there is one; empty draws nothing."
         },
         "children": {
           "$ref": "common_types.json#/$defs/ChildList",

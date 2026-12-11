@@ -639,10 +639,15 @@ defmodule AshA2ui.Encoder do
   # Catalog 3.5: the host page's values (`:page`, string keys and values) at
   # `/page`, which a page header's breadcrumb reads. A surface with a page
   # header always carries the key, empty when the host passes nothing.
-  # 3.29: so does a flow's back link that reads its address from there.
+  # 3.29: so does a flow's back link that reads its address from there;
+  # 3.34: and a description that binds a page value.
   defp put_page_values(model, view, opts) do
-    case {opts[:page], view.page_header || back_link_page(view.flow_progress)} do
-      {nil, nil} -> model
+    reader =
+      view.page_header || back_link_page(view.flow_progress) ||
+        AshA2ui.Description.page?(view.description)
+
+    case {opts[:page], reader} do
+      {nil, falsy} when falsy in [nil, false] -> model
       {page, _reader} -> Map.put(model, "page", page_values(page))
     end
   end
@@ -1077,6 +1082,7 @@ defmodule AshA2ui.Encoder do
             (context_children(view) -- placed_contexts) ++
             body_children ++ ["action_result_panel"] ++ save_bar_children(view)
       }
+      |> maybe_put("description", AshA2ui.Description.wire(view.description))
       |> put_page_header(view)
       |> put_lead(view, lead)
       |> put_section_nav(view)

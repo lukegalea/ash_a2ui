@@ -285,6 +285,7 @@ msgctxt "one_of:status"
 msgid "Booked"
 msgstr ""
 
+#: test/support/dossier_described_page_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
 msgid "Breadcrumb"
 msgstr ""
@@ -360,6 +361,7 @@ msgstr ""
 msgid "Change tier"
 msgstr ""
 
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 msgid "Check details"
@@ -393,6 +395,7 @@ msgstr ""
 msgid "Choose a source"
 msgstr ""
 
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 msgid "Choose a template"
@@ -715,6 +718,8 @@ msgid "Done tasks"
 msgstr ""
 
 #: test/support/dossier_ai_alert_ui.ex:1
+#: test/support/dossier_described_page_ui.ex:1
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_handed_lines_ui.ex:1
@@ -732,6 +737,10 @@ msgstr ""
 
 #: test/support/dossier_page_ui.ex:1
 msgid "Dossiers"
+msgstr ""
+
+#: test/support/dossier_described_ui.ex:1
+msgid "Dossiers of %{owner} in %{group}."
 msgstr ""
 
 #: test/support/manifest_note.ex:1
@@ -867,6 +876,8 @@ msgstr ""
 msgid "Export contract"
 msgstr ""
 
+#: test/support/dossier_described_page_ui.ex:1
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
@@ -1225,6 +1236,7 @@ msgstr ""
 #: test/support/board_task_ui.ex:188
 #: test/support/board_task_ui.ex:52
 #: test/support/board_task_ui.ex:87
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
@@ -1386,6 +1398,10 @@ msgstr ""
 msgid "Offline"
 msgstr ""
 
+#: test/support/dossier_described_page_ui.ex:1
+msgid "Only the dossiers your team can open."
+msgstr ""
+
 #: test/support/hub_ui.ex:1
 #: test/support/links.ex:135
 msgid "Open"
@@ -1459,6 +1475,7 @@ msgstr ""
 #: test/support/appointments_ui.ex:1
 #: test/support/card_visits_ui.ex:1
 #: test/support/document_visits_ui.ex:1
+#: test/support/dossier_described_page_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
@@ -1612,6 +1629,7 @@ msgstr ""
 msgid "Product"
 msgstr ""
 
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/visit_progress_ui.ex:1
 msgid "Progress"

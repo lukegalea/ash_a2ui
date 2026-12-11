@@ -3348,6 +3348,47 @@ defmodule AshA2ui do
     ]
   }
 
+  @description %Spark.Dsl.Entity{
+    name: :description,
+    describe: """
+    One short line under the page's title (admin catalog 3.34), and under
+    the "Step N of M" eyebrow when the surface's `flow_progress` draws one.
+    The plain heading and a declared `page_header` draw it alike. The text
+    is translated in the metadata domain; each `%{name}` placeholder in it
+    is filled on the client from the source `bind` gives it, and follows
+    that value when it changes. See `AshA2ui.Description`.
+    """,
+    examples: [
+      ~s(description "Only the records your team can open."),
+      ~s(description "Only records in %{group}'s library.", bind: [group: {:page, :group_name}]),
+      ~s(description "Records of %{owner}.", bind: [owner: {:context, :account, :name}])
+    ],
+    target: AshA2ui.Description,
+    args: [:text],
+    schema: [
+      text: [
+        type: :string,
+        required: true,
+        doc: """
+        The line's words, translated in the metadata domain. A `%{name}`
+        placeholder needs a source in `bind`.
+        """
+      ],
+      bind: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        A source for each placeholder of `text`, by name:
+        `{:page, key}`, a host page value (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`), or
+        `{:context, context, field}`, a public attribute, calculation or
+        aggregate of the record selected into a declared context. An empty
+        value reads as nothing.
+        """
+      ]
+    ]
+  }
+
   @page_header %Spark.Dsl.Entity{
     name: :page_header,
     describe: """
@@ -4401,6 +4442,7 @@ defmodule AshA2ui do
       @context,
       @query,
       @diagram,
+      @description,
       @page_header,
       @section_nav,
       @flow_progress,
@@ -4446,6 +4488,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyDiagrams,
     AshA2ui.Verifiers.VerifyPageLayout,
     AshA2ui.Verifiers.VerifyFlowProgress,
+    AshA2ui.Verifiers.VerifyDescription,
     AshA2ui.Verifiers.VerifyDocumentPanes,
     AshA2ui.Verifiers.VerifyEditableDocuments,
     AshA2ui.Verifiers.VerifySurfaceLayout,
