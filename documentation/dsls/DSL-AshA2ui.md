@@ -68,6 +68,8 @@ for the resource named by `for_resource`).
    * confirm_pending
    * submit_working
    * submit_failed
+   * leave_guard
+   * secondary_action
  * [layout](#a2ui-layout)
    * column
  * [save_bar](#a2ui-save_bar)
@@ -1043,6 +1045,8 @@ Editable Documents section of the documents usage rules.
  * [confirm_pending](#a2ui-editable_document-confirm_pending)
  * [submit_working](#a2ui-editable_document-submit_working)
  * [submit_failed](#a2ui-editable_document-submit_failed)
+ * [leave_guard](#a2ui-editable_document-leave_guard)
+ * [secondary_action](#a2ui-editable_document-secondary_action)
 
 
 ### Examples
@@ -1079,6 +1083,9 @@ end
 | [`validation_message`](#a2ui-editable_document-validation_message){: #a2ui-editable_document-validation_message } | `String.t \| false` |  | The feedback when the submit is refused and every error lands on a value, in place of the library's "Validation failed. Please review the field errors.". `false` shows no feedback then: the messages at the values say it. Translated in the metadata domain. |
 | [`pending_status`](#a2ui-editable_document-pending_status){: #a2ui-editable_document-pending_status } | `String.t` |  | The status beside the submit while values wait for review, with `%{count}`, e.g. `"%{count} pending review"`. Defaults to the library's "%{count} to review". Translated in the metadata domain. |
 | [`pending_status_one`](#a2ui-editable_document-pending_status_one){: #a2ui-editable_document-pending_status_one } | `String.t` |  | The status for one value waiting. Defaults to the library's. |
+| [`first_pending_label`](#a2ui-editable_document-first_pending_label){: #a2ui-editable_document-first_pending_label } | `String.t` |  | A link beside the pending status, while values wait for review, that scrolls to the first value waiting in document order and focuses it (admin catalog 3.31), e.g. `"Go to the first value to review"`. No link without it. Translated in the metadata domain. |
+| [`filled_help`](#a2ui-editable_document-filled_help){: #a2ui-editable_document-filled_help } | `String.t` |  | The help on a value the system filled in, while it waits for review (admin catalog 3.31): its tooltip and its accessible description, e.g. `"Check it, edit it if needed, or mark it reviewed."`. Translated in the metadata domain. |
+| [`missing_help`](#a2ui-editable_document-missing_help){: #a2ui-editable_document-missing_help } | `String.t` |  | The help on a value the system could not find, while it waits (admin catalog 3.31), e.g. `"Type it, or mark it reviewed to leave it blank."`. Translated in the metadata domain. |
 | [`pending_argument`](#a2ui-editable_document-pending_argument){: #a2ui-editable_document-pending_argument } | `atom` |  | An argument of `action` (a list, e.g. `{:array, :string}`) that receives, on every submit, the values still waiting for review: a field by its name (`"starts_on"`), a rows cell as `"<rows>.<position>.<column>"` (`"lines.1.price"`, the row by its position among the rows submitted, as the action's own errors name it). `[]` when nothing waits. The server works the list out from the submitted drafts, reading only the declared fields and columns; the action decides what a pending value means (refuse it, say), and is the authority. |
 | [`submit_while_pending`](#a2ui-editable_document-submit_while_pending){: #a2ui-editable_document-submit_while_pending } | `boolean` | `true` | Whether the submit can be pressed while values wait for review. With `false` the submit is disabled until none waits. A disabled button is not a rule: `false` requires `pending_argument`, and the action refuses a non-empty list. Not with `confirm_pending`. |
 
@@ -1387,6 +1394,104 @@ end
 ### Introspection
 
 Target: `AshA2ui.EditableDocument.SubmitFailed`
+
+### a2ui.editable_document.leave_guard
+
+
+Asks before the person leaves the page with unsaved edits (admin
+catalog 3.31): once the drafts differ from what the source loaded (a
+value typed or chosen, a value reviewed, a row added or removed), a
+click on any link out of the page (a LiveView patch or navigate link,
+a live link the surface drew, a plain link) opens a dialog with the
+host's words, whose keep choice (with Escape and the backdrop) stays
+on the document and whose discard choice follows the link. Leaving
+the page by the browser (closing the tab, reloading, typing an
+address) asks with the browser's own prompt, whose words no page can
+set. A successful submit stands it down. A navigation the server
+starts (`push_navigate` from an event) is not a click and is not
+asked about.
+
+
+
+
+### Examples
+```
+leave_guard do
+  title "Leave without saving?"
+  body "Your changes to this document will be lost."
+  keep_label "Keep editing"
+  discard_label "Discard and leave"
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`title`](#a2ui-editable_document-leave_guard-title){: #a2ui-editable_document-leave_guard-title .spark-required} | `String.t` |  | The dialog's title. Translated. |
+| [`body`](#a2ui-editable_document-leave_guard-body){: #a2ui-editable_document-leave_guard-body } | `String.t` |  | The dialog's text. Translated. |
+| [`keep_label`](#a2ui-editable_document-leave_guard-keep_label){: #a2ui-editable_document-leave_guard-keep_label } | `String.t` |  | The choice that stays on the document. Translated. Defaults to the library's "Keep editing". |
+| [`discard_label`](#a2ui-editable_document-leave_guard-discard_label){: #a2ui-editable_document-leave_guard-discard_label } | `String.t` |  | The choice that drops the edits and leaves. Translated. Defaults to the library's "Discard and leave". |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.LeaveGuard`
+
+### a2ui.editable_document.secondary_action
+```elixir
+secondary_action label
+```
+
+
+A second action in the document's bar, before the submit (admin catalog
+3.31): a link to another page, such as the previous step of a flow. It
+takes the breadcrumb step's addresses: `href`, or `page`, a value the
+host page writes at `/page/<key>`, which replaces `href` when set; and
+`live` follows it inside the LiveView. With a `leave_guard`, following
+it with unsaved edits asks first, like any link off the page.
+
+
+
+
+### Examples
+```
+secondary_action "‹ Previous: Choose a template", href: "/agreements/new", live: :navigate
+```
+
+```
+secondary_action "‹ Back", page: :back
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-editable_document-secondary_action-label){: #a2ui-editable_document-secondary_action-label .spark-required} | `String.t` |  | The action's words, translated in the metadata domain. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`href`](#a2ui-editable_document-secondary_action-href){: #a2ui-editable_document-secondary_action-href } | `String.t` |  | The action's address. |
+| [`page`](#a2ui-editable_document-secondary_action-page){: #a2ui-editable_document-secondary_action-page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present, is the address instead of `href`. |
+| [`live`](#a2ui-editable_document-secondary_action-live){: #a2ui-editable_document-secondary_action-live } | `:navigate \| :patch` |  | Follow it inside the LiveView: `:navigate` as `push_navigate`, `:patch` as `push_patch`, as a breadcrumb step's `live`. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.SecondaryAction`
 
 
 
