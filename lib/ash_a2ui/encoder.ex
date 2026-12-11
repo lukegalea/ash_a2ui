@@ -278,7 +278,7 @@ defmodule AshA2ui.Encoder do
   # Every other component the encoder emits is a basic-catalog component.
   @admin_components ~w(actionBar alertBanner calendarView chart confirmDialog dataGrid documentPane
                        documentViewer editableDocument emptyState entityPage fieldDisplay filterPicker flowProgress formSection
-                       liveDiagram pagination recordPanel saveBar splitView statusBanner)
+                       liveDiagram pagination recordPanel saveBar splitView statusBanner stepBar)
 
   @numeric_types [Ash.Type.Integer, Ash.Type.Decimal, Ash.Type.Float]
 
@@ -613,6 +613,7 @@ defmodule AshA2ui.Encoder do
     |> put_document_state(view, opts)
     |> put_editable_document_state(view, opts)
     |> put_page_values(view, opts)
+    |> put_selected_rows(view)
     |> put_flow_state(view, opts)
   end
 
@@ -639,14 +640,19 @@ defmodule AshA2ui.Encoder do
   # Catalog 3.5: the host page's values (`:page`, string keys and values) at
   # `/page`, which a page header's breadcrumb reads. A surface with a page
   # header always carries the key, empty when the host passes nothing.
-  # 3.29: so does a flow's back link that reads its address from there.
-  # 3.32: and an editable document whose links read theirs from there.
+  # 3.29: so does a flow's back link that reads its address from there;
+  # 3.34: and a description that binds a page value; 3.36: and an editable
+  # document's secondary action that reads its address or its words from
+  # there; 3.37: and a step bar whose links read their address from there;
+  # 3.38: and an editable document's next step that reads its address there.
   defp put_page_values(model, view, opts) do
     reader =
-      view.page_header || back_link_page(view.flow_progress) || document_page_reader(view)
+      view.page_header || back_link_page(view.flow_progress) ||
+        AshA2ui.Description.page?(view.description) || document_page_reader(view) ||
+        AshA2ui.StepBar.page?(view.step_bar)
 
     case {opts[:page], reader} do
-      {nil, nil} -> model
+      {nil, falsy} when falsy in [nil, false] -> model
       {page, _reader} -> Map.put(model, "page", page_values(page))
     end
   end
@@ -654,9 +660,13 @@ defmodule AshA2ui.Encoder do
   defp back_link_page(%{placement: :top_bar, back_link: %{page: page}}), do: page
   defp back_link_page(_flow), do: nil
 
+  # An editable document whose secondary action reads its address or its
+  # words from the page (3.31, 3.36), or whose next step reads its address
+  # from there (3.38).
   defp document_page_reader(view) do
     Enum.find(view.editable_documents, fn document ->
-      Enum.any?([document.secondary_action, document.next_step], &(&1 && &1.page))
+      match?(%{label_page: label_page} when not is_nil(label_page), document.secondary_action) or
+        Enum.any?([document.secondary_action, document.next_step], &(&1 && &1.page))
     end)
   end
 
@@ -960,7 +970,8 @@ defmodule AshA2ui.Encoder do
           calendar_components(view, table, sfx) ++
           table_export_components(view, table, sfx) ++
           table_descendants(view, table, sfx) ++
-          empty_state_components(view, table, sfx)
+          empty_state_components(view, table, sfx) ++
+          table_gate_components(view, table, sfx, table_root_ids(view, table, sfx))
       end)
       |> Kernel.++(board_components(view))
 
@@ -1085,8 +1096,10 @@ defmodule AshA2ui.Encoder do
             form_children ++
             ["status_banner"] ++
             (context_children(view) -- placed_contexts) ++
-            body_children ++ ["action_result_panel"] ++ save_bar_children(view)
+            body_children ++
+            ["action_result_panel"] ++ save_bar_children(view) ++ step_bar_children(view)
       }
+      |> maybe_put("description", AshA2ui.Description.wire(view.description))
       |> put_page_header(view)
       |> put_lead(view, lead)
       |> put_section_nav(view)
@@ -1102,7 +1115,9 @@ defmodule AshA2ui.Encoder do
           report_sections ++
           chart_sections ++
           section_wrappers ++ pane_components ++ split_components ++ form_sections
-    ] ++ [admin_status_banner() | action_result_components()] ++ save_bar_components(view)
+    ] ++
+      [admin_status_banner() | action_result_components()] ++
+      save_bar_components(view) ++ step_bar_components(view)
   end
 
   # 3.13: each placed component's root id, keyed by component name — the
@@ -1527,9 +1542,16 @@ defmodule AshA2ui.Encoder do
     {board_lane_components(view, table), component_root_children(view, table.component)}
   end
 
-  defp admin_table_section(view, table, _options) do
+  defp admin_table_section(view, table, options) do
     sfx = table_suffix(view, table)
+    {components, ids} = admin_table_subtree(view, table, sfx, options)
 
+    if table.component.hide_when_empty,
+      do: {components ++ table_gate_components(view, table, sfx, ids), [table_gate_id(sfx)]},
+      else: {components, ids}
+  end
+
+  defp admin_table_subtree(view, table, sfx, _options) do
     if admin_core_table?(table) do
       {query_control_components(view, table, sfx) ++
          create_button_components(view, table, sfx) ++
@@ -1546,7 +1568,7 @@ defmodule AshA2ui.Encoder do
          calendar_components(view, table, sfx) ++
          table_export_components(view, table, sfx) ++
          table_descendants(view, table, sfx) ++
-         empty_state_components(view, table, sfx), component_root_children(view, table.component)}
+         empty_state_components(view, table, sfx), table_root_ids(view, table, sfx)}
     end
   end
 
@@ -1596,6 +1618,7 @@ defmodule AshA2ui.Encoder do
         if(length(row_actions) > 2, do: t(view, msg("More actions")))
       )
       |> put_row_click(view, table)
+      |> put_select_row(view, table)
       |> maybe_put("layout", grid_layout(table.component.display))
       |> maybe_put("expandLabel", expand_label(view, table.component.row_layout))
       |> maybe_put(
@@ -1671,9 +1694,21 @@ defmodule AshA2ui.Encoder do
       "inline" => true
     })
     |> maybe_put("width", Map.get(action, :width))
+    |> put_primary_icon(action)
   end
 
   defp put_primary_action(entry, _table), do: entry
+
+  # Catalog 3.35: an icon beside the button's label, leading unless declared
+  # trailing. Sent only when declared.
+  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: nil}), do: entry
+
+  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: icon, icon_position: position}) do
+    Map.merge(entry, %{
+      "icon" => to_string(icon),
+      "iconPosition" => to_string(position || :leading)
+    })
+  end
 
   # The inline button already is the row click, so the rowActions entry the
   # row click mirrors (View, or the select_context entry) is left out: one
@@ -2731,6 +2766,55 @@ defmodule AshA2ui.Encoder do
   defp edit_type_kind(Ash.Type.Date), do: "date"
   defp edit_type_kind(_type), do: "text"
 
+  # Catalog 3.37: the step bar, the page's last child.
+  defp step_bar_children(%{step_bar: nil}), do: []
+  defp step_bar_children(_view), do: [AshA2ui.StepBar.component_id()]
+
+  defp step_bar_components(%{step_bar: nil}), do: []
+
+  defp step_bar_components(%{step_bar: bar} = view) do
+    [AshA2ui.StepBar.component(bar, view.l10n, &step_bar_envelope(view, &1))]
+  end
+
+  # A step action that runs a row action: the invoke a row's own button
+  # sends, on the selected row of its table.
+  defp step_bar_envelope(view, action) do
+    context =
+      %{
+        "action" => to_string(action.run),
+        "recordId" => %{"@path" => AshA2ui.StepBar.selected_path(action.selection) <> "/id"},
+        "component" => to_string(action.selection)
+      }
+      |> put_query_binding(view)
+      |> put_contexts_binding(view)
+
+    %{"label" => action.label, "action" => "invoke", "context" => context}
+  end
+
+  # Catalog 3.37: the addresses a step bar reads from a selected row. A
+  # table is a plain map here (`table[:name]` is nil without one).
+  defp step_bar_row_data(view, table, record),
+    do: AshA2ui.StepBar.row_data(view.step_bar, table[:name], record)
+
+  # Catalog 3.37: a `select_row` table's selected row, kept by the client
+  # at /ui/selected/<table>, none at first.
+  defp put_selected_rows(model, view) do
+    case for(%{component: %{select_row: true}} = table <- view.tables, do: table.name) do
+      [] -> model
+      keys -> put_in(model, ["ui", "selected"], Map.new(keys, &{to_string(&1), nil}))
+    end
+  end
+
+  defp put_select_row(grid, view, %{component: %{select_row: true}} = table) do
+    Map.put(grid, "selectRow", %{
+      "path" => AshA2ui.StepBar.selected_path(table.name),
+      "label" => t(view, msg("Select")),
+      "selectedLabel" => t(view, msg("Selected"))
+    })
+  end
+
+  defp put_select_row(grid, _view, _table), do: grid
+
   # Catalog 3.11: the save bar, last in the page.
   defp save_bar_children(%{save_bar: nil}), do: []
   defp save_bar_children(_view), do: ["save_bar"]
@@ -2898,16 +2982,9 @@ defmodule AshA2ui.Encoder do
     table = Enum.find(view.tables, &(&1.component == component))
     sfx = table_suffix(view, table)
 
-    [heading_id(table, sfx)] ++
-      child_if(query_controls?(table), "query#{sfx}_controls") ++
-      create_button_ids(view, table, sfx) ++
-      child_if(AshA2ui.Bulk.enabled?(table), AshA2ui.Bulk.toolbar_id(sfx)) ++
-      child_if(AshA2ui.Calendar.calendar?(table), "calendar#{sfx}") ++
-      card_header_ids(component, sfx) ++
-      [collection_id(table, sfx)] ++
-      empty_state_ids(view, table, sfx) ++
-      child_if(table.query, "query#{sfx}_pagination") ++
-      child_if(table.export, "export#{sfx}_controls")
+    if component.hide_when_empty,
+      do: [table_gate_id(sfx)],
+      else: table_root_ids(view, table, sfx)
   end
 
   defp component_root_children(_view, %{name: :detail} = component),
@@ -2920,6 +2997,44 @@ defmodule AshA2ui.Encoder do
     do: ["chart_#{AshA2ui.Component.key(component)}"]
 
   defp component_root_children(_view, _form), do: []
+
+  defp table_root_ids(view, %{component: component} = table, sfx) do
+    [heading_id(table, sfx)] ++
+      child_if(query_controls?(table), "query#{sfx}_controls") ++
+      create_button_ids(view, table, sfx) ++
+      child_if(AshA2ui.Bulk.enabled?(table), AshA2ui.Bulk.toolbar_id(sfx)) ++
+      child_if(AshA2ui.Calendar.calendar?(table), "calendar#{sfx}") ++
+      card_header_ids(component, sfx) ++
+      [collection_id(table, sfx)] ++
+      empty_state_ids(view, table, sfx) ++
+      child_if(table.query, "query#{sfx}_pagination") ++
+      child_if(table.export, "export#{sfx}_controls")
+  end
+
+  # `hide_when_empty`: the table's root children sit in a zero-or-one List
+  # over its `_rows_visible` sentinel (see AshA2ui.Experience), so the
+  # table, its headings and its empty state leave the surface while its
+  # read is empty, in every catalog. The template is a Column of the ids
+  # the table would otherwise put in the root.
+  defp table_gate_id(sfx), do: "table_gate#{sfx}"
+
+  defp table_gate_components(view, table, sfx, ids) do
+    if table.component.hide_when_empty do
+      [
+        %{
+          "id" => table_gate_id(sfx),
+          "component" => "List",
+          "children" => %{
+            "componentId" => "#{table_gate_id(sfx)}_body",
+            "path" => Experience.rows_visible_path(view, table)
+          }
+        },
+        %{"id" => "#{table_gate_id(sfx)}_body", "component" => "Column", "children" => ids}
+      ]
+    else
+      []
+    end
+  end
 
   defp collection_id(table, sfx) do
     if AshA2ui.Matrix.matrix?(table), do: "matrix#{sfx}", else: "records_list#{sfx}"
@@ -3833,7 +3948,9 @@ defmodule AshA2ui.Encoder do
   end
 
   # Catalog 3.31: a link before the submit, addressed as a breadcrumb step
-  # is (href, or the host page's value at /page/<key>, live or not).
+  # is (href, or the host page's value at /page/<key>, live or not). 3.36:
+  # its words per the host page's value at /page/<label_page>, each
+  # translated here; the renderer picks the entry, else `label`.
   defp secondary_action(nil, _l10n), do: nil
 
   defp secondary_action(action, l10n) do
@@ -3841,9 +3958,17 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("href", action.href)
     |> maybe_put("pagePath", action.page && "/page/#{action.page}")
     |> maybe_put("live", action.live && Atom.to_string(action.live))
+    |> maybe_put("labelPagePath", action.label_page && "/page/#{action.label_page}")
+    |> maybe_put("labels", secondary_labels(action.labels, l10n))
   end
 
-  # Catalog 3.32: the document as a step: the bar's primary button is a
+  defp secondary_labels([], _l10n), do: nil
+
+  defp secondary_labels(labels, l10n),
+    do:
+      Map.new(labels, fn {value, text} -> {to_string(value), translate_declared(l10n, text)} end)
+
+  # Catalog 3.38: the document as a step: the bar's primary button is a
   # link to the next page, addressed as the secondary action is.
   defp next_step(nil, _l10n), do: nil
 
@@ -3854,7 +3979,7 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("live", step.live && Atom.to_string(step.live))
   end
 
-  # Catalog 3.32: the key the browser keeps the carried drafts under, on
+  # Catalog 3.38: the key the browser keeps the carried drafts under, on
   # a step and on the page that carries them; neither, none.
   defp carry_key(%{next_step: nil, carried: nil}, _view), do: nil
   defp carry_key(document, view), do: AshA2ui.EditableDocument.carry_key(document, view)
@@ -6601,8 +6726,14 @@ defmodule AshA2ui.Encoder do
       acc
       |> Map.put("_empty_visible#{sfx}", Experience.sentinel(rows == []))
       |> Map.put("_empty_message#{sfx}", Experience.empty_message(view, table))
+      |> put_rows_visible(table, sfx, rows)
     end)
   end
+
+  defp put_rows_visible(value, %{component: %{hide_when_empty: true}}, sfx, rows),
+    do: Map.put(value, "_rows_visible#{sfx}", Experience.sentinel(rows != []))
+
+  defp put_rows_visible(value, _table, _sfx, _rows), do: value
 
   defp put_pagination_sentinels(value, view) do
     query_tables = Enum.filter(view.tables, & &1.query)
@@ -6753,6 +6884,7 @@ defmodule AshA2ui.Encoder do
     )
     |> Map.merge(AshA2ui.Links.row_data(links, record, row))
     |> Map.merge(AshA2ui.Bulk.row_data(table))
+    |> Map.merge(step_bar_row_data(view, table, record))
     |> Map.merge(AshA2ui.Calendar.row_data(table, record))
     |> Map.merge(AshA2ui.Timeline.row_data(table, record))
     |> Map.merge(primary_action_data(view, table, record))

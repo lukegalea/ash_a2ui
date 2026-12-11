@@ -27,6 +27,7 @@ const {
   removeRow,
   restoredCarry,
   reviewHole,
+  documentLabel,
   documentTitle,
   draftChanged,
   firstPending,
@@ -730,6 +731,48 @@ test("the secondary action's address: the page's value over href, none without o
   assert.equal(secondaryAction({}), null);
 });
 
+test("3.36: the secondary action's words: the labels entry the page's value picks, else label", () => {
+  const props = {
+    secondaryAction: {
+      label: "‹ Previous",
+      href: "/start",
+      labelPagePath: "/page/start",
+      labels: {template: "‹ Previous: Choose a template", quote: "‹ Previous: Choose a quote"},
+    },
+  };
+  const reading = (start) => (path) => (path === "/page/start" ? start : null);
+  assert.equal(secondaryAction(props, reading("quote")).label, "‹ Previous: Choose a quote");
+  assert.equal(secondaryAction(props, reading("template")).label, "‹ Previous: Choose a template");
+  assert.equal(secondaryAction(props, reading("other")).label, "‹ Previous", "no entry: label");
+  assert.equal(secondaryAction(props, reading(null)).label, "‹ Previous", "no value: label");
+  assert.equal(secondaryAction(props, reading("toString")).label, "‹ Previous", "not an inherited key");
+  assert.equal(secondaryAction(props).label, "‹ Previous");
+});
+
+test("3.36: the bar's link follows the host page's values as the host writes them", async () => {
+  const {root, dataModel} = await mount(
+    {
+      ...fixture.component,
+      secondaryAction: {
+        label: "‹ Previous",
+        href: "/start",
+        pagePath: "/page/previous",
+        live: "navigate",
+        labelPagePath: "/page/start",
+        labels: {template: "‹ Previous: Choose a template", quote: "‹ Previous: Choose a quote"},
+      },
+    },
+    (model) => ({...model, page: {start: "template", previous: "/start?step=1"}}),
+  );
+  const link = () => root.querySelector(".doc-actions a.doc-secondary");
+  assert.match(link().textContent, /Choose a template/);
+  assert.equal(link().getAttribute("href"), "/start?step=1");
+  dataModel.set("/page", {start: "quote", previous: "/start?step=2"});
+  await settle();
+  assert.match(link().textContent, /Choose a quote/);
+  assert.equal(link().getAttribute("href"), "/start?step=2");
+});
+
 test("the view: help by a waiting value's state, the jump only while values wait", () => {
   const view = documentView({...fixture.component, ...aids, document: documentOf(), draft: draftOf()});
   const holes = view.pages.flat().flatMap((block) => (block.runs || []).filter((run) => run.hole).map((run) => run.hole));
@@ -810,7 +853,7 @@ test("a waiting value carries its state's help as its tooltip and description", 
   assert.equal(control("field:starts_on").getAttribute("title"), null);
 });
 
-// --- 3.32: the document as a step of a flow -----------------------------------------
+// --- 3.38: the document as a step of a flow -----------------------------------------
 
 const step = {label: "Next: Attachments", href: "/agreements/new/attachments", live: "navigate"};
 const carryKey = "agreement_step:agreement";
@@ -830,7 +873,7 @@ function catchFollow() {
   return {caught, stop: () => globalThis.removeEventListener("click", listener)};
 }
 
-test("3.32: the next step's address, as the secondary action's", () => {
+test("3.38: the next step's address, as the secondary action's", () => {
   const props = {nextStep: {label: "Next", href: "/next", pagePath: "/page/next", live: "patch"}};
   assert.deepEqual(nextStep(props), {label: "Next", href: "/next", live: "patch"});
   assert.equal(nextStep(props, (path) => (path === "/page/next" ? "/next?q=1" : null)).href, "/next?q=1");
@@ -838,7 +881,7 @@ test("3.32: the next step's address, as the secondary action's", () => {
   assert.equal(nextStep({}), null);
 });
 
-test("3.32: the carried store keeps a value per key, in memory where storage is refused", () => {
+test("3.38: the carried store keeps a value per key, in memory where storage is refused", () => {
   const memory = null;
   assert.equal(carriedStore.read("k", memory), null);
   carriedStore.write("k", {draft: {values: {}}}, memory);
@@ -848,7 +891,7 @@ test("3.32: the carried store keeps a value per key, in memory where storage is 
   assert.equal(carriedStore.write("", {}, memory), false, "no key, nothing kept");
 });
 
-test("3.32: drafts are restored only over the same loaded drafts", () => {
+test("3.38: drafts are restored only over the same loaded drafts", () => {
   const document = {...documentOf(), loaded: draftOf()};
   const draft = reviewHole(draftOf(), {field: "client"});
   const carried = {document, draft, check: {errors: {fee: "bad"}}};
@@ -859,12 +902,12 @@ test("3.32: drafts are restored only over the same loaded drafts", () => {
   assert.equal(restoredCarry({document}, null), null);
 });
 
-test("3.32: a carried page with nothing carried cannot submit", () => {
+test("3.38: a carried page with nothing carried cannot submit", () => {
   assert.equal(submitBlocked({carried: true, document: {blocks: []}}, 0), true);
   assert.equal(submitBlocked({carried: true, document: {loaded: draftOf()}}, 0), false);
 });
 
-test("3.32: Next carries the drafts and follows the link, without submitting or asking", async () => {
+test("3.38: Next carries the drafts and follows the link, without submitting or asking", async () => {
   carriedStore.clear(carryKey);
   const {hook, element, root} = await mount({...fixture.component, nextStep: step, carryKey, leaveGuard}, withLoaded);
   await reviewClient(root);
@@ -887,7 +930,7 @@ test("3.32: Next carries the drafts and follows the link, without submitting or 
   carriedStore.clear(carryKey);
 });
 
-test("3.32: a step drawn again shows the document as it was left", async () => {
+test("3.38: a step drawn again shows the document as it was left", async () => {
   const draft = keepText(draftOf(), {field: "client"}, "Acme");
   carriedStore.write(carryKey, {document: {...documentOf(), loaded: draftOf()}, draft, check: {errors: {client: "is taken"}, rowErrors: {}, totals: {}}});
   const {dataModel, root} = await mount({...fixture.component, nextStep: step, carryKey}, withLoaded);
@@ -898,7 +941,7 @@ test("3.32: a step drawn again shows the document as it was left", async () => {
   carriedStore.clear(carryKey);
 });
 
-test("3.32: carried drafts over other loaded drafts are not restored", async () => {
+test("3.38: carried drafts over other loaded drafts are not restored", async () => {
   const otherLoaded = keepText(draftOf(), {field: "client"}, "Someone else");
   carriedStore.write(carryKey, {document: {...documentOf(), loaded: otherLoaded}, draft: otherLoaded, check: null});
   const {dataModel} = await mount({...fixture.component, nextStep: step, carryKey}, withLoaded);
@@ -928,7 +971,7 @@ async function carry(draft = reviewHole(draftOf(), {field: "client"})) {
   return mounted;
 }
 
-test("3.32: a carried page draws the bar only and submits the carried drafts, confirmed", async () => {
+test("3.38: a carried page draws the bar only and submits the carried drafts, confirmed", async () => {
   const {hook, root, dataModel} = await carry();
   assert.equal(root.querySelector("article.page"), null, "no pages");
   assert.equal(root.querySelector(".am-badge"), null, "no pending tag");
@@ -949,7 +992,7 @@ test("3.32: a carried page draws the bar only and submits the carried drafts, co
   assert.equal(carriedStore.read(carryKey), null, "a successful submit clears what was carried");
 });
 
-test("3.32: a refused submit keeps its messages with the carried drafts", async () => {
+test("3.38: a refused submit keeps its messages with the carried drafts", async () => {
   const {hook, root, dataModel} = await carry(reviewedDraft());
   submitButton(root).click();
   await settle();
@@ -959,14 +1002,14 @@ test("3.32: a refused submit keeps its messages with the carried drafts", async 
   carriedStore.clear(carryKey);
 });
 
-test("3.32: a carried page with nothing carried disables its submit", async () => {
+test("3.38: a carried page with nothing carried disables its submit", async () => {
   carriedStore.clear(carryKey);
   const {root} = await mount(carriedPage, emptyDocument);
   await settle();
   assert.equal(submitButton(root).disabled, true);
 });
 
-test("3.32: on a carried page the way back keeps the drafts; leaving asks, and discard drops them", async () => {
+test("3.38: on a carried page the way back keeps the drafts; leaving asks, and discard drops them", async () => {
   const {element, root} = await carry();
   assert.equal(element.dirty(), true, "the carried values are unsaved");
 
@@ -988,4 +1031,34 @@ test("3.32: on a carried page the way back keeps the drafts; leaving asks, and d
   assert.equal(link.followed, 1);
   assert.equal(carriedStore.read(carryKey), null, "discard drops what was carried");
   document.body.replaceChildren();
+});
+
+// --- 3.33: the document's title in its label -------------------------------------
+
+test("%{title} in the label is the title block as it stands, nothing without one", () => {
+  const titled = {
+    label: "%{title} · Click any value to edit it",
+    document: {blocks: [{kind: "title", runs: [{text: "Agreement with "}, {field: "client"}]}], fields: {client: {label: "Client"}}},
+    draft: {values: {client: {text: "Acme", state: "typed"}}},
+  };
+  assert.equal(documentLabel(titled), "Agreement with Acme · Click any value to edit it");
+  assert.equal(documentLabel({...titled, draft: {}}), "Agreement with [Client] · Click any value to edit it");
+  assert.equal(documentLabel({...titled, document: {blocks: []}}), "· Click any value to edit it");
+  assert.equal(documentLabel({label: "Service agreement", document: documentOf(), draft: draftOf()}), "Service agreement");
+  // The working dialog's %{title} never reads the placeholder back.
+  assert.equal(documentTitle({...titled, document: {blocks: []}}), "· Click any value to edit it");
+  assert.equal(documentTitle(titled), "Agreement with Acme");
+});
+
+test("the header bar names the document, and follows its title", async () => {
+  const {root, dataModel} = await mount({...fixture.component, label: "%{title} · Click any value to edit it"});
+  const bar = () => root.querySelector(".doc-bar");
+  assert.equal(bar().textContent.trim(), "Service agreement · Click any value to edit it");
+  assert.equal(root.querySelector("section").getAttribute("aria-label"), "Service agreement · Click any value to edit it");
+
+  const document = documentOf();
+  document.blocks[0] = {kind: "title", runs: [{text: "Lease renewal"}]};
+  dataModel.set("/document/agreement", document);
+  await settle();
+  assert.equal(bar().textContent.trim(), "Lease renewal · Click any value to edit it");
 });

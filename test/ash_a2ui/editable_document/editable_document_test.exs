@@ -19,12 +19,14 @@ defmodule AshA2ui.EditableDocumentTest do
     AgreementCarriedUI,
     AgreementConfirmedUI,
     AgreementDocumentUI,
+    AgreementFromStartUI,
     AgreementGuardedUI,
     AgreementQuietUI,
     AgreementQuoteUI,
     AgreementReviewedUI,
     AgreementStatesUI,
     AgreementStepUI,
+    AgreementTitledUI,
     Messages,
     SchemaHelper
   }
@@ -611,6 +613,35 @@ defmodule AshA2ui.EditableDocumentTest do
     end
   end
 
+  describe "the document's title in its label (catalog 3.33)" do
+    test "the label keeps %{title} for the element, and validates" do
+      {message, surface} = build(AgreementTitledUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+      assert component(surface)["label"] == "%{title} · Click any value to edit it"
+
+      # A label without the placeholder is sent as before.
+      {_message, surface} = build()
+      assert component(surface)["label"] == "Service agreement"
+    end
+
+    test "the label is translated as a pattern, %{title} kept" do
+      {_message, surface} =
+        build(AgreementTitledUI, locale: "fr", gettext_fn: {__MODULE__, :marked})
+
+      assert component(surface)["label"] == "[fr] %{title} · Click any value to edit it"
+
+      log =
+        capture_log(fn ->
+          translator = [gettext_backend: {AshA2ui.Test.Gettext, "ash_a2ui"}, locale: "fr"]
+          {_message, surface} = build(AgreementTitledUI, translator)
+          assert component(surface)["label"] == "%{title} · Click any value to edit it"
+        end)
+
+      refute log =~ "missing"
+      refute log =~ "binding"
+    end
+  end
+
   describe "the submit's working and failed states (catalog 3.30)" do
     defp submit_on(ui, draft),
       do: handle_on(ui, "document_submit", %{"document" => "agreement", "draft" => draft})
@@ -731,7 +762,7 @@ defmodule AshA2ui.EditableDocumentTest do
     end
   end
 
-  describe "a document as a step of a flow (catalog 3.32)" do
+  describe "a document as a step of a flow (catalog 3.38)" do
     defp step_draft do
       {_message, surface} = build(AgreementStepUI)
       surface["dataModel"]["ui"]["document"]["agreement"]
@@ -827,5 +858,50 @@ defmodule AshA2ui.EditableDocumentTest do
     end
   end
 
+  describe "the secondary action's words from a page value (catalog 3.36)" do
+    test "every variant goes on the wire, translated, with the page value that picks one" do
+      page = %{start: "quote", previous: "/agreements/new?step=2"}
+      {message, surface} = build(AgreementFromStartUI, page: page)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      assert component(surface)["secondaryAction"] == %{
+               "label" => "‹ Previous",
+               "pagePath" => "/page/previous",
+               "live" => "navigate",
+               "labelPagePath" => "/page/start",
+               "labels" => %{
+                 "template" => "‹ Previous: Choose a template",
+                 "quote" => "‹ Previous: Choose a quote"
+               }
+             }
+
+      assert surface["dataModel"]["page"] == %{
+               "start" => "quote",
+               "previous" => "/agreements/new?step=2"
+             }
+
+      {_message, translated} =
+        build(AgreementFromStartUI, locale: "fr", gettext_fn: {__MODULE__, :marked})
+
+      assert component(translated)["secondaryAction"]["labels"]["quote"] ==
+               "[fr] ‹ Previous: Choose a quote"
+    end
+
+    test "a document whose secondary action reads the page carries /page without one passed" do
+      {_message, surface} = build(AgreementFromStartUI)
+      assert surface["dataModel"]["page"] == %{}
+
+      {_message, surface} = build(AgreementAidedUI)
+      assert surface["dataModel"]["page"] == %{}
+
+      {_message, surface} = build()
+      refute Map.has_key?(surface["dataModel"], "page")
+      refute Map.has_key?(component(surface), "secondaryAction")
+    end
+  end
+
   def identity(msgid, bindings, _locale), do: AshA2ui.L10n.interpolate(msgid, bindings)
+
+  def marked(msgid, bindings, locale),
+    do: AshA2ui.L10n.interpolate("[#{locale}] " <> msgid, bindings)
 end

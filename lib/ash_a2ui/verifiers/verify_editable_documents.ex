@@ -28,9 +28,9 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       not a field, a rows entity or the `pending_argument`, and does not
       come with `submit_while_pending false` (the submit must be pressable
       for the confirmation to open).
-    * a `secondary_action` has an address: `href` or `page`; so does a
-      `next_step`.
-    * a `carried_document` (3.32) names no `editable_document` of the
+    * a `secondary_action` has an address: `href` or `page`; and `labels`
+      and `label_page` come together. A `next_step` has an address too.
+    * a `carried_document` (3.38) names no `editable_document` of the
       same surface, its `secondary_action` has an address, and its
       `from`, when it can be loaded, declares an `editable_document` of
       that name with a `next_step`.
@@ -202,6 +202,13 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
 
   defp secondary_error(%{href: nil, page: nil, label: label}),
     do: "secondary_action #{inspect(label)} needs an address: href or page"
+
+  defp secondary_error(%{label_page: nil, labels: [_ | _], label: label}),
+    do: "secondary_action #{inspect(label)}: labels need a label_page whose value picks them"
+
+  defp secondary_error(%{label_page: page, labels: [], label: label}) when not is_nil(page),
+    do:
+      "secondary_action #{inspect(label)}: label_page #{inspect(page)} needs labels to pick from"
 
   defp secondary_error(_action), do: nil
 

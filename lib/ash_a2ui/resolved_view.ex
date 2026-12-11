@@ -112,10 +112,12 @@ defmodule AshA2ui.ResolvedView do
     prompts: %{},
     prompt_selects: %{},
     diagrams: [],
+    description: nil,
     page_header: nil,
     section_nav: nil,
     flow_progress: nil,
     save_bar: nil,
+    step_bar: nil,
     recalculated: %{},
     document_panes: [],
     editable_documents: [],
@@ -338,10 +340,12 @@ defmodule AshA2ui.ResolvedView do
           prompts: %{atom => [prompt_field]},
           prompt_selects: %{atom => select},
           diagrams: [AshA2ui.Diagram.t()],
+          description: AshA2ui.Description.t() | nil,
           page_header: AshA2ui.PageHeader.t() | nil,
           section_nav: AshA2ui.SectionNav.t() | nil,
           flow_progress: AshA2ui.FlowProgress.t() | nil,
           save_bar: AshA2ui.SaveBar.t() | nil,
+          step_bar: AshA2ui.StepBar.t() | nil,
           document_panes: [AshA2ui.DocumentPane.t()],
           editable_documents: [AshA2ui.EditableDocument.t()],
           layout: AshA2ui.Layout.t() | nil,
@@ -436,6 +440,7 @@ defmodule AshA2ui.ResolvedView do
     prompt_selects = resolve_prompt_selects(resource, actions, declared)
     prompt_labels = with_argument_labels(declared, declared_arguments)
     page_header = resolve_page_header(resource_or_ui_module, actions, l10n)
+    description = resolve_description(resource_or_ui_module, l10n)
     details = resolve_details(components, contexts, fields)
 
     %__MODULE__{
@@ -471,15 +476,18 @@ defmodule AshA2ui.ResolvedView do
       notes:
         resolve_notes(components, contexts, fields) ++
           resolve_page_reads(page_header, components, contexts, fields) ++
+          resolve_description_reads(description, contexts, fields) ++
           resolve_save_bar_reads(AshA2ui.Info.save_bar(resource_or_ui_module), contexts, fields),
       reports: resolve_reports(resource, components),
       prompts: resolve_prompts(resource, actions, prompt_labels, prompt_selects, l10n),
       prompt_selects: prompt_selects,
       diagrams: AshA2ui.Info.diagrams(resource_or_ui_module),
+      description: description,
       page_header: page_header,
       section_nav: resolve_section_nav(resource_or_ui_module, l10n),
       flow_progress: AshA2ui.Info.flow_progress(resource_or_ui_module),
       save_bar: resolve_save_bar(resource_or_ui_module, l10n),
+      step_bar: AshA2ui.Info.step_bar(resource_or_ui_module),
       document_panes: AshA2ui.DocumentPane.panes(resource_or_ui_module),
       editable_documents:
         AshA2ui.EditableDocument.documents(resource_or_ui_module) ++
@@ -1100,7 +1108,8 @@ defmodule AshA2ui.ResolvedView do
           Enum.uniq(
             loads(resource, component, fields) ++
               condition_loads(resource, component, actions) ++
-              primary_action_loads(resource, component)
+              primary_action_loads(resource, component) ++
+              step_bar_loads(resource_or_ui_module, resource, name)
           ),
         row_actions: component.row_actions,
         bulk_actions: component.bulk_actions,
@@ -1620,6 +1629,37 @@ defmodule AshA2ui.ResolvedView do
     end
   end
 
+  # Catalog 3.34: the surface's description, translated once, here, keeping
+  # its placeholders for the client to fill.
+  defp resolve_description(resource_or_ui_module, l10n) do
+    case AshA2ui.Info.description(resource_or_ui_module) do
+      nil ->
+        nil
+
+      description ->
+        keys = Enum.map(description.bind, &elem(&1, 0))
+        %{description | text: AshA2ui.L10n.kept(l10n, description.text, keys)}
+    end
+  end
+
+  # Catalog 3.34: the context fields a description reads are read with
+  # their context's record like a page header's, into /detail/<context>.
+  defp resolve_description_reads(description, contexts, fields) do
+    by_name = Map.new(contexts, &{&1.name, &1})
+
+    for {context, read} <- AshA2ui.Description.context_reads(description),
+        is_map_key(by_name, context) do
+      %{
+        name: :description,
+        component: nil,
+        context: context,
+        fields: read,
+        loads: field_loads(by_name[context].resource, read, fields),
+        detail_path: "/detail/#{context}"
+      }
+    end
+  end
+
   # The page header with its words translated once, here: a run action's
   # button defaults to the action's own label.
   defp resolve_page_header(resource_or_ui_module, actions, l10n) do
@@ -1752,6 +1792,14 @@ defmodule AshA2ui.ResolvedView do
   end
 
   defp primary_action_loads(_resource, _component), do: []
+
+  # Catalog 3.37: a step bar action's `href_field` is loaded with the table
+  # whose selected row it reads, when it is a calculation or aggregate.
+  defp step_bar_loads(resource_or_ui_module, resource, table) do
+    for name <- AshA2ui.StepBar.href_fields(AshA2ui.Info.step_bar(resource_or_ui_module), table),
+        calculation_or_aggregate?(resource, name),
+        do: name
+  end
 
   # --- relationship selects ---------------------------------------------------
 

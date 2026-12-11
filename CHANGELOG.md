@@ -12,7 +12,7 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
-### Added: an editable document as a step of a flow (admin catalog 3.32)
+### Added: an editable document as a step of a flow (admin catalog 3.38.0)
 
 `editable_document` takes `next_step` (a label and an address, like
 `secondary_action`): the bar's primary button goes to the next page in
@@ -27,6 +27,82 @@ on the later page's way back, and treats the carried drafts as unsaved
 until a successful submit. On the wire, `editableDocument`'s optional
 `nextStep`, `carried` and `carryKey`; a step carries
 `/document/<name>/loaded`. ADR 0016 (#207).
+
+### Added: a step's bar, and a table that selects one row (admin catalog 3.37.0)
+
+A surface takes `step_bar`, pinned to the bottom of the page: a `previous`
+link at the start, and `step_action`s at the end (the secondary ones, an
+optional `separator`, then the primary ones), each a navigation (`href`,
+`page`, `live`, or `href_field` read from the selected row) or an action
+(`run`, a row action of the table, sent as the row's own invoke). An
+action with `selection` waits, disabled, for a row selected in that table.
+A `:table` takes `select_row true`: one row at a time, by its "Select"
+button or the row itself, kept by the client at `/ui/selected/<table>`.
+On the wire, the new `stepBar` component and the dataGrid's `selectRow`.
+New library strings "Select" and "Selected" (#213).
+
+### Added: an editable document's secondary action takes its words from a page value (admin catalog 3.36.0)
+
+`secondary_action` takes `label_page` (a key of the host page's values)
+and `labels` (the words for each of its values, each translated in the
+metadata domain); a value with no entry keeps `label`. With `page` for
+the address, a flow reached from different starts names the step before
+and goes to it. On the wire, `secondaryAction`'s optional `labelPagePath`
+and `labels`. The element now follows the page values the action reads
+as the host writes them, and a surface whose document's secondary action
+reads the page carries `/page` (#214).
+
+### Added: `hide_when_empty` leaves an empty table out of the surface
+
+`component :table` takes `hide_when_empty true`: while the table's read
+returns no rows, the table is left out, its `heading`, `description` and
+empty state included, instead of showing "No … records yet."; a re-read
+that returns rows brings it back. The table's root children sit in a
+zero-or-one `List` over a new `_rows_visible` sentinel (suffixed per table
+like `_empty_visible`), written with every records rewrite, so no catalog
+changes. It does not compile on a board, a calendar, a sectioned table, or
+a table whose query has search, filters or presets (#208).
+
+### Added: an icon on a table's primary action button (admin catalog 3.35.0)
+
+`primary_action` takes `icon`, a name from `AshA2ui.Column.icons/0`
+(verified), and `icon_position`, `:leading` (default) or `:trailing`: a
+trailing chevron on a "Select" that moves on to the next step. The column
+icon vocabulary gains `:chevron_right`. On the wire, the dataGrid
+`rowClick` gains `icon` and `iconPosition`, sent only when declared. The
+stock admin button draws the icon beside its label, decorative; a host's
+`renderActionButton` receives `icon` and `iconPosition` (#212).
+
+### Added: a line under the page's title, able to read a value (admin catalog 3.34.0)
+
+A surface takes `description`, one short line under its title and under
+the "Step N of M" eyebrow, drawn by the plain heading and by a declared
+`page_header` alike. Its `%{name}` placeholders are filled on the client
+from `bind`: `{:page, key}`, a host page value, or `{:context, context,
+field}`, a field of a context's selected record. The text is translated in
+the metadata domain with its placeholders kept. On the wire, the
+entityPage's existing `description`: the text, or a `formatString` call
+over the values' paths; the admin catalog's entityPage now draws it under
+a declared header's title too, and `headerModel()` carries it (#210).
+
+### Added: an editable document's label can name the document (admin catalog 3.33.0)
+
+`editable_document`'s `label` may hold `%{title}`, which the element fills
+in with the document's title block as it stands, as `submit_working`'s
+body does: a flow where the person picks the document names it in the
+header (`label "%{title} · Click any value to edit it"`). The label is
+translated as a pattern, `%{title}` kept; a document without a title block
+fills in nothing. On the wire, `editableDocument.label` carries the
+placeholder; the new pure helper `documentLabel` draws it (#211).
+
+### Added: an `:ai` alert variant, for content filled in for the person (admin catalog 3.32.0)
+
+`alert`'s `variant` takes `:ai`, for a notice about values filled in for
+the person to check, so it reads apart from an ordinary notice. On the
+wire, `alertBanner.variant` gains `"ai"`. The stock admin catalog draws it
+as `:info` (role `status`, `data-variant="ai"`), and the basic catalog
+draws an alert as a card as before; a host that swaps the alert draws its
+own icon and colour (#209).
 
 ### Added: aids to an editable document's review (admin catalog 3.31)
 

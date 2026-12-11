@@ -117,7 +117,15 @@ defmodule AshA2ui.EditableDocumentDslTest do
       {document("action :generate\nfields [:client]\nsecondary_action \"Back\""),
        ~r/secondary_action "Back" needs an address: href or page/},
       {document("action :generate\nfields [:client]\nnext_step \"Next\""),
-       ~r/next_step "Next" needs an address: href or page/}
+       ~r/next_step "Next" needs an address: href or page/},
+      {document(
+         "action :generate\nfields [:client]\n" <>
+           ~s(secondary_action "Back", page: :back, labels: [template: "Back to templates"])
+       ), ~r/secondary_action "Back": labels need a label_page whose value picks them/},
+      {document(
+         "action :generate\nfields [:client]\n" <>
+           ~s(secondary_action "Back", page: :back, label_page: :start)
+       ), ~r/secondary_action "Back": label_page :start needs labels to pick from/}
     ]
 
     for {body, expected} <- cases do
@@ -156,9 +164,17 @@ defmodule AshA2ui.EditableDocumentDslTest do
                  ~s(secondary_action "Back", page: :back, live: :patch)
              )
            ) == ""
+
+    assert compile_ui(
+             document(
+               "action :generate\nfields [:client]\n" <>
+                 ~s(secondary_action "Back", page: :back, label_page: :start, ) <>
+                 ~s(labels: [template: "Back to templates"])
+             )
+           ) == ""
   end
 
-  describe "carried_document (catalog 3.32)" do
+  describe "carried_document (catalog 3.38)" do
     test "resolves to the document of its from, with its own secondary action" do
       assert [document] = ResolvedView.resolve(AshA2ui.Test.AgreementCarriedUI).editable_documents
       assert document.name == :agreement

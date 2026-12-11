@@ -142,9 +142,9 @@ defmodule AshA2ui.EditableDocument do
 
   `submit_working` (admin catalog 3.30) shows a blocking dialog while the
   submit runs; its body may name the document (`%{title}`, its title block
-  as it stands). `submit_failed` shows a dialog when the submit fails for a
-  reason that is not a value's error, with a retry and a way back, every
-  value kept. `validation_message` replaces the generic feedback when every
+  as it stands); the document's `label` may too (admin catalog 3.33).
+  `submit_failed` shows a dialog when the submit fails for a reason that
+  is not a value's error, with a retry and a way back, every value kept. `validation_message` replaces the generic feedback when every
   error lands on a value, or (`false`) leaves it out.
 
   ## Leaving with unsaved edits
@@ -174,9 +174,19 @@ defmodule AshA2ui.EditableDocument do
       filled_help "Check it, edit it if needed, or mark it reviewed."
       missing_help "Type it, or mark it reviewed to leave it blank."
 
+  Admin catalog 3.36: the secondary action's words can follow a host page
+  value, for a flow whose step before depends on where it started:
+  `label_page` names the value, `labels` the words for each of its values
+  (each translated), and any other value keeps the label:
+
+      secondary_action "‹ Previous",
+        page: :previous_href,
+        label_page: :start,
+        labels: [template: "‹ Previous: Choose a template", order: "‹ Previous: Choose an order"]
+
   ## A step of a flow
 
-  Admin catalog 3.32 (ADR 0016): `next_step` makes the document a step.
+  Admin catalog 3.38 (ADR 0016): `next_step` makes the document a step.
   The bar's primary button goes to the next page instead of submitting,
   keeping the drafts and the check in the tab's session storage; a later
   page's `carried_document` (see `AshA2ui.EditableDocument.Carried`) draws
@@ -307,7 +317,7 @@ defmodule AshA2ui.EditableDocument do
   end
 
   @doc """
-  A surface's `carried_document` entities (admin catalog 3.32), each
+  A surface's `carried_document` entities (admin catalog 3.38), each
   resolved to the `editable_document` of its `from`: that document with
   this entity's `secondary_action`, no `next_step`, and `carried` holding
   `from`, its resource and its surface id (the drafts' key). Raises when
@@ -344,7 +354,7 @@ defmodule AshA2ui.EditableDocument do
 
   @doc """
   The key the browser keeps a document's carried drafts under (admin
-  catalog 3.32): the surface id of the module declaring it, and its name.
+  catalog 3.38): the surface id of the module declaring it, and its name.
   """
   @spec carry_key(t(), ResolvedView.t()) :: String.t()
   def carry_key(%__MODULE__{carried: %{surface_id: surface_id}, name: name}, _view),
@@ -354,7 +364,7 @@ defmodule AshA2ui.EditableDocument do
 
   @doc """
   The view a document's values are read and its action run against: the
-  surface's own, or, for a carried document (3.32), the same view over the
+  surface's own, or, for a carried document (3.38), the same view over the
   resource of the module declaring it.
   """
   @spec action_view(t(), ResolvedView.t()) :: ResolvedView.t()
@@ -378,9 +388,16 @@ defmodule AshA2ui.EditableDocument do
   def check_path(%__MODULE__{name: name}), do: check_path(name)
   def check_path(name), do: "/ui/document_check/#{name}"
 
-  @doc "The document's label: the declared one, else its humanized name."
+  @doc """
+  The document's label: the declared one, else its humanized name. A
+  declared label is translated as a pattern, `%{title}` kept for the
+  element to fill in with the document's title (admin catalog 3.33).
+  """
   @spec label(t(), L10n.t()) :: String.t()
-  def label(%__MODULE__{label: label, name: name}, l10n), do: Label.resolve(l10n, label, name)
+  def label(%__MODULE__{label: label}, l10n) when is_binary(label),
+    do: L10n.kept(l10n, label, [:title])
+
+  def label(%__MODULE__{name: name}, l10n), do: Label.resolve(l10n, nil, name)
 
   @doc "Whether any value of the document (a field or a column) is a record choice."
   @spec record_choices?(t()) :: boolean
@@ -685,7 +702,7 @@ defmodule AshA2ui.EditableDocument do
   The data model of each document of `view` for one render: a map of the
   three paths' values, keyed by document name. `loaded` is the
   `call_source/5` result per document (`:error` or `{:ok, normalized}`),
-  or `:carried` for a carried document (3.32), which loads nothing.
+  or `:carried` for a carried document (3.38), which loads nothing.
   `opts` (`:actor`, `:tenant`, `:authorize?`) are what a record choice's
   options and its starting values are read with.
   """
@@ -696,7 +713,7 @@ defmodule AshA2ui.EditableDocument do
         }
   def state(document, view, loaded, opts \\ [])
 
-  # 3.32: a carried document's surface loads nothing: the element fills the
+  # 3.38: a carried document's surface loads nothing: the element fills the
   # document and the drafts from what the step carried.
   def state(_document, _view, :carried, _opts) do
     %{
@@ -775,7 +792,7 @@ defmodule AshA2ui.EditableDocument do
   end
 
   # 3.31: a document with a leave guard carries the drafts as loaded, for
-  # the element to tell whether the person changed anything. 3.32: so does
+  # the element to tell whether the person changed anything. 3.38: so does
   # a step (`next_step`): the element restores carried drafts only over
   # the same loaded ones.
   defp put_loaded(state, %{leave_guard: nil, next_step: nil}, _draft), do: state

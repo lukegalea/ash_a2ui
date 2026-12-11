@@ -9,6 +9,10 @@ defmodule AshA2ui.PrimaryAction do
   no `label_from`) get `label` (default: the row click's own label) and
   `variant`. Variants are the A2UI Button's: `:default`, `:primary` and
   `:borderless`.
+
+  `icon` (admin catalog 3.35) draws an icon from `AshA2ui.Column.icons/0`
+  in the button beside its label, at `icon_position` (`:leading`, the
+  default, or `:trailing`).
   """
 
   defstruct [
@@ -18,6 +22,8 @@ defmodule AshA2ui.PrimaryAction do
     variants: [],
     variant: :default,
     width: nil,
+    icon: nil,
+    icon_position: nil,
     __spark_metadata__: nil
   ]
 
@@ -29,7 +35,9 @@ defmodule AshA2ui.PrimaryAction do
           labels: keyword(String.t()),
           variants: keyword(variant),
           variant: variant,
-          width: pos_integer | nil
+          width: pos_integer | nil,
+          icon: atom | nil,
+          icon_position: :leading | :trailing | nil
         }
 
   @variants [:default, :primary, :borderless]

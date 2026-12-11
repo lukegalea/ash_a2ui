@@ -64,7 +64,9 @@ defmodule AshA2ui.Experience do
   multi-table surfaces) — the same sentinel shape, `[]` while records exist —
   and `"_empty_message"` with the humanized "No <resource> records yet."
   text. Every records rewrite refreshes the sentinel, so the empty state
-  toggles with the data.
+  toggles with the data. A `hide_when_empty` table also has
+  `"_rows_visible"` (`"_rows_visible_<table>"`), the opposite: `[]` while
+  the table has no rows. Its root children are templated over it.
 
   ## Task-panel client actions
 
@@ -213,12 +215,22 @@ defmodule AshA2ui.Experience do
   title); 3.30 `editableDocument`'s `confirmPending` (a confirmation
   before a submit while values wait); 3.31 its `leaveGuard` (a question
   before leaving the page with unsaved edits) and its review aids
-  (`secondaryAction`, `firstPendingLabel`, `stateHelp`); 3.32 the document
-  as a step of a flow (`nextStep`, and `carried` and `carryKey` on the
-  later page that runs its action).
+  (`secondaryAction`, `firstPendingLabel`, `stateHelp`); 3.32 the
+  alertBanner `ai` variant (content filled in for the person); 3.33
+  `%{title}` in `editableDocument`'s `label` (the document's title in its
+  header); 3.34 the entityPage `description` under a declared header's
+  title too (a surface's `description`); 3.35 the dataGrid `rowClick`
+  `icon` and `iconPosition` (an icon in a table's primary action button)
+  and `chevron_right` in the column icon vocabulary; 3.36
+  `editableDocument`'s secondary action's words picked by a host page
+  value (`labelPagePath`, `labels`); 3.37 the `stepBar` component (a
+  step's previous link and its ways on, pinned to the bottom) and the
+  dataGrid `selectRow` (one row selected at a time); 3.38
+  `editableDocument` as a step of a flow (`nextStep`, and `carried` and
+  `carryKey` on the later page that runs its action).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.32.0"
+  def admin_catalog_version, do: "3.38.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders
@@ -388,6 +400,17 @@ defmodule AshA2ui.Experience do
       "/_empty_visible_#{table.name}"
     else
       "/_empty_visible"
+    end
+  end
+
+  @doc false
+  # The root data-model path of a `hide_when_empty` table's `_rows_visible`
+  # sentinel, on while the table has rows (the `_empty_visible` scheme).
+  def rows_visible_path(view, table) do
+    if ResolvedView.multi_table?(view) do
+      "/_rows_visible_#{table.name}"
+    else
+      "/_rows_visible"
     end
   end
 

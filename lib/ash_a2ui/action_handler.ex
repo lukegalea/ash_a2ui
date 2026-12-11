@@ -244,7 +244,7 @@ defmodule AshA2ui.ActionHandler do
       and the rest read in the outcome. A success clears the check and
       reports the document's `success_message`, with the created record's
       `id` (or a generic action's map result) as the feedback's `result`.
-      A `carried_document` (catalog 3.32) names the document of its
+      A `carried_document` (catalog 3.38) names the document of its
       `from`: the same submit, its values read and its action run on that
       module's resource, the source given this surface's selections.
 
@@ -4734,8 +4734,20 @@ defmodule AshA2ui.ActionHandler do
         Experience.empty_visible_path(view, table),
         Experience.sentinel(rows == [])
       )
-    ]
+    ] ++ rows_visible_messages(view, table, rows)
   end
+
+  # A `hide_when_empty` table comes back, or leaves, with its rows.
+  defp rows_visible_messages(view, %{component: %{hide_when_empty: true}} = table, rows),
+    do: [
+      update_data_model(
+        view,
+        Experience.rows_visible_path(view, table),
+        Experience.sentinel(rows != [])
+      )
+    ]
+
+  defp rows_visible_messages(_view, _table, _rows), do: []
 
   # The query-state rewrite, with the pagination sentinels re-derived
   # from the refreshed rows and — when the admin catalog is effective — the
@@ -4931,7 +4943,7 @@ defmodule AshA2ui.ActionHandler do
         {:error,
          [status(view, ~s(Malformed #{name} action: "document" names no editable document.))]}
 
-      # 3.32: a carried document's values are read, and its action run, on
+      # 3.38: a carried document's values are read, and its action run, on
       # the resource of the module declaring it.
       document ->
         {:ok, document, AshA2ui.EditableDocument.action_view(document, view)}

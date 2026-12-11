@@ -398,9 +398,67 @@ defmodule AshA2ui.Test.AgreementAidedUI do
   end
 end
 
+defmodule AshA2ui.Test.AgreementTitledUI do
+  @moduledoc """
+  The agreement's document named in its header (admin catalog 3.33): the
+  label holds `%{title}`, which the element fills in with the title block.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Agreement
+    surface_id "agreement_titled"
+
+    editable_document :agreement do
+      label "%{title} · Click any value to edit it"
+      source AshA2ui.Test.AgreementDocument
+      action :generate
+      fields [:starts_on, :ends_on, :client, :renewal, :notice_days, :sites, :fee]
+      kinds fee: :money
+
+      rows :lines do
+        columns [:site, :service, :price]
+      end
+    end
+  end
+end
+
+defmodule AshA2ui.Test.AgreementFromStartUI do
+  @moduledoc """
+  The agreement's document reached from different starts (admin catalog
+  3.36): the way back names the step before, picked by the host page's
+  value at `/page/start`, and goes to the address at `/page/previous`.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Agreement
+    surface_id "agreement_from_start"
+
+    editable_document :agreement do
+      source AshA2ui.Test.AgreementDocument
+      action :generate
+      fields [:starts_on, :ends_on, :client, :renewal, :notice_days, :sites, :fee]
+      kinds fee: :money
+
+      secondary_action "‹ Previous",
+        page: :previous,
+        label_page: :start,
+        labels: [template: "‹ Previous: Choose a template", quote: "‹ Previous: Choose a quote"],
+        live: :navigate
+
+      rows :lines do
+        columns [:site, :service, :price]
+      end
+    end
+  end
+end
+
 defmodule AshA2ui.Test.AgreementStepUI do
   @moduledoc """
-  The agreement's document as a step of a flow (admin catalog 3.32): its
+  The agreement's document as a step of a flow (admin catalog 3.38): its
   Next carries the drafts to a later page, `AshA2ui.Test.AgreementCarriedUI`,
   whose submit runs `:generate`, confirmed while values wait.
   """
@@ -442,7 +500,7 @@ end
 
 defmodule AshA2ui.Test.AgreementCarriedUI do
   @moduledoc """
-  A later page of the agreement's flow (admin catalog 3.32), over another
+  A later page of the agreement's flow (admin catalog 3.38), over another
   resource: it draws the step's bar and runs its action with the drafts
   the step carried.
   """
