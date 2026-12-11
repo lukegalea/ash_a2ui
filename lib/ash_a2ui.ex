@@ -2106,8 +2106,9 @@ defmodule AshA2ui do
         doc: """
         The icon per `icon` value, from `AshA2ui.Column.icons/0` (`:check`,
         `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`,
-        `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`,
-        `:file_doc`, `:file_image`). A value without an entry gets no icon.
+        `:refresh`, `:extend`, the file icons `:file`, `:file_pdf`,
+        `:file_doc`, `:file_image`, and `:chevron_right`). A value without
+        an entry gets no icon.
         """
       ],
       icon_tones: [
@@ -2921,6 +2922,13 @@ defmodule AshA2ui do
         labels review: "Review", approve: "Approve", view: "View"
         variants review: :primary, approve: :default, view: :borderless
       end
+      """,
+      """
+      primary_action do
+        label "Select"
+        icon :chevron_right
+        icon_position :trailing
+      end
       """
     ],
     target: AshA2ui.PrimaryAction,
@@ -2964,6 +2972,21 @@ defmodule AshA2ui do
       width: [
         type: :pos_integer,
         doc: "A fixed width in pixels for the button column (`rowClick.width`)."
+      ],
+      icon: [
+        type: :atom,
+        doc: """
+        An icon drawn in the button beside its label (admin catalog 3.35),
+        from `AshA2ui.Column.icons/0` (`:chevron_right` for a row that moves
+        on to a next step). Decorative: the label stays the button's name.
+        """
+      ],
+      icon_position: [
+        type: {:in, [:leading, :trailing]},
+        doc: """
+        Where the icon sits: `:leading` (before the label, the default) or
+        `:trailing` (after it). Needs `icon`.
+        """
       ]
     ]
   }

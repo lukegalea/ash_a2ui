@@ -12,6 +12,16 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: an icon on a table's primary action button (admin catalog 3.35.0)
+
+`primary_action` takes `icon`, a name from `AshA2ui.Column.icons/0`
+(verified), and `icon_position`, `:leading` (default) or `:trailing`: a
+trailing chevron on a "Select" that moves on to the next step. The column
+icon vocabulary gains `:chevron_right`. On the wire, the dataGrid
+`rowClick` gains `icon` and `iconPosition`, sent only when declared. The
+stock admin button draws the icon beside its label, decorative; a host's
+`renderActionButton` receives `icon` and `iconPosition` (#212).
+
 ### Added: a line under the page's title, able to read a value (admin catalog 3.34.0)
 
 A surface takes `description`, one short line under its title and under

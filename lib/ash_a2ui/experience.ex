@@ -213,14 +213,16 @@ defmodule AshA2ui.Experience do
   title); 3.30 `editableDocument`'s `confirmPending` (a confirmation
   before a submit while values wait); 3.31 its `leaveGuard` (a question
   before leaving the page with unsaved edits) and its review aids
-  (`secondaryAction`, `firstPendingLabel`, `stateHelp`); 3.32 the alertBanner `ai` variant
-  (content filled in for the person); 3.33 `%{title}` in
-  `editableDocument`'s `label` (the document's title in its header); 3.34
-  the entityPage `description` under a declared header's title too (a
-  surface's `description`).
+  (`secondaryAction`, `firstPendingLabel`, `stateHelp`); 3.32 the
+  alertBanner `ai` variant (content filled in for the person); 3.33
+  `%{title}` in `editableDocument`'s `label` (the document's title in its
+  header); 3.34 the entityPage `description` under a declared header's
+  title too (a surface's `description`); 3.35 the dataGrid `rowClick`
+  `icon` and `iconPosition` (an icon in a table's primary action button)
+  and `chevron_right` in the column icon vocabulary.
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.34.0"
+  def admin_catalog_version, do: "3.35.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

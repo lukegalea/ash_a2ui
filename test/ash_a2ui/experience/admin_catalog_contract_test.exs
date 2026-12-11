@@ -219,8 +219,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.34.0"
-    assert Experience.admin_catalog_version() == "3.34.0"
+    assert contract(catalog)["version"] == "3.35.0"
+    assert Experience.admin_catalog_version() == "3.35.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -244,7 +244,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.34.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.35.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -327,6 +327,23 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     document = catalog["components"]["editableDocument"]
     assert document["properties"]["submitWhilePending"]["type"] == "boolean"
     refute "submitWhilePending" in document["required"]
+  end
+
+  test "catalog 3.35 adds an icon to the dataGrid rowClick, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.35.0"] =~ "Additive: a table's primary action button"
+    assert changelog(catalog)["3.35.0"] =~ "chevron_right"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    grid = catalog["components"]["dataGrid"]["properties"]
+    row_click = grid["rowClick"]["properties"]
+    assert row_click["icon"]["type"] == "string"
+    assert row_click["iconPosition"]["enum"] == ~w(leading trailing)
+    refute "icon" in grid["rowClick"]["required"]
+
+    icon = grid["columns"]["items"]["properties"]["icon"]
+    assert icon["description"] =~ "chevron_right"
   end
 
   test "catalog 3.34 draws the entityPage description under a declared header, under the same id" do

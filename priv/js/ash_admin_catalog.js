@@ -603,7 +603,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.34.0";
+export const ADMIN_CATALOG_VERSION = "3.35.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1094,6 +1094,10 @@ export function buildSchemas(basicCatalog = null) {
         inline: Bool.optional(),
         // 1.10: the inline button column's fixed width in px.
         width: Num.optional(),
+        // 3.35: an icon beside the inline button's label (a cell icon
+        // name), leading or trailing.
+        icon: Str.optional(),
+        iconPosition: Str.optional(),
       }).optional(),
       // 1.7: {path, action} — the current sort's binding ({field, dir} or
       // null) and the query envelope a sortable header dispatches. Static,
@@ -1632,10 +1636,19 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    *   icon           optional icon name (3.2, a field action's): a host may draw
    *                  the button as that icon, the label becoming its accessible
    *                  name and tooltip; the stock button draws the label
+   *   iconPosition   optional, "leading" | "trailing" (3.35, a table's primary
+   *                  action): the icon is drawn beside the label, before or
+   *                  after it, and the label stays the button's name; the stock
+   *                  button draws a cell icon (CELL_ICONS) there
    *   onClick        (event) => void, called for an enabled button
    */
   function stockActionButton(opts) {
-    const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, hasPopup = false, expanded = false, menuItem = false, revealKey, onClick} = opts;
+    const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, hasPopup = false, expanded = false, menuItem = false, revealKey, icon, iconPosition, onClick} = opts;
+    // 3.35: an icon beside the label (decorative), only with a position.
+    const paths = iconPosition === "leading" || iconPosition === "trailing" ? cellIcon(icon) : null;
+    const drawnIcon = paths
+      ? html`<svg class="am-btn-icon" data-position=${iconPosition} viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${paths.join(" ")}></path></svg>`
+      : nothing;
     const classes = ["am-btn"];
     if (tone === "primary") classes.push(destructive ? "am-btn-destructive" : "am-btn-primary");
     if (tone === "quiet") classes.push("am-btn-quiet");
@@ -1656,7 +1669,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       @click=${onClick}
     >
       ${busy === true ? html`<span class="am-spinner" aria-hidden="true"></span>` : nothing}
-      ${label}
+      ${iconPosition === "leading" ? drawnIcon : nothing}${label}${iconPosition === "trailing" ? drawnIcon : nothing}
     </button>`;
   }
 
@@ -4571,12 +4584,18 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           this._amBusyRowAction.label === label;
         // The wrapper (display: contents) carries data-a2ui-primary-action,
         // naming what the click sends, whatever draws the button.
+        // 3.35: an icon beside the label, sent only when declared.
+        const icon =
+          typeof rowClick.icon === "string" && rowClick.icon !== ""
+            ? {icon: rowClick.icon, iconPosition: rowClick.iconPosition === "trailing" ? "trailing" : "leading"}
+            : {};
         return html`<span class="primary-action" data-a2ui-primary-action=${rowClick.action}>${renderActionButton({
           label,
           tone: variant,
           size: "sm",
           busy,
           primaryAction: true,
+          ...icon,
           onClick: (event) => {
             event.stopPropagation();
             this.onRowAction(action, index);

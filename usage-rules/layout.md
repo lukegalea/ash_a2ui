@@ -908,8 +908,8 @@ topics for the full contracts.
   field a column reads from cannot be a column itself.
 - Icons come from a small generic vocabulary (`AshA2ui.Column.icons/0`:
   `:check`, `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`,
-  `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`,
-  `:file_doc`, `:file_image`);
+  `:refresh`, `:extend`, the file icons `:file`, `:file_pdf`,
+  `:file_doc`, `:file_image`, and `:chevron_right`);
   each renderer maps the names onto its own icons. Give every meaningful
   icon an `icon_labels` entry — it is the icon's accessible name.
 - The icon is chosen per row from the `icon` field's value, so a list of
@@ -995,6 +995,19 @@ topics for the full contracts.
   `visible_when` instead).
 - The table needs a row click: a `select_context`, or a `:form` on the
   surface with the table over the surface's own resource (verified).
+- `icon` (catalog 3.35) draws an icon from the column icon vocabulary in
+  the button beside its label, `icon_position :leading` (default) or
+  `:trailing`: a trailing `:chevron_right` on a "Select" that moves on to
+  the next step. It is decorative; the label stays the button's name.
+  `rowClick` gains `icon` and `iconPosition`.
+
+  ```elixir
+  primary_action do
+    label "Select"
+    icon :chevron_right
+    icon_position :trailing
+  end
+  ```
 
 ## Boards
 

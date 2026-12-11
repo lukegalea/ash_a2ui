@@ -151,6 +151,8 @@ msgid "Approved"
 msgstr ""
 
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 msgctxt "one_of:state"
 msgid "Approved"
 msgstr ""
@@ -749,6 +751,8 @@ msgid "Draft"
 msgstr ""
 
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 msgctxt "one_of:state"
 msgid "Draft"
 msgstr ""
@@ -1900,6 +1904,10 @@ msgstr ""
 msgid "Seen by"
 msgstr ""
 
+#: test/support/submission_select_ui.ex:1
+msgid "Select"
+msgstr ""
+
 #: test/support/appointments_ui.ex:1
 msgctxt "select_context"
 msgid "Select appointment"
@@ -2070,6 +2078,8 @@ msgstr ""
 #: test/support/labelled_report_ui.ex:1
 #: test/support/review_item.ex:1
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 #: test/support/word_report_ui.ex:1
 #: test/support/word_report_ui.ex:100
 #: test/support/word_report_ui.ex:23
@@ -2166,10 +2176,14 @@ msgid "Subject label"
 msgstr ""
 
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 msgid "Submission"
 msgstr ""
 
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 msgctxt "one_of:state"
 msgid "Submitted"
 msgstr ""
@@ -2330,6 +2344,8 @@ msgstr ""
 #: test/support/statement_edit_ui.ex:1
 #: test/support/statement_term_edit_ui.ex:1
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 #: test/support/tabbed_presets_ui.ex:1
 #: test/support/visit_document_ui.ex:1
 #: test/support/visit_progress_ui.ex:1
