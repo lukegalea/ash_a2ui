@@ -6,7 +6,8 @@ defmodule AshA2ui.Verifiers.VerifyFields do
       name is a public attribute, calculation, or aggregate of the resolved
       resource — a related table's (`resource`) fields of its own resource,
       and a `field` override may also name a param or row key of a `:report`
-      component,
+      component; a `:form` field may also name a file argument of the form's
+      create/update action (`AshA2ui.Upload`),
     * `:form` component fields never name a calculation or aggregate (they
       are not writable — table-only),
     * `:form` component fields are a subset of the accepts + argument names of
@@ -121,6 +122,8 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   end
 
   defp verify_component(component, target, module, known, exempt) do
+    exempt = MapSet.union(exempt, file_arguments(target, component))
+
     with :ok <- verify_known_fields(component, module, known, exempt) do
       verify_form_fields(component, target, module, exempt)
     end
@@ -253,6 +256,22 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   # The accepts + argument names of the form's create/update action(s), or
   # `nil` when neither action resolves (VerifyActions reports missing/mistyped
   # actions).
+  # A form's field may be a file argument of its actions, which is no
+  # attribute (admin catalog 3.41, AshA2ui.Upload).
+  defp file_arguments(target, %AshA2ui.Component{name: :form} = component) do
+    for action <- [
+          form_action(target, component.create_action, :create),
+          form_action(target, component.update_action, :update)
+        ],
+        action,
+        argument <- action.arguments,
+        AshA2ui.Upload.kind(argument.type),
+        into: MapSet.new(),
+        do: argument.name
+  end
+
+  defp file_arguments(_target, _component), do: MapSet.new()
+
   defp form_inputs(target, component) do
     [
       form_action(target, component.create_action, :create),

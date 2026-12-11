@@ -1,5 +1,6 @@
 # Used by "mix format"
 spark_locals_without_parens = [
+  accept: 1,
   action: 1,
   action: 2,
   add_label: 1,
@@ -171,6 +172,8 @@ spark_locals_without_parens = [
   link_url: 1,
   links: 1,
   live: 1,
+  max_file_size: 1,
+  max_files: 1,
   max_page_size: 1,
   message: 1,
   message_one: 1,

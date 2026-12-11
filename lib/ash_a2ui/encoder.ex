@@ -277,7 +277,7 @@ defmodule AshA2ui.Encoder do
   # The admin catalog's own components (priv/a2ui/admin_v1/catalog.json).
   # Every other component the encoder emits is a basic-catalog component.
   @admin_components ~w(actionBar alertBanner calendarView chart confirmDialog dataGrid documentPane
-                       documentViewer editableDocument emptyState entityPage fieldDisplay filterPicker flowProgress formSection
+                       documentViewer editableDocument emptyState entityPage fieldDisplay fileUpload filterPicker flowProgress formSection
                        liveDiagram pagination recordPanel saveBar splitView statusBanner stepBar)
 
   @numeric_types [Ash.Type.Integer, Ash.Type.Decimal, Ash.Type.Float]
@@ -6533,6 +6533,9 @@ defmodule AshA2ui.Encoder do
       :check_box ->
         Map.put(base, "component", "CheckBox")
 
+      :file_upload ->
+        file_upload(view, field_name, base)
+
       :choice_picker ->
         base
         |> Map.put("component", "ChoicePicker")
@@ -6556,6 +6559,35 @@ defmodule AshA2ui.Encoder do
         else
           text_field
         end
+    end
+  end
+
+  # Catalog 3.41: a form field that takes files (AshA2ui.Upload). The
+  # admin fileUpload binds the files' descriptions at /form/<field> (and,
+  # like the admin inputs, reads /errors/<field> itself); the basic catalog
+  # has no upload input and draws nothing.
+  defp file_upload(view, field_name, base) do
+    case view.uploads do
+      %{^field_name => upload} ->
+        if Experience.admin?(view) do
+          argument = Map.get(view.arguments, field_name)
+
+          base
+          |> Map.put("component", "fileUpload")
+          |> Map.merge(
+            AshA2ui.Upload.props(
+              upload,
+              view.l10n,
+              argument && argument.placeholder,
+              argument && argument.help
+            )
+          )
+        else
+          %{"id" => base["id"], "component" => "Column", "children" => []}
+        end
+
+      _not_an_upload ->
+        %{"id" => base["id"], "component" => "Column", "children" => []}
     end
   end
 

@@ -8,7 +8,12 @@ defmodule AshA2ui.Verifiers.VerifyArguments do
       label per name, surface-wide), and
     * each `column` names, once, a key of the items of a list argument of
       that name: a field of a map's `fields` constraint, or an attribute of
-      an embedded resource (any key when the map declares no `fields`).
+      an embedded resource (any key when the map declares no `fields`), and
+    * `accept`, `max_file_size` and `max_files` (see `AshA2ui.Upload`) are
+      declared only on an argument that is an `Ash.Type.File` (or a list of
+      them) wherever it is declared, `max_files` only on a list of them,
+      and each `accept` entry is a file extension (`".pdf"`) or a MIME type
+      (`"application/pdf"`).
 
   Skipped when no resource can be resolved (a standalone UI module without
   `for_resource`, or a resource not loadable at verification time).
@@ -82,11 +87,40 @@ defmodule AshA2ui.Verifiers.VerifyArguments do
             "declare it once"
 
         true ->
-          column_error(argument, Map.fetch!(inputs, argument.name))
+          column_error(argument, Map.fetch!(inputs, argument.name)) ||
+            upload_error(argument, Map.fetch!(inputs, argument.name))
       end
 
     message && {:error, error(module, argument.name, message)}
   end
+
+  defp upload_error(%{accept: nil, max_file_size: nil, max_files: nil}, _types), do: nil
+
+  defp upload_error(argument, types) do
+    kinds =
+      types |> Enum.map(fn {type, _constraints} -> AshA2ui.Upload.kind(type) end) |> Enum.uniq()
+
+    cond do
+      kinds not in [[:one], [:many]] ->
+        "argument #{inspect(argument.name)} declares file limits (accept, max_file_size, " <>
+          "max_files), but it is no file argument: declare it as :file or {:array, :file} " <>
+          "on every action that takes it"
+
+      argument.max_files && kinds == [:one] ->
+        "argument #{inspect(argument.name)} takes one file: max_files applies to a list " <>
+          "of files ({:array, :file})"
+
+      bad = Enum.find(argument.accept || [], &(not accept_entry?(&1))) ->
+        "argument #{inspect(argument.name)}: accept entry #{inspect(bad)} is neither a file " <>
+          ~s{extension (".pdf") nor a MIME type ("application/pdf")}
+
+      true ->
+        nil
+    end
+  end
+
+  defp accept_entry?("." <> ext), do: ext != "" and not String.contains?(ext, ["/", "."])
+  defp accept_entry?(entry), do: String.match?(entry, ~r{\A[\w.+-]+/[\w.+*-]+\z})
 
   defp column_error(%{columns: []}, _types), do: nil
 

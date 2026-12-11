@@ -1,0 +1,40 @@
+{
+  "components": [
+    {
+      "accept": [
+        ".pdf",
+        "text/plain"
+      ],
+      "component": "fileUpload",
+      "field": "attachments",
+      "hint": "PDF or text, up to 1 KB each",
+      "id": "form_input_attachments",
+      "label": "Supporting documents",
+      "maxFileSize": 1000,
+      "maxFiles": 3,
+      "multiple": true,
+      "texts": {
+        "choose": "Add documents",
+        "close": "Close",
+        "drop": "or drag and drop them here",
+        "failed": "This file couldn't be uploaded. Try again.",
+        "noPreview": "This file can't be shown here.",
+        "notAccepted": "This file type isn't accepted.",
+        "preview": "Preview",
+        "remove": "Remove",
+        "tooLarge": "This file is larger than 1 KB.",
+        "tooMany": "Only 3 files can be attached."
+      },
+      "value": {
+        "@path": "/form/attachments"
+      }
+    }
+  ],
+  "dataModel": {
+    "errors": {},
+    "form": {
+      "attachments": [],
+      "cover": []
+    }
+  }
+}

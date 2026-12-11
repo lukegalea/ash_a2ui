@@ -65,6 +65,10 @@ defmodule AshA2ui.ResolvedView do
       `placeholder` translated (`nil` where not declared). An argument's
       label also labels that name in `fields` and `prompts` where no
       `field` entity does
+    * `uploads` maps every form field that takes files (an `Ash.Type.File`
+      argument, or a list of them, of the form's create or update action)
+      to its resolved limits (see `AshA2ui.Upload`); those fields default
+      to the `:file_upload` widget
 
   FROZEN CONTRACT — the struct fields and `resolve/2` signature are the
   interface every parallel track codes against; do not change outside an
@@ -123,6 +127,7 @@ defmodule AshA2ui.ResolvedView do
     editable_documents: [],
     layout: nil,
     charts: [],
+    uploads: %{},
     l10n: nil
   ]
 
@@ -435,6 +440,11 @@ defmodule AshA2ui.ResolvedView do
 
     create_action = component_action(form, :create_action, resource, :create)
     update_action = component_action(form, :update_action, resource, :update)
+
+    uploads =
+      AshA2ui.Upload.resolve(resource, form, [create_action, update_action], declared_arguments)
+
+    fields = with_upload_widgets(fields, uploads)
     contexts = resolve_contexts(resource_or_ui_module, l10n)
     declared = Map.new(declared_fields, &{&1.name, &1})
     prompt_selects = resolve_prompt_selects(resource, actions, declared)
@@ -494,8 +504,23 @@ defmodule AshA2ui.ResolvedView do
           AshA2ui.EditableDocument.carried(resource_or_ui_module),
       layout: AshA2ui.Layout.layout(resource_or_ui_module),
       charts: resolve_charts(resource, components),
+      uploads: uploads,
       l10n: l10n
     }
+  end
+
+  # A form field that takes files draws the upload field unless its `field`
+  # entity names another widget.
+  defp with_upload_widgets(fields, uploads) do
+    Enum.reduce(uploads, fields, fn {name, _upload}, acc ->
+      case acc do
+        %{^name => %{widget: :text_field} = field} ->
+          Map.put(acc, name, %{field | widget: :file_upload})
+
+        _other ->
+          acc
+      end
+    end)
   end
 
   @doc """
@@ -987,11 +1012,13 @@ defmodule AshA2ui.ResolvedView do
   @doc """
   The initial (and post-success) `/form` value: empty, except nested-form
   arguments start as stable empty row arrays so their List templates and
-  `"rows"` context bindings always have a value.
+  `"rows"` context bindings always have a value, and so does every upload
+  field (its chosen files' descriptions).
   """
   @spec initial_form(t()) :: map
   def initial_form(%__MODULE__{} = view) do
     Map.new(view.nested_forms, fn {name, _nested} -> {to_string(name), []} end)
+    |> Map.merge(Map.new(view.uploads, fn {name, _upload} -> {to_string(name), []} end))
   end
 
   @doc """

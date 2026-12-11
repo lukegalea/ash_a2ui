@@ -302,6 +302,33 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     A refused or failed submit never calls it. The same applies to the
     documents of the `:surfaces`.
 
+    ## File uploads
+
+    A form field that takes files (`AshA2ui.Upload`, admin catalog 3.41)
+    goes through LiveView's own uploads. For each upload field of the main
+    surface's form, `mount/3` calls `Phoenix.LiveView.allow_upload/3` under
+    the field's name (an atom, `:attachments`), with the field's `accept`,
+    `max_file_size` and `max_files` (as `max_entries`) and `auto_upload:
+    true`, and assigns the names as `:ash_a2ui_upload_names`. `render/1`
+    draws a hidden form holding one `live_file_input` per field after the
+    container. A page with its own `render/1` draws it too:
+
+        <AshA2ui.LiveRenderer.upload_inputs uploads={@uploads} names={@ash_a2ui_upload_names} />
+
+    The renderer keeps the chosen files until the form is submitted. Then
+    it hands them to the hidden inputs and sends the `submit_form` with
+    how many files each field sends (`_uploads`, a transport key). The
+    LiveView holds the submit until every one of them has arrived, consumes
+    them into `Plug.Upload` structs (copies in the LiveView's own temporary
+    files, removed once the action has run) and runs the submit with them
+    (`AshA2ui.ActionHandler.handle/3`'s `:uploads`). A file LiveView refused
+    (its type, its size, one too many) or one that failed in transit
+    refuses the submit with the field's error naming the file, and nothing
+    runs. Every entry is settled with the submit: the next submit sends
+    the files again.
+
+    Only the main surface takes files; the `:surfaces` do not.
+
     ## Time travel
 
     With `time_travel: true` the surface reads as of the instant in the
@@ -388,8 +415,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         @impl true
         def render(assigns) do
           # Only change tracking passes through: the LiveView's own assigns
-          # (an `:id`, say) must not reach the container's attrs.
-          AshA2ui.LiveRenderer.surface_container(Map.take(assigns, [:__changed__]))
+          # (an `:id`, say) must not reach the container's attrs. A surface
+          # whose form takes files draws its hidden upload inputs after it.
+          AshA2ui.LiveRenderer.default_render(
+            Map.take(assigns, [:__changed__, :uploads, :ash_a2ui_upload_names])
+          )
         end
 
         @impl true
@@ -400,6 +430,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         @impl true
         def handle_event("a2ui:open_surface", args, socket) do
           AshA2ui.LiveRenderer.handle_open_surface(__ash_a2ui_config__(), args, socket)
+        end
+
+        @impl true
+        def handle_event("a2ui:uploads", _params, socket) do
+          AshA2ui.LiveRenderer.handle_upload_change(__ash_a2ui_config__(), socket)
         end
 
         unquote(
@@ -508,6 +543,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           ash_a2ui_page_sent: nil
         )
         |> sync_document_shown()
+        |> allow_uploads(config)
 
       socket =
         if connected?(socket) do
@@ -1003,10 +1039,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # rendererFunctionResponse match all see the message alone.
     @doc false
     def handle_message(config, message, socket) do
+      sends = upload_counts(message)
       message = AshA2ui.ActionHandler.drop_transport_keys(message)
 
       case message_surface(config, message) do
-        nil -> handle_main_message(config, message, socket)
+        nil -> handle_main_message(config, message, socket, sends)
         surface -> handle_surface_message(config, surface, message, socket)
       end
     end
@@ -1048,8 +1085,24 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       maybe_open_surface(config, outcome, message, socket)
     end
 
-    defp handle_main_message(config, message, socket) do
-      {outcome, messages} = config.action_fn.(config.ui, message, call_opts(socket))
+    defp handle_main_message(config, message, socket, sends) do
+      fields = Enum.map(socket.assigns[:ash_a2ui_upload_names] || [], &Atom.to_string/1)
+
+      case Map.take(sends, fields) do
+        sends when map_size(sends) == 0 ->
+          run_main_message(config, message, socket, [])
+
+        sends ->
+          # The submit waits for its files: they may still be on their way.
+          socket
+          |> Phoenix.Component.assign(:ash_a2ui_upload_submit, %{message: message, sends: sends})
+          |> then(&try_upload_submit(config, &1))
+      end
+    end
+
+    defp run_main_message(config, message, socket, extra_opts) do
+      {outcome, messages} =
+        config.action_fn.(config.ui, message, call_opts(socket) ++ extra_opts)
 
       case {outcome, message} do
         {:ok, %{"rendererFunctionResponse" => response}} ->
@@ -1586,6 +1639,228 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         value when is_map(value) -> value
         _absent -> acc
       end
+    end
+
+    # --- file uploads (AshA2ui.Upload) -------------------------------------
+
+    @doc false
+    def default_render(assigns) do
+      assigns =
+        assigns
+        |> Map.put_new(:uploads, nil)
+        |> Map.put_new(:ash_a2ui_upload_names, [])
+
+      ~H"""
+      <.surface_container />
+      <.upload_inputs uploads={@uploads} names={@ash_a2ui_upload_names} />
+      """
+    end
+
+    attr(:uploads, :map, default: nil, doc: "The LiveView's `@uploads`.")
+
+    attr(:names, :list,
+      default: [],
+      doc: "The upload fields' names, `@ash_a2ui_upload_names`."
+    )
+
+    @doc """
+    The hidden form holding the upload fields' `live_file_input`s, which the
+    renderer hands the chosen files to on submit. Draws nothing when the
+    surface has no upload field. See "File uploads".
+    """
+    def upload_inputs(assigns) do
+      assigns =
+        assign(
+          assigns,
+          :configs,
+          for(name <- assigns.names, conf = (assigns.uploads || %{})[name], conf, do: conf)
+        )
+
+      ~H"""
+      <form
+        :if={@configs != []}
+        id="ash-a2ui-uploads"
+        phx-change="a2ui:uploads"
+        phx-auto-recover="ignore"
+        hidden
+      >
+        <.live_file_input :for={conf <- @configs} upload={conf} />
+      </form>
+      """
+    end
+
+    # The main surface's upload fields, each allowed under its own name.
+    defp allow_uploads(socket, config) do
+      uploads = upload_fields(config.ui)
+
+      socket =
+        Enum.reduce(uploads, socket, fn {name, upload}, socket ->
+          Phoenix.LiveView.allow_upload(
+            socket,
+            name,
+            AshA2ui.Upload.allow_opts(upload) ++
+              [progress: &upload_progress(config, &1, &2, &3)]
+          )
+        end)
+
+      Phoenix.Component.assign(socket,
+        ash_a2ui_upload_fields: uploads,
+        ash_a2ui_upload_names: Map.keys(uploads),
+        ash_a2ui_upload_submit: nil
+      )
+    end
+
+    defp upload_fields(ui) when is_atom(ui) and not is_nil(ui) do
+      if Code.ensure_loaded?(ui) and function_exported?(ui, :spark_dsl_config, 0),
+        do: AshA2ui.ResolvedView.resolve(ui).uploads,
+        else: %{}
+    end
+
+    defp upload_fields(_ui), do: %{}
+
+    # How many files the renderer sends with this submit, by field name
+    # (the transport's `_uploads` key). Only non-negative integers count.
+    defp upload_counts(%{"_uploads" => sends}) when is_map(sends) do
+      for {field, count} <- sends, is_binary(field), is_integer(count), count > 0, into: %{} do
+        {field, count}
+      end
+    end
+
+    defp upload_counts(_message), do: %{}
+
+    @doc false
+    def handle_upload_change(config, socket), do: try_upload_submit(config, socket)
+
+    @doc false
+    def upload_progress(config, _name, _entry, socket),
+      do: try_upload_submit(config, socket)
+
+    # A held submit runs once every file it sends has arrived or been
+    # refused. Until then it waits for the next change or progress event.
+    defp try_upload_submit(config, socket) do
+      case socket.assigns[:ash_a2ui_upload_submit] do
+        %{message: message, sends: sends} -> run_when_arrived(config, socket, message, sends)
+        _none -> {:noreply, socket}
+      end
+    end
+
+    defp run_when_arrived(config, socket, message, sends) do
+      states =
+        Map.new(sends, fn {field, count} -> {field, upload_state(socket, field, count)} end)
+
+      if Enum.any?(states, fn {_field, state} -> state == :waiting end) do
+        {:noreply, socket}
+      else
+        socket = Phoenix.Component.assign(socket, :ash_a2ui_upload_submit, nil)
+        run_upload_submit(config, socket, message, states)
+      end
+    end
+
+    # `:ready`, `{:problems, [{name, reason}]}` or `:waiting`, for one field.
+    defp upload_state(socket, field, count) do
+      case upload_conf(socket, field) do
+        nil -> {:problems, []}
+        conf -> conf_state(conf, count)
+      end
+    end
+
+    defp conf_state(conf, count) do
+      entries = conf.entries
+      settled? = Enum.all?(entries, &settled?(conf, &1))
+
+      problems =
+        for entry <- entries,
+            reason <- entry_problems(conf, entry),
+            do: {entry.client_name, reason}
+
+      cond do
+        problems != [] and settled? -> {:problems, problems}
+        length(entries) < count -> :waiting
+        Enum.all?(entries, & &1.done?) -> :ready
+        true -> :waiting
+      end
+    end
+
+    defp settled?(conf, entry), do: entry.done? or entry_problems(conf, entry) != []
+
+    defp entry_problems(conf, entry) do
+      case Phoenix.Component.upload_errors(conf, entry) do
+        [] -> if entry.valid?, do: [], else: [:not_accepted]
+        reasons -> Enum.map(reasons, &problem_reason/1)
+      end
+    end
+
+    defp problem_reason(reason) when reason in [:not_accepted, :too_large, :too_many_files],
+      do: reason
+
+    defp problem_reason(_reason), do: :failed
+
+    defp upload_conf(socket, field) do
+      Enum.find_value(socket.assigns[:ash_a2ui_upload_fields] || %{}, fn {name, _upload} ->
+        Atom.to_string(name) == field && (socket.assigns[:uploads] || %{})[name]
+      end)
+    end
+
+    # The paths are LiveView's and Plug.Upload's own temporary files, never
+    # the client's.
+    # sobelow_skip ["Traversal.FileModule"]
+    defp run_upload_submit(config, socket, message, states) do
+      problems =
+        for {field, {:problems, [_ | _] = problems}} <- states, into: %{} do
+          {field, {:error, problems}}
+        end
+
+      if problems == %{} do
+        files = consume_files(socket, Map.keys(states))
+
+        try do
+          run_main_message(config, message, socket,
+            uploads: Map.new(files, fn {field, list} -> {field, {:ok, list}} end)
+          )
+        after
+          for {_field, list} <- files, %Plug.Upload{path: path} <- list, do: File.rm(path)
+        end
+      else
+        socket = settle_upload_submit(socket)
+        run_main_message(config, message, socket, uploads: problems)
+      end
+    end
+
+    # Each field's files, in the order they were chosen, copied out of
+    # LiveView's temporary files into the LiveView's own (`Plug.Upload`
+    # owns them and removes them with the process, if not before).
+    defp consume_files(socket, fields) do
+      for field <- fields, conf = upload_conf(socket, field), conf, into: %{} do
+        {field, Enum.map(conf.entries, &consume_file(socket, &1))}
+      end
+    end
+
+    # The paths are LiveView's and Plug.Upload's own temporary files, never
+    # the client's.
+    # sobelow_skip ["Traversal.FileModule"]
+    defp consume_file(socket, entry) do
+      Phoenix.LiveView.consume_uploaded_entry(socket, entry, fn %{path: path} ->
+        copy = Plug.Upload.random_file!("ash_a2ui_upload")
+        File.cp!(path, copy)
+
+        {:ok,
+         %Plug.Upload{path: copy, filename: entry.client_name, content_type: entry.client_type}}
+      end)
+    end
+
+    # Cancels every entry of every upload field after a refused submit: the
+    # next one sends its files again. (Consumed entries leave on their own.)
+    defp settle_upload_submit(socket) do
+      Enum.reduce(socket.assigns[:ash_a2ui_upload_fields] || %{}, socket, fn {name, _upload},
+                                                                             socket ->
+        case (socket.assigns[:uploads] || %{})[name] do
+          %{entries: entries} ->
+            Enum.reduce(entries, socket, &Phoenix.LiveView.cancel_upload(&2, name, &1.ref))
+
+          _none ->
+            socket
+        end
+      end)
     end
 
     defp call_opts(socket) do

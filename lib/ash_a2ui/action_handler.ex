@@ -413,6 +413,7 @@ defmodule AshA2ui.ActionHandler do
   require Ash.Query
   require Logger
 
+  alias Ash.Error.Changes.InvalidArgument
   alias Ash.Error.Changes.InvalidAttribute
   alias Ash.Error.Invalid
   alias Ash.Error.Unknown.UnknownError
@@ -598,13 +599,24 @@ defmodule AshA2ui.ActionHandler do
       => code, "message" => message}}`). Correlating the id with the call
       that asked for it is the transport's job; `AshA2ui.LiveRenderer`
       does it for the calls it pushed.
+    * `:uploads` — the files that arrived with a `submit_form`, by upload
+      field (see `AshA2ui.Upload`): `%{"<field>" => {:ok, files}}`, the
+      files as the argument casts them (`Plug.Upload` structs, say), or
+      `%{"<field>" => {:error, [{file_name, reason}]}}` when some did not
+      arrive whole (`reason` is LiveView's: `:not_accepted`, `:too_large`,
+      `:too_many_files`, or a failed transfer). The files replace whatever
+      the message's values hold under the field; an error refuses the
+      submit with the field's error and runs nothing. `AshA2ui.LiveRenderer`
+      passes it.
   """
   @spec handle(module | Spark.Dsl.t(), message :: map, opts :: keyword) ::
           {:ok, [map]} | {:error, [map]}
   def handle(resource_or_ui_module, message, opts \\ []) do
+    {uploads, opts} = Keyword.pop(opts, :uploads, %{})
+
     case message |> drop_transport_keys() |> parse() do
       {:call, call_id, name, context} ->
-        run(resource_or_ui_module, name, context, call_id, opts)
+        run(resource_or_ui_module, name, context, call_id, opts, uploads)
 
       :refuse_event ->
         Logger.warning(
@@ -634,20 +646,20 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp run(resource_or_ui_module, name, context, call_id, opts) do
+  defp run(resource_or_ui_module, name, context, call_id, opts, uploads) do
     view = ResolvedView.resolve(resource_or_ui_module, opts)
 
     result =
       if name in @writes and AshA2ui.AsOf.pinned?(opts) do
         {:error, [status(view, t(view, @pinned_refusal), "READ_ONLY_AS_OF")]}
       else
-        expand_and_dispatch(view, ash_opts(view, opts), name, context)
+        expand_and_dispatch(view, ash_opts(view, opts), name, context, uploads)
       end
 
     settle(result, view, call_id, name)
   end
 
-  defp expand_and_dispatch(unexpanded, ash_opts, name, context) do
+  defp expand_and_dispatch(unexpanded, ash_opts, name, context, uploads) do
     case AshA2ui.Sections.expand(unexpanded, ash_opts) do
       {:ok, view} ->
         env = %{
@@ -655,7 +667,8 @@ defmodule AshA2ui.ActionHandler do
           ash_opts: ash_opts,
           refresh: refresh_params(view, context),
           selected: ContextRunner.selected(view, Map.get(context, "contexts")),
-          row_groups: row_group_templates(unexpanded)
+          row_groups: row_group_templates(unexpanded),
+          uploads: uploads || %{}
         }
 
         dispatch(name, context, env)
@@ -950,9 +963,15 @@ defmodule AshA2ui.ActionHandler do
       |> Map.put(:submitted, values)
       |> Map.put(:shown_fields, form_shown_fields(env.view))
 
-    case Map.get(context, "recordId") do
-      nil -> create(env, values)
-      record_id -> update(env, record_id, values)
+    case {upload_problems(env), Map.get(context, "recordId")} do
+      {[_ | _] = problems, _record_id} ->
+        after_write({:error, Ash.Error.to_error_class(problems)}, env, nil)
+
+      {[], nil} ->
+        create(env, values)
+
+      {[], record_id} ->
+        update(env, record_id, values)
     end
   end
 
@@ -1868,9 +1887,17 @@ defmodule AshA2ui.ActionHandler do
   # cast. A stepped form keeps only its own fields' keys (see
   # AshA2ui.Wizard.form_values/2); a form without steps casts every key the
   # action accepts, as it always has.
-  defp form_changeset(%{view: view, ash_opts: ash_opts}, record_id, values) do
+  defp form_changeset(%{view: view, ash_opts: ash_opts} = env, record_id, values) do
     action = form_action(view, record_id)
-    cast = cast_values(view.resource, action, form_write_values(view, values))
+
+    cast =
+      cast_values(
+        view.resource,
+        action,
+        view
+        |> form_write_values(values)
+        |> AshA2ui.Upload.put_files(view.uploads, sent_files(env))
+      )
 
     case record_id do
       nil ->
@@ -1880,6 +1907,26 @@ defmodule AshA2ui.ActionHandler do
         with {:ok, record} <- fetch_record(view, record_id, ash_opts) do
           {:ok, Ash.Changeset.for_update(record, action, cast, ash_opts)}
         end
+    end
+  end
+
+  # The files that arrived with a submit, by upload field (`:uploads`). A
+  # wizard_next carries none: the files go with the submit only.
+  defp sent_files(env) do
+    for {field, {:ok, files}} <- Map.get(env, :uploads, %{}), into: %{}, do: {field, files}
+  end
+
+  # The files of a submit that did not all arrive, as one InvalidArgument
+  # per upload field (its message names each file and its problem), so the
+  # refusal lands at /errors/<field> like any value's error.
+  defp upload_problems(%{view: view} = env) do
+    for {field, {:error, [_ | _] = problems}} <- Map.get(env, :uploads, %{}),
+        {name, upload} <- view.uploads,
+        Atom.to_string(name) == field do
+      InvalidArgument.exception(
+        field: name,
+        message: AshA2ui.Upload.problems_text(upload, problems, view.l10n)
+      )
     end
   end
 
@@ -4385,7 +4432,12 @@ defmodule AshA2ui.ActionHandler do
     with {:ok, index} <- wizard_index(view, context),
          {:ok, changeset} <-
            form_changeset(env, Map.get(context, "recordId"), Map.get(context, "values")) do
-      reached = AshA2ui.Wizard.reached_fields(view, index)
+      # The files go with the submit only, so Next never judges them.
+      reached =
+        MapSet.difference(
+          AshA2ui.Wizard.reached_fields(view, index),
+          MapSet.new(Map.keys(view.uploads))
+        )
 
       errors =
         Enum.filter(field_errors(view.l10n, %{errors: changeset.errors}), fn {[field | _rest],

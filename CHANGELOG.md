@@ -12,6 +12,28 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a form field that takes files (admin catalog 3.41.0)
+
+A `:form` field whose name is an `Ash.Type.File` argument of the form's
+action, one (`:file`) or a list (`{:array, :file}`), draws the new admin
+`fileUpload` component: a drop zone, then the chosen files with a
+file-type icon, name, type and size, a Preview that opens the file in a
+drawer and a Remove that takes it off at once. The `argument` entity takes
+its limits: `accept` (extensions and MIME types), `max_file_size` (bytes)
+and `max_files`; its `help` is the line under the drop zone and its
+`placeholder` the call to choose. Each file is checked when it is chosen,
+on its own, and a refused one is listed with its own error while the
+others stay. The browser keeps the files (by surface and field, so a flow's
+pages reached by live navigation find them again) until `submit_form`,
+which the hook sends after handing them to LiveView's upload channel.
+`AshA2ui.LiveRenderer` allows one upload per field (`allow_upload/3`,
+`auto_upload: true`), draws the hidden `live_file_input`s
+(`upload_inputs/1`, for a page with its own `render/1`), holds the submit
+until the files have arrived, and hands them to the action as `Plug.Upload`
+structs through `AshA2ui.ActionHandler.handle/3`'s new `:uploads` option. A
+file LiveView refuses refuses the submit at the field, naming the file. The
+basic catalog draws no upload field. ADR 0017 (#206).
+
 ### Added: an editable document as a step of a flow (admin catalog 3.40.0)
 
 `editable_document` takes `next_step` (a label and an address, like

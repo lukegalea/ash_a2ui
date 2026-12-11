@@ -164,8 +164,10 @@ defmodule AshA2ui.Manifest do
   Edit control on each row of `table` (`start_edit`). `submit_label` is
   the submit control's text once the form is open on its last step (a
   stepped form's earlier steps show Next instead). A field's `widget`,
-  `options`, `relationship` and `required` read as a prompt field's do;
-  its `type` is `nil` for a calculation, which the form shows read-only.
+  `options`, `relationship` and `required` read as a prompt field's do
+  (`:file_upload` is a field that takes files, see `AshA2ui.Upload`);
+  its `type` is `nil` for a calculation, which the form shows read-only, and
+  a list argument's items' type.
 
   A **step** (one per `step` of a stepped form, in order):
 
@@ -461,7 +463,13 @@ defmodule AshA2ui.Manifest do
           name: atom,
           label: String.t(),
           type: module | nil,
-          widget: :text_field | :choice_picker | :check_box | :date_time_input | :select,
+          widget:
+            :text_field
+            | :choice_picker
+            | :check_box
+            | :date_time_input
+            | :file_upload
+            | :select,
           required: boolean,
           options: [%{value: String.t(), label: String.t()}] | nil,
           relationship: %{destination: module, option_value: atom, option_label: atom} | nil,
@@ -1355,13 +1363,18 @@ defmodule AshA2ui.Manifest do
   defp input_type(resource, ash_action, name) do
     case Enum.find(ash_action.arguments, &(&1.name == name)) do
       %{type: type, allow_nil?: allow_nil?} ->
-        {Ash.Type.get_type(type), not allow_nil?}
+        {item_type(Ash.Type.get_type(type)), not allow_nil?}
 
       nil ->
         attribute = ResourceInfo.attribute(resource, name)
         {Ash.Type.get_type(attribute.type), attribute_required?(ash_action, attribute)}
     end
   end
+
+  # A list argument (`{:array, :file}`) reads as its items' type: the
+  # manifest is plain data, and a tuple is not.
+  defp item_type({:array, type}), do: item_type(Ash.Type.get_type(type))
+  defp item_type(type), do: type
 
   defp attribute_required?(ash_action, attribute) do
     allow_nil_input = Map.get(ash_action, :allow_nil_input, [])

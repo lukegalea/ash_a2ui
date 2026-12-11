@@ -38,7 +38,7 @@ defmodule AshA2ui do
       widget: [
         type: :atom,
         doc:
-          "Widget override (e.g. `:text_field`, `:check_box`, `:choice_picker`, `:date_time_input`). Defaults via `AshA2ui.TypeMapper`."
+          "Widget override (e.g. `:text_field`, `:check_box`, `:choice_picker`, `:date_time_input`). Defaults via `AshA2ui.TypeMapper`; a form field over a file argument defaults to `:file_upload` (see `AshA2ui.Upload`)."
       ],
       order: [
         type: :non_neg_integer,
@@ -387,16 +387,17 @@ defmodule AshA2ui do
       type: :string,
       doc: """
       A line of help about the value. An editable document's value and
-      rows column header show it as their tooltip. Translated in the
-      metadata domain.
+      rows column header show it as their tooltip; a form's upload field
+      shows it under its drop zone. Translated in the metadata domain.
       """
     ],
     placeholder: [
       type: :string,
       doc: """
-      The text an empty input shows: a form's text field, and an editable
-      document's empty value in place of its label in brackets. Translated
-      in the metadata domain.
+      The text an empty input shows: a form's text field, an editable
+      document's empty value in place of its label in brackets, and a
+      form's upload field's call to choose files. Translated in the
+      metadata domain.
       """
     ]
   ]
@@ -435,7 +436,10 @@ defmodule AshA2ui do
     editable document's value, and, through `column`, the keys of a
     list-of-maps argument's items (an editable document's rows columns).
     The argument counterpart of `field`, which names a field of the
-    resource; a name is declared by one or the other.
+    resource; a name is declared by one or the other. A form field over an
+    `Ash.Type.File` argument, or a list of them, takes files: `accept`,
+    `max_file_size` and `max_files` are its limits (admin catalog 3.41, see
+    `AshA2ui.Upload`).
     """,
     examples: [
       """
@@ -449,6 +453,15 @@ defmodule AshA2ui do
         column :site_id, label: "Site"
         column :unit_price, label: "Price", placeholder: "0.00"
       end
+      """,
+      """
+      argument :attachments do
+        label "Supporting documents"
+        help "PDF, DOC or DOCX, up to 100 MB each"
+        accept [".pdf", ".doc", ".docx"]
+        max_file_size 100_000_000
+        max_files 10
+      end
       """
     ],
     target: AshA2ui.Argument,
@@ -461,7 +474,35 @@ defmodule AshA2ui do
           required: true,
           doc: "An argument of one of the resource's actions."
         ]
-      ] ++ @argument_texts
+      ] ++
+        @argument_texts ++
+        [
+          accept: [
+            type: {:list, :string},
+            doc: """
+            For an `Ash.Type.File` argument (or a list of them) drawn as a
+            form field: the files it takes, as file extensions (`".pdf"`)
+            and MIME types (`"application/pdf"`, `"image/*"`). Every file
+            when not declared. Checked in the browser as each file is
+            chosen, and again by LiveView when it arrives (see
+            `AshA2ui.Upload`).
+            """
+          ],
+          max_file_size: [
+            type: :pos_integer,
+            doc: """
+            For a file argument: the largest file it takes, in bytes.
+            Defaults to 8000000 (LiveView's default).
+            """
+          ],
+          max_files: [
+            type: :pos_integer,
+            doc: """
+            For a list of files: how many it takes. Defaults to 10. A
+            single-file argument takes one.
+            """
+          ]
+        ]
   }
 
   @diagram %Spark.Dsl.Entity{
