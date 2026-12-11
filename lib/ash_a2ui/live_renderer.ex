@@ -1801,6 +1801,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end)
     end
 
+    # The paths are LiveView's and Plug.Upload's own temporary files, never
+    # the client's.
+    # sobelow_skip ["Traversal.FileModule"]
     defp run_upload_submit(config, socket, message, states) do
       problems =
         for {field, {:problems, [_ | _] = problems}} <- states, into: %{} do
@@ -1832,6 +1835,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    # The paths are LiveView's and Plug.Upload's own temporary files, never
+    # the client's.
+    # sobelow_skip ["Traversal.FileModule"]
     defp consume_file(socket, entry) do
       Phoenix.LiveView.consume_uploaded_entry(socket, entry, fn %{path: path} ->
         copy = Plug.Upload.random_file!("ash_a2ui_upload")

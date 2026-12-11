@@ -112,3 +112,31 @@ defmodule AshA2ui.Test.PacketStepsUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.UploadedFile do
+  @moduledoc """
+  A file as a transport hands it to `AshA2ui.ActionHandler.handle/3`'s
+  `:uploads`, without Plug (the NO_PHOENIX job has none): a path, a name and
+  a type that `Ash.Type.File` casts.
+  """
+
+  @behaviour Ash.Type.File.Implementation
+
+  defstruct [:path, :filename, :content_type]
+
+  @impl Ash.Type.File.Implementation
+  def path(%__MODULE__{path: path}), do: {:ok, path}
+
+  @impl Ash.Type.File.Implementation
+  def open(%__MODULE__{path: path}, modes), do: File.open(path, modes)
+
+  @impl Ash.Type.File.Implementation
+  def filename(%__MODULE__{filename: filename}), do: {:ok, filename}
+
+  @impl Ash.Type.File.Implementation
+  def content_type(%__MODULE__{content_type: content_type}), do: {:ok, content_type}
+
+  defimpl Ash.Type.File.Source do
+    def implementation(_file), do: {:ok, AshA2ui.Test.UploadedFile}
+  end
+end

@@ -14,7 +14,7 @@ defmodule AshA2ui.UploadTest do
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.ResolvedView
-  alias AshA2ui.Test.{Messages, Packet, PacketStepsUI, PacketUI, SchemaHelper}
+  alias AshA2ui.Test.{Messages, Packet, PacketStepsUI, PacketUI, SchemaHelper, UploadedFile}
   alias AshA2ui.Upload
 
   @fixture "test/fixtures/file_upload/surface.json"
@@ -32,7 +32,7 @@ defmodule AshA2ui.UploadTest do
     path = Path.join(System.tmp_dir!(), "a2ui_upload_#{System.unique_integer([:positive])}")
     File.write!(path, bytes)
     on_exit(fn -> File.rm(path) end)
-    %Plug.Upload{path: path, filename: name, content_type: type}
+    %UploadedFile{path: path, filename: name, content_type: type}
   end
 
   defp submit(ui, values, opts) do
