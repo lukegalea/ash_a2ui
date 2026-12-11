@@ -320,6 +320,58 @@ of an action's inputs edited where they sit, submitted through that action
 - `validation_message` applies only when every error lands on a value;
   otherwise the feedback names what did not. `false` shows nothing then.
 
+## Asking before leaving with unsaved edits (`leave_guard`)
+
+- Declare `leave_guard` (admin catalog 3.31) and the document asks before
+  the person leaves with edits not submitted:
+
+  ```elixir
+  editable_document :agreement do
+    leave_guard do
+      title "Leave without saving?"
+      body "Your changes to this document will be lost."
+      keep_label "Keep editing"         # default: the library's
+      discard_label "Discard and leave" # default: the library's
+    end
+  end
+  ```
+
+- It asks once the drafts differ from what the source loaded (a value
+  typed, chosen or reviewed, a row added or removed), on a click on any
+  link off the page (LiveView `patch`/`navigate` links, live links, plain
+  links) and on back and forward with LiveView 1.2.8 or later. Closing or
+  reloading the tab shows the browser's own prompt: its words are the
+  browser's. A successful submit stands it down.
+- A navigation your server starts (`push_navigate` from an event) is not
+  asked about: do not start one while the document may hold edits.
+- ❌ A host `beforeunload` or click handler of your own for the same
+  document: declare `leave_guard`.
+
+## Aids to the review
+
+- Admin catalog 3.31, each optional:
+
+  ```elixir
+  editable_document :agreement do
+    # a link before the submit, addressed like a breadcrumb step
+    secondary_action "‹ Previous: Choose a template",
+      href: "/agreements/new", page: :back, live: :navigate
+
+    # beside the pending status: scrolls to the first value waiting
+    first_pending_label "Go to the first value to review"
+
+    # a waiting value's tooltip and accessible description, by its state
+    filled_help "Check it, edit it if needed, or mark it reviewed."
+    missing_help "Type it, or mark it reviewed to leave it blank."
+  end
+  ```
+
+- `secondary_action` needs `href` or `page` (the host page's value at
+  `/page/<key>`, passed as `build_surface(..., page: %{back: path})`).
+  With a `leave_guard` it asks like any link off the page.
+- ❌ A second button of your own next to the document's bar, or help
+  text written into the template: declare them here.
+
 ## Drawing it in a design system
 
 - Swap `editableDocument` (ADR 0001, section 6): subclass the stock
@@ -334,7 +386,12 @@ of an action's inputs edited where they sit, submitted through that action
   A swap drawing its own reads `dialog()` and `dialogTexts()` and calls
   `confirmSubmit()`, `retrySubmit()` or `closeDialog()`; `submit()` still
   decides whether to ask. `documentTitle` and `submitOutcome` are pure
-  helpers (3.30).
+  helpers (3.30). The leave dialog (3.31) is `dialog() === "leave"`: call
+  `discardAndLeave()` or `closeDialog()`; `dirty()`, `draftChanged`,
+  `leaveConfirm` and `leavingLink` say when it asks. A swapped bar draws
+  the view's `secondaryAction` (`{label, href, live}`, with
+  `data-a2ui-live` on the link when live) and `firstPendingLabel` (calls
+  `goToFirstPending()`); a swapped value draws its `help` (3.31).
 - Put `data-a2ui-hole` (the value's `key`) on each drawn value and
   `data-a2ui-hole-value` on its focusable control: confirming moves focus
   through them.

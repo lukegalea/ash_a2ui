@@ -1010,6 +1010,90 @@ defmodule AshA2ui do
     ]
   }
 
+  @editable_document_leave_guard %Spark.Dsl.Entity{
+    name: :leave_guard,
+    describe: """
+    Asks before the person leaves the page with unsaved edits (admin
+    catalog 3.31): once the drafts differ from what the source loaded (a
+    value typed or chosen, a value reviewed, a row added or removed), a
+    click on any link out of the page (a LiveView patch or navigate link,
+    a live link the surface drew, a plain link) opens a dialog with the
+    host's words, whose keep choice (with Escape and the backdrop) stays
+    on the document and whose discard choice follows the link. Leaving
+    the page by the browser (closing the tab, reloading, typing an
+    address) asks with the browser's own prompt, whose words no page can
+    set. A successful submit stands it down. A navigation the server
+    starts (`push_navigate` from an event) is not a click and is not
+    asked about.
+    """,
+    examples: [
+      """
+      leave_guard do
+        title "Leave without saving?"
+        body "Your changes to this document will be lost."
+        keep_label "Keep editing"
+        discard_label "Discard and leave"
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.LeaveGuard,
+    schema: [
+      title: [type: :string, required: true, doc: "The dialog's title. Translated."],
+      body: [type: :string, doc: "The dialog's text. Translated."],
+      keep_label: [
+        type: :string,
+        doc:
+          ~s(The choice that stays on the document. Translated. Defaults to the library's "Keep editing".)
+      ],
+      discard_label: [
+        type: :string,
+        doc:
+          ~s(The choice that drops the edits and leaves. Translated. Defaults to the library's "Discard and leave".)
+      ]
+    ]
+  }
+
+  @editable_document_secondary_action %Spark.Dsl.Entity{
+    name: :secondary_action,
+    describe: """
+    A second action in the document's bar, before the submit (admin catalog
+    3.31): a link to another page, such as the previous step of a flow. It
+    takes the breadcrumb step's addresses: `href`, or `page`, a value the
+    host page writes at `/page/<key>`, which replaces `href` when set; and
+    `live` follows it inside the LiveView. With a `leave_guard`, following
+    it with unsaved edits asks first, like any link off the page.
+    """,
+    examples: [
+      ~s(secondary_action "‹ Previous: Choose a template", href: "/agreements/new", live: :navigate),
+      ~s(secondary_action "‹ Back", page: :back)
+    ],
+    target: AshA2ui.EditableDocument.SecondaryAction,
+    args: [:label],
+    schema: [
+      label: [
+        type: :string,
+        required: true,
+        doc: "The action's words, translated in the metadata domain."
+      ],
+      href: [type: :string, doc: "The action's address."],
+      page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present,
+        is the address instead of `href`.
+        """
+      ],
+      live: [
+        type: {:one_of, [:navigate, :patch]},
+        doc: """
+        Follow it inside the LiveView: `:navigate` as `push_navigate`,
+        `:patch` as `push_patch`, as a breadcrumb step's `live`.
+        """
+      ]
+    ]
+  }
+
   @editable_document %Spark.Dsl.Entity{
     name: :editable_document,
     describe: """
@@ -1044,9 +1128,17 @@ defmodule AshA2ui do
       record_choices: [@editable_document_record_choice],
       confirm_pending: [@editable_document_confirm_pending],
       submit_working: [@editable_document_submit_working],
-      submit_failed: [@editable_document_submit_failed]
+      submit_failed: [@editable_document_submit_failed],
+      leave_guard: [@editable_document_leave_guard],
+      secondary_action: [@editable_document_secondary_action]
     ],
-    singleton_entity_keys: [:confirm_pending, :submit_working, :submit_failed],
+    singleton_entity_keys: [
+      :confirm_pending,
+      :submit_working,
+      :submit_failed,
+      :leave_guard,
+      :secondary_action
+    ],
     schema: [
       name: [
         type: :atom,
@@ -1139,6 +1231,32 @@ defmodule AshA2ui do
       pending_status_one: [
         type: :string,
         doc: "The status for one value waiting. Defaults to the library's."
+      ],
+      first_pending_label: [
+        type: :string,
+        doc: """
+        A link beside the pending status, while values wait for review, that
+        scrolls to the first value waiting in document order and focuses it
+        (admin catalog 3.31), e.g. `"Go to the first value to review"`. No
+        link without it. Translated in the metadata domain.
+        """
+      ],
+      filled_help: [
+        type: :string,
+        doc: """
+        The help on a value the system filled in, while it waits for review
+        (admin catalog 3.31): its tooltip and its accessible description,
+        e.g. `"Check it, edit it if needed, or mark it reviewed."`.
+        Translated in the metadata domain.
+        """
+      ],
+      missing_help: [
+        type: :string,
+        doc: """
+        The help on a value the system could not find, while it waits (admin
+        catalog 3.31), e.g. `"Type it, or mark it reviewed to leave it
+        blank."`. Translated in the metadata domain.
+        """
       ],
       pending_argument: [
         type: :atom,
