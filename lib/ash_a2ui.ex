@@ -1062,10 +1062,23 @@ defmodule AshA2ui do
     host page writes at `/page/<key>`, which replaces `href` when set; and
     `live` follows it inside the LiveView. With a `leave_guard`, following
     it with unsaved edits asks first, like any link off the page.
+
+    Admin catalog 3.32: its words can follow the host page too.
+    `label_page` names a page value and `labels` the words for each of its
+    values, each translated; a value with no entry (or none) keeps
+    `label`. For a flow reached from different starts, whose step before
+    is not always the same one.
     """,
     examples: [
       ~s(secondary_action "‹ Previous: Choose a template", href: "/agreements/new", live: :navigate),
-      ~s(secondary_action "‹ Back", page: :back)
+      ~s(secondary_action "‹ Back", page: :back),
+      """
+      secondary_action "‹ Previous",
+        page: :previous_href,
+        label_page: :previous,
+        labels: [template: "‹ Previous: Choose a template", order: "‹ Previous: Choose an order"],
+        live: :navigate
+      """
     ],
     target: AshA2ui.EditableDocument.SecondaryAction,
     args: [:label],
@@ -1089,6 +1102,22 @@ defmodule AshA2ui do
         doc: """
         Follow it inside the LiveView: `:navigate` as `push_navigate`,
         `:patch` as `push_patch`, as a breadcrumb step's `live`.
+        """
+      ],
+      label_page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`/page/<key>`) whose value picks
+        the words from `labels` (admin catalog 3.32). Needs `labels`.
+        """
+      ],
+      labels: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        The action's words per `label_page` value, e.g. `labels template:
+        "‹ Previous: Choose a template"`, each translated in the metadata
+        domain. A value with no entry keeps `label`. Needs `label_page`.
         """
       ]
     ]

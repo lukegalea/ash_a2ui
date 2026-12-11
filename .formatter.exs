@@ -148,6 +148,7 @@ spark_locals_without_parens = [
   kinds: 1,
   label: 1,
   label_from: 1,
+  label_page: 1,
   labels: 1,
   layout: 1,
   layout: 2,

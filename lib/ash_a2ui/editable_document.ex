@@ -174,6 +174,16 @@ defmodule AshA2ui.EditableDocument do
       filled_help "Check it, edit it if needed, or mark it reviewed."
       missing_help "Type it, or mark it reviewed to leave it blank."
 
+  Admin catalog 3.32: the secondary action's words can follow a host page
+  value, for a flow whose step before depends on where it started:
+  `label_page` names the value, `labels` the words for each of its values
+  (each translated), and any other value keeps the label:
+
+      secondary_action "‹ Previous",
+        page: :previous_href,
+        label_page: :start,
+        labels: [template: "‹ Previous: Choose a template", order: "‹ Previous: Choose an order"]
+
   ## Data model
 
     * `/document/<name>` (the server's): `blocks`, `fields` (each field's
