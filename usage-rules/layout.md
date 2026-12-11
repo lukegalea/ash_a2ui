@@ -1001,7 +1001,8 @@ topics for the full contracts.
 - A `column` entity on a `:table` says how the admin data grid draws one
   field's cell beyond its value: `subtitle` (a second line), `icon` (a
   leading icon picked per row through `icon_names`, with `icon_tones` and
-  `icon_labels`), `more` (a count field; 2 or more adds "+N more") and
+  `icon_labels`), `tag` (a status tag after the value, 3.38, below), `more`
+  (a count field; 2 or more adds "+N more") and
   `detail` (a line under the value, its text per value in `detail_text`,
   `{date}` filled from `detail_date`, after an optional icon per value in
   `detail_icon_names` / `detail_icon_tones`):
@@ -1080,6 +1081,26 @@ topics for the full contracts.
   - `sort_first :desc` — the header's first click sorts descending (a date
     read newest first). The column carries `"sortFirst": "desc"`.
   - On the badge column, `badge_help` (on the `row_layout`, see above).
+- Catalog 3.38 adds `tag :field` — another field's value drawn as a status
+  tag after the column's text, so a title column carries its record's
+  status ("Snow clearing · Awarded") instead of a column of its own:
+
+  ```elixir
+  column :title do
+    tag :status
+    tag_labels awarded: "Awarded", open: "Open"
+    tag_tones awarded: :success, open: :info
+  end
+  ```
+
+  `tag_labels` gives the words per value (translated in the metadata
+  domain; default the humanized value), `tag_tones` the colour per value
+  from the badge tones (default `:neutral`). A `nil` or `""` value draws no
+  tag. The field is folded into the column like `subtitle`; rows carry
+  `_tag_<column>` and `_tag_tone_<column>`, and the column
+  `"tag": {"path", "tonePath"}` (`tonePath` only with `tag_tones`).
+  `tag_labels`/`tag_tones` need `tag`. Admin-only, like the other column
+  hints.
 - `column_order :fields` on a table with a `row_layout` orders the admin
   grid's columns as the component's `fields` (default `:layout`: title,
   badge, meta). The badge column keeps its `badge_text`/`badge_tones`
