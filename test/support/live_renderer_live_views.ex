@@ -241,6 +241,17 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     # Reference-link navigation callback (`open_surface:`).
+    # An editable document's submit result, handed on by
+    # `:on_document_submit`: notified, and a created record opened.
+    def document_submitted(result, document, socket) do
+      Fixtures.notify({:document_submitted, result, document})
+
+      case result do
+        %{"id" => id} -> Phoenix.LiveView.push_navigate(socket, to: "/agreements/#{id}")
+        _other -> socket
+      end
+    end
+
     def open_surface(args, socket) do
       Fixtures.notify({:open_surface, args})
       {:noreply, socket}
@@ -480,6 +491,17 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       ui: AshA2ui.Test.MinimalUI,
       open_surface: &Stubs.open_surface/2,
       surface_fn: &Stubs.surface/2
+  end
+
+  defmodule AshA2ui.Test.DocumentSubmitLive do
+    @moduledoc false
+
+    # An editable document whose successful submit opens the record it made.
+    alias AshA2ui.Test.LiveRendererStubs, as: Stubs
+
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.AgreementDocumentUI,
+      on_document_submit: &Stubs.document_submitted/3
   end
 
   defmodule AshA2ui.Test.SurfacesLive do

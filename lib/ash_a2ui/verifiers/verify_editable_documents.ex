@@ -24,6 +24,10 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
     * a `pending_argument` is a list argument of the action that is neither
       a field nor a rows entity, and `submit_while_pending false` comes with
       one (a disabled button alone is not a rule).
+    * a `confirm_pending` names a boolean argument of the action that is
+      not a field, a rows entity or the `pending_argument`, and does not
+      come with `submit_while_pending false` (the submit must be pressable
+      for the confirmation to open).
 
   Resource and source checks are skipped when the module cannot be loaded
   at verification time (cross-module compile ordering), matching the other
@@ -74,6 +78,7 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       fn -> kinds_error(document.kinds, document.fields, "field") end,
       fn -> overlap_error(document) end,
       fn -> pending_error(document) end,
+      fn -> confirm_error(document) end,
       fn -> Enum.find_value(document.rows, &rows_error/1) end,
       fn -> choices_error(document.record_choices, document.fields, document.kinds, "field") end,
       fn -> Enum.find_value(document.rows, &rows_choices_error/1) end,
@@ -138,6 +143,21 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
   defp pending_error(%{pending_argument: argument} = document) do
     if argument in document.fields or Enum.any?(document.rows, &(&1.name == argument)),
       do: "pending_argument #{inspect(argument)} is also a field or a rows entity"
+  end
+
+  defp confirm_error(%{confirm_pending: nil}), do: nil
+
+  defp confirm_error(%{confirm_pending: _confirm, submit_while_pending: false}),
+    do:
+      "confirm_pending asks before a submit while values wait; it cannot be declared " <>
+        "with submit_while_pending false"
+
+  defp confirm_error(%{confirm_pending: %{argument: argument}} = document) do
+    if argument in document.fields or argument == document.pending_argument or
+         Enum.any?(document.rows, &(&1.name == argument)),
+       do:
+         "confirm_pending argument #{inspect(argument)} is also a field, a rows entity " <>
+           "or the pending_argument"
   end
 
   defp rows_error(rows) do
@@ -245,7 +265,8 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
         Enum.find_value(document.fields, &field_error(document, resource, &1)) ||
           Enum.find_value(document.rows, &rows_input_error(document, resource, &1)) ||
           Enum.find_value(document.record_choices, &choice_input_error(document, resource, &1)) ||
-          pending_argument_error(document, resource)
+          pending_argument_error(document, resource) ||
+          confirm_argument_error(document, resource)
 
       %{type: type} ->
         "action #{inspect(document.action)} is a #{type} action; it must be a create or " <>
@@ -297,6 +318,22 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       _argument ->
         "pending_argument #{inspect(document.pending_argument)} must be a list argument " <>
           "({:array, :string})"
+    end
+  end
+
+  defp confirm_argument_error(%{confirm_pending: nil}, _resource), do: nil
+
+  defp confirm_argument_error(%{confirm_pending: %{argument: name}} = document, resource) do
+    action = ResourceInfo.action(resource, document.action)
+
+    case Enum.find(action.arguments, &(&1.name == name)) do
+      nil ->
+        "confirm_pending argument #{inspect(name)} is not an argument of action " <>
+          inspect(document.action)
+
+      %{type: type} ->
+        unless Ash.Type.get_type(type) == Ash.Type.Boolean,
+          do: "confirm_pending argument #{inspect(name)} must be a :boolean argument"
     end
   end
 

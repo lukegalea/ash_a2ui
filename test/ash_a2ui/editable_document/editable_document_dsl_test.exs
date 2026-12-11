@@ -101,12 +101,33 @@ defmodule AshA2ui.EditableDocumentDslTest do
       {document("action :generate\nfields [:client]\npending_argument :client"),
        ~r/pending_argument :client is also a field or a rows entity/},
       {document("action :quote\nfields [:client]\npending_argument :starts_on"),
-       ~r/pending_argument :starts_on must be a list argument/}
+       ~r/pending_argument :starts_on must be a list argument/},
+      {document("action :generate\nfields [:client]\n" <> confirm(":nope")),
+       ~r/confirm_pending argument :nope is not an argument of action :generate/},
+      {document("action :generate\nfields [:client]\n" <> confirm(":pending")),
+       ~r/confirm_pending argument :pending must be a :boolean argument/},
+      {document(
+         "action :generate\nfields [:client]\npending_argument :pending\n" <>
+           confirm(":pending")
+       ), ~r/confirm_pending argument :pending is also a field, a rows entity or the pending/},
+      {document(
+         "action :generate\nfields [:client]\npending_argument :pending\n" <>
+           "submit_while_pending false\n" <> confirm(":accept_unreviewed")
+       ), ~r/it cannot be declared with submit_while_pending false/}
     ]
 
     for {body, expected} <- cases do
       assert compile_ui(body) =~ expected, "expected #{inspect(expected)} for:\n#{body}"
     end
+  end
+
+  defp confirm(argument) do
+    """
+    confirm_pending do
+      argument #{argument}
+      title "Go on with %{count} waiting?"
+    end
+    """
   end
 
   test "a sound document compiles" do
@@ -115,6 +136,13 @@ defmodule AshA2ui.EditableDocumentDslTest do
     assert compile_ui(
              document(
                "action :generate\nfields [:client]\npending_argument :pending\nsubmit_while_pending false"
+             )
+           ) == ""
+
+    assert compile_ui(
+             document(
+               "action :generate\nfields [:client]\npending_argument :pending\n" <>
+                 confirm(":accept_unreviewed")
              )
            ) == ""
   end

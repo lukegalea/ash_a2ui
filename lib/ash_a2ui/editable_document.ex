@@ -127,6 +127,26 @@ defmodule AshA2ui.EditableDocument do
   disables the submit while any value waits; it requires
   `pending_argument`, since a disabled button is not a rule.
 
+  A `confirm_pending` entity (admin catalog 3.30, see
+  `AshA2ui.EditableDocument.ConfirmPending`) asks the person before a
+  submit while any value waits, in the host's words, and the submit sent
+  from it sets the entity's boolean `argument` of the action to `true`; a
+  plain submit leaves it unset:
+
+      confirm_pending do
+        argument :accept_unreviewed
+        title "Submit with %{count} values not reviewed?"
+      end
+
+  ## While the submit runs, and when it fails
+
+  `submit_working` (admin catalog 3.30) shows a blocking dialog while the
+  submit runs; its body may name the document (`%{title}`, its title block
+  as it stands). `submit_failed` shows a dialog when the submit fails for a
+  reason that is not a value's error, with a retry and a way back, every
+  value kept. `validation_message` replaces the generic feedback when every
+  error lands on a value, or (`false`) leaves it out.
+
   ## Data model
 
     * `/document/<name>` (the server's): `blocks`, `fields` (each field's
@@ -167,6 +187,10 @@ defmodule AshA2ui.EditableDocument do
     :pending_status,
     :pending_status_one,
     :pending_argument,
+    :confirm_pending,
+    :submit_working,
+    :submit_failed,
+    :validation_message,
     submit_while_pending: true,
     fields: [],
     kinds: [],
@@ -190,6 +214,10 @@ defmodule AshA2ui.EditableDocument do
           pending_status: String.t() | nil,
           pending_status_one: String.t() | nil,
           pending_argument: atom | nil,
+          confirm_pending: AshA2ui.EditableDocument.ConfirmPending.t() | nil,
+          submit_working: AshA2ui.EditableDocument.SubmitWorking.t() | nil,
+          submit_failed: AshA2ui.EditableDocument.SubmitFailed.t() | nil,
+          validation_message: String.t() | false | nil,
           submit_while_pending: boolean
         }
 

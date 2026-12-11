@@ -899,6 +899,117 @@ defmodule AshA2ui do
     ]
   }
 
+  @editable_document_confirm_pending %Spark.Dsl.Entity{
+    name: :confirm_pending,
+    describe: """
+    The confirmation a submit asks for while values still wait for review
+    (admin catalog 3.30): a dialog with the host's words, whose cancel
+    (with Escape and the backdrop) returns to the document with nothing
+    sent, and whose confirm submits. That submit, and only that one, sets
+    `argument`, a boolean argument of the document's action, to `true`; a
+    plain submit leaves it unset. Nothing waiting, the submit goes at once.
+    The action stays the rule: it reads the argument (and the
+    `pending_argument`) and decides. It cannot be declared with
+    `submit_while_pending false`, which would keep the submit from being
+    pressed at all.
+
+    `title` and `body` may hold `%{count}`, the number of values still
+    waiting; `title_one` and `body_one` are the forms for one.
+    """,
+    examples: [
+      """
+      confirm_pending do
+        argument :accept_unreviewed
+        title "Submit with %{count} values not reviewed?"
+        title_one "Submit with 1 value not reviewed?"
+        body "You can still review them on the record."
+        confirm_label "Submit anyway"
+        cancel_label "Back to the document"
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.ConfirmPending,
+    schema: [
+      argument: [
+        type: :atom,
+        required: true,
+        doc: """
+        A boolean argument of the document's action, set to `true` on the
+        confirmed submit only. Not a field or rows entity of the document.
+        """
+      ],
+      title: [type: :string, required: true, doc: "The dialog's title. Translated."],
+      title_one: [type: :string, doc: "The title when one value waits. Translated."],
+      body: [type: :string, doc: "The dialog's text. Translated."],
+      body_one: [type: :string, doc: "The text when one value waits. Translated."],
+      confirm_label: [
+        type: :string,
+        doc: "The choice that submits. Translated. Defaults to the document's submit label."
+      ],
+      cancel_label: [
+        type: :string,
+        doc: ~s(The choice back to the document. Translated. Defaults to the library's "Cancel".)
+      ]
+    ]
+  }
+
+  @editable_document_submit_working %Spark.Dsl.Entity{
+    name: :submit_working,
+    describe: """
+    What the document shows while its submit runs (admin catalog 3.30): a
+    blocking dialog, with no close, until the outcome arrives. Without it
+    the submit button shows its own busy state. `body` may hold
+    `%{title}`, the document's title block as the person sees it.
+    """,
+    examples: [
+      """
+      submit_working do
+        title "Generating"
+        body "Filling \"%{title}\"…"
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.SubmitWorking,
+    schema: [
+      title: [type: :string, required: true, doc: "The dialog's title. Translated."],
+      body: [type: :string, doc: "The dialog's text, with `%{title}`. Translated."]
+    ]
+  }
+
+  @editable_document_submit_failed %Spark.Dsl.Entity{
+    name: :submit_failed,
+    describe: """
+    What the document shows when its submit fails for a reason that is not
+    a value's error (admin catalog 3.30): a dialog with a retry, which sends
+    the same submit again, and a way back to the document. Every value is
+    kept. Errors that land on values show there, without the dialog.
+    Without it the failure reads only in the surface's feedback.
+    """,
+    examples: [
+      """
+      submit_failed do
+        title "Couldn't generate"
+        body "Nothing was saved. Try again, or come back to it later."
+        retry_label "Try again"
+        back_label "Back to the document"
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.SubmitFailed,
+    schema: [
+      title: [type: :string, required: true, doc: "The dialog's title. Translated."],
+      body: [type: :string, doc: "The dialog's text. Translated."],
+      retry_label: [
+        type: :string,
+        doc: ~s(The retry. Translated. Defaults to the library's "Try again".)
+      ],
+      back_label: [
+        type: :string,
+        doc: ~s(The way back. Translated. Defaults to the library's "Back to the document".)
+      ]
+    ]
+  }
+
   @editable_document %Spark.Dsl.Entity{
     name: :editable_document,
     describe: """
@@ -930,8 +1041,12 @@ defmodule AshA2ui do
     args: [:name],
     entities: [
       rows: [@editable_document_rows],
-      record_choices: [@editable_document_record_choice]
+      record_choices: [@editable_document_record_choice],
+      confirm_pending: [@editable_document_confirm_pending],
+      submit_working: [@editable_document_submit_working],
+      submit_failed: [@editable_document_submit_failed]
     ],
+    singleton_entity_keys: [:confirm_pending, :submit_working, :submit_failed],
     schema: [
       name: [
         type: :atom,
@@ -1004,6 +1119,15 @@ defmodule AshA2ui do
         type: :string,
         doc: "The feedback after a successful submit. Translated in the metadata domain."
       ],
+      validation_message: [
+        type: {:or, [:string, {:literal, false}]},
+        doc: """
+        The feedback when the submit is refused and every error lands on a
+        value, in place of the library's "Validation failed. Please review
+        the field errors.". `false` shows no feedback then: the messages at
+        the values say it. Translated in the metadata domain.
+        """
+      ],
       pending_status: [
         type: :string,
         doc: """
@@ -1037,7 +1161,7 @@ defmodule AshA2ui do
         Whether the submit can be pressed while values wait for review. With
         `false` the submit is disabled until none waits. A disabled button
         is not a rule: `false` requires `pending_argument`, and the action
-        refuses a non-empty list.
+        refuses a non-empty list. Not with `confirm_pending`.
         """
       ]
     ]

@@ -8,14 +8,19 @@ defmodule AshA2ui.EditableDocumentTest do
 
   use ExUnit.Case, async: false
 
+  import ExUnit.CaptureLog
+
   alias AshA2ui.ActionHandler
   alias AshA2ui.EditableDocument
 
   alias AshA2ui.Test.{
     Agreement,
+    AgreementConfirmedUI,
     AgreementDocumentUI,
+    AgreementQuietUI,
     AgreementQuoteUI,
     AgreementReviewedUI,
+    AgreementStatesUI,
     Messages,
     SchemaHelper
   }
@@ -39,6 +44,9 @@ defmodule AshA2ui.EditableDocumentTest do
       case ui do
         AgreementQuoteUI -> "agreement_quote"
         AgreementReviewedUI -> "agreement_reviewed"
+        AgreementConfirmedUI -> "agreement_confirmed"
+        AgreementStatesUI -> "agreement_states"
+        AgreementQuietUI -> "agreement_quiet"
         _document -> "agreement_document"
       end
 
@@ -153,6 +161,23 @@ defmodule AshA2ui.EditableDocumentTest do
       assert values["starts_on"]["text"] == "15 nov 2026"
       [riverside, _plaza] = surface["dataModel"]["ui"]["document"]["agreement"]["rows"]["lines"]
       assert riverside["cells"]["price"]["text"] == "5 000"
+    end
+
+    test "the pending status is translated with its count bound, so nothing is logged" do
+      translator = [gettext_backend: {AshA2ui.Test.Gettext, "ash_a2ui"}, locale: "fr"]
+
+      log =
+        capture_log(fn ->
+          # A declared status (the metadata domain) and the library's own.
+          {_message, declared} = build(AgreementDocumentUI, translator)
+          assert component(declared)["pendingStatus"] == "%{count} pending review"
+
+          {_message, default} = build(AgreementReviewedUI, translator)
+          assert component(default)["pendingStatus"] == "%{count} to review"
+        end)
+
+      refute log =~ "missing"
+      refute log =~ "binding"
     end
 
     test "an unavailable source draws its message and no document" do
@@ -514,6 +539,138 @@ defmodule AshA2ui.EditableDocumentTest do
     test "a document without pending_argument sends nothing extra" do
       assert {:ok, _messages} =
                handle("document_submit", %{"document" => "agreement", "draft" => draft()})
+    end
+  end
+
+  describe "a confirmation before submitting with values waiting (catalog 3.30)" do
+    defp confirmed_draft do
+      {_message, surface} = build(AgreementConfirmedUI)
+      surface["dataModel"]["ui"]["document"]["agreement"]
+    end
+
+    defp submit_confirmed(context) do
+      handle_on(
+        AgreementConfirmedUI,
+        "document_submit",
+        Map.merge(%{"document" => "agreement", "draft" => confirmed_draft()}, context)
+      )
+    end
+
+    test "the confirmation is on the wire only when declared, with %{count} kept, and validates" do
+      {message, surface} = build(AgreementConfirmedUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      assert component(surface)["confirmPending"] == %{
+               "title" => "Generate with %{count} values not reviewed?",
+               "titleOne" => "Generate with 1 value not reviewed?",
+               "body" => "%{count} values still wait for review.",
+               "confirmLabel" => "Generate anyway",
+               "cancelLabel" => "Cancel"
+             }
+
+      refute Map.has_key?(component(surface), "submitWhilePending")
+
+      {_message, surface} = build()
+      refute Map.has_key?(component(surface), "confirmPending")
+    end
+
+    test "a plain submit leaves the argument unset, and the action refuses what waits" do
+      assert {:error, messages} = submit_confirmed(%{})
+      assert_received {:accept_unreviewed, nil}
+
+      assert write(messages, "/ui/document_check/agreement")["errors"]["starts_on"] ==
+               "is pending review"
+    end
+
+    test "the submit sent from the confirmation sets the argument to true" do
+      assert {:ok, messages} = submit_confirmed(%{"confirmed" => true})
+      assert_received {:accept_unreviewed, true}
+      assert write(messages, "/ui/feedback")["kind"] == "success"
+    end
+
+    test "only a boolean true confirms" do
+      assert {:error, _messages} = submit_confirmed(%{"confirmed" => "true"})
+      assert_received {:accept_unreviewed, nil}
+    end
+
+    test "a document without confirm_pending never sets it" do
+      assert {:error, _messages} =
+               handle_on(AgreementReviewedUI, "document_submit", %{
+                 "document" => "agreement",
+                 "draft" => draft(),
+                 "confirmed" => true
+               })
+
+      assert_received {:accept_unreviewed, nil}
+    end
+  end
+
+  describe "the submit's working and failed states (catalog 3.30)" do
+    defp submit_on(ui, draft),
+      do: handle_on(ui, "document_submit", %{"document" => "agreement", "draft" => draft})
+
+    test "the dialogs are on the wire only when declared, %{title} kept, and validate" do
+      {message, surface} = build(AgreementStatesUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      assert component(surface)["submitWorking"] == %{
+               "title" => "Generating",
+               "body" => "Filling \"%{title}\"…"
+             }
+
+      assert component(surface)["submitFailed"] == %{
+               "title" => "Couldn't generate",
+               "body" => "Nothing was saved.",
+               "retryLabel" => "Try again",
+               "backLabel" => "Back to the document"
+             }
+
+      {_message, surface} = build()
+      refute Map.has_key?(component(surface), "submitWorking")
+      refute Map.has_key?(component(surface), "submitFailed")
+    end
+
+    test "a failure that is no value's error is coded so the element shows its dialog" do
+      assert {:error, messages} =
+               submit_on(AgreementStatesUI, put_text(draft(), "client", "Unreachable"))
+
+      feedback = write(messages, "/ui/feedback")
+      assert feedback["code"] == "ACTION_FAILED"
+      assert feedback["message"] =~ "unreachable"
+    end
+
+    test "errors that all land on values read the document's own feedback" do
+      assert {:error, messages} =
+               submit_on(AgreementStatesUI, put_text(draft(), "client", "Refused"))
+
+      assert write(messages, "/ui/document_check/agreement")["errors"]["client"] ==
+               "is not a client"
+
+      assert %{"code" => "VALIDATION_FAILED", "message" => "Check the highlighted values."} =
+               write(messages, "/ui/feedback")
+
+      # A text that does not parse never reaches the action: the same words.
+      assert {:error, messages} =
+               submit_on(AgreementStatesUI, put_text(draft(), "starts_on", "someday"))
+
+      assert write(messages, "/ui/feedback")["message"] == "Check the highlighted values."
+    end
+
+    test "validation_message false shows no feedback, still coded as the values' errors" do
+      for draft <- [put_text(draft(), "client", "Refused"), put_text(draft(), "starts_on", "x")] do
+        assert {:error, messages} = submit_on(AgreementQuietUI, draft)
+
+        assert %{"kind" => "", "message" => "", "code" => "VALIDATION_FAILED"} =
+                 write(messages, "/ui/feedback")
+      end
+    end
+
+    test "without validation_message the generic sentence stays" do
+      assert {:error, messages} =
+               submit_on(AgreementDocumentUI, put_text(draft(), "client", "Refused"))
+
+      assert write(messages, "/ui/feedback")["message"] ==
+               "Validation failed. Please review the field errors."
     end
   end
 
