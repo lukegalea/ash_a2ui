@@ -1094,6 +1094,93 @@ defmodule AshA2ui do
     ]
   }
 
+  @editable_document_next_step %Spark.Dsl.Entity{
+    name: :next_step,
+    describe: """
+    Makes the document a step of a flow (admin catalog 3.32). The bar's
+    primary button is this link, in place of the submit: it keeps the
+    drafts (values, their states, rows, the check) in the browser's
+    session for this tab, without running the action, and goes to the
+    next page, whose `carried_document` runs the action with them. Coming
+    back shows the document as it was left. Addressed as
+    `secondary_action` is: `href`, or `page` (a host page value at
+    `/page/<key>`), followed inside the LiveView with `live`. It is not
+    leaving: a `leave_guard` does not ask.
+    """,
+    examples: [
+      ~s(next_step "Next: Attachments", href: "/agreements/new/attachments", live: :navigate)
+    ],
+    target: AshA2ui.EditableDocument.NextStep,
+    args: [:label],
+    schema: [
+      label: [
+        type: :string,
+        required: true,
+        doc: "The button's words, translated in the metadata domain."
+      ],
+      href: [type: :string, doc: "The next page's address."],
+      page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`/page/<key>`): its value, when
+        present, is the address instead of `href`.
+        """
+      ],
+      live: [
+        type: {:one_of, [:navigate, :patch]},
+        doc: """
+        Follow it inside the LiveView: `:navigate` as `push_navigate`,
+        `:patch` as `push_patch`.
+        """
+      ]
+    ]
+  }
+
+  @carried_document %Spark.Dsl.Entity{
+    name: :carried_document,
+    describe: """
+    A later page of a flow that runs an editable document's action with
+    the drafts its `next_step` carried (admin catalog 3.32). `from` names
+    the resource or UI module declaring the `editable_document` of the
+    same name. The surface draws the document's bar only: its submit (in
+    the document's words), the confirmation, working and failed dialogs
+    and the leave guard the document declares, and this entity's own
+    `secondary_action`. The submit runs the document's action exactly as
+    the document's own submit does: every value parsed again, the source
+    called again (`phase: :submit`, with this surface's selections) for
+    its `inputs`, the values still waiting and the confirmation under
+    their arguments. Nothing carried (the page opened directly), the
+    submit is disabled.
+    """,
+    examples: [
+      """
+      carried_document :agreement do
+        from MyApp.AgreementDetailsUi
+        secondary_action "‹ Previous: Check details", href: "/agreements/new/details", live: :navigate
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.Carried,
+    args: [:name],
+    entities: [secondary_action: [@editable_document_secondary_action]],
+    singleton_entity_keys: [:secondary_action],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: """
+        The name of the `editable_document` in `from`: its drafts carry
+        under it, and this surface's paths take it.
+        """
+      ],
+      from: [
+        type: :module,
+        required: true,
+        doc: "The resource or UI module that declares the `editable_document`."
+      ]
+    ]
+  }
+
   @editable_document %Spark.Dsl.Entity{
     name: :editable_document,
     describe: """
@@ -1130,14 +1217,16 @@ defmodule AshA2ui do
       submit_working: [@editable_document_submit_working],
       submit_failed: [@editable_document_submit_failed],
       leave_guard: [@editable_document_leave_guard],
-      secondary_action: [@editable_document_secondary_action]
+      secondary_action: [@editable_document_secondary_action],
+      next_step: [@editable_document_next_step]
     ],
     singleton_entity_keys: [
       :confirm_pending,
       :submit_working,
       :submit_failed,
       :leave_guard,
-      :secondary_action
+      :secondary_action,
+      :next_step
     ],
     schema: [
       name: [
@@ -4397,6 +4486,7 @@ defmodule AshA2ui do
       @flow_progress,
       @document_pane,
       @editable_document,
+      @carried_document,
       @layout,
       @save_bar,
       @component,

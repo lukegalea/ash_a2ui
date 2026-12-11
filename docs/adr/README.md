@@ -22,3 +22,4 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0013](0013-values-pending-review-reach-the-action.md) | Values still waiting for review reach the action; the action is the rule | proposed |
 | [0014](0014-the-submit-lifecycle-of-an-editable-document.md) | An editable document's submit: a confirmation the action hears, host words for its states, its result to the host | proposed |
 | [0015](0015-leaving-an-editable-document-with-unsaved-edits.md) | Leaving an editable document with unsaved edits asks first | proposed |
+| [0016](0016-an-editable-document-as-a-step-of-a-flow.md) | An editable document as a step of a flow: its drafts carried in the browser, its action run from a later page | proposed |

@@ -174,6 +174,28 @@ defmodule AshA2ui.EditableDocument do
       filled_help "Check it, edit it if needed, or mark it reviewed."
       missing_help "Type it, or mark it reviewed to leave it blank."
 
+  ## A step of a flow
+
+  Admin catalog 3.32 (ADR 0016): `next_step` makes the document a step.
+  The bar's primary button goes to the next page instead of submitting,
+  keeping the drafts and the check in the tab's session storage; a later
+  page's `carried_document` (see `AshA2ui.EditableDocument.Carried`) draws
+  the document's bar and runs its action with them:
+
+      # the review page
+      next_step "Next: Attachments", href: "/agreements/new/attachments", live: :navigate
+
+      # the later page
+      carried_document :agreement do
+        from MyApp.AgreementReviewUi
+        secondary_action "‹ Previous: Check details", href: "/agreements/new/review"
+      end
+
+  The later page's submit is this document's: every value parsed again,
+  the source called again for its `inputs` (with that page's selections),
+  the values waiting and the confirmation as declared, on `from`'s
+  resource.
+
   ## Data model
 
     * `/document/<name>` (the server's): `blocks`, `fields` (each field's
@@ -222,6 +244,8 @@ defmodule AshA2ui.EditableDocument do
     :validation_message,
     :leave_guard,
     :secondary_action,
+    :next_step,
+    :carried,
     :first_pending_label,
     :filled_help,
     :missing_help,
@@ -254,6 +278,8 @@ defmodule AshA2ui.EditableDocument do
           validation_message: String.t() | false | nil,
           leave_guard: AshA2ui.EditableDocument.LeaveGuard.t() | nil,
           secondary_action: AshA2ui.EditableDocument.SecondaryAction.t() | nil,
+          next_step: AshA2ui.EditableDocument.NextStep.t() | nil,
+          carried: %{from: module, resource: module, surface_id: String.t()} | nil,
           first_pending_label: String.t() | nil,
           filled_help: String.t() | nil,
           missing_help: String.t() | nil,
@@ -279,6 +305,63 @@ defmodule AshA2ui.EditableDocument do
     |> Extension.get_entities([:a2ui])
     |> Enum.filter(&is_struct(&1, __MODULE__))
   end
+
+  @doc """
+  A surface's `carried_document` entities (admin catalog 3.32), each
+  resolved to the `editable_document` of its `from`: that document with
+  this entity's `secondary_action`, no `next_step`, and `carried` holding
+  `from`, its resource and its surface id (the drafts' key). Raises when
+  `from` declares no editable document of that name.
+  """
+  @spec carried(module | Spark.Dsl.t()) :: [t()]
+  def carried(resource_or_ui_module) do
+    resource_or_ui_module
+    |> Extension.get_entities([:a2ui])
+    |> Enum.filter(&is_struct(&1, AshA2ui.EditableDocument.Carried))
+    |> Enum.map(&resolve_carried/1)
+  end
+
+  defp resolve_carried(%{name: name, from: from} = carried) do
+    case Enum.find(documents(from), &(&1.name == name)) do
+      nil ->
+        raise ArgumentError,
+              "carried_document #{inspect(name)}: #{inspect(from)} declares no " <>
+                "editable_document #{inspect(name)}"
+
+      document ->
+        %{
+          document
+          | secondary_action: carried.secondary_action,
+            next_step: nil,
+            carried: %{
+              from: from,
+              resource: AshA2ui.Info.resource!(from),
+              surface_id: ResolvedView.surface_id(from)
+            }
+        }
+    end
+  end
+
+  @doc """
+  The key the browser keeps a document's carried drafts under (admin
+  catalog 3.32): the surface id of the module declaring it, and its name.
+  """
+  @spec carry_key(t(), ResolvedView.t()) :: String.t()
+  def carry_key(%__MODULE__{carried: %{surface_id: surface_id}, name: name}, _view),
+    do: "#{surface_id}:#{name}"
+
+  def carry_key(%__MODULE__{name: name}, view), do: "#{view.surface_id}:#{name}"
+
+  @doc """
+  The view a document's values are read and its action run against: the
+  surface's own, or, for a carried document (3.32), the same view over the
+  resource of the module declaring it.
+  """
+  @spec action_view(t(), ResolvedView.t()) :: ResolvedView.t()
+  def action_view(%__MODULE__{carried: %{resource: resource}}, view),
+    do: %{view | resource: resource}
+
+  def action_view(_document, view), do: view
 
   @doc "The server's state of a document: `/document/<name>`."
   @spec data_path(t() | atom) :: String.t()
@@ -612,6 +695,16 @@ defmodule AshA2ui.EditableDocument do
         }
   def state(document, view, loaded, opts \\ [])
 
+  # 3.32: a carried document's surface loads nothing: the element fills the
+  # document and the drafts from what the step carried.
+  def state(_document, _view, :carried, _opts) do
+    %{
+      document: %{"blocks" => [], "fields" => %{}, "rows" => %{}, "error" => ""},
+      draft: %{"values" => %{}, "rows" => %{}},
+      check: empty_check()
+    }
+  end
+
   def state(_document, view, :error, _opts) do
     %{
       document: %{
@@ -681,8 +774,10 @@ defmodule AshA2ui.EditableDocument do
   end
 
   # 3.31: a document with a leave guard carries the drafts as loaded, for
-  # the element to tell whether the person changed anything.
-  defp put_loaded(state, %{leave_guard: nil}, _draft), do: state
+  # the element to tell whether the person changed anything. 3.32: so does
+  # a step (`next_step`): the element restores carried drafts only over
+  # the same loaded ones.
+  defp put_loaded(state, %{leave_guard: nil, next_step: nil}, _draft), do: state
   defp put_loaded(state, _document, draft), do: Map.put(state, "loaded", draft)
 
   # A record choice's value and column meta name its options' key and say

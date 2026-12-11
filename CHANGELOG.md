@@ -12,6 +12,22 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: an editable document as a step of a flow (admin catalog 3.32)
+
+`editable_document` takes `next_step` (a label and an address, like
+`secondary_action`): the bar's primary button goes to the next page in
+place of the submit, keeping the document, the drafts and the check in the
+tab's session storage, without running the action. A later page declares
+`carried_document :name` with `from` (the module declaring the document)
+and its own `secondary_action`: it draws the document's bar, and its
+submit runs the document's action with the carried drafts, values parsed
+again, the values waiting and `confirm_pending` as on the document. Going
+back restores the drafts as left. The leave guard does not ask on Next or
+on the later page's way back, and treats the carried drafts as unsaved
+until a successful submit. On the wire, `editableDocument`'s optional
+`nextStep`, `carried` and `carryKey`; a step carries
+`/document/<name>/loaded`. ADR 0016 (#207).
+
 ### Added: aids to an editable document's review (admin catalog 3.31)
 
 `editable_document` takes `secondary_action` (a link drawn before the

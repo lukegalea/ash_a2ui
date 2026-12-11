@@ -16,6 +16,7 @@ defmodule AshA2ui.EditableDocumentTest do
   alias AshA2ui.Test.{
     Agreement,
     AgreementAidedUI,
+    AgreementCarriedUI,
     AgreementConfirmedUI,
     AgreementDocumentUI,
     AgreementGuardedUI,
@@ -23,6 +24,7 @@ defmodule AshA2ui.EditableDocumentTest do
     AgreementQuoteUI,
     AgreementReviewedUI,
     AgreementStatesUI,
+    AgreementStepUI,
     Messages,
     SchemaHelper
   }
@@ -49,6 +51,8 @@ defmodule AshA2ui.EditableDocumentTest do
         AgreementConfirmedUI -> "agreement_confirmed"
         AgreementStatesUI -> "agreement_states"
         AgreementQuietUI -> "agreement_quiet"
+        AgreementStepUI -> "agreement_step"
+        AgreementCarriedUI -> "agreement_attachments"
         _document -> "agreement_document"
       end
 
@@ -724,6 +728,102 @@ defmodule AshA2ui.EditableDocumentTest do
 
       for key <- ~w(secondaryAction firstPendingLabel stateHelp),
           do: refute(Map.has_key?(component(surface), key))
+    end
+  end
+
+  describe "a document as a step of a flow (catalog 3.32)" do
+    defp step_draft do
+      {_message, surface} = build(AgreementStepUI)
+      surface["dataModel"]["ui"]["document"]["agreement"]
+    end
+
+    defp submit_carried(context) do
+      handle_on(
+        AgreementCarriedUI,
+        "document_submit",
+        Map.merge(%{"document" => "agreement", "draft" => step_draft()}, context)
+      )
+    end
+
+    test "the step's next is on the wire with its carry key and the drafts as loaded, and validates" do
+      {message, surface} =
+        build(AgreementStepUI, page: %{next: "/agreements/new/attachments?q=1"})
+
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+      document = component(surface)
+
+      assert document["nextStep"] == %{
+               "label" => "Next: Attachments",
+               "href" => "/agreements/new/attachments",
+               "pagePath" => "/page/next",
+               "live" => "navigate"
+             }
+
+      assert document["carryKey"] == "agreement_step:agreement"
+      refute Map.has_key?(document, "carried")
+      assert surface["dataModel"]["page"] == %{"next" => "/agreements/new/attachments?q=1"}
+
+      model = surface["dataModel"]
+      assert model["document"]["agreement"]["loaded"] == model["ui"]["document"]["agreement"]
+
+      {_message, surface} = build()
+
+      for key <- ~w(nextStep carried carryKey),
+          do: refute(Map.has_key?(component(surface), key))
+    end
+
+    test "the carried page draws the document's bar, in its words, and loads nothing" do
+      {message, surface} = build(AgreementCarriedUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+      document = component(surface)
+
+      assert document["carried"] == true
+      assert document["carryKey"] == "agreement_step:agreement"
+      assert document["submitLabel"] == "Generate"
+      assert document["confirmPending"]["title"] == "Generate with %{count} values not reviewed?"
+      assert document["leaveGuard"]["title"] == "Leave without generating?"
+      refute Map.has_key?(document, "nextStep")
+
+      assert document["secondaryAction"] == %{
+               "label" => "‹ Previous: Check details",
+               "href" => "/agreements/new/details",
+               "live" => "navigate"
+             }
+
+      assert document["submitAction"]["context"]["document"] == "agreement"
+
+      model = surface["dataModel"]
+
+      assert model["document"]["agreement"] == %{
+               "blocks" => [],
+               "fields" => %{},
+               "rows" => %{},
+               "error" => ""
+             }
+
+      assert model["ui"]["document"]["agreement"] == %{"values" => %{}, "rows" => %{}}
+    end
+
+    test "the carried page's submit runs the step's action with the carried drafts" do
+      assert {:error, messages} = submit_carried(%{})
+      assert_received {:accept_unreviewed, nil}
+
+      assert write(messages, "/ui/document_check/agreement")["errors"]["starts_on"] ==
+               "is pending review"
+
+      assert {:ok, messages} = submit_carried(%{"confirmed" => true})
+      assert_received {:accept_unreviewed, true}
+      assert write(messages, "/ui/feedback")["kind"] == "success"
+    end
+
+    test "the carried values are parsed again on the carried page" do
+      draft = put_text(step_draft(), "notice_days", "soon")
+
+      assert {:error, messages} =
+               submit_carried(%{"draft" => draft, "confirmed" => true})
+
+      assert write(messages, "/ui/document_check/agreement")["errors"]["notice_days"]
+      refute_received {:accept_unreviewed, _confirmed}
     end
   end
 

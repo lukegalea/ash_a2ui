@@ -397,3 +397,68 @@ defmodule AshA2ui.Test.AgreementAidedUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.AgreementStepUI do
+  @moduledoc """
+  The agreement's document as a step of a flow (admin catalog 3.32): its
+  Next carries the drafts to a later page, `AshA2ui.Test.AgreementCarriedUI`,
+  whose submit runs `:generate`, confirmed while values wait.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Agreement
+    surface_id "agreement_step"
+
+    editable_document :agreement do
+      source AshA2ui.Test.AgreementDocument
+      action :generate
+      fields [:starts_on, :ends_on, :client, :renewal, :notice_days, :sites, :fee]
+      kinds fee: :money
+      submit_label "Generate"
+      pending_argument :pending
+
+      confirm_pending do
+        argument :accept_unreviewed
+        title "Generate with %{count} values not reviewed?"
+      end
+
+      leave_guard do
+        title "Leave without generating?"
+      end
+
+      next_step "Next: Attachments",
+        href: "/agreements/new/attachments",
+        page: :next,
+        live: :navigate
+
+      rows :lines do
+        columns [:site, :service, :price]
+      end
+    end
+  end
+end
+
+defmodule AshA2ui.Test.AgreementCarriedUI do
+  @moduledoc """
+  A later page of the agreement's flow (admin catalog 3.32), over another
+  resource: it draws the step's bar and runs its action with the drafts
+  the step carried.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Lease
+    surface_id "agreement_attachments"
+
+    carried_document :agreement do
+      from AshA2ui.Test.AgreementStepUI
+
+      secondary_action "‹ Previous: Check details",
+        href: "/agreements/new/details",
+        live: :navigate
+    end
+  end
+end

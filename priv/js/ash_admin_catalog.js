@@ -181,6 +181,7 @@ export {
   HOLE_VALUE_ATTRIBUTE,
   PENDING_STATES,
   addRow,
+  carriedStore,
   choiceOptions,
   copyDraft,
   documentSpec,
@@ -195,6 +196,7 @@ export {
   keepChoice,
   keepText,
   nextPending,
+  nextStep,
   pendingCount,
   documentTitle,
   draftChanged,
@@ -203,6 +205,7 @@ export {
   pendingConfirm,
   pendingHole,
   removeRow,
+  restoredCarry,
   reviewHole,
   searchSpec,
   secondaryAction,
@@ -602,7 +605,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.31.0";
+export const ADMIN_CATALOG_VERSION = "3.32.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1381,6 +1384,11 @@ export function buildSchemas(basicCatalog = null) {
       secondaryAction: RecordAny.optional(),
       firstPendingLabel: Str.optional(),
       stateHelp: RecordAny.optional(),
+      // 3.32: the document as a step of a flow, and the later page that
+      // carries its drafts.
+      nextStep: RecordAny.optional(),
+      carried: Bool.optional(),
+      carryKey: Str.optional(),
       checkAction: RecordAny.optional(),
       submitAction: RecordAny.optional(),
       // 3.24: a record choice's search envelope and the words for no options.

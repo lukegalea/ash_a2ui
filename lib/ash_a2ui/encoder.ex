@@ -640,8 +640,12 @@ defmodule AshA2ui.Encoder do
   # `/page`, which a page header's breadcrumb reads. A surface with a page
   # header always carries the key, empty when the host passes nothing.
   # 3.29: so does a flow's back link that reads its address from there.
+  # 3.32: and an editable document whose links read theirs from there.
   defp put_page_values(model, view, opts) do
-    case {opts[:page], view.page_header || back_link_page(view.flow_progress)} do
+    reader =
+      view.page_header || back_link_page(view.flow_progress) || document_page_reader(view)
+
+    case {opts[:page], reader} do
       {nil, nil} -> model
       {page, _reader} -> Map.put(model, "page", page_values(page))
     end
@@ -649,6 +653,12 @@ defmodule AshA2ui.Encoder do
 
   defp back_link_page(%{placement: :top_bar, back_link: %{page: page}}), do: page
   defp back_link_page(_flow), do: nil
+
+  defp document_page_reader(view) do
+    Enum.find(view.editable_documents, fn document ->
+      Enum.any?([document.secondary_action, document.next_step], &(&1 && &1.page))
+    end)
+  end
 
   @doc false
   # The host page's values as the wire carries them: string keys, and
@@ -3751,6 +3761,9 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("submitFailed", submit_failed(document.submit_failed, l10n))
     |> maybe_put("leaveGuard", leave_guard(document.leave_guard, l10n))
     |> maybe_put("secondaryAction", secondary_action(document.secondary_action, l10n))
+    |> maybe_put("nextStep", next_step(document.next_step, l10n))
+    |> maybe_put("carried", if(document.carried, do: true))
+    |> maybe_put("carryKey", carry_key(document, view))
     |> maybe_put("firstPendingLabel", translate_declared(l10n, document.first_pending_label))
     |> maybe_put("stateHelp", state_help(document, l10n))
     |> put_record_choice_props(view, document)
@@ -3829,6 +3842,22 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("pagePath", action.page && "/page/#{action.page}")
     |> maybe_put("live", action.live && Atom.to_string(action.live))
   end
+
+  # Catalog 3.32: the document as a step: the bar's primary button is a
+  # link to the next page, addressed as the secondary action is.
+  defp next_step(nil, _l10n), do: nil
+
+  defp next_step(step, l10n) do
+    %{"label" => translate_declared(l10n, step.label)}
+    |> maybe_put("href", step.href)
+    |> maybe_put("pagePath", step.page && "/page/#{step.page}")
+    |> maybe_put("live", step.live && Atom.to_string(step.live))
+  end
+
+  # Catalog 3.32: the key the browser keeps the carried drafts under, on
+  # a step and on the page that carries them; neither, none.
+  defp carry_key(%{next_step: nil, carried: nil}, _view), do: nil
+  defp carry_key(document, view), do: AshA2ui.EditableDocument.carry_key(document, view)
 
   # Catalog 3.31: the help on a value by its state while it waits. Sent only
   # when either is declared.

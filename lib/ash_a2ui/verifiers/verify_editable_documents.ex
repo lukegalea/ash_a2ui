@@ -28,7 +28,12 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       not a field, a rows entity or the `pending_argument`, and does not
       come with `submit_while_pending false` (the submit must be pressable
       for the confirmation to open).
-    * a `secondary_action` has an address: `href` or `page`.
+    * a `secondary_action` has an address: `href` or `page`; so does a
+      `next_step`.
+    * a `carried_document` (3.32) names no `editable_document` of the
+      same surface, its `secondary_action` has an address, and its
+      `from`, when it can be loaded, declares an `editable_document` of
+      that name with a `next_step`.
 
   Resource and source checks are skipped when the module cannot be loaded
   at verification time (cross-module compile ordering), matching the other
@@ -57,8 +62,55 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
 
     resource = target_resource(dsl_state)
 
-    with :ok <- verify_unique(documents, module) do
-      Enum.find_value(documents, :ok, &document_error(&1, resource, module))
+    carried =
+      dsl_state
+      |> Verifier.get_entities([:a2ui])
+      |> Enum.filter(&is_struct(&1, AshA2ui.EditableDocument.Carried))
+
+    with :ok <- verify_unique(documents, module),
+         :ok <- Enum.find_value(documents, :ok, &document_error(&1, resource, module)) do
+      Enum.find_value(carried, :ok, &carried_error(&1, documents, module))
+    end
+  end
+
+  defp carried_error(carried, documents, module) do
+    checks = [
+      fn ->
+        if Enum.any?(documents, &(&1.name == carried.name)),
+          do: "the surface also declares an editable_document #{inspect(carried.name)}"
+      end,
+      fn -> secondary_error(carried.secondary_action) end,
+      fn -> from_error(carried) end
+    ]
+
+    case Enum.find_value(checks, & &1.()) do
+      nil ->
+        nil
+
+      message ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :carried_document, carried.name],
+           message: "carried_document #{inspect(carried.name)}: #{message}"
+         )}
+    end
+  end
+
+  # `from` is checked only when it is loaded (cross-module compile order).
+  defp from_error(%{from: from, name: name}) do
+    if Code.ensure_loaded?(from) and function_exported?(from, :spark_dsl_config, 0) do
+      case Enum.find(EditableDocument.documents(from), &(&1.name == name)) do
+        nil ->
+          "#{inspect(from)} declares no editable_document #{inspect(name)}"
+
+        %{next_step: nil} ->
+          "#{inspect(from)}'s editable_document #{inspect(name)} declares no next_step " <>
+            "to carry its drafts"
+
+        _document ->
+          nil
+      end
     end
   end
 
@@ -81,6 +133,7 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       fn -> pending_error(document) end,
       fn -> confirm_error(document) end,
       fn -> secondary_error(document.secondary_action) end,
+      fn -> next_error(document.next_step) end,
       fn -> Enum.find_value(document.rows, &rows_error/1) end,
       fn -> choices_error(document.record_choices, document.fields, document.kinds, "field") end,
       fn -> Enum.find_value(document.rows, &rows_choices_error/1) end,
@@ -151,6 +204,11 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
     do: "secondary_action #{inspect(label)} needs an address: href or page"
 
   defp secondary_error(_action), do: nil
+
+  defp next_error(%{href: nil, page: nil, label: label}),
+    do: "next_step #{inspect(label)} needs an address: href or page"
+
+  defp next_error(_step), do: nil
 
   defp confirm_error(%{confirm_pending: nil}), do: nil
 
