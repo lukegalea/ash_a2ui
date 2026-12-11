@@ -343,6 +343,23 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     refute Enum.any?(~w(nextStep carried carryKey), &(&1 in document["required"]))
   end
 
+  test "catalog 3.39 adds dataGrid's rowLink and the eye icon, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.39.0"] =~ "Additive"
+    assert changelog(catalog)["3.39.0"] =~ "catalogId is unchanged"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    grid = catalog["components"]["dataGrid"]
+    link = grid["properties"]["rowLink"]
+    assert link["required"] == ["label", "hrefPath"]
+    assert link["properties"]["newTab"]["type"] == "boolean"
+    refute "rowLink" in grid["required"]
+
+    icon = grid["properties"]["columns"]["items"]["properties"]["icon"]
+    assert icon["description"] =~ "eye"
+  end
+
   test "catalog 3.38 adds a dataGrid column's tag, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 

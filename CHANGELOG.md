@@ -28,6 +28,17 @@ until a successful submit. On the wire, `editableDocument`'s optional
 `nextStep`, `carried` and `carryKey`; a step carries
 `/document/<name>/loaded`. ADR 0016 (#207).
 
+### Added: a table's secondary link per row (admin catalog 3.39.0)
+
+`component :table` takes a `row_link` entity (`label`, `icon`, `href`,
+`new_tab`): a quiet link in each row ("Preview"), drawn by the stock
+dataGrid before the row's primary action, in table rows and cards. `href`
+names a public attribute, calculation or aggregate of the table's resource
+whose value is the row's address; a `nil` or `""` value draws no link on
+that row. Rows carry `_row_link_href`; the dataGrid gains the optional
+`rowLink` (`{label, hrefPath, icon?, newTab?}`). The cell icon vocabulary
+gains `:eye`. New pure helper `rowLinkHref` (#216).
+
 ### Added: a column's status tag after its text (admin catalog 3.38.0)
 
 A table `column` takes `tag :field`, with `tag_labels` and `tag_tones`:

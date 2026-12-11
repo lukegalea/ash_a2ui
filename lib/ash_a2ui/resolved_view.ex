@@ -1109,6 +1109,7 @@ defmodule AshA2ui.ResolvedView do
             loads(resource, component, fields) ++
               condition_loads(resource, component, actions) ++
               primary_action_loads(resource, component) ++
+              row_link_loads(resource, component) ++
               step_bar_loads(resource_or_ui_module, resource, name)
           ),
         row_actions: component.row_actions,
@@ -1800,6 +1801,12 @@ defmodule AshA2ui.ResolvedView do
         calculation_or_aggregate?(resource, name),
         do: name
   end
+
+  defp row_link_loads(resource, %{row_link: %{href: name}}) when not is_nil(name) do
+    if calculation_or_aggregate?(resource, name), do: [name], else: []
+  end
+
+  defp row_link_loads(_resource, _component), do: []
 
   # --- relationship selects ---------------------------------------------------
 
