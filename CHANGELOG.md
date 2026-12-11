@@ -12,7 +12,7 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
-### Added: an `:ai` alert variant, for content filled in for the person (admin catalog 3.31.0)
+### Added: an `:ai` alert variant, for content filled in for the person (admin catalog 3.32.0)
 
 `alert`'s `variant` takes `:ai`, for a notice about values filled in for
 the person to check, so it reads apart from an ordinary notice. On the
@@ -20,6 +20,36 @@ wire, `alertBanner.variant` gains `"ai"`. The stock admin catalog draws it
 as `:info` (role `status`, `data-variant="ai"`), and the basic catalog
 draws an alert as a card as before; a host that swaps the alert draws its
 own icon and colour (#209).
+
+### Added: aids to an editable document's review (admin catalog 3.31)
+
+`editable_document` takes `secondary_action` (a link drawn before the
+submit, addressed like a breadcrumb step: `href`, `page`, `live`),
+`first_pending_label` (a control beside the pending status, while values
+wait, that scrolls to the first value waiting and focuses it), and
+`filled_help` and `missing_help` (a waiting value's tooltip and accessible
+description by its state). On the wire, the optional
+`editableDocument.secondaryAction`, `firstPendingLabel` and `stateHelp`,
+each only when declared. New pure helpers `firstPending` and
+`secondaryAction`; the view's `secondaryAction`, `firstPendingLabel` and
+each value's `help`; the element's `view` and `goToFirstPending` (#195).
+
+### Added: an editable document asks before the person leaves with unsaved edits (admin catalog 3.31)
+
+`editable_document` takes a `leave_guard` entity (`title`, `body`,
+`keep_label`, `discard_label`; the last two default to the library's "Keep
+editing" and "Discard and leave"). Once the drafts differ from what the
+source loaded, a click on a link off the page (LiveView patch and navigate
+links, live links, plain links) opens the catalog's confirm dialog before
+LiveView or the hook follow it: keep stays, discard follows the link.
+LiveView's `phx:before-navigate` (1.2.8 and later) asks the same for back
+and forward, and `beforeunload` shows the browser's own prompt. A
+successful submit stands it down until the next edit. On the wire, the
+optional `editableDocument.leaveGuard` and `/document/<name>/loaded` (the
+drafts as loaded), both only when declared. New pure helpers
+`draftChanged`, `leaveConfirm` and `leavingLink`; the element's `dirty`
+and `discardAndLeave`. Admin catalog 3.31.0 follows 3.30.0. ADR 0015
+(#194).
 
 ### Added: `AshA2ui.LiveRenderer` hands the host an editable document's submit result
 

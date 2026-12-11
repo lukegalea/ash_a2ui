@@ -1,6 +1,6 @@
 defmodule AshA2ui.Test.DossierAiAlertUI do
   @moduledoc """
-  Standalone UI fixture for the `:ai` alert variant (admin catalog 3.31): a
+  Standalone UI fixture for the `:ai` alert variant (admin catalog 3.32): a
   dossier's notes, filled in for the person, flagged by an alert to check them.
   """
 

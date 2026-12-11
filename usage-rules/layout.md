@@ -773,7 +773,7 @@ topics for the full contracts.
   lead components only. `alert` draws a `:detail` as an `alertBanner`; the
   basic catalog draws it as a card with its title and message.
 - `variant` is `:info` (default), `:success`, `:warning`, `:danger`,
-  `:neutral` or `:ai` (catalog 3.31): content filled in for the person,
+  `:neutral` or `:ai` (catalog 3.32): content filled in for the person,
   values they should check. The stock admin catalog draws `:ai` as `:info`
   (`data-variant="ai"` on the alert, for a host stylesheet); a host that
   swaps `alertBanner` draws its own icon and colour.

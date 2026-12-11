@@ -370,7 +370,7 @@ test("an alert with a review summary carries its count", async () => {
   assert.equal(deep(element, "a.am-link").getAttribute("href"), "#facts");
 });
 
-test("an ai alert draws as info and keeps its variant for a host stylesheet (3.31)", async () => {
+test("an ai alert draws as info and keeps its variant for a host stylesheet (3.32)", async () => {
   const hook = mountHook({catalogs: [mergedCatalog, admin]});
   hook.processMessages([
     {

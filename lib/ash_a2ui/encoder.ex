@@ -3749,6 +3749,10 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("confirmPending", confirm_pending(document.confirm_pending, l10n, submit_label))
     |> maybe_put("submitWorking", submit_working(document.submit_working, l10n))
     |> maybe_put("submitFailed", submit_failed(document.submit_failed, l10n))
+    |> maybe_put("leaveGuard", leave_guard(document.leave_guard, l10n))
+    |> maybe_put("secondaryAction", secondary_action(document.secondary_action, l10n))
+    |> maybe_put("firstPendingLabel", translate_declared(l10n, document.first_pending_label))
+    |> maybe_put("stateHelp", state_help(document, l10n))
     |> put_record_choice_props(view, document)
   end
 
@@ -3796,6 +3800,45 @@ defmodule AshA2ui.Encoder do
           L10n.t(l10n, msg("Back to the document"))
     }
     |> maybe_put("body", translate_declared(l10n, failed.body))
+  end
+
+  # Catalog 3.31: the dialog a link out of the page opens while the drafts
+  # differ from those loaded (`/document/<name>/loaded`). Sent only when
+  # declared.
+  defp leave_guard(nil, _l10n), do: nil
+
+  defp leave_guard(guard, l10n) do
+    %{
+      "title" => translate_declared(l10n, guard.title),
+      "keepLabel" =>
+        translate_declared(l10n, guard.keep_label) || L10n.t(l10n, msg("Keep editing")),
+      "discardLabel" =>
+        translate_declared(l10n, guard.discard_label) ||
+          L10n.t(l10n, msg("Discard and leave"))
+    }
+    |> maybe_put("body", translate_declared(l10n, guard.body))
+  end
+
+  # Catalog 3.31: a link before the submit, addressed as a breadcrumb step
+  # is (href, or the host page's value at /page/<key>, live or not).
+  defp secondary_action(nil, _l10n), do: nil
+
+  defp secondary_action(action, l10n) do
+    %{"label" => translate_declared(l10n, action.label)}
+    |> maybe_put("href", action.href)
+    |> maybe_put("pagePath", action.page && "/page/#{action.page}")
+    |> maybe_put("live", action.live && Atom.to_string(action.live))
+  end
+
+  # Catalog 3.31: the help on a value by its state while it waits. Sent only
+  # when either is declared.
+  defp state_help(document, l10n) do
+    help =
+      %{}
+      |> maybe_put("filled", translate_declared(l10n, document.filled_help))
+      |> maybe_put("missing", translate_declared(l10n, document.missing_help))
+
+    if help == %{}, do: nil, else: help
   end
 
   # Catalog 3.24: a document with record choices carries the search envelope

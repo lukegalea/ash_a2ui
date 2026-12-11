@@ -210,7 +210,7 @@ defmodule AshA2ui.RecordPageTest do
       assert model["detail"]["dossier"]["closed?"] == true
     end
 
-    test "an :ai alert is an alertBanner with the ai variant (3.31)", %{dossier: dossier} do
+    test "an :ai alert is an alertBanner with the ai variant (3.32)", %{dossier: dossier} do
       Application.put_env(:ash_a2ui, :catalog, :admin_v1)
 
       [%{"createSurface" => surface} = message] =
