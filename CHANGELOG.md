@@ -12,6 +12,17 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: `hide_when_empty` leaves an empty table out of the surface
+
+`component :table` takes `hide_when_empty true`: while the table's read
+returns no rows, the table is left out, its `heading`, `description` and
+empty state included, instead of showing "No … records yet."; a re-read
+that returns rows brings it back. The table's root children sit in a
+zero-or-one `List` over a new `_rows_visible` sentinel (suffixed per table
+like `_empty_visible`), written with every records rewrite, so no catalog
+changes. It does not compile on a board, a calendar, a sectioned table, or
+a table whose query has search, filters or presets (#208).
+
 ### Added: an icon on a table's primary action button (admin catalog 3.35.0)
 
 `primary_action` takes `icon`, a name from `AshA2ui.Column.icons/0`
