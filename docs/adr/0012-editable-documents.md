@@ -123,4 +123,6 @@ or on a rows column) makes such a value one record the person picks.
   Since decided in [0013](0013-values-pending-review-reach-the-action.md): the action
   receives them and decides.
 - Navigating after a successful submit: the created record's id is the outcome's `result`.
+  Since decided in [0014](0014-the-submit-lifecycle-of-an-editable-document.md): the
+  LiveRenderer hands it to the host's `:on_document_submit`.
 - A form-row table on a `:form`, outside a document.

@@ -210,10 +210,11 @@ defmodule AshA2ui.Experience do
   vocabulary; 3.28 a value's and a rows column's declared `help` and
   `placeholder`; 3.29 the entityPage `topBar` (a flow's progress and
   back link above the header) and `eyebrow` ("Step N of M" over the
-  title).
+  title); 3.30 `editableDocument`'s `confirmPending` (a confirmation
+  before a submit while values wait).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.29.0"
+  def admin_catalog_version, do: "3.30.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

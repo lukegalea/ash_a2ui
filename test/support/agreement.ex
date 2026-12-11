@@ -8,10 +8,13 @@ defmodule AshA2ui.Test.Agreement do
   `:schedule` are generic actions returning a map (`:schedule` takes a date
   and priced items, arguments only); `:draft` creates one with an
   `origin` argument. A client named "Refused" fails the
-  action on the client field; a row priced 13 fails on its price. Each
+  action on the client field, and one named "Unreachable" fails it with
+  no field; a row priced 13 fails on its price. Each
   key of `pending` (the values still waiting for review, as a document's
   `pending_argument` sends them) fails at its value, as a host refusing to
-  generate while any waits would.
+  generate while any waits would, unless `accept_unreviewed` (a document's
+  `confirm_pending` argument) is true. The change sends the test process
+  `{:accept_unreviewed, value}`, so a test sees what each submit set.
   """
 
   use Ash.Resource,
@@ -58,14 +61,18 @@ defmodule AshA2ui.Test.Agreement do
       end
 
       argument :pending, {:array, :string}
+      argument :accept_unreviewed, :boolean
 
       change fn changeset, _context ->
         lines = Ash.Changeset.get_argument(changeset, :lines) || []
+        accepted = Ash.Changeset.get_argument(changeset, :accept_unreviewed)
+        send(self(), {:accept_unreviewed, accepted})
 
         changeset =
           changeset
           |> Ash.Changeset.get_argument(:pending)
           |> List.wrap()
+          |> Enum.reject(fn _key -> accepted == true end)
           |> Enum.reduce(changeset, fn key, changeset ->
             at = AshA2ui.EditableDocument.pending_error_at(key, changeset.action)
             Ash.Changeset.add_error(changeset, [message: "is pending review"] ++ at)
@@ -89,9 +96,16 @@ defmodule AshA2ui.Test.Agreement do
 
         changeset = Ash.Changeset.force_change_attribute(changeset, :lines, lines)
 
-        if Ash.Changeset.get_attribute(changeset, :client) == "Refused",
-          do: Ash.Changeset.add_error(changeset, field: :client, message: "is not a client"),
-          else: changeset
+        case Ash.Changeset.get_attribute(changeset, :client) do
+          "Refused" ->
+            Ash.Changeset.add_error(changeset, field: :client, message: "is not a client")
+
+          "Unreachable" ->
+            Ash.Changeset.add_error(changeset, "the agreement service is unreachable")
+
+          _client ->
+            changeset
+        end
       end
     end
 

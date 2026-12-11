@@ -12,6 +12,55 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: `AshA2ui.LiveRenderer` hands the host an editable document's submit result
+
+`use AshA2ui.LiveRenderer` takes `on_document_submit`, a 3-arity function
+`(result, document_name, socket) -> socket` called after a document's
+submit succeeds, with the result its outcome carries (`%{"id" => id}` for
+a create action, a generic action's map). A create flow can now open the
+record it made (`push_navigate`) instead of re-reading the newest one. A
+refused or failed submit never calls it (#193).
+
+### Added: host words for an editable document's submit while it runs and when it fails (admin catalog 3.30.0)
+
+`editable_document` takes `submit_working` (a blocking dialog, with no
+close, from the submit until its outcome; its `body` may hold `%{title}`,
+the document's title block as it stands) and `submit_failed` (a dialog
+when the submit fails for a reason that is not a value's error, with a
+retry that sends the same submit again and a way back, every value kept),
+and `validation_message`, the feedback when every error lands on a value
+in place of "Validation failed. Please review the field errors." (`false`
+writes the idle feedback, coded `VALIDATION_FAILED`, so nothing shows).
+On the wire, the optional `editableDocument.submitWorking` and
+`submitFailed`, sent only when declared; the admin catalog's confirm dialog
+element gains `blocking`. New pure helpers `documentTitle` and
+`submitOutcome`; the element's `retrySubmit`. New library strings "Try
+again" and "Back to the document". `AshA2ui.L10n.kept/3` translates host
+text keeping named placeholders for the client (#192).
+
+### Added: an editable document asks before a submit while values wait (admin catalog 3.30.0)
+
+`editable_document` takes a `confirm_pending` entity: a submit while any
+value waits for review opens a dialog with the host's `title` and `body`
+(`%{count}` the values waiting, `title_one` and `body_one` for one), whose
+cancel returns to the document with nothing sent and whose confirm
+submits. That submit, and only that one, sets the entity's `argument`, a
+boolean argument of the action, to `true`; a plain submit leaves it unset,
+so the action can keep refusing waiting values unless the person
+confirmed. On the wire, the optional `editableDocument.confirmPending`
+(sent only when declared) and `confirmed: true` in the `document_submit`
+context. The element draws the dialog with the admin catalog's
+`confirmDialog`; new pure helpers `pendingConfirm` and `submitSpec`, the
+view's `pendingConfirm`, and the element's `dialogTexts`, `confirmSubmit`
+and `closeDialog` for a host's swap. It cannot be declared with
+`submit_while_pending false`. ADR 0014 (#191).
+
+### Fixed: an editable document's pending status no longer logs a missing `%{count}` binding
+
+`pending_status` (and the library's "%{count} to review") is now translated
+with `%{count}` bound to itself, as a save bar's status is, so a Gettext
+translator logs nothing and the element still fills in the count (#199).
+
 ### Added: a flow's progress in the top bar, with a back link, and a "Step N of M" eyebrow (admin catalog 3.29.0)
 
 `flow_progress` takes `placement :top_bar`: the flow progress is drawn in a

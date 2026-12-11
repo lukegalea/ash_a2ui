@@ -1082,6 +1082,53 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    describe "an editable document's submit result (:on_document_submit)" do
+      defp agreement_draft do
+        [%{"createSurface" => surface}] =
+          AshA2ui.Info.build_surface(AshA2ui.Test.AgreementDocumentUI,
+            catalog: :admin_v1,
+            authorize?: false
+          )
+
+        surface["dataModel"]["ui"]["document"]["agreement"]
+      end
+
+      defp submit(view, draft) do
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("document_submit", "agreement_document", %{
+            "document" => "agreement",
+            "draft" => draft
+          })
+        )
+      end
+
+      test "a successful submit hands the host its result, and the host opens it", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/document-submit")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+
+        assert {:error, {:live_redirect, %{to: "/agreements/" <> id}}} =
+                 submit(view, agreement_draft())
+
+        assert_receive {:document_submitted, %{"id" => ^id}, "agreement"}
+      end
+
+      test "a refused submit never calls it", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/document-submit")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+
+        draft =
+          put_in(agreement_draft(), ["values", "client"], %{
+            "text" => "Refused",
+            "state" => "typed"
+          })
+
+        assert submit(view, draft) =~ "ash-a2ui-surface"
+        refute_receive {:document_submitted, _result, _document}, 100
+      end
+    end
+
     describe "additional surfaces (:surfaces)" do
       setup do
         alias AshA2ui.Test.Links.{Note, Participant, Person}

@@ -336,13 +336,22 @@ defmodule AshA2ui.L10n do
   keeps `%{count}` and a translator sees a normal gettext placeholder.
   """
   @spec counted(t() | nil, String.t()) :: String.t()
-  def counted(nil, msgid) when is_binary(msgid), do: msgid
+  def counted(l10n, msgid), do: kept(l10n, msgid, [:count])
 
-  def counted(%__MODULE__{metadata_domain: domain, verbatim: verbatim} = l10n, msgid)
-      when is_binary(msgid) do
+  @doc """
+  Translates the host display text `msgid` with `l10n` in the metadata
+  domain, as `counted/2` does, keeping each placeholder in `keys` for the
+  client to fill in (`kept(l10n, "Filling %{title}…", [:title])`): each is
+  bound to itself, so nothing is missing and the translation keeps it.
+  """
+  @spec kept(t() | nil, String.t(), [atom]) :: String.t()
+  def kept(nil, msgid, _keys) when is_binary(msgid), do: msgid
+
+  def kept(%__MODULE__{metadata_domain: domain, verbatim: verbatim} = l10n, msgid, keys)
+      when is_binary(msgid) and is_list(keys) do
     if verbatim && MapSet.member?(verbatim, msgid),
       do: msgid,
-      else: translate(l10n, domain, nil, msgid, [count: "%{count}"], nil)
+      else: translate(l10n, domain, nil, msgid, Enum.map(keys, &{&1, "%{#{&1}}"}), nil)
   end
 
   @doc """

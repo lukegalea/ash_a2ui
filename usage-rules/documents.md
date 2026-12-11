@@ -234,7 +234,11 @@ of an action's inputs edited where they sit, submitted through that action
   values (a row's at its row).
 - A success writes `/ui/feedback` with the `success_message` and, as its
   `result`, the created record's `id` (or a generic action's map result).
-  Navigating to it is the host's.
+  Navigating to it is the host's: give `AshA2ui.LiveRenderer`
+  `on_document_submit: &open_created/3`, called with that result, the
+  document's name and the socket, and return the socket (a
+  `push_navigate` to the new record). Never re-read "the newest record"
+  to find what a submit made.
 
 ## Values still waiting for review
 
@@ -256,6 +260,66 @@ of an action's inputs edited where they sit, submitted through that action
 - The list is the client's word on the person's progress. Use it to stop
   a submit, not as proof that anyone reviewed anything.
 
+## Asking before a submit while values wait (`confirm_pending`)
+
+- To let the person go ahead with values unreviewed only after saying
+  so, add a boolean argument to the action and declare `confirm_pending`
+  (admin catalog 3.30):
+
+  ```elixir
+  editable_document :agreement do
+    action :generate
+    pending_argument :pending
+
+    confirm_pending do
+      argument :accept_unreviewed      # argument :accept_unreviewed, :boolean
+      title "Submit with %{count} values not reviewed?"
+      title_one "Submit with 1 value not reviewed?"
+      body "You can still review them later."
+      confirm_label "Submit anyway"    # default: the submit label
+      cancel_label "Back to the document"
+    end
+  end
+  ```
+
+- A submit while any value waits opens the dialog; cancel sends nothing.
+  The submit sent from it sets `accept_unreviewed` to `true`; every other
+  submit leaves it unset. Refuse the `pending_argument` keys in the action
+  unless it is `true`.
+- It is the client's word, like the pending list: never record it as
+  proof that anyone looked at a value.
+- Not with `submit_while_pending false`: the dialog could never open.
+
+## While the submit runs, and when it fails
+
+- Declare the host's words for the submit's states (admin catalog 3.30):
+
+  ```elixir
+  editable_document :agreement do
+    validation_message "Check the highlighted values."  # or false: none
+
+    submit_working do
+      title "Generating"
+      body "Filling \"%{title}\"…"      # the title block as it stands
+    end
+
+    submit_failed do
+      title "Couldn't generate"
+      body "Nothing was saved."
+      retry_label "Try again"            # default: the library's
+      back_label "Back to the document"  # default: the library's
+    end
+  end
+  ```
+
+- `submit_working` blocks the page with no close until the outcome.
+  `submit_failed` opens when the outcome is not the values' errors (not
+  coded `VALIDATION_FAILED`: an error with no field, a refusal, an
+  unavailable source); retry sends the same submit again, back keeps
+  every value.
+- `validation_message` applies only when every error lands on a value;
+  otherwise the feedback names what did not. `false` shows nothing then.
+
 ## Drawing it in a design system
 
 - Swap `editableDocument` (ADR 0001, section 6): subclass the stock
@@ -266,6 +330,11 @@ of an action's inputs edited where they sit, submitted through that action
   edited), `renderRows`, `renderBlock` and `renderBar`. `choiceOptions`,
   `keepChoice` and `searchSpec` are the record choice's pure helpers. A
   swapped bar disables its submit on the view's `submitDisabled` (3.25).
+- The element draws its dialogs (3.30) with the catalog's confirm dialog.
+  A swap drawing its own reads `dialog()` and `dialogTexts()` and calls
+  `confirmSubmit()`, `retrySubmit()` or `closeDialog()`; `submit()` still
+  decides whether to ask. `documentTitle` and `submitOutcome` are pure
+  helpers (3.30).
 - Put `data-a2ui-hole` (the value's `key`) on each drawn value and
   `data-a2ui-hole-value` on its focusable control: confirming moves focus
   through them.
@@ -278,6 +347,8 @@ of an action's inputs edited where they sit, submitted through that action
   they are the person's progress.
 - ❌ `submit_while_pending false` without the action refusing a non-empty
   `pending_argument`.
+- ❌ Putting a step of your own between the submit and the action (a
+  host modal, a second button): declare `confirm_pending`.
 - ❌ Saving drafts anywhere but the surface's data model.
 - ❌ A free-text field for a value that is a record, or the record's id
   typed by hand: declare a `record_choice`.
