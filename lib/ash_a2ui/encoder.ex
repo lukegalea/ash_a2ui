@@ -1664,6 +1664,8 @@ defmodule AshA2ui.Encoder do
     |> put_primary_icon(action)
   end
 
+  defp put_primary_action(entry, _table), do: entry
+
   # Catalog 3.32: an icon beside the button's label, leading unless declared
   # trailing. Sent only when declared.
   defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: nil}), do: entry
@@ -1674,8 +1676,6 @@ defmodule AshA2ui.Encoder do
       "iconPosition" => to_string(position || :leading)
     })
   end
-
-  defp put_primary_action(entry, _table), do: entry
 
   # The inline button already is the row click, so the rowActions entry the
   # row click mirrors (View, or the select_context entry) is left out: one
