@@ -188,6 +188,19 @@
  * page every hook takes every message, as before. An unscoped hook still
  * binds the last surface its processor creates to its `<a2ui-surface>`.
  *
+ * ## File uploads (admin catalog 3.32)
+ *
+ * A form's upload fields hold their files in the upload store
+ * (`ash_a2ui_uploads.js`) until the form is submitted. When a
+ * `submit_form` call goes out, the hook hands each field's files to the
+ * LiveView's hidden upload input of the same name (`this.upload(field,
+ * files)`, LiveView's own upload channel) and sends the call with
+ * `_uploads: {<field>: <count>}`, a transport key the LiveView reads to
+ * hold the submit until the files have arrived (see `AshA2ui.LiveRenderer`,
+ * "File uploads"). When that call's answer is a success, the hook forgets
+ * the surface's files before the answer's data-model writes land; any
+ * other answer keeps them, so the next submit sends them again.
+ *
  * The pure half of this work lives in `ash_a2ui_protocol.js` (tested with
  * `node --test`, `mix js.test`); this file runs the side effects around it.
  */
@@ -213,6 +226,7 @@ import {
   rpcError,
   slowFeedback,
 } from "./ash_a2ui_protocol.js";
+import {forgetFiles, surfaceFiles} from "./ash_a2ui_uploads.js";
 
 // A detached copy of a data-model value (path writes change the model in
 // place, so a kept value must not alias it).
@@ -712,9 +726,50 @@ export const AshA2ui = {
     this.processMessages(messages.filter((_message, index) => route[index].includes(this)));
   },
 
-  /** Pushes one renderer-to-agent message to the LiveView. */
+  /**
+   * Pushes one renderer-to-agent message to the LiveView. A form's submit
+   * goes after its files (see "File uploads").
+   */
   send(message) {
-    this.pushEvent("a2ui:message", message);
+    this.pushEvent("a2ui:message", this.withUploads(message));
+  },
+
+  /**
+   * Hands a `submit_form` call's files to the LiveView's upload inputs and
+   * returns the call with `_uploads` (how many files each field sends).
+   * Any other message, or a submit with no files, is returned as it is.
+   */
+  withUploads(message) {
+    const call = message && message.callAgentFunction;
+    const args = call && call.callFunction && call.callFunction.args;
+    if (!args || args.name !== "submit_form" || typeof this.upload !== "function") return message;
+
+    const fields = surfaceFiles(call.surfaceId);
+    if (fields.length === 0) return message;
+
+    const counts = {};
+    for (const [field, entries] of fields) {
+      this.upload(field, entries.map((entry) => entry.file));
+      counts[field] = entries.length;
+    }
+    if (!this.uploadCalls) this.uploadCalls = new Map();
+    this.uploadCalls.set(call.functionCallId, call.surfaceId);
+    return {...message, _uploads: counts};
+  },
+
+  /**
+   * Forgets the files of the submits a batch answers with a success, before
+   * the batch is applied (its `/form` reset then finds no files to keep).
+   */
+  settleUploads(messages) {
+    if (!this.uploadCalls || this.uploadCalls.size === 0) return;
+    for (const message of messages) {
+      const response = message && message.agentFunctionResponse;
+      const surfaceId = response && this.uploadCalls.get(response.functionCallId);
+      if (surfaceId === undefined) continue;
+      this.uploadCalls.delete(response.functionCallId);
+      if (!response.error) forgetFiles((key) => key.startsWith(`${surfaceId}/`));
+    }
   },
 
   /**
@@ -723,6 +778,7 @@ export const AshA2ui = {
    */
   processMessages(messages) {
     if (!this.processor) return;
+    this.settleUploads(messages);
 
     // A refresh of the whole data model keeps a person's unsaved changes to
     // editable cards (admin catalog 3.11), and the values worked out from

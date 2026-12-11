@@ -213,10 +213,11 @@ defmodule AshA2ui.Experience do
   title); 3.30 `editableDocument`'s `confirmPending` (a confirmation
   before a submit while values wait); 3.31 its `leaveGuard` (a question
   before leaving the page with unsaved edits) and its review aids
-  (`secondaryAction`, `firstPendingLabel`, `stateHelp`).
+  (`secondaryAction`, `firstPendingLabel`, `stateHelp`); 3.32 the
+  `fileUpload` component (a form field that takes files).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.31.0"
+  def admin_catalog_version, do: "3.32.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

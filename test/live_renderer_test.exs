@@ -1129,6 +1129,140 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    describe "file uploads" do
+      defp packet_submit(view, sends) do
+        message =
+          Messages.call("submit_form", "packet", %{
+            "values" => %{
+              "title" => "Packet #{System.unique_integer([:positive])}",
+              "attachments" => [%{"id" => "f1", "name" => "forged.pdf"}]
+            }
+          })
+
+        render_hook(view, "a2ui:message", Map.put(message, "_uploads", sends))
+      end
+
+      defp mounted_packet(conn) do
+        {:ok, view, html} = live(conn, "/live-renderer/packet")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+        {view, html}
+      end
+
+      defp pushed_outcome(view) do
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        Messages.response(messages)
+      end
+
+      defp pushed_messages(view) do
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        messages
+      end
+
+      test "allows each upload field and draws its hidden input", %{conn: conn} do
+        {view, html} = mounted_packet(conn)
+
+        assert html =~ ~s(id="ash-a2ui-uploads")
+        assert html =~ ~s(phx-change="a2ui:uploads")
+
+        assert has_element?(
+                 view,
+                 ~s(#ash-a2ui-uploads input[type="file"][name="attachments"][multiple])
+               )
+
+        assert has_element?(view, ~s(#ash-a2ui-uploads input[type="file"][name="cover"]))
+
+        assert has_element?(
+                 view,
+                 ~s(#ash-a2ui-uploads input[name="attachments"][accept=".pdf,text/plain"])
+               )
+      end
+
+      test "a page without upload fields draws no upload form", %{conn: conn} do
+        conn = get(conn, "/live-renderer/stubbed")
+        refute html_response(conn, 200) =~ "ash-a2ui-uploads"
+      end
+
+      test "a submit sent after its files runs with them", %{conn: conn} do
+        {view, _html} = mounted_packet(conn)
+
+        input =
+          file_input(view, "#ash-a2ui-uploads", :attachments, [
+            %{name: "a.pdf", content: "%PDF-a", type: "application/pdf"},
+            %{name: "b.txt", content: "bee", type: "text/plain"}
+          ])
+
+        assert render_upload(input, "a.pdf") =~ "ash-a2ui-uploads"
+        assert render_upload(input, "b.txt") =~ "ash-a2ui-uploads"
+
+        packet_submit(view, %{"attachments" => 2})
+        assert %{"value" => %{"kind" => "success"}} = pushed_outcome(view)
+
+        assert_receive {:packet_received, received}
+
+        assert received == [
+                 %{"name" => "a.pdf", "type" => "application/pdf", "bytes" => "%PDF-a"},
+                 %{"name" => "b.txt", "type" => "text/plain", "bytes" => "bee"}
+               ]
+      end
+
+      test "a submit sent before its files waits for them", %{conn: conn} do
+        {view, _html} = mounted_packet(conn)
+
+        input =
+          file_input(view, "#ash-a2ui-uploads", :attachments, [
+            %{name: "a.pdf", content: "%PDF-a", type: "application/pdf"}
+          ])
+
+        packet_submit(view, %{"attachments" => 1})
+        refute_push_event(view, "a2ui:messages", %{messages: _messages}, 100)
+
+        render_upload(input, "a.pdf")
+        assert %{"value" => %{"kind" => "success"}} = pushed_outcome(view)
+      end
+
+      test "a file LiveView refuses refuses the submit at its field, and nothing runs", %{
+        conn: conn
+      } do
+        {view, _html} = mounted_packet(conn)
+
+        input =
+          file_input(view, "#ash-a2ui-uploads", :attachments, [
+            %{name: "big.pdf", content: String.duplicate("x", 2000), type: "application/pdf"}
+          ])
+
+        render_upload(input, "big.pdf")
+        packet_submit(view, %{"attachments" => 1})
+
+        messages = pushed_messages(view)
+        assert %{"error" => %{"code" => "VALIDATION_FAILED"}} = Messages.response(messages)
+
+        assert Enum.any?(messages, fn
+                 %{"updateDataModel" => %{"path" => "/errors/attachments", "value" => text}} ->
+                   text == "big.pdf: This file is larger than 1 KB."
+
+                 _other ->
+                   false
+               end)
+      end
+
+      test "a submit with no files runs at once", %{conn: conn} do
+        {view, _html} = mounted_packet(conn)
+        packet_submit(view, %{})
+        assert %{"value" => %{"kind" => "success"}} = pushed_outcome(view)
+      end
+
+      test "the hidden inputs render from a host's own render" do
+        assigns = %{}
+
+        html =
+          rendered_to_string(~H"""
+          <AshA2ui.LiveRenderer.upload_inputs uploads={nil} names={[]} />
+          """)
+
+        assert html == ""
+      end
+    end
+
     describe "additional surfaces (:surfaces)" do
       setup do
         alias AshA2ui.Test.Links.{Note, Participant, Person}

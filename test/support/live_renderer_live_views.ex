@@ -504,6 +504,14 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       on_document_submit: &Stubs.document_submitted/3
   end
 
+  defmodule AshA2ui.Test.PacketLive do
+    @moduledoc false
+
+    # A form whose fields take files (AshA2ui.Upload), through LiveView's
+    # own uploads.
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.PacketUI
+  end
+
   defmodule AshA2ui.Test.SurfacesLive do
     @moduledoc false
 

@@ -2567,7 +2567,7 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-field-label){: #a2ui-field-label } | `String.t` |  | Human-readable label. Defaults to a humanized version of the field name. When the field names a `:report` component's param or row key, the label reaches the param input, the row cell caption, the export column and the CSV header; `widget`, `hidden` and `order` apply to tables and forms only. |
-| [`widget`](#a2ui-field-widget){: #a2ui-field-widget } | `atom` |  | Widget override (e.g. `:text_field`, `:check_box`, `:choice_picker`, `:date_time_input`). Defaults via `AshA2ui.TypeMapper`. |
+| [`widget`](#a2ui-field-widget){: #a2ui-field-widget } | `atom` |  | Widget override (e.g. `:text_field`, `:check_box`, `:choice_picker`, `:date_time_input`). Defaults via `AshA2ui.TypeMapper`; a form field over a file argument defaults to `:file_upload` (see `AshA2ui.Upload`). |
 | [`order`](#a2ui-field-order){: #a2ui-field-order } | `non_neg_integer` | `0` | Sort order of the field within components. Lower comes first. |
 | [`hidden`](#a2ui-field-hidden){: #a2ui-field-hidden } | `boolean` | `false` | Hide this field from all components. |
 | [`format`](#a2ui-field-format){: #a2ui-field-format } | `atom` |  | Named formatter hint (e.g. `:date`) applied when rendering values. |
@@ -2615,7 +2615,10 @@ input: a form field, a prompt field, a report or chart param, an
 editable document's value, and, through `column`, the keys of a
 list-of-maps argument's items (an editable document's rows columns).
 The argument counterpart of `field`, which names a field of the
-resource; a name is declared by one or the other.
+resource; a name is declared by one or the other. A form field over an
+`Ash.Type.File` argument, or a list of them, takes files: `accept`,
+`max_file_size` and `max_files` are its limits (admin catalog 3.32, see
+`AshA2ui.Upload`).
 
 
 ### Nested DSLs
@@ -2639,6 +2642,17 @@ end
 
 ```
 
+```
+argument :attachments do
+  label "Supporting documents"
+  help "PDF, DOC or DOCX, up to 100 MB each"
+  accept [".pdf", ".doc", ".docx"]
+  max_file_size 100_000_000
+  max_files 10
+end
+
+```
+
 
 
 ### Arguments
@@ -2651,8 +2665,11 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-argument-label){: #a2ui-argument-label } | `String.t` |  | Human-readable label. Defaults to the `field` override of the same name, else the humanized name. Translated in the metadata domain. |
-| [`help`](#a2ui-argument-help){: #a2ui-argument-help } | `String.t` |  | A line of help about the value. An editable document's value and rows column header show it as their tooltip. Translated in the metadata domain. |
-| [`placeholder`](#a2ui-argument-placeholder){: #a2ui-argument-placeholder } | `String.t` |  | The text an empty input shows: a form's text field, and an editable document's empty value in place of its label in brackets. Translated in the metadata domain. |
+| [`help`](#a2ui-argument-help){: #a2ui-argument-help } | `String.t` |  | A line of help about the value. An editable document's value and rows column header show it as their tooltip; a form's upload field shows it under its drop zone. Translated in the metadata domain. |
+| [`placeholder`](#a2ui-argument-placeholder){: #a2ui-argument-placeholder } | `String.t` |  | The text an empty input shows: a form's text field, an editable document's empty value in place of its label in brackets, and a form's upload field's call to choose files. Translated in the metadata domain. |
+| [`accept`](#a2ui-argument-accept){: #a2ui-argument-accept } | `list(String.t)` |  | For an `Ash.Type.File` argument (or a list of them) drawn as a form field: the files it takes, as file extensions (`".pdf"`) and MIME types (`"application/pdf"`, `"image/*"`). Every file when not declared. Checked in the browser as each file is chosen, and again by LiveView when it arrives (see `AshA2ui.Upload`). |
+| [`max_file_size`](#a2ui-argument-max_file_size){: #a2ui-argument-max_file_size } | `pos_integer` |  | For a file argument: the largest file it takes, in bytes. Defaults to 8000000 (LiveView's default). |
+| [`max_files`](#a2ui-argument-max_files){: #a2ui-argument-max_files } | `pos_integer` |  | For a list of files: how many it takes. Defaults to 10. A single-file argument takes one. |
 
 
 ### a2ui.argument.column
@@ -2685,8 +2702,8 @@ column :site_id, label: "Site"
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-argument-column-label){: #a2ui-argument-column-label } | `String.t` |  | Human-readable label. Defaults to the `field` override of the same name, else the humanized name. Translated in the metadata domain. |
-| [`help`](#a2ui-argument-column-help){: #a2ui-argument-column-help } | `String.t` |  | A line of help about the value. An editable document's value and rows column header show it as their tooltip. Translated in the metadata domain. |
-| [`placeholder`](#a2ui-argument-column-placeholder){: #a2ui-argument-column-placeholder } | `String.t` |  | The text an empty input shows: a form's text field, and an editable document's empty value in place of its label in brackets. Translated in the metadata domain. |
+| [`help`](#a2ui-argument-column-help){: #a2ui-argument-column-help } | `String.t` |  | A line of help about the value. An editable document's value and rows column header show it as their tooltip; a form's upload field shows it under its drop zone. Translated in the metadata domain. |
+| [`placeholder`](#a2ui-argument-column-placeholder){: #a2ui-argument-column-placeholder } | `String.t` |  | The text an empty input shows: a form's text field, an editable document's empty value in place of its label in brackets, and a form's upload field's call to choose files. Translated in the metadata domain. |
 
 
 

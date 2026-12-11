@@ -27,7 +27,7 @@
  *   entityPage, dataGrid, emptyState, pagination, recordPanel, fieldDisplay,
  *   formSection, actionBar, statusBanner, confirmDialog, calendarView,
  *   liveDiagram, filterPicker, documentPane, documentViewer, saveBar,
- *   helpArticle, editableDocument, flowProgress
+ *   helpArticle, editableDocument, flowProgress, fileUpload
  *
  * and the basic kinds it renders itself (ADMIN_BASIC_KINDS): TextField,
  * CheckBox, ChoicePicker and DateTimeInput (the a11y-hardened inputs below)
@@ -175,6 +175,7 @@ import {defineChartElement} from "./ash_admin_chart.js";
 
 // 3.22: the editable document, and the pure helpers a host's swap draws from.
 import {defineEditableDocumentElement} from "./ash_admin_editable_document.js";
+import {defineFileUploadElement} from "./ash_admin_file_upload.js";
 export {
   HOLE_ATTRIBUTE,
   HOLE_STATES,
@@ -602,7 +603,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.31.0";
+export const ADMIN_CATALOG_VERSION = "3.32.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -703,6 +704,7 @@ const TAGS = {
   helpArticle: "ash-admin-help-article",
   editableDocument: "ash-admin-editable-document",
   flowProgress: "ash-admin-flow-progress",
+  fileUpload: "ash-admin-file-upload",
 };
 
 /** Basic input kinds this catalog replaces with a11y-hardened elements. */
@@ -1389,6 +1391,21 @@ export function buildSchemas(basicCatalog = null) {
       weight: Num.optional(),
     }),
 
+    // 3.32: a form field that takes files. `value` binds the chosen files'
+    // descriptions (/form/<field>); the limits and the words are static.
+    fileUpload: EmptyObject.extend({
+      label: DynamicStringSchema.nullable().optional(),
+      value: DynamicValueSchema.nullable().optional(),
+      field: Str,
+      multiple: Bool.optional(),
+      accept: ArrayOf(Str).optional(),
+      maxFileSize: Num.optional(),
+      maxFiles: Num.optional(),
+      hint: Str.optional(),
+      texts: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+
     // Args of the catalog's openSurface client function.
     openSurfaceArgs: EmptyObject.extend({
       surface: Str,
@@ -1921,6 +1938,20 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     applyWeight,
     bindingPath,
     catalogId: ASH_A2UI_CATALOG_ID,
+  });
+  // 3.32: a form field that takes files.
+  defineFileUploadElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.fileUpload,
+    tag: TAGS.fileUpload,
+    styles: [shared, inputBaseStyles],
+    applyWeight,
+    bindingPath,
+    syncFieldError,
+    teardownFieldError,
+    fieldErrors,
   });
   defineTextField();
   defineCheckBox();
