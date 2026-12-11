@@ -135,8 +135,23 @@ of an action's inputs edited where they sit, submitted through that action
   `{:array, _}` (a comma-separated list), else text. Rows columns read the
   item type: a map's `fields` constraint, or an embedded resource. Declare
   `kinds` only where the type does not say (an amount kept as a map).
-- Labels (and the empty placeholder, `[Label]`) come from `field` entities
-  of the same name, else the humanized name.
+- Labels (and the empty placeholder, `[Label]`) come from `argument` or
+  `field` entities of the same name, else the humanized name. An
+  `argument` also gives a value its `help` (the tooltip) and `placeholder`
+  (shown instead of `[Label]`), and its `column` entities name the rows
+  columns (admin catalog 3.27):
+
+  ```elixir
+  argument :starts_on do
+    label "Effective from"
+    help "The first day the terms apply."
+  end
+
+  argument :lines do
+    column :site_id, label: "Site"
+    column :price, label: "Price", placeholder: "0.00"
+  end
+  ```
 
 ## A value that is a record (`record_choice`)
 

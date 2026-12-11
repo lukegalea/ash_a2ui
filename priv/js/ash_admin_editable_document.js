@@ -276,10 +276,13 @@ export function holeError(check, draft, address) {
  * `pending`, `pendingText`, `submitLabel`, `submitDisabled` (3.25: the
  * submit waits until no value does), `noOptionsLabel`. A hole is
  * `{address, key, label, kind, text, state, source, error, editing,
- * placeholder}`, and a record choice's also `{value, choice, searchable,
+ * placeholder, help}`, and a record choice's also `{value, choice, searchable,
  * options}` (each option `{label, value}`); a rows view is
  * `{field, label, columns, rows: [{key, cells: [hole]}], total, totalLabel,
- * totalNote, addable, addLabel}`.
+ * totalNote, addable, addLabel}`, each column `{field, label, kind, help}`.
+ * 3.27: a field's or column's declared `placeholder` replaces the label in
+ * brackets, and its `help` is the value's (and the column header's)
+ * tooltip; a value's source, while it waits for review, comes first.
  */
 export function documentView(props, editing = null) {
   const document = obj(props?.document);
@@ -300,7 +303,8 @@ export function documentView(props, editing = null) {
       source: PENDING_STATES.includes(state) ? str(source) : "",
       error: holeError(check, draft, address),
       editing: editing === holeKey(address),
-      placeholder: `[${label}]`,
+      placeholder: str(meta.placeholder) || `[${label}]`,
+      help: str(meta.help),
     };
     if (view.kind !== "record") return view;
     return {
@@ -320,7 +324,12 @@ export function documentView(props, editing = null) {
     return {
       field,
       label: str(meta.label),
-      columns: columns.map((column) => ({field: str(column.field), label: str(column.label), kind: str(column.kind)})),
+      columns: columns.map((column) => ({
+        field: str(column.field),
+        label: str(column.label),
+        kind: str(column.kind),
+        help: str(column.help),
+      })),
       rows: draftRows(draft, field).map((row) => ({
         key: row.key,
         cells: columns.map((column) => hole({rows: field, key: row.key, column: column.field}, column, meta.source)),
@@ -817,6 +826,8 @@ export function defineEditableDocumentElement({
             aria-label=${hole.label}
             aria-invalid=${hole.error ? "true" : "false"}
             aria-describedby=${hole.error ? errorId : nothing}
+            title=${hole.help || nothing}
+            placeholder=${hole.placeholder}
             inputmode=${hole.kind === "number" || hole.kind === "money" ? "decimal" : nothing}
             size=${Math.max(hole.text.length, hole.label.length, 6)}
             @keydown=${(event) => this.onInputKey(event, hole.address)}
@@ -829,7 +840,7 @@ export function defineEditableDocumentElement({
             aria-label=${`${hole.label}: ${hole.text || hole.placeholder}`}
             aria-invalid=${hole.error ? "true" : "false"}
             aria-describedby=${hole.error ? errorId : nothing}
-            title=${hole.source || nothing}
+            title=${hole.source || hole.help || nothing}
             @click=${() => this.startEdit(hole.address)}
           >${hole.text || hole.placeholder}</button>`;
       return html`<span class="hole" data-a2ui-hole=${hole.key} data-state=${hole.state}
@@ -896,7 +907,7 @@ export function defineEditableDocumentElement({
       return html`<table class="rows" aria-label=${rows.label}>
           <thead>
             <tr>
-              ${rows.columns.map((column) => html`<th scope="col">${column.label}</th>`)}
+              ${rows.columns.map((column) => html`<th scope="col" title=${column.help || nothing}>${column.label}</th>`)}
               <th scope="col"><span class="sr-only">${view.removeRowLabel}</span></th>
             </tr>
           </thead>
