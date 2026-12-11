@@ -808,7 +808,7 @@ test("a waiting value carries its state's help as its tooltip and description", 
   assert.equal(control("field:starts_on").getAttribute("title"), null);
 });
 
-// --- 3.32: the document's title in its label -------------------------------------
+// --- 3.33: the document's title in its label -------------------------------------
 
 test("%{title} in the label is the title block as it stands, nothing without one", () => {
   const titled = {

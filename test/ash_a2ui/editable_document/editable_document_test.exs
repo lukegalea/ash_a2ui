@@ -608,7 +608,7 @@ defmodule AshA2ui.EditableDocumentTest do
     end
   end
 
-  describe "the document's title in its label (catalog 3.32)" do
+  describe "the document's title in its label (catalog 3.33)" do
     test "the label keeps %{title} for the element, and validates" do
       {message, surface} = build(AgreementTitledUI)
       SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())

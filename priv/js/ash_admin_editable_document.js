@@ -240,7 +240,7 @@ export function documentTitle(props) {
 }
 
 /**
- * 3.32: the document's label as drawn: `%{title}` in it is the document's
+ * 3.33: the document's label as drawn: `%{title}` in it is the document's
  * title block as it stands (as documentTitle reads it), or nothing while
  * the document has no title block.
  */

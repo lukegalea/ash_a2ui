@@ -400,7 +400,7 @@ end
 
 defmodule AshA2ui.Test.AgreementTitledUI do
   @moduledoc """
-  The agreement's document named in its header (admin catalog 3.32): the
+  The agreement's document named in its header (admin catalog 3.33): the
   label holds `%{title}`, which the element fills in with the title block.
   """
 

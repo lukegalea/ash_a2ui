@@ -126,7 +126,7 @@ of an action's inputs edited where they sit, submitted through that action
   end
   ```
 
-- `label` may hold `%{title}` (catalog 3.32): the element fills it in with
+- `label` may hold `%{title}` (catalog 3.33): the element fills it in with
   the document's title block as it stands, as `submit_working`'s body does,
   so a flow where the person picks a document names it in the header
   (`label "%{title} · Click any value to edit it"`). It is translated as a
