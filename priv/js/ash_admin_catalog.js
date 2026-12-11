@@ -125,6 +125,7 @@ import {
   childRefs,
   badgeTone,
   cellIcon,
+  rowLinkHref,
   moreCount,
   detailText,
   linkEntries,
@@ -602,7 +603,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.31.0";
+export const ADMIN_CATALOG_VERSION = "3.32.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1094,6 +1095,9 @@ export function buildSchemas(basicCatalog = null) {
         // 1.10: the inline button column's fixed width in px.
         width: Num.optional(),
       }).optional(),
+      // 3.32: a secondary link in each row, before the primary action:
+      // {label, hrefPath, icon?, newTab?}, the address read off the row.
+      rowLink: RecordAny.optional(),
       // 1.7: {path, action} — the current sort's binding ({field, dir} or
       // null) and the query envelope a sortable header dispatches. Static,
       // like rowActions: the grid reads the path and resolves the envelope
@@ -3404,6 +3408,16 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             text-align: right;
             white-space: nowrap;
           }
+          /* 3.32: the row's secondary link, its icon after the words. */
+          .cell-link {
+            text-align: right;
+            white-space: nowrap;
+          }
+          .am-row-link {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--am-space-2xs);
+          }
           /* Row actions wrap inside their cell instead of pushing the
            * table past its frame. */
           .row-actions {
@@ -4011,6 +4025,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               <thead>
                 <tr>
                   ${columns.map((column, index) => this.renderHeader(column, index))}
+                  ${this.rowLink()
+                    ? html`<th scope="col"><span class="sr-only">${str(this.rowLink().label)}</span></th>`
+                    : nothing}
                   ${primary
                     ? html`<th scope="col"><span class="sr-only">${str(primary.label)}</span></th>`
                     : nothing}
@@ -4138,6 +4155,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                 ? html`<th scope="row" data-col=${columnIndex} ?hidden=${this.isHiddenColumn(columnIndex)} class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</th>`
                 : html`<td data-col=${columnIndex} ?hidden=${this.isHiddenColumn(columnIndex)} class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</td>`;
             })}
+            ${this.rowLink() ? html`<td class="cell-link">${this.renderRowLink(row)}</td>` : nothing}
             ${this.inlinePrimary()
               ? html`<td class="cell-primary">${this.renderPrimaryAction(row, index)}</td>`
               : nothing}
@@ -4181,8 +4199,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                 `,
               )}
             </dl>
-            ${hasActions || this.inlinePrimary()
+            ${hasActions || this.inlinePrimary() || this.rowLink()
               ? html`<div class="card-actions">
+                  ${this.rowLink() ? this.renderRowLink(row) : nothing}
                   ${this.inlinePrimary() ? this.renderPrimaryAction(row, index) : nothing}
                   ${hasActions ? this.renderRowActions(row, index, rowActions) : nothing}
                 </div>`
@@ -4533,6 +4552,48 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       /** The row click when it is also drawn as a button per row (1.9
        * `inline`), else null. */
+      /** 3.32: the grid's secondary row link ({label, hrefPath, icon?,
+       * newTab?}), or null. */
+      rowLink() {
+        const link = this.controller?.props?.rowLink;
+        return link && typeof link === "object" && typeof link.hrefPath === "string" && str(link.label)
+          ? link
+          : null;
+      }
+
+      /** 3.32: the row's secondary link, a plain anchor to the address the
+       * row carries (nothing when it carries none), its icon after the
+       * words. A click on it never reaches the row's own click. */
+      renderRowLink(row) {
+        const link = this.rowLink();
+        const href = rowLinkHref(getByPath(row, link.hrefPath));
+        if (!href) return nothing;
+        const icon = cellIcon(link.icon);
+        return html`<a
+          class="am-link am-row-link"
+          href=${href}
+          target=${link.newTab === true ? "_blank" : nothing}
+          rel=${link.newTab === true ? "noopener noreferrer" : nothing}
+          data-a2ui-row-link
+          >${str(link.label)}${icon
+            ? html`<svg
+                class="am-cell-icon"
+                viewBox="0 0 20 20"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d=${icon.join(" ")}></path>
+              </svg>`
+            : nothing}</a
+        >`;
+      }
+
       inlinePrimary() {
         const rowClick = this.controller?.props?.rowClick;
         return rowClick && rowClick.inline === true && typeof rowClick.action === "string"

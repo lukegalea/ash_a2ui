@@ -67,13 +67,14 @@ defmodule AshA2ui.Column do
           more_noun: String.t() | nil
         }
 
-  @icons ~w(check x user_check user_x alert clock info refresh extend file file_pdf file_doc file_image)a
+  @icons ~w(check x user_check user_x alert clock info refresh extend file file_pdf file_doc file_image eye)a
 
   @doc """
   The icon vocabulary `icon_names` values are drawn from. Generic names;
   each renderer maps them onto its own icon set. The file icons (`:file`,
   `:file_pdf`, `:file_doc` for word-processing documents, `:file_image`)
-  mark a row's file by its kind.
+  mark a row's file by its kind; `:eye` marks a link that shows a record
+  (a `row_link`'s "Preview").
   """
   @spec icons() :: [atom]
   def icons, do: @icons

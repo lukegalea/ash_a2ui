@@ -84,6 +84,7 @@ for the resource named by `for_resource`).
    * editable
    * export
    * primary_action
+   * row_link
    * alert
    * review_summary
  * [field](#a2ui-field)
@@ -1757,6 +1758,7 @@ declare several `:table`, `:detail`, `:report` or `:chart` components
  * [editable](#a2ui-component-editable)
  * [export](#a2ui-component-export)
  * [primary_action](#a2ui-component-primary_action)
+ * [row_link](#a2ui-component-row_link)
  * [alert](#a2ui-component-alert)
  * [review_summary](#a2ui-component-review_summary)
 
@@ -2116,7 +2118,7 @@ end
 |------|------|---------|------|
 | [`subtitle`](#a2ui-component-column-subtitle){: #a2ui-component-column-subtitle } | `atom` |  | A table field drawn as a second line under the value. |
 | [`icon`](#a2ui-component-column-icon){: #a2ui-component-column-icon } | `atom` |  | A table field whose value picks an icon drawn before the value (`icon_names`). Rows carry the icon at the reserved `_icon_<column>` key, its tone at `_icon_tone_<column>` and its accessible label at `_icon_label_<column>` (`""` when the value has no icon). |
-| [`icon_names`](#a2ui-component-column-icon_names){: #a2ui-component-column-icon_names } | `keyword` | `[]` | The icon per `icon` value, from `AshA2ui.Column.icons/0` (`:check`, `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`, `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`, `:file_doc`, `:file_image`). A value without an entry gets no icon. |
+| [`icon_names`](#a2ui-component-column-icon_names){: #a2ui-component-column-icon_names } | `keyword` | `[]` | The icon per `icon` value, from `AshA2ui.Column.icons/0` (`:check`, `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`, `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`, `:file_doc`, `:file_image`, and `:eye`). A value without an entry gets no icon. |
 | [`icon_tones`](#a2ui-component-column-icon_tones){: #a2ui-component-column-icon_tones } | `keyword` | `[]` | The tone per `icon` value, from the badge tone vocabulary (`AshA2ui.RowLayout.tones/0`). Unmatched values are `:neutral`. |
 | [`icon_labels`](#a2ui-component-column-icon_labels){: #a2ui-component-column-icon_labels } | `keyword` | `[]` | The accessible label per `icon` value. Defaults to the humanized value. |
 | [`more`](#a2ui-component-column-more){: #a2ui-component-column-more } | `atom` |  | A table field holding how many values the cell's field has (a `count` aggregate beside a `first` one): when it is 2 or more the grid adds a "+N more" tag, N being the count minus one. Rows carry the tag's text, translated and pluralized, at `_more_text_<column>` (the binding's `textPath`). |
@@ -2419,6 +2421,52 @@ end
 ### Introspection
 
 Target: `AshA2ui.PrimaryAction`
+
+### a2ui.component.row_link
+
+
+A quiet secondary link in each row of a `:table` ("Preview", with an eye
+icon), drawn by the admin data grid before the row's primary action. Its
+address comes from the row: `href` names a field of the table's
+resource whose value is the address, so each row links to its own page.
+A row whose value is `nil` or `""` has no link.
+
+Rows carry the address at the reserved `_row_link_href` key. Without
+`row_link` nothing changes.
+
+
+
+
+### Examples
+```
+row_link do
+  label "Preview"
+  icon :eye
+  href :preview_url
+  new_tab true
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-component-row_link-label){: #a2ui-component-row_link-label .spark-required} | `String.t` |  | The link's words, translated in the metadata domain. |
+| [`href`](#a2ui-component-row_link-href){: #a2ui-component-row_link-href .spark-required} | `atom` |  | A public attribute, calculation or aggregate of the table's resource whose value is the row's address (`/records/42/preview`, or an absolute address). It is loaded for the table; it need not be one of the table's fields. |
+| [`icon`](#a2ui-component-row_link-icon){: #a2ui-component-row_link-icon } | `atom` |  | An icon drawn after the words, from `AshA2ui.Column.icons/0` (e.g. `:eye`). Decorative: the words name the link. |
+| [`new_tab`](#a2ui-component-row_link-new_tab){: #a2ui-component-row_link-new_tab } | `boolean` | `false` | Open the address in a new browser tab. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.RowLink`
 
 ### a2ui.component.alert
 

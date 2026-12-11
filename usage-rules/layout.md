@@ -880,7 +880,7 @@ topics for the full contracts.
 - Icons come from a small generic vocabulary (`AshA2ui.Column.icons/0`:
   `:check`, `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`,
   `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`,
-  `:file_doc`, `:file_image`);
+  `:file_doc`, `:file_image`, and `:eye`);
   each renderer maps the names onto its own icons. Give every meaningful
   icon an `icon_labels` entry — it is the icon's accessible name.
 - The icon is chosen per row from the `icon` field's value, so a list of
@@ -966,6 +966,34 @@ topics for the full contracts.
   `visible_when` instead).
 - The table needs a row click: a `select_context`, or a `:form` on the
   surface with the table over the surface's own resource (verified).
+
+## Row link (admin dataGrid)
+
+- `row_link` on a `:table` draws a quiet secondary link in each row, before
+  the primary action ("Preview" beside "Select"). Its address comes from the
+  row, so each row links to its own page:
+
+  ```elixir
+  row_link do
+    label "Preview"
+    icon :eye
+    href :preview_url    # a public attribute, calculation or aggregate
+    new_tab true
+  end
+  ```
+
+- `href` names a field whose value is the address (a path or an absolute
+  address); it is loaded for the table without becoming a column. A row
+  whose value is `nil` or `""` has no link. `icon` is from the cell icon
+  vocabulary (`AshA2ui.Column.icons/0`), drawn after the words and
+  decorative. `new_tab` opens it in a new tab (`rel="noopener
+  noreferrer"`). The label translates in the metadata domain.
+- Rows carry `_row_link_href`; the grid carries `"rowLink": {"label",
+  "hrefPath", "icon", "newTab"}` (admin catalog 3.32). It is a plain link,
+  not an action: no envelope reaches the server, and clicking it never
+  clicks the row. The stock grid draws no address with a `javascript:`,
+  `vbscript:` or `data:` scheme. The basic catalog leaves it out, as it
+  does the primary action.
 
 ## Boards
 

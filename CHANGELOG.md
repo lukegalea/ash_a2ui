@@ -12,6 +12,17 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a table's secondary link per row (admin catalog 3.32.0)
+
+`component :table` takes a `row_link` entity (`label`, `icon`, `href`,
+`new_tab`): a quiet link in each row ("Preview"), drawn by the stock
+dataGrid before the row's primary action, in table rows and cards. `href`
+names a public attribute, calculation or aggregate of the table's resource
+whose value is the row's address; a `nil` or `""` value draws no link on
+that row. Rows carry `_row_link_href`; the dataGrid gains the optional
+`rowLink` (`{label, hrefPath, icon?, newTab?}`). The cell icon vocabulary
+gains `:eye`. New pure helper `rowLinkHref` (#216).
+
 ### Added: aids to an editable document's review (admin catalog 3.31)
 
 `editable_document` takes `secondary_action` (a link drawn before the

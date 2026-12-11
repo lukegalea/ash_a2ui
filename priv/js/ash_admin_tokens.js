@@ -617,11 +617,23 @@ export const CELL_ICONS = {
     "M8 10a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5z",
     "M6.5 15.5l2.5-2.5 1.5 1.5 1.5-1.5 1.5 1.5",
   ],
+  // 3.32: an eye, for a link that shows a record (a row link's "Preview").
+  eye: ["M1.5 10s3-5.5 8.5-5.5S18.5 10 18.5 10s-3 5.5-8.5 5.5S1.5 10 1.5 10z", "M10 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"],
 };
 
 /** The cell icon for a row's `_icon_<column>` value, or null for none. */
 export function cellIcon(name) {
   return typeof name === "string" && Object.hasOwn(CELL_ICONS, name) ? CELL_ICONS[name] : null;
+}
+
+/** 3.32: a row link's address from the row (`_row_link_href`): the
+ * string, or "" for none. An address with a script scheme (`javascript:`,
+ * `vbscript:`, `data:`) is never followed: "". */
+export function rowLinkHref(value) {
+  if (typeof value !== "string") return "";
+  const href = value.trim();
+  const scheme = href.replace(/[\u0000-\u0020]/g, "").toLowerCase();
+  return /^(javascript|vbscript|data):/.test(scheme) ? "" : href;
 }
 
 /** How many values a "+N more" tag counts: the rest after the first, or 0
