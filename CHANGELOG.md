@@ -12,6 +12,12 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Fixed: an editable document's pending status no longer logs a missing `%{count}` binding
+
+`pending_status` (and the library's "%{count} to review") is now translated
+with `%{count}` bound to itself, as a save bar's status is, so a Gettext
+translator logs nothing and the element still fills in the count (#199).
+
 ### Added: `EditableDocument.pending_error_at/2` decodes a pending key
 
 The inverse of the `pending_argument` keys: `pending_error_at("lines.1.price",

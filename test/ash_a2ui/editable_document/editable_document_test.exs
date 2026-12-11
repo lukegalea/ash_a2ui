@@ -8,6 +8,8 @@ defmodule AshA2ui.EditableDocumentTest do
 
   use ExUnit.Case, async: false
 
+  import ExUnit.CaptureLog
+
   alias AshA2ui.ActionHandler
   alias AshA2ui.EditableDocument
 
@@ -153,6 +155,23 @@ defmodule AshA2ui.EditableDocumentTest do
       assert values["starts_on"]["text"] == "15 nov 2026"
       [riverside, _plaza] = surface["dataModel"]["ui"]["document"]["agreement"]["rows"]["lines"]
       assert riverside["cells"]["price"]["text"] == "5 000"
+    end
+
+    test "the pending status is translated with its count bound, so nothing is logged" do
+      translator = [gettext_backend: {AshA2ui.Test.Gettext, "ash_a2ui"}, locale: "fr"]
+
+      log =
+        capture_log(fn ->
+          # A declared status (the metadata domain) and the library's own.
+          {_message, declared} = build(AgreementDocumentUI, translator)
+          assert component(declared)["pendingStatus"] == "%{count} pending review"
+
+          {_message, default} = build(AgreementReviewedUI, translator)
+          assert component(default)["pendingStatus"] == "%{count} to review"
+        end)
+
+      refute log =~ "missing"
+      refute log =~ "binding"
     end
 
     test "an unavailable source draws its message and no document" do

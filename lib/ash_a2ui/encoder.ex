@@ -3704,11 +3704,13 @@ defmodule AshA2ui.Encoder do
       "check" => %{"@path" => AshA2ui.EditableDocument.check_path(document)},
       "submitLabel" =>
         translate_declared(l10n, document.submit_label) || L10n.t(l10n, msg("Submit")),
+      # The element fills in %{count}: it is bound to itself, so the
+      # translation keeps it and no binding is missing.
       "pendingStatus" =>
-        translate_declared(l10n, document.pending_status) ||
-          L10n.t(l10n, msg("%{count} to review")),
+        counted_declared(l10n, document.pending_status) ||
+          L10n.t(l10n, msg("%{count} to review"), count: "%{count}"),
       "pendingStatusOne" =>
-        translate_declared(l10n, document.pending_status_one) ||
+        counted_declared(l10n, document.pending_status_one) ||
           L10n.t(l10n, msg("1 to review")),
       "confirmLabel" => L10n.t(l10n, msg("Mark as reviewed")),
       "removeRowLabel" => L10n.t(l10n, msg("Remove row")),
@@ -6788,6 +6790,9 @@ defmodule AshA2ui.Encoder do
   # stays `nil`.
   defp translate_declared(_l10n, nil), do: nil
   defp translate_declared(l10n, text), do: Label.translate(l10n, text)
+
+  defp counted_declared(_l10n, nil), do: nil
+  defp counted_declared(l10n, text), do: L10n.counted(l10n, text)
 
   defp prompt_title(view, action, setting),
     do:
