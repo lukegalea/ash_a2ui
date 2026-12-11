@@ -438,7 +438,7 @@ defmodule AshA2ui do
     The argument counterpart of `field`, which names a field of the
     resource; a name is declared by one or the other. A form field over an
     `Ash.Type.File` argument, or a list of them, takes files: `accept`,
-    `max_file_size` and `max_files` are its limits (admin catalog 3.32, see
+    `max_file_size` and `max_files` are its limits (admin catalog 3.34, see
     `AshA2ui.Upload`).
     """,
     examples: [
@@ -1194,7 +1194,11 @@ defmodule AshA2ui do
         type: :string,
         doc: """
         The document's name, drawn above its pages. Defaults to the
-        humanized name. Translated in the metadata domain.
+        humanized name. Translated in the metadata domain. It may hold
+        `%{title}` (admin catalog 3.33), which the element fills in with the
+        document's title block, as `submit_working`'s body does: a flow where
+        the person picks the document can name it there (`"%{title} · Click
+        any value to edit it"`). Translated as a pattern, `%{title}` kept.
         """
       ],
       hint: [
@@ -3100,9 +3104,14 @@ defmodule AshA2ui do
     target: AshA2ui.Alert,
     schema: [
       variant: [
-        type: {:one_of, [:info, :success, :warning, :danger, :neutral]},
+        type: {:one_of, [:info, :success, :warning, :danger, :neutral, :ai]},
         default: :info,
-        doc: "The alert's tone."
+        doc: """
+        The alert's tone. `:ai` (admin catalog 3.32) marks content filled in
+        for the person ("These values were filled in for you; check them"),
+        so it reads apart from an ordinary notice. The stock catalogs draw it
+        as `:info`; a host that swaps the alert draws its own.
+        """
       ],
       layout: [
         type: {:one_of, [:inline, :section]},

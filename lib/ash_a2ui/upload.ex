@@ -1,6 +1,6 @@
 defmodule AshA2ui.Upload do
   @moduledoc """
-  A form field that takes files (admin catalog 3.32): a field of a `:form`
+  A form field that takes files (admin catalog 3.34): a field of a `:form`
   component whose name is an `Ash.Type.File` argument of the form's action,
   one file (`:file`) or several (`{:array, :file}`).
 

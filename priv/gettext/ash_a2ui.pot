@@ -94,7 +94,7 @@ msgstr ""
 msgid "%{first}; %{rest}"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:553
+#: lib/ash_a2ui/experience.ex:555
 msgid "%{first}–%{last} of %{total}"
 msgstr ""
 
@@ -221,7 +221,7 @@ msgstr ""
 msgid "Confirm"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:293
+#: lib/ash_a2ui/experience.ex:295
 msgid "Create %{resource}"
 msgstr ""
 
@@ -260,7 +260,7 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:313
+#: lib/ash_a2ui/experience.ex:315
 msgid "Edit %{resource}"
 msgstr ""
 
@@ -337,7 +337,7 @@ msgstr ""
 msgid "Next page"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:356
+#: lib/ash_a2ui/experience.ex:358
 msgid "No %{resource} records yet."
 msgstr ""
 
@@ -447,7 +447,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:300
+#: lib/ash_a2ui/experience.ex:302
 msgid "Save changes"
 msgstr ""
 
@@ -490,7 +490,7 @@ msgstr[1] ""
 msgid "Show document"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:556
+#: lib/ash_a2ui/experience.ex:558
 msgid "Showing %{first}–%{last}"
 msgstr ""
 
@@ -532,7 +532,7 @@ msgid "This document can't be shown here."
 msgstr ""
 
 #: lib/ash_a2ui/action_handler.ex:4843
-#: lib/ash_a2ui/editable_document.ex:621
+#: lib/ash_a2ui/editable_document.ex:628
 msgid "This document is unavailable."
 msgstr ""
 
@@ -552,7 +552,7 @@ msgstr ""
 msgid "This file type isn't accepted."
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:267
+#: lib/ash_a2ui/experience.ex:269
 msgid "This is taking longer than usual. Still working…"
 msgstr ""
 
@@ -608,7 +608,7 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:310
+#: lib/ash_a2ui/experience.ex:312
 msgid "View %{resource}"
 msgstr ""
 
@@ -620,7 +620,7 @@ msgstr ""
 msgid "Week"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:265
+#: lib/ash_a2ui/experience.ex:267
 msgid "Working…"
 msgstr ""
 
@@ -657,7 +657,7 @@ msgstr ""
 msgid "is not an amount"
 msgstr ""
 
-#: lib/ash_a2ui/editable_document.ex:1033
+#: lib/ash_a2ui/editable_document.ex:1040
 msgid "is not one you can choose"
 msgstr ""
 
@@ -665,7 +665,7 @@ msgstr ""
 msgid "must be one of: %{options}"
 msgstr ""
 
-#: lib/ash_a2ui/editable_document.ex:1039
+#: lib/ash_a2ui/editable_document.ex:1046
 msgid "must be picked from the list"
 msgstr ""
 

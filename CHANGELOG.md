@@ -12,7 +12,7 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
-### Added: a form field that takes files (admin catalog 3.32)
+### Added: a form field that takes files (admin catalog 3.34.0)
 
 A `:form` field whose name is an `Ash.Type.File` argument of the form's
 action, one (`:file`) or a list (`{:array, :file}`), draws the new admin
@@ -33,6 +33,25 @@ until the files have arrived, and hands them to the action as `Plug.Upload`
 structs through `AshA2ui.ActionHandler.handle/3`'s new `:uploads` option. A
 file LiveView refuses refuses the submit at the field, naming the file. The
 basic catalog draws no upload field. ADR 0016 (#206).
+
+### Added: an editable document's label can name the document (admin catalog 3.33.0)
+
+`editable_document`'s `label` may hold `%{title}`, which the element fills
+in with the document's title block as it stands, as `submit_working`'s
+body does: a flow where the person picks the document names it in the
+header (`label "%{title} · Click any value to edit it"`). The label is
+translated as a pattern, `%{title}` kept; a document without a title block
+fills in nothing. On the wire, `editableDocument.label` carries the
+placeholder; the new pure helper `documentLabel` draws it (#211).
+
+### Added: an `:ai` alert variant, for content filled in for the person (admin catalog 3.32.0)
+
+`alert`'s `variant` takes `:ai`, for a notice about values filled in for
+the person to check, so it reads apart from an ordinary notice. On the
+wire, `alertBanner.variant` gains `"ai"`. The stock admin catalog draws it
+as `:info` (role `status`, `data-variant="ai"`), and the basic catalog
+draws an alert as a card as before; a host that swaps the alert draws its
+own icon and colour (#209).
 
 ### Added: aids to an editable document's review (admin catalog 3.31)
 

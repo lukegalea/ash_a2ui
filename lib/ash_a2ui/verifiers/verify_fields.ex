@@ -257,7 +257,7 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   # `nil` when neither action resolves (VerifyActions reports missing/mistyped
   # actions).
   # A form's field may be a file argument of its actions, which is no
-  # attribute (admin catalog 3.32, AshA2ui.Upload).
+  # attribute (admin catalog 3.34, AshA2ui.Upload).
   defp file_arguments(target, %AshA2ui.Component{name: :form} = component) do
     for action <- [
           form_action(target, component.create_action, :create),

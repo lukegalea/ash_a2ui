@@ -20,7 +20,7 @@ defmodule AshA2ui.Alert do
           message: atom | nil,
           link_href: atom | nil,
           link_label: atom | nil,
-          variant: :info | :success | :warning | :danger | :neutral,
+          variant: :info | :success | :warning | :danger | :neutral | :ai,
           layout: :inline | :section
         }
 

@@ -219,8 +219,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.32.0"
-    assert Experience.admin_catalog_version() == "3.32.0"
+    assert contract(catalog)["version"] == "3.34.0"
+    assert Experience.admin_catalog_version() == "3.34.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -244,7 +244,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.32.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.34.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -329,10 +329,10 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     refute "submitWhilePending" in document["required"]
   end
 
-  test "catalog 3.32 adds fileUpload, under the same id" do
+  test "catalog 3.34 adds fileUpload, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
-    assert changelog(catalog)["3.32.0"] =~ "Additive: fileUpload"
+    assert changelog(catalog)["3.34.0"] =~ "Additive: fileUpload"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert %{"$ref" => "#/components/fileUpload"} in catalog["$defs"]["anyComponent"]["oneOf"]
 
@@ -342,6 +342,27 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
     source = File.read!(@renderer_asset_path)
     assert source =~ ~s(fileUpload: "ash-admin-file-upload")
+  end
+
+  test "catalog 3.33 adds %{title} in editableDocument's label, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.33.0"] =~ "Additive: editableDocument's label may hold %{title}"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    label = catalog["components"]["editableDocument"]["properties"]["label"]
+    assert label["type"] == "string"
+    assert label["description"] =~ "%{title}"
+  end
+
+  test "catalog 3.32 adds the alertBanner ai variant, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.32.0"] =~ "Additive: alertBanner variant gains ai"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    variants = catalog["components"]["alertBanner"]["properties"]["variant"]["enum"]
+    assert variants == ~w(info success warning danger neutral ai)
   end
 
   test "catalog 3.31 adds editableDocument's leaveGuard, under the same id" do

@@ -1,5 +1,5 @@
 /**
- * Admin catalog 3.32: a form field that takes files (`fileUpload`, see
+ * Admin catalog 3.34: a form field that takes files (`fileUpload`, see
  * `AshA2ui.Upload`).
  *
  * A drop zone (a button that opens the file picker, and a drop target),

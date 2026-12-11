@@ -1,6 +1,6 @@
 defmodule AshA2ui.Test.Packet do
   @moduledoc """
-  Fixture resource for form fields that take files (admin catalog 3.32,
+  Fixture resource for form fields that take files (admin catalog 3.34,
   `AshA2ui.Upload`): `:create` takes a list of files (`attachments`) and one
   file (`cover`), and records what each one held, so a test can see the
   action got the bytes, the name and the type.

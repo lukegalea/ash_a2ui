@@ -1,4 +1,4 @@
-// The admin catalog's fileUpload (3.32), drawn from the encoder's own output
+// The admin catalog's fileUpload (3.34), drawn from the encoder's own output
 // (test/fixtures/file_upload/surface.json, pinned by upload_test.exs): each
 // file checked on its own as it is chosen, the chosen files listed with
 // their kind and size, Preview in a drawer, Remove at once, the files kept

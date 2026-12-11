@@ -188,7 +188,7 @@
  * page every hook takes every message, as before. An unscoped hook still
  * binds the last surface its processor creates to its `<a2ui-surface>`.
  *
- * ## File uploads (admin catalog 3.32)
+ * ## File uploads (admin catalog 3.34)
  *
  * A form's upload fields hold their files in the upload store
  * (`ash_a2ui_uploads.js`) until the form is submitted. When a

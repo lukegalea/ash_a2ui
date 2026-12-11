@@ -197,6 +197,7 @@ export {
   keepText,
   nextPending,
   pendingCount,
+  documentLabel,
   documentTitle,
   draftChanged,
   leaveConfirm,
@@ -603,7 +604,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.32.0";
+export const ADMIN_CATALOG_VERSION = "3.34.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1391,7 +1392,7 @@ export function buildSchemas(basicCatalog = null) {
       weight: Num.optional(),
     }),
 
-    // 3.32: a form field that takes files. `value` binds the chosen files'
+    // 3.34: a form field that takes files. `value` binds the chosen files'
     // descriptions (/form/<field>); the limits and the words are static.
     fileUpload: EmptyObject.extend({
       label: DynamicStringSchema.nullable().optional(),
@@ -1939,7 +1940,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     bindingPath,
     catalogId: ASH_A2UI_CATALOG_ID,
   });
-  // 3.32: a form field that takes files.
+  // 3.34: a form field that takes files.
   defineFileUploadElement({
     A2uiLitElement,
     A2uiController,
@@ -2865,6 +2866,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const message = str(props.message);
         if (title === "" && message === "") return nothing;
         const href = str(props.linkHref);
+        // 3.32: ai (content filled in for the person) has no style of its
+        // own here: it draws as info, the base style. data-variant keeps
+        // "ai" so a host stylesheet can tell it apart.
         const role = props.variant === "danger" || props.variant === "warning" ? "alert" : "status";
         const count = typeof props.count === "number" ? props.count : nothing;
         return html`<div class="alert" role=${role} data-variant=${props.variant || "info"} data-layout=${props.layout || "inline"} data-count=${count}>

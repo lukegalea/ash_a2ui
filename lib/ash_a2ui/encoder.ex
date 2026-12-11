@@ -6386,7 +6386,7 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  # Catalog 3.32: a form field that takes files (AshA2ui.Upload). The
+  # Catalog 3.34: a form field that takes files (AshA2ui.Upload). The
   # admin fileUpload binds the files' descriptions at /form/<field> (and,
   # like the admin inputs, reads /errors/<field> itself); the basic catalog
   # has no upload input and draws nothing.
