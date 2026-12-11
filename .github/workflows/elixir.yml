@@ -110,3 +110,21 @@ jobs:
           elixir-version: "1.20.4"
       - run: mix deps.get
       - run: scripts/iron-laws.sh tree
+
+  # The ADR register under docs/adr agrees with itself (`mix ash_agent.adr
+  # --check`, from the dev-only ash_agent_tools): headings, statuses, the
+  # index, superseded records naming their successor, Supersedes/Amends
+  # targets, links. It reads files only.
+  adr-register:
+    name: ADR register
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27.3.4"
+          elixir-version: "1.20.4"
+      - run: mix deps.get
+      - run: mix ash_agent.adr --check
