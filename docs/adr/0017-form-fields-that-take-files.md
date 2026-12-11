@@ -1,4 +1,4 @@
-# 0016. Form fields that take files: the browser keeps them, LiveView's uploads carry them with the submit
+# 0017. Form fields that take files: the browser keeps them, LiveView's uploads carry them with the submit
 
 - Status: proposed
 - Date: 2026-12-11
@@ -7,7 +7,7 @@
   meaning, the browser draws), [0009](0009-untrusted-input-names-things-and-the-server-resolves-them.md)
   (client input names things, the server resolves them), [0010](0010-editing-a-record-in-place.md)
   (drafts live on the client until one write) and [0001](0001-custom-component-catalogs.md)
-  section 8 (an additive minor, admin catalog 3.34.0).
+  section 8 (an additive minor, admin catalog 3.41.0).
 
 ## Context
 
@@ -91,7 +91,7 @@ Three places to keep them were weighed:
 
 ## Consequences
 
-- Admin catalog 3.34.0, additive: one new component, `fileUpload`. No existing component or
+- Admin catalog 3.41.0, additive: one new component, `fileUpload`. No existing component or
   action changes; `submit_form` gains an optional transport key and the handler an optional
   `:uploads` option.
 - A flow whose pages are separate LiveViews in one `live_session` keeps the files across a

@@ -1,5 +1,5 @@
 /**
- * The files a person chose in a form's upload fields (admin catalog 3.34,
+ * The files a person chose in a form's upload fields (admin catalog 3.41,
  * `AshA2ui.Upload`), held in the browser until the form is submitted.
  *
  * The store is keyed by surface and field (`uploadKey`), and lives on

@@ -18,6 +18,7 @@ defmodule AshA2ui.EditableDocumentTest do
     AgreementAidedUI,
     AgreementConfirmedUI,
     AgreementDocumentUI,
+    AgreementFromStartUI,
     AgreementGuardedUI,
     AgreementQuietUI,
     AgreementQuoteUI,
@@ -754,6 +755,48 @@ defmodule AshA2ui.EditableDocumentTest do
 
       for key <- ~w(secondaryAction firstPendingLabel stateHelp),
           do: refute(Map.has_key?(component(surface), key))
+    end
+  end
+
+  describe "the secondary action's words from a page value (catalog 3.36)" do
+    test "every variant goes on the wire, translated, with the page value that picks one" do
+      page = %{start: "quote", previous: "/agreements/new?step=2"}
+      {message, surface} = build(AgreementFromStartUI, page: page)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      assert component(surface)["secondaryAction"] == %{
+               "label" => "‹ Previous",
+               "pagePath" => "/page/previous",
+               "live" => "navigate",
+               "labelPagePath" => "/page/start",
+               "labels" => %{
+                 "template" => "‹ Previous: Choose a template",
+                 "quote" => "‹ Previous: Choose a quote"
+               }
+             }
+
+      assert surface["dataModel"]["page"] == %{
+               "start" => "quote",
+               "previous" => "/agreements/new?step=2"
+             }
+
+      {_message, translated} =
+        build(AgreementFromStartUI, locale: "fr", gettext_fn: {__MODULE__, :marked})
+
+      assert component(translated)["secondaryAction"]["labels"]["quote"] ==
+               "[fr] ‹ Previous: Choose a quote"
+    end
+
+    test "a document whose secondary action reads the page carries /page without one passed" do
+      {_message, surface} = build(AgreementFromStartUI)
+      assert surface["dataModel"]["page"] == %{}
+
+      {_message, surface} = build(AgreementAidedUI)
+      assert surface["dataModel"]["page"] == %{}
+
+      {_message, surface} = build()
+      refute Map.has_key?(surface["dataModel"], "page")
+      refute Map.has_key?(component(surface), "secondaryAction")
     end
   end
 

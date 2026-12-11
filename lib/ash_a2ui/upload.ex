@@ -1,6 +1,6 @@
 defmodule AshA2ui.Upload do
   @moduledoc """
-  A form field that takes files (admin catalog 3.34): a field of a `:form`
+  A form field that takes files (admin catalog 3.41): a field of a `:form`
   component whose name is an `Ash.Type.File` argument of the form's action,
   one file (`:file`) or several (`{:array, :file}`).
 
@@ -39,7 +39,7 @@ defmodule AshA2ui.Upload do
   until every file has arrived, checks each one again (LiveView's `accept`,
   `max_file_size` and `max_entries`), and hands them to the action as
   `Plug.Upload` structs, which `Ash.Type.File` casts. The descriptions the
-  client sent at `/form/<field>` never reach the action. See ADR 0016.
+  client sent at `/form/<field>` never reach the action. See ADR 0017.
 
   The basic catalog draws no upload field.
   """

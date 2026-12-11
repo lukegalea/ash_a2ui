@@ -115,7 +115,15 @@ defmodule AshA2ui.EditableDocumentDslTest do
            "submit_while_pending false\n" <> confirm(":accept_unreviewed")
        ), ~r/it cannot be declared with submit_while_pending false/},
       {document("action :generate\nfields [:client]\nsecondary_action \"Back\""),
-       ~r/secondary_action "Back" needs an address: href or page/}
+       ~r/secondary_action "Back" needs an address: href or page/},
+      {document(
+         "action :generate\nfields [:client]\n" <>
+           ~s(secondary_action "Back", page: :back, labels: [template: "Back to templates"])
+       ), ~r/secondary_action "Back": labels need a label_page whose value picks them/},
+      {document(
+         "action :generate\nfields [:client]\n" <>
+           ~s(secondary_action "Back", page: :back, label_page: :start)
+       ), ~r/secondary_action "Back": label_page :start needs labels to pick from/}
     ]
 
     for {body, expected} <- cases do
@@ -152,6 +160,14 @@ defmodule AshA2ui.EditableDocumentDslTest do
              document(
                "action :generate\nfields [:client]\n" <>
                  ~s(secondary_action "Back", page: :back, live: :patch)
+             )
+           ) == ""
+
+    assert compile_ui(
+             document(
+               "action :generate\nfields [:client]\n" <>
+                 ~s(secondary_action "Back", page: :back, label_page: :start, ) <>
+                 ~s(labels: [template: "Back to templates"])
              )
            ) == ""
   end

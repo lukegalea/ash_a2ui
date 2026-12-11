@@ -304,7 +304,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     ## File uploads
 
-    A form field that takes files (`AshA2ui.Upload`, admin catalog 3.34)
+    A form field that takes files (`AshA2ui.Upload`, admin catalog 3.41)
     goes through LiveView's own uploads. For each upload field of the main
     surface's form, `mount/3` calls `Phoenix.LiveView.allow_upload/3` under
     the field's name (an atom, `:attachments`), with the field's `accept`,

@@ -12,7 +12,7 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
-### Added: a form field that takes files (admin catalog 3.34.0)
+### Added: a form field that takes files (admin catalog 3.41.0)
 
 A `:form` field whose name is an `Ash.Type.File` argument of the form's
 action, one (`:file`) or a list (`{:array, :file}`), draws the new admin
@@ -32,7 +32,64 @@ which the hook sends after handing them to LiveView's upload channel.
 until the files have arrived, and hands them to the action as `Plug.Upload`
 structs through `AshA2ui.ActionHandler.handle/3`'s new `:uploads` option. A
 file LiveView refuses refuses the submit at the field, naming the file. The
-basic catalog draws no upload field. ADR 0016 (#206).
+basic catalog draws no upload field. ADR 0017 (#206).
+
+### Added: a step's bar, and a table that selects one row (admin catalog 3.37.0)
+
+A surface takes `step_bar`, pinned to the bottom of the page: a `previous`
+link at the start, and `step_action`s at the end (the secondary ones, an
+optional `separator`, then the primary ones), each a navigation (`href`,
+`page`, `live`, or `href_field` read from the selected row) or an action
+(`run`, a row action of the table, sent as the row's own invoke). An
+action with `selection` waits, disabled, for a row selected in that table.
+A `:table` takes `select_row true`: one row at a time, by its "Select"
+button or the row itself, kept by the client at `/ui/selected/<table>`.
+On the wire, the new `stepBar` component and the dataGrid's `selectRow`.
+New library strings "Select" and "Selected" (#213).
+
+### Added: an editable document's secondary action takes its words from a page value (admin catalog 3.36.0)
+
+`secondary_action` takes `label_page` (a key of the host page's values)
+and `labels` (the words for each of its values, each translated in the
+metadata domain); a value with no entry keeps `label`. With `page` for
+the address, a flow reached from different starts names the step before
+and goes to it. On the wire, `secondaryAction`'s optional `labelPagePath`
+and `labels`. The element now follows the page values the action reads
+as the host writes them, and a surface whose document's secondary action
+reads the page carries `/page` (#214).
+
+### Added: `hide_when_empty` leaves an empty table out of the surface
+
+`component :table` takes `hide_when_empty true`: while the table's read
+returns no rows, the table is left out, its `heading`, `description` and
+empty state included, instead of showing "No … records yet."; a re-read
+that returns rows brings it back. The table's root children sit in a
+zero-or-one `List` over a new `_rows_visible` sentinel (suffixed per table
+like `_empty_visible`), written with every records rewrite, so no catalog
+changes. It does not compile on a board, a calendar, a sectioned table, or
+a table whose query has search, filters or presets (#208).
+
+### Added: an icon on a table's primary action button (admin catalog 3.35.0)
+
+`primary_action` takes `icon`, a name from `AshA2ui.Column.icons/0`
+(verified), and `icon_position`, `:leading` (default) or `:trailing`: a
+trailing chevron on a "Select" that moves on to the next step. The column
+icon vocabulary gains `:chevron_right`. On the wire, the dataGrid
+`rowClick` gains `icon` and `iconPosition`, sent only when declared. The
+stock admin button draws the icon beside its label, decorative; a host's
+`renderActionButton` receives `icon` and `iconPosition` (#212).
+
+### Added: a line under the page's title, able to read a value (admin catalog 3.34.0)
+
+A surface takes `description`, one short line under its title and under
+the "Step N of M" eyebrow, drawn by the plain heading and by a declared
+`page_header` alike. Its `%{name}` placeholders are filled on the client
+from `bind`: `{:page, key}`, a host page value, or `{:context, context,
+field}`, a field of a context's selected record. The text is translated in
+the metadata domain with its placeholders kept. On the wire, the
+entityPage's existing `description`: the text, or a `formatString` call
+over the values' paths; the admin catalog's entityPage now draws it under
+a declared header's title too, and `headerModel()` carries it (#210).
 
 ### Added: an editable document's label can name the document (admin catalog 3.33.0)
 

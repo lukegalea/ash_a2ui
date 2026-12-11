@@ -4783,8 +4783,20 @@ defmodule AshA2ui.ActionHandler do
         Experience.empty_visible_path(view, table),
         Experience.sentinel(rows == [])
       )
-    ]
+    ] ++ rows_visible_messages(view, table, rows)
   end
+
+  # A `hide_when_empty` table comes back, or leaves, with its rows.
+  defp rows_visible_messages(view, %{component: %{hide_when_empty: true}} = table, rows),
+    do: [
+      update_data_model(
+        view,
+        Experience.rows_visible_path(view, table),
+        Experience.sentinel(rows != [])
+      )
+    ]
+
+  defp rows_visible_messages(_view, _table, _rows), do: []
 
   # The query-state rewrite, with the pagination sentinels re-derived
   # from the refreshed rows and — when the admin catalog is effective — the

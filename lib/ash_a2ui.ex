@@ -438,7 +438,7 @@ defmodule AshA2ui do
     The argument counterpart of `field`, which names a field of the
     resource; a name is declared by one or the other. A form field over an
     `Ash.Type.File` argument, or a list of them, takes files: `accept`,
-    `max_file_size` and `max_files` are its limits (admin catalog 3.34, see
+    `max_file_size` and `max_files` are its limits (admin catalog 3.41, see
     `AshA2ui.Upload`).
     """,
     examples: [
@@ -1103,10 +1103,23 @@ defmodule AshA2ui do
     host page writes at `/page/<key>`, which replaces `href` when set; and
     `live` follows it inside the LiveView. With a `leave_guard`, following
     it with unsaved edits asks first, like any link off the page.
+
+    Admin catalog 3.36: its words can follow the host page too.
+    `label_page` names a page value and `labels` the words for each of its
+    values, each translated; a value with no entry (or none) keeps
+    `label`. For a flow reached from different starts, whose step before
+    is not always the same one.
     """,
     examples: [
       ~s(secondary_action "‹ Previous: Choose a template", href: "/agreements/new", live: :navigate),
-      ~s(secondary_action "‹ Back", page: :back)
+      ~s(secondary_action "‹ Back", page: :back),
+      """
+      secondary_action "‹ Previous",
+        page: :previous_href,
+        label_page: :previous,
+        labels: [template: "‹ Previous: Choose a template", order: "‹ Previous: Choose an order"],
+        live: :navigate
+      """
     ],
     target: AshA2ui.EditableDocument.SecondaryAction,
     args: [:label],
@@ -1130,6 +1143,22 @@ defmodule AshA2ui do
         doc: """
         Follow it inside the LiveView: `:navigate` as `push_navigate`,
         `:patch` as `push_patch`, as a breadcrumb step's `live`.
+        """
+      ],
+      label_page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`/page/<key>`) whose value picks
+        the words from `labels` (admin catalog 3.36). Needs `labels`.
+        """
+      ],
+      labels: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        The action's words per `label_page` value, e.g. `labels template:
+        "‹ Previous: Choose a template"`, each translated in the metadata
+        domain. A value with no entry keeps `label`. Needs `label_page`.
         """
       ]
     ]
@@ -2147,8 +2176,9 @@ defmodule AshA2ui do
         doc: """
         The icon per `icon` value, from `AshA2ui.Column.icons/0` (`:check`,
         `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`,
-        `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`,
-        `:file_doc`, `:file_image`). A value without an entry gets no icon.
+        `:refresh`, `:extend`, the file icons `:file`, `:file_pdf`,
+        `:file_doc`, `:file_image`, and `:chevron_right`). A value without
+        an entry gets no icon.
         """
       ],
       icon_tones: [
@@ -2819,6 +2849,162 @@ defmodule AshA2ui do
     ]
   }
 
+  @step_bar_previous %Spark.Dsl.Entity{
+    name: :previous,
+    describe: """
+    The link back to the step before, at the start of the step bar
+    (addressed like a breadcrumb `crumb`). The stock bar draws it with a
+    leading chevron.
+    """,
+    examples: [~s(previous "Previous: Choose a template", href: "/records/new", live: :navigate)],
+    target: AshA2ui.StepBar.Previous,
+    args: [:label],
+    schema: [
+      label: [
+        type: :string,
+        required: true,
+        doc: "The link's words, translated in the metadata domain."
+      ],
+      href: [type: :string, doc: "The address."],
+      page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present,
+        is the address instead of `href`.
+        """
+      ],
+      live: [
+        type: {:one_of, [:navigate, :patch]},
+        doc: """
+        Follow the link inside the LiveView (`:navigate` or `:patch`), as a
+        breadcrumb `crumb`'s `live`.
+        """
+      ]
+    ]
+  }
+
+  @step_bar_action %Spark.Dsl.Entity{
+    name: :step_action,
+    describe: """
+    A way on from the step, at the end of the step bar, in declaration
+    order (the secondary ones, the `separator`, then the primary ones). A
+    navigation (`href`, `page`, or `href_field` with a `selection`) or an
+    action (`run`, with a `selection`). With `selection` it is drawn
+    disabled while that table has no selected row.
+    """,
+    examples: [
+      ~s(step_action :blank, label: "Start blank", href: "/records/new/details"),
+      """
+      step_action :proceed do
+        label "Proceed with selected"
+        variant :primary
+        selection :table
+        href_field :continue_href
+      end
+      """
+    ],
+    target: AshA2ui.StepBar.Action,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true, doc: "The action's name, unique in the bar."],
+      label: [
+        type: :string,
+        doc:
+          "The button's words, translated in the metadata domain. Defaults to the humanized name."
+      ],
+      variant: [
+        type: {:one_of, [:primary, :secondary]},
+        default: :secondary,
+        doc: "The button's emphasis. The primary ones are drawn last, after the `separator`."
+      ],
+      href: [type: :string, doc: "The address."],
+      page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present,
+        is the address instead of `href`.
+        """
+      ],
+      live: [
+        type: {:one_of, [:navigate, :patch]},
+        doc: """
+        Follow the link inside the LiveView (`:navigate` or `:patch`), as a
+        breadcrumb `crumb`'s `live`.
+        """
+      ],
+      selection: [
+        type: :atom,
+        doc: """
+        A `:table` component of the surface (its name, or `as` when it has
+        one) declared `select_row true`: the action waits for a row to be
+        selected there, and `href_field` and `run` read that row.
+        """
+      ],
+      href_field: [
+        type: :atom,
+        doc: """
+        A field of the selected row (one the table loads) holding the
+        address, instead of `href`. Needs `selection`.
+        """
+      ],
+      run: [
+        type: :atom,
+        doc: """
+        One of the `selection` table's `row_actions`, run on the selected
+        row through the `"invoke"` envelope its own row button sends.
+        """
+      ]
+    ]
+  }
+
+  @step_bar %Spark.Dsl.Entity{
+    name: :step_bar,
+    describe: """
+    The bar pinned to the bottom of a page that is one step of a flow
+    (admin catalog 3.37): `previous` at the start, the `step_action`s at
+    the end. A primary action can wait for a row selected in the surface's
+    table (`selection`, with the table's `select_row`). Drawn by the admin
+    catalog's `stepBar`, which a host can swap; the basic catalog draws
+    none. See `AshA2ui.StepBar`.
+    """,
+    examples: [
+      """
+      step_bar do
+        separator "or"
+        previous "Previous: Choose a template", href: "/records/new"
+
+        step_action :blank, label: "Start blank", href: "/records/new/details"
+
+        step_action :proceed do
+          label "Proceed with selected"
+          variant :primary
+          selection :table
+          href_field :continue_href
+        end
+      end
+      """
+    ],
+    target: AshA2ui.StepBar,
+    entities: [previous: [@step_bar_previous], actions: [@step_bar_action]],
+    singleton_entity_keys: [:previous],
+    schema: [
+      label: [
+        type: :string,
+        default: "Step actions",
+        doc: "The bar's accessible name, translated in the metadata domain."
+      ],
+      separator: [
+        type: :string,
+        doc: """
+        Words drawn between the secondary and the primary actions, when the
+        bar has both (e.g. "or"). Translated in the metadata domain.
+        """
+      ]
+    ]
+  }
+
   @save_bar %Spark.Dsl.Entity{
     name: :save_bar,
     describe: """
@@ -2962,6 +3148,13 @@ defmodule AshA2ui do
         labels review: "Review", approve: "Approve", view: "View"
         variants review: :primary, approve: :default, view: :borderless
       end
+      """,
+      """
+      primary_action do
+        label "Select"
+        icon :chevron_right
+        icon_position :trailing
+      end
       """
     ],
     target: AshA2ui.PrimaryAction,
@@ -3005,6 +3198,21 @@ defmodule AshA2ui do
       width: [
         type: :pos_integer,
         doc: "A fixed width in pixels for the button column (`rowClick.width`)."
+      ],
+      icon: [
+        type: :atom,
+        doc: """
+        An icon drawn in the button beside its label (admin catalog 3.35),
+        from `AshA2ui.Column.icons/0` (`:chevron_right` for a row that moves
+        on to a next step). Decorative: the label stays the button's name.
+        """
+      ],
+      icon_position: [
+        type: {:in, [:leading, :trailing]},
+        doc: """
+        Where the icon sits: `:leading` (before the label, the default) or
+        `:trailing` (after it). Needs `icon`.
+        """
       ]
     ]
   }
@@ -3385,6 +3593,47 @@ defmodule AshA2ui do
       title: [
         type: :string,
         doc: "A tooltip on the button, translated in the metadata domain."
+      ]
+    ]
+  }
+
+  @description %Spark.Dsl.Entity{
+    name: :description,
+    describe: """
+    One short line under the page's title (admin catalog 3.34), and under
+    the "Step N of M" eyebrow when the surface's `flow_progress` draws one.
+    The plain heading and a declared `page_header` draw it alike. The text
+    is translated in the metadata domain; each `%{name}` placeholder in it
+    is filled on the client from the source `bind` gives it, and follows
+    that value when it changes. See `AshA2ui.Description`.
+    """,
+    examples: [
+      ~s(description "Only the records your team can open."),
+      ~s(description "Only records in %{group}'s library.", bind: [group: {:page, :group_name}]),
+      ~s(description "Records of %{owner}.", bind: [owner: {:context, :account, :name}])
+    ],
+    target: AshA2ui.Description,
+    args: [:text],
+    schema: [
+      text: [
+        type: :string,
+        required: true,
+        doc: """
+        The line's words, translated in the metadata domain. A `%{name}`
+        placeholder needs a source in `bind`.
+        """
+      ],
+      bind: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        A source for each placeholder of `text`, by name:
+        `{:page, key}`, a host page value (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`), or
+        `{:context, context, field}`, a public attribute, calculation or
+        aggregate of the record selected into a declared context. An empty
+        value reads as nothing.
+        """
       ]
     ]
   }
@@ -4073,6 +4322,17 @@ defmodule AshA2ui do
         wherever it sits.
         """
       ],
+      select_row: [
+        type: :boolean,
+        default: false,
+        doc: """
+        `:table` components only (admin catalog 3.37): one row at a time can
+        be selected, by its "Select" button or the row itself, and chosen
+        again to clear it. The client keeps the selected row at
+        `/ui/selected/<table>`; a `step_bar` action reads it through its
+        `selection`. Not with `select_context` or `primary_action`.
+        """
+      ],
       select_context: [
         type: :atom,
         doc: """
@@ -4082,6 +4342,24 @@ defmodule AshA2ui do
         and the detail panels and related tables bound to the context follow.
         On a board (`display :board`) every card carries the button; other
         sectioned tables do not take `select_context`.
+        """
+      ],
+      hide_when_empty: [
+        type: :boolean,
+        default: false,
+        doc: """
+        `:table` components only: leave the table out of the surface while
+        its read returns no rows, its own headings (`heading`,
+        `description`, and the basic catalog's heading from `label`) and
+        empty state included, instead of showing "No … records yet."; it
+        comes back when a re-read returns rows. For optional parts of a
+        page (a record's attachments, its notes). The table's root
+        children sit in a zero-or-one `List` over the
+        `_rows_visible<suffix>` sentinel, so every catalog and swap draws
+        it. A `section` heading the table shares with other components
+        stays. Not with `display :board` or `:calendar`, a `sections` block,
+        or a `query` with search, filters or presets (a search with no
+        results would hide its own box).
         """
       ],
       hide_empty: [
@@ -4442,6 +4720,7 @@ defmodule AshA2ui do
       @context,
       @query,
       @diagram,
+      @description,
       @page_header,
       @section_nav,
       @flow_progress,
@@ -4449,6 +4728,7 @@ defmodule AshA2ui do
       @editable_document,
       @layout,
       @save_bar,
+      @step_bar,
       @component,
       @field,
       @argument,
@@ -4478,6 +4758,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyTableDisplays,
     AshA2ui.Verifiers.VerifyEditable,
     AshA2ui.Verifiers.VerifySaveBar,
+    AshA2ui.Verifiers.VerifyStepBar,
     AshA2ui.Verifiers.VerifyRecalculate,
     AshA2ui.Verifiers.VerifyReports,
     AshA2ui.Verifiers.VerifyExport,
@@ -4487,6 +4768,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyDiagrams,
     AshA2ui.Verifiers.VerifyPageLayout,
     AshA2ui.Verifiers.VerifyFlowProgress,
+    AshA2ui.Verifiers.VerifyDescription,
     AshA2ui.Verifiers.VerifyDocumentPanes,
     AshA2ui.Verifiers.VerifyEditableDocuments,
     AshA2ui.Verifiers.VerifySurfaceLayout,

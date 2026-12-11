@@ -1,6 +1,6 @@
 defmodule AshA2ui.UploadTest do
   @moduledoc """
-  Form fields that take files (admin catalog 3.34, `AshA2ui.Upload`): the
+  Form fields that take files (admin catalog 3.41, `AshA2ui.Upload`): the
   field's wire, the files reaching the action on `submit_form`, a refused
   file refusing the submit, the stepped form's Next, and the compile-time
   rules. The LiveView side (allow_upload, the held submit) is in
