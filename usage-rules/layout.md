@@ -110,6 +110,31 @@ topics for the full contracts.
   library's. The basic catalog draws none.
 - `current` must name a step, step names are unique, and the current step
   takes no `skip_when_page` (all compile-verified).
+- A flow can frame the page instead (admin catalog 3.29): `placement
+  :top_bar` draws the flow progress in a bar above the header, after an
+  optional `back_link`; `step_eyebrow true` draws "Step N of M" over the
+  title, counting only the steps not skipped on this visit:
+
+  ```elixir
+  flow_progress do
+    current :details
+    placement :top_bar
+    step_eyebrow true
+    back_link "Back to records", href: "/records", page: :back
+
+    flow_step :template, label: "Choose a template"
+    flow_step :source, label: "Choose a source", skip_when_page: :from_source
+    flow_step :details, label: "Check details"
+  end
+  ```
+
+  The entityPage then carries `topBar` (`{progress: "flow_progress",
+  back: {label, href?, pagePath?, live?}}`, the progress no longer among
+  its children) and `eyebrow` bound to `/flow/eyebrow`. `back_link` takes
+  `href`, `page` (a host page value that replaces `href` when set) and
+  `live`, like a breadcrumb `crumb`; it needs `placement :top_bar` and an
+  address. A host whose layout owns the top bar swaps the entityPage and
+  draws `topBarModel()` there (the account controls stay the host's).
 - Not a wizard: `step` entities on a `:form` split one form over one action
   on one surface. Use `flow_progress` when a step is a page of its own.
   Moving between pages is the host's (links, buttons, `push_navigate`); the

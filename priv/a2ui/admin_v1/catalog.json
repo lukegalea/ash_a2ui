@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.28.0",
+        "version": "3.29.0",
         "changelog": {
+          "3.29.0": "Additive: entityPage topBar and eyebrow, for a flow of pages (flow_progress). topBar {progress, back?} draws a bar above the page header: progress is the id of the flowProgress component, which then is not among the children; back is a link out of the flow, {label, href?, pagePath?, live?} with a breadcrumb step's shape, drawn first in the bar. eyebrow is a DynamicString over the page title (the plain heading or the declared header), bound to /flow/eyebrow, \"Step N of M\" in the reader's words, counting only the steps not skipped. All optional: a surface without them carries neither, and a renderer that ignores them draws the progress nowhere and no eyebrow. No existing property changes; the catalogId is unchanged.",
           "3.28.0": "Additive: an editableDocument field or rows column may carry help (a line about the value, drawn as the value's and the column header's tooltip; a waiting value's source comes first) and placeholder (drawn for an empty value instead of its label in brackets), both translated and sent only when declared. A renderer that ignores them draws the label in brackets as in 3.22. No existing component changes; the catalogId is unchanged.",
           "3.27.0": "Additive: file icons. The dataGrid column icon vocabulary (icon.path, detail.iconPath) gains file, file_pdf, file_doc (a word-processing document) and file_image, so a list of files marks each row by its kind; the server picks the name per row from a field's value as for the other icons. A renderer without them draws no icon for those names, as for any name it does not know. No property removed; the catalogId is unchanged.",
           "3.26.0": "Additive: splitView (a surface's layout drawn as two or three columns of existing components side by side, one tab strip below the wide breakpoint, activateOn following the selected context); chart (a generic action's rows drawn as a line or a stacked bar, with an optional band of two numbers or two row keys); and one table interaction contract on dataGrid — roving tabindex on rows (ArrowDown/ArrowUp/Home/End, Enter runs the row's primary action), a row's checkbox and its click never share a gesture, the first two row actions quiet in the row and the rest in a 'More actions' menu (aria-haspopup, arrow keys, Escape returns focus, `a` on a focused row opens it), at most one filled button per row, focus handed to the next row when an action's row leaves the grid, the header sticky at --ash-admin-nav-top, row density token --ash-admin-grid-row-size (xs 24 / sm 32 default / md 40 / lg 48 px, header and pager follow), a row left with no runnable action showing the reserved per-row _row_actions_reason the encoder writes when every row action is hidden, and the row's More actions button as the t.reveal.actions manifest anchor; display :compact (dataGrid layout \"compact\": a list in a narrow work-surface column stays a grid, judged against the window); splitView `listColumn` (a layout opens on its list column while nothing is selected). No property removed; the catalogId is unchanged.",
@@ -259,6 +260,49 @@
             "items"
           ],
           "additionalProperties": false
+        },
+        "topBar": {
+          "type": "object",
+          "description": "Optional (3.29): a bar above the page header for a flow of pages. progress is the id of the flowProgress component drawn in it (not among the children); back, when present, a link out of the flow drawn first: {label, href?, pagePath?, live?}, a breadcrumb step's shape. pagePath (/page/<key>) names a host page value that, when present, is the link's address instead of href; live (navigate or patch) makes it a live link. A host whose layout owns the top bar draws these there.",
+          "properties": {
+            "progress": {
+              "$ref": "common_types.json#/$defs/ComponentId"
+            },
+            "back": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "pagePath": {
+                  "type": "string"
+                },
+                "live": {
+                  "type": "string",
+                  "enum": [
+                    "navigate",
+                    "patch"
+                  ]
+                }
+              },
+              "required": [
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "progress"
+          ],
+          "additionalProperties": false
+        },
+        "eyebrow": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Optional (3.29): a short line over the page title (the plain heading or the declared header): for a flow, bound to /flow/eyebrow, \"Step N of M\" in the reader's words, counting only the steps not skipped. Empty draws nothing."
         }
       },
       "required": [
@@ -1894,7 +1938,7 @@
     },
     "flowProgress": {
       "type": "object",
-      "description": "Additive (3.23): a surface's place in a flow of several pages, each page its own surface: the flow's steps in order, the current one (this page), the ones done before it and the ones skipped on this visit. Every word is the server's, in the reader's language. The stock element draws a nav named by label over an ordered list, one item per step, the current one marked aria-current=step, each step's stateLabel beside its label, and a skipped step struck through. A host catalog that redraws it (a stepper) draws the same steps and states.",
+      "description": "Additive (3.23): a surface's place in a flow of several pages, each page its own surface: the flow's steps in order, the current one (this page), the ones done before it and the ones skipped on this visit. Every word is the server's, in the reader's language. The stock element draws a nav named by label over an ordered list, one item per step, the current one marked aria-current=step, each step's stateLabel beside its label, and a skipped step struck through. A host catalog that redraws it (a stepper) draws the same steps and states. It is one of the entityPage's children, or (3.29) the progress of its topBar.",
       "properties": {
         "component": {"const": "flowProgress"},
         "label": {"type": "string", "pattern": "\\S", "description": "The progress list's accessible name."},
