@@ -59,6 +59,7 @@ for the resource named by `for_resource`).
    * nav_item
  * [flow_progress](#a2ui-flow_progress)
    * flow_step
+   * back_link
  * [document_pane](#a2ui-document_pane)
  * [editable_document](#a2ui-editable_document)
    * rows
@@ -793,7 +794,10 @@ the flow's steps in order, the one this surface is, the ones done
 before it, and the ones skipped on this visit. Every page of the flow
 declares the same steps and names itself as `current`. Drawn first in
 the page body as a `flowProgress` component, which a host catalog can
-redraw as its own stepper. The basic catalog draws none.
+redraw as its own stepper; `placement :top_bar` draws it in the page's
+top bar instead (3.27), after an optional `back_link`. `step_eyebrow`
+puts "Step N of M" over the page's title, counting only the steps not
+skipped. The basic catalog draws none.
 
 Not a wizard: a `:form`'s `step` entities split one form over one
 action on one surface. A flow's steps are whole pages.
@@ -801,6 +805,7 @@ action on one surface. A flow's steps are whole pages.
 
 ### Nested DSLs
  * [flow_step](#a2ui-flow_progress-flow_step)
+ * [back_link](#a2ui-flow_progress-back_link)
 
 
 ### Examples
@@ -816,6 +821,19 @@ end
 
 ```
 
+```
+flow_progress do
+  current :details
+  placement :top_bar
+  step_eyebrow true
+  back_link "Back to records", href: "/records"
+
+  flow_step :template, label: "Choose a template"
+  flow_step :details, label: "Check details"
+end
+
+```
+
 
 
 
@@ -825,6 +843,8 @@ end
 |------|------|---------|------|
 | [`current`](#a2ui-flow_progress-current){: #a2ui-flow_progress-current .spark-required} | `atom` |  | The `flow_step` this surface is. |
 | [`label`](#a2ui-flow_progress-label){: #a2ui-flow_progress-label } | `String.t` | `"Progress"` | The progress list's accessible name, translated in the metadata domain. |
+| [`placement`](#a2ui-flow_progress-placement){: #a2ui-flow_progress-placement } | `:body \| :top_bar` | `:body` | Where the flow progress is drawn: `:body`, first in the page body, or `:top_bar`, in a bar above the page's header, after the `back_link` (admin catalog 3.27). A host whose layout owns the top bar draws it there from the entityPage's `topBar`. |
+| [`step_eyebrow`](#a2ui-flow_progress-step_eyebrow){: #a2ui-flow_progress-step_eyebrow } | `boolean` | `false` | Draw "Step N of M" over the page's title (admin catalog 3.27). N is the current step's number and M the number of steps not skipped on this visit. The words are the library's. |
 
 
 ### a2ui.flow_progress.flow_step
@@ -870,6 +890,52 @@ flow_step :source, label: "Choose a source", skip_when_page: :from_source
 ### Introspection
 
 Target: `AshA2ui.FlowProgress.Step`
+
+### a2ui.flow_progress.back_link
+```elixir
+back_link label
+```
+
+
+The link out of the flow, drawn at the start of the top bar when the
+flow progress sits there (`placement :top_bar`): "← Back to <place>".
+`page` names a value the host page writes at `/page/<key>`: when set, it
+replaces `href`. `live` makes it a live link, as on a breadcrumb `crumb`.
+
+
+
+
+### Examples
+```
+back_link "Back to records", href: "/records"
+```
+
+```
+back_link "Back to records", href: "/records", page: :back, live: :navigate
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-flow_progress-back_link-label){: #a2ui-flow_progress-back_link-label .spark-required} | `String.t` |  | The link's words, translated in the metadata domain. The stock element draws an arrow before them. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`href`](#a2ui-flow_progress-back_link-href){: #a2ui-flow_progress-back_link-href } | `String.t` |  | The link's address. |
+| [`page`](#a2ui-flow_progress-back_link-page){: #a2ui-flow_progress-back_link-page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present, is the link's address instead of `href`. |
+| [`live`](#a2ui-flow_progress-back_link-live){: #a2ui-flow_progress-back_link-live } | `:navigate \| :patch` |  | Follow the link inside the LiveView: `:navigate` as `push_navigate`, `:patch` as `push_patch`, as on a breadcrumb `crumb`. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.FlowProgress.BackLink`
 
 
 

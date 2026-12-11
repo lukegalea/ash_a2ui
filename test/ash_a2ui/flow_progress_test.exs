@@ -16,7 +16,7 @@ defmodule AshA2ui.FlowProgressTest do
   alias Ash.DataLayer.Ets
   alias AshA2ui.FlowProgress
   alias AshA2ui.Gettext.Metadata
-  alias AshA2ui.Test.{Dossier, DossierFlowUI, SchemaHelper}
+  alias AshA2ui.Test.{Dossier, DossierFlowTopBarUI, DossierFlowUI, SchemaHelper}
 
   setup do
     on_exit(fn ->
@@ -29,12 +29,13 @@ defmodule AshA2ui.FlowProgressTest do
   end
 
   defp surface(catalog, dossier, opts \\ []) do
+    {ui, opts} = Keyword.pop(opts, :ui, DossierFlowUI)
     Application.put_env(:ash_a2ui, :catalog, catalog)
 
     selection = %{"dossier" => %{"search" => "", "value" => dossier.id, "label" => dossier.name}}
 
     [%{"createSurface" => surface} = message] =
-      AshA2ui.Info.build_surface(DossierFlowUI, [context_state: selection] ++ opts)
+      AshA2ui.Info.build_surface(ui, [context_state: selection] ++ opts)
 
     catalogs = if catalog == :admin_v1, do: SchemaHelper.admin_catalogs()
     SchemaHelper.assert_valid_agent_message(message, catalogs: catalogs)
@@ -161,6 +162,78 @@ defmodule AshA2ui.FlowProgressTest do
     end
   end
 
+  describe "the top bar and the eyebrow (3.27)" do
+    test "the flow progress sits in the entityPage's topBar, after its back link", %{
+      dossier: dossier
+    } do
+      {components, _list, model} = surface(:admin_v1, dossier, ui: DossierFlowTopBarUI)
+
+      assert components["flow_progress"]["component"] == "flowProgress"
+      refute "flow_progress" in components["root"]["children"]
+
+      assert components["root"]["topBar"] == %{
+               "progress" => "flow_progress",
+               "back" => %{
+                 "label" => "Back to dossiers",
+                 "href" => "/dossiers",
+                 "pagePath" => "/page/back",
+                 "live" => "navigate"
+               }
+             }
+
+      # The back link reads /page, so the key is there with no page values.
+      assert model["page"] == %{}
+    end
+
+    test "the eyebrow binds /flow/eyebrow, counting only the steps not skipped", %{
+      dossier: dossier
+    } do
+      {components, _list, model} = surface(:admin_v1, dossier, ui: DossierFlowTopBarUI)
+
+      assert components["root"]["eyebrow"] == %{"@path" => "/flow/eyebrow"}
+      assert model["flow"]["eyebrow"] == "Step 3 of 4"
+
+      {_components, _list, model} =
+        surface(:admin_v1, dossier, ui: DossierFlowTopBarUI, page: %{from_source: "q-17"})
+
+      assert model["flow"]["eyebrow"] == "Step 2 of 3"
+    end
+
+    test "a flow in the body carries neither", %{dossier: dossier} do
+      {components, _list, model} = surface(:admin_v1, dossier)
+
+      refute Map.has_key?(components["root"], "topBar")
+      refute Map.has_key?(components["root"], "eyebrow")
+      refute Map.has_key?(model["flow"], "eyebrow")
+    end
+
+    test "the back link's words are the host's, the eyebrow's the library's", %{
+      dossier: dossier
+    } do
+      {components, _list, model} =
+        surface(:admin_v1, dossier,
+          ui: DossierFlowTopBarUI,
+          locale: "pseudo",
+          gettext_fn: {AshA2ui.Test.PseudoLocale, :translate}
+        )
+
+      assert components["root"]["topBar"]["back"]["label"] == "⟦Back to dossiers⟧"
+      assert model["flow"]["eyebrow"] == "⟦Step 3 of 4⟧"
+    end
+
+    test "the basic catalog draws neither", %{dossier: dossier} do
+      {components, _list, _model} = surface(:basic, dossier, ui: DossierFlowTopBarUI)
+
+      refute Enum.any?(Map.values(components), &Map.has_key?(&1, "topBar"))
+      refute Enum.any?(Map.values(components), &Map.has_key?(&1, "eyebrow"))
+    end
+
+    test "the metadata template collects the back link's words" do
+      keys = Metadata.surface_messages(DossierFlowTopBarUI) |> Enum.map(&elem(&1, 1))
+      assert "Back to dossiers" in keys
+    end
+  end
+
   test "the metadata template collects the flow's words" do
     keys = Metadata.surface_messages(DossierFlowUI) |> Enum.map(&elem(&1, 1))
 
@@ -240,6 +313,34 @@ defmodule AshA2ui.FlowProgressTest do
         end
 
       assert compile("SkippedCurrent", body) =~ ~r/is the current step and cannot be skipped/
+    end
+
+    test "a back link sits in the top bar" do
+      body =
+        quote do
+          flow_progress do
+            current(:one)
+            back_link("Back", href: "/")
+            flow_step(:one)
+          end
+        end
+
+      assert compile("BackInBody", body) =~
+               ~r/back_link is drawn in the top bar; add placement :top_bar/
+    end
+
+    test "a back link has an address" do
+      body =
+        quote do
+          flow_progress do
+            current(:one)
+            placement(:top_bar)
+            back_link("Back")
+            flow_step(:one)
+          end
+        end
+
+      assert compile("BackNowhere", body) =~ ~r/back_link needs an address: give it href or page/
     end
 
     test "a flow declares at least one step" do

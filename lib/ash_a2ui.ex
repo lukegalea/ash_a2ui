@@ -3153,6 +3153,48 @@ defmodule AshA2ui do
     ]
   }
 
+  @flow_back_link %Spark.Dsl.Entity{
+    name: :back_link,
+    describe: """
+    The link out of the flow, drawn at the start of the top bar when the
+    flow progress sits there (`placement :top_bar`): "← Back to <place>".
+    `page` names a value the host page writes at `/page/<key>`: when set, it
+    replaces `href`. `live` makes it a live link, as on a breadcrumb `crumb`.
+    """,
+    examples: [
+      ~s(back_link "Back to records", href: "/records"),
+      ~s(back_link "Back to records", href: "/records", page: :back, live: :navigate)
+    ],
+    target: AshA2ui.FlowProgress.BackLink,
+    args: [:label],
+    schema: [
+      label: [
+        type: :string,
+        required: true,
+        doc: """
+        The link's words, translated in the metadata domain. The stock
+        element draws an arrow before them.
+        """
+      ],
+      href: [type: :string, doc: "The link's address."],
+      page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present,
+        is the link's address instead of `href`.
+        """
+      ],
+      live: [
+        type: {:one_of, [:navigate, :patch]},
+        doc: """
+        Follow the link inside the LiveView: `:navigate` as `push_navigate`,
+        `:patch` as `push_patch`, as on a breadcrumb `crumb`.
+        """
+      ]
+    ]
+  }
+
   @flow_progress %Spark.Dsl.Entity{
     name: :flow_progress,
     describe: """
@@ -3161,7 +3203,10 @@ defmodule AshA2ui do
     before it, and the ones skipped on this visit. Every page of the flow
     declares the same steps and names itself as `current`. Drawn first in
     the page body as a `flowProgress` component, which a host catalog can
-    redraw as its own stepper. The basic catalog draws none.
+    redraw as its own stepper; `placement :top_bar` draws it in the page's
+    top bar instead (3.27), after an optional `back_link`. `step_eyebrow`
+    puts "Step N of M" over the page's title, counting only the steps not
+    skipped. The basic catalog draws none.
 
     Not a wizard: a `:form`'s `step` entities split one form over one
     action on one surface. A flow's steps are whole pages.
@@ -3176,10 +3221,22 @@ defmodule AshA2ui do
         flow_step :source, label: "Choose a source", skip_when_page: :from_source
         flow_step :details, label: "Check details"
       end
+      """,
+      """
+      flow_progress do
+        current :details
+        placement :top_bar
+        step_eyebrow true
+        back_link "Back to records", href: "/records"
+
+        flow_step :template, label: "Choose a template"
+        flow_step :details, label: "Check details"
+      end
       """
     ],
     target: AshA2ui.FlowProgress,
-    entities: [steps: [@flow_step]],
+    entities: [steps: [@flow_step], back_link: [@flow_back_link]],
+    singleton_entity_keys: [:back_link],
     schema: [
       current: [
         type: :atom,
@@ -3190,6 +3247,25 @@ defmodule AshA2ui do
         type: :string,
         default: "Progress",
         doc: "The progress list's accessible name, translated in the metadata domain."
+      ],
+      placement: [
+        type: {:one_of, [:body, :top_bar]},
+        default: :body,
+        doc: """
+        Where the flow progress is drawn: `:body`, first in the page body,
+        or `:top_bar`, in a bar above the page's header, after the
+        `back_link` (admin catalog 3.27). A host whose layout owns the top
+        bar draws it there from the entityPage's `topBar`.
+        """
+      ],
+      step_eyebrow: [
+        type: :boolean,
+        default: false,
+        doc: """
+        Draw "Step N of M" over the page's title (admin catalog 3.27). N is
+        the current step's number and M the number of steps not skipped on
+        this visit. The words are the library's.
+        """
       ]
     ]
   }

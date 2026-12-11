@@ -199,6 +199,7 @@ defmodule AshA2ui.Gettext.Metadata do
   defp collect_flow_progress(flow, l10n) do
     AshA2ui.FlowProgress.component(flow, l10n)
     AshA2ui.FlowProgress.value(flow, %{}, l10n)
+    AshA2ui.FlowProgress.top_bar(flow, l10n)
   end
 
   # A detail card's badge fields: their texts and help show only once a record
