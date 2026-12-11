@@ -5200,8 +5200,11 @@ defmodule AshA2ui.ActionHandler do
   defp shown_field?(shown, field), do: Enum.any?(shown, &(to_string(&1) == to_string(field)))
 
   defp error_field_label(view, [field | _rest]) do
-    case Enum.find(view.fields, fn {name, _field} -> to_string(name) == to_string(field) end) do
-      {_name, %{label: label}} when is_binary(label) -> label
+    named = fn {name, _entity} -> to_string(name) == to_string(field) end
+
+    case {Enum.find(view.fields, named), Enum.find(view.arguments, named)} do
+      {{_name, %{label: label}}, _argument} when is_binary(label) -> label
+      {_field, {_name, %{label: label}}} when is_binary(label) -> label
       _undeclared -> Label.resolve(view.l10n, nil, field)
     end
   end

@@ -35,6 +35,16 @@ defmodule AshA2ui.Info do
   end
 
   @doc """
+  The `argument` entities declared in the `a2ui` section.
+  """
+  @spec arguments(module | Spark.Dsl.t()) :: [AshA2ui.Argument.t()]
+  def arguments(resource_or_ui_module) do
+    resource_or_ui_module
+    |> Extension.get_entities([:a2ui])
+    |> Enum.filter(&is_struct(&1, AshA2ui.Argument))
+  end
+
+  @doc """
   The `context` entities declared in the `a2ui` section.
   """
   @spec contexts(module | Spark.Dsl.t()) :: [AshA2ui.Context.t()]

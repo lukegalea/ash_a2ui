@@ -61,6 +61,32 @@ and `closeDialog` for a host's swap. It cannot be declared with
 with `%{count}` bound to itself, as a save bar's status is, so a Gettext
 translator logs nothing and the element still fills in the count (#199).
 
+### Added: `argument` names an action argument and its items' keys (admin catalog 3.28.0)
+
+A `field` override must name a field of the resource, so an action argument
+was drawn with its humanized name. An `argument` entity gives it a `label`,
+`help` and `placeholder`, and `column` entities inside it do the same for
+the keys of a list-of-maps argument's items:
+
+```elixir
+argument :lines do
+  column :site_id, label: "Site"
+  column :price, label: "Price", placeholder: "0.00"
+end
+```
+
+The label applies wherever the surface draws the argument as an input: an
+editable document's value and rows column headers, a form field, a prompt
+field, a report or chart param, and the "field: message" line of an error
+not shown at an input. An editable document's field and column meta carry
+`help` (the value's and the header's tooltip) and `placeholder` (instead of
+the label in brackets) when declared (admin catalog 3.28.0); a form's text
+field carries the `placeholder`. All three are translated in the metadata
+domain and extracted by `mix ash_a2ui.gettext.extract_metadata`. The
+verifiers check that each names an argument of the resource's actions, once,
+that no name is both a `field` and an `argument`, and that each `column` is
+a key of the argument's items (#196).
+
 ### Added: file icons for table columns (admin catalog 3.27.0)
 
 `AshA2ui.Column.icons/0` gains `:file`, `:file_pdf`, `:file_doc` (a
