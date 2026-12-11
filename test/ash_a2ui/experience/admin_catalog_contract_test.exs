@@ -219,8 +219,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.26.0"
-    assert Experience.admin_catalog_version() == "3.26.0"
+    assert contract(catalog)["version"] == "3.27.0"
+    assert Experience.admin_catalog_version() == "3.27.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -244,7 +244,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.26.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.27.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -702,6 +702,22 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
       assert Regex.match?(~r/#{kind}:\s*"ash-admin-/, source),
              "renderer asset does not register #{kind}"
     end)
+  end
+
+  test "catalog 3.27.0 is additive: the file icons" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.27.0"] =~ "Additive"
+    assert changelog(catalog)["3.27.0"] =~ "catalogId is unchanged"
+
+    icon =
+      catalog["components"]["dataGrid"]["properties"]["columns"]["items"]["properties"]["icon"]
+
+    for name <- ~w(file file_pdf file_doc file_image) do
+      assert changelog(catalog)["3.27.0"] =~ name
+      assert icon["description"] =~ name
+      assert String.to_existing_atom(name) in AshA2ui.Column.icons()
+    end
   end
 
   @tag ac: "ADR 0095"
