@@ -24,7 +24,9 @@ const {
   pendingCount,
   removeRow,
   reviewHole,
+  pendingConfirm,
   submitBlocked,
+  submitSpec,
 } = adminCatalog;
 
 const fixture = readJson("test/fixtures/editable_document/surface.json");
@@ -290,4 +292,84 @@ test("without it the submit can be pressed with values waiting", async () => {
   const {root} = await mount();
   const submit = [...root.querySelectorAll("[data-am-button]")].find((b) => b.textContent.includes("Generate"));
   assert.equal(submit.disabled, false);
+});
+
+// --- 3.28: a confirmation before submitting with values waiting --------------------
+
+const confirmPending = {
+  title: "Generate with %{count} values not reviewed?",
+  titleOne: "Generate with 1 value not reviewed?",
+  body: "%{count} values still wait.",
+  confirmLabel: "Generate anyway",
+  cancelLabel: "Cancel",
+};
+
+test("the confirmation's words count the values waiting, and only while some do", () => {
+  assert.deepEqual(pendingConfirm({confirmPending}, 3), {
+    title: "Generate with 3 values not reviewed?",
+    body: "3 values still wait.",
+    confirmLabel: "Generate anyway",
+    cancelLabel: "Cancel",
+  });
+  assert.equal(pendingConfirm({confirmPending}, 1).title, "Generate with 1 value not reviewed?");
+  assert.equal(pendingConfirm({confirmPending}, 0), null);
+  assert.equal(pendingConfirm({}, 3), null, "absent: no confirmation, as in 3.25");
+
+  const props = {...fixture.component, confirmPending};
+  assert.equal(submitSpec(props, {}, "c").context.confirmed, undefined, "a plain submit says nothing");
+  assert.equal(submitSpec(props, {confirmed: true}, "c").context.confirmed, true);
+  assert.equal(submitSpec(props, {confirmed: true}, "c").name, "document_submit");
+});
+
+const submitButton = (root) => [...root.querySelectorAll("[data-am-button]")].find((b) => b.textContent.includes("Generate"));
+const dialogOf = (root) => root.querySelector("ash-admin-confirm-dialog");
+
+test("with values waiting the submit asks first; cancel sends nothing", async () => {
+  const {hook, element, root} = await mount({...fixture.component, confirmPending});
+  assert.equal(submitButton(root).disabled, false, "the submit can be pressed while values wait");
+  const before = sent(hook).length;
+
+  submitButton(root).click();
+  await settle();
+  const dialog = dialogOf(root);
+  assert.ok(dialog, "the catalog's confirm dialog opens");
+  assert.equal(dialog.open, true);
+  assert.equal(dialog.title, "Generate with 9 values not reviewed?");
+  assert.equal(dialog.body, "9 values still wait.");
+  assert.equal(dialog.confirmLabel, "Generate anyway");
+  assert.equal(element.dialog(), "confirm");
+  assert.equal(sent(hook).length, before, "nothing is sent before the person confirms");
+
+  dialog.cancel();
+  await settle();
+  assert.equal(dialogOf(root), null);
+  assert.equal(element.dialog(), null);
+  assert.equal(sent(hook).length, before);
+  assert.equal(element.busy(), false);
+});
+
+test("confirming submits once, with confirmed: true", async () => {
+  const {hook, element, root} = await mount({...fixture.component, confirmPending});
+  submitButton(root).click();
+  await settle();
+  dialogOf(root).confirm();
+  await settle();
+
+  assert.equal(dialogOf(root), null);
+  const call = sent(hook).at(-1).callAgentFunction.callFunction.args;
+  assert.equal(call.name, "document_submit");
+  assert.equal(call.context.confirmed, true);
+  assert.equal(element.busy(), true);
+});
+
+test("with nothing waiting the submit goes at once, unconfirmed", async () => {
+  const {hook, root, dataModel} = await mount({...fixture.component, confirmPending});
+  dataModel.set("/ui/document/agreement", reviewedDraft());
+  await settle();
+  submitButton(root).click();
+  await settle();
+  assert.equal(dialogOf(root), null);
+  const call = sent(hook).at(-1).callAgentFunction.callFunction.args;
+  assert.equal(call.name, "document_submit");
+  assert.equal(call.context.confirmed, undefined);
 });

@@ -12,6 +12,23 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: an editable document asks before a submit while values wait (admin catalog 3.28.0)
+
+`editable_document` takes a `confirm_pending` entity: a submit while any
+value waits for review opens a dialog with the host's `title` and `body`
+(`%{count}` the values waiting, `title_one` and `body_one` for one), whose
+cancel returns to the document with nothing sent and whose confirm
+submits. That submit, and only that one, sets the entity's `argument`, a
+boolean argument of the action, to `true`; a plain submit leaves it unset,
+so the action can keep refusing waiting values unless the person
+confirmed. On the wire, the optional `editableDocument.confirmPending`
+(sent only when declared) and `confirmed: true` in the `document_submit`
+context. The element draws the dialog with the admin catalog's
+`confirmDialog`; new pure helpers `pendingConfirm` and `submitSpec`, the
+view's `pendingConfirm`, and the element's `dialogTexts`, `confirmSubmit`
+and `closeDialog` for a host's swap. It cannot be declared with
+`submit_while_pending false`. ADR 0014 (#191).
+
 ### Fixed: an editable document's pending status no longer logs a missing `%{count}` binding
 
 `pending_status` (and the library's "%{count} to review") is now translated

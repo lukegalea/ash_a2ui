@@ -228,7 +228,8 @@ defmodule AshA2ui.ActionHandler do
       refused. Quiet.
 
     * `"document_submit"` — context `%{"document" => name, "draft" =>
-      drafts, "contexts" => selections}`. Parses every text again (the
+      drafts, "contexts" => selections}`, and `"confirmed" => true` when
+      sent from the document's confirmation (catalog 3.28). Parses every text again (the
       client's word is never taken for a value), and refuses the submit
       with each value's message while any text does not parse. Otherwise
       calls the document's source again as the actor (`phase: :submit`)
@@ -236,7 +237,9 @@ defmodule AshA2ui.ActionHandler do
       with the inputs and the parsed values (and, under the document's
       `pending_argument`, the values the drafts still hold as waiting for
       review: see `AshA2ui.EditableDocument.pending/3`; the action decides
-      what they mean). The action's errors land on
+      what they mean; and, under its `confirm_pending` argument, `true`
+      when the context says `"confirmed" => true`, the submit sent from the
+      confirmation). The action's errors land on
       their values in `/ui/document_check/<name>` (a rows field's by row),
       and the rest read in the outcome. A success clears the check and
       reports the document's `success_message`, with the created record's
@@ -4788,7 +4791,10 @@ defmodule AshA2ui.ActionHandler do
           {:error, [status(view, t(view, msg("This document is unavailable.")), "ACTION_FAILED")]}
 
         {:ok, loaded} ->
-          submit_checked_document(document, view, context["draft"], loaded, ash_opts)
+          draft = context["draft"]
+          confirmed? = context["confirmed"] == true
+
+          submit_checked_document(document, view, {draft, confirmed?}, loaded, ash_opts)
       end
     end
   end
@@ -4796,7 +4802,7 @@ defmodule AshA2ui.ActionHandler do
   # The draft is parsed again against what the source returns at submit
   # time; only a draft with no messages runs the action, with the source's
   # `inputs` added. Otherwise the messages land at the document's check path.
-  defp submit_checked_document(document, view, draft, loaded, ash_opts) do
+  defp submit_checked_document(document, view, {draft, confirmed?}, loaded, ash_opts) do
     check = AshA2ui.EditableDocument.check(document, view, draft, loaded.currency, ash_opts)
 
     if check.valid? do
@@ -4804,6 +4810,7 @@ defmodule AshA2ui.ActionHandler do
         check.params
         |> Map.merge(loaded.inputs)
         |> put_pending(document, draft, loaded)
+        |> put_confirmed(document, confirmed?)
 
       document
       |> run_document_action(view, params, ash_opts)
@@ -4833,6 +4840,16 @@ defmodule AshA2ui.ActionHandler do
       AshA2ui.EditableDocument.pending(document, draft, loaded.filled)
     )
   end
+
+  # The `confirm_pending` argument: `true` on a submit sent from the
+  # confirmation (context `"confirmed" => true`), and left unset on every
+  # other, so a plain submit never says the person confirmed. Put last, as
+  # the pending list is. Like that list, it is the client's word: the action
+  # decides what it allows.
+  defp put_confirmed(params, %{confirm_pending: %{argument: argument}}, true),
+    do: Map.put(params, argument, true)
+
+  defp put_confirmed(params, _document, _confirmed?), do: params
 
   # A record choice's search (context `"document"`, `"field"`: the choice's
   # key, `"search"`): the options read as the actor, written to

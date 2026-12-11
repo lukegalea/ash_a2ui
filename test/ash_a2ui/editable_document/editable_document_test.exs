@@ -15,6 +15,7 @@ defmodule AshA2ui.EditableDocumentTest do
 
   alias AshA2ui.Test.{
     Agreement,
+    AgreementConfirmedUI,
     AgreementDocumentUI,
     AgreementQuoteUI,
     AgreementReviewedUI,
@@ -41,6 +42,7 @@ defmodule AshA2ui.EditableDocumentTest do
       case ui do
         AgreementQuoteUI -> "agreement_quote"
         AgreementReviewedUI -> "agreement_reviewed"
+        AgreementConfirmedUI -> "agreement_confirmed"
         _document -> "agreement_document"
       end
 
@@ -533,6 +535,69 @@ defmodule AshA2ui.EditableDocumentTest do
     test "a document without pending_argument sends nothing extra" do
       assert {:ok, _messages} =
                handle("document_submit", %{"document" => "agreement", "draft" => draft()})
+    end
+  end
+
+  describe "a confirmation before submitting with values waiting (catalog 3.28)" do
+    defp confirmed_draft do
+      {_message, surface} = build(AgreementConfirmedUI)
+      surface["dataModel"]["ui"]["document"]["agreement"]
+    end
+
+    defp submit_confirmed(context) do
+      handle_on(
+        AgreementConfirmedUI,
+        "document_submit",
+        Map.merge(%{"document" => "agreement", "draft" => confirmed_draft()}, context)
+      )
+    end
+
+    test "the confirmation is on the wire only when declared, with %{count} kept, and validates" do
+      {message, surface} = build(AgreementConfirmedUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      assert component(surface)["confirmPending"] == %{
+               "title" => "Generate with %{count} values not reviewed?",
+               "titleOne" => "Generate with 1 value not reviewed?",
+               "body" => "%{count} values still wait for review.",
+               "confirmLabel" => "Generate anyway",
+               "cancelLabel" => "Cancel"
+             }
+
+      refute Map.has_key?(component(surface), "submitWhilePending")
+
+      {_message, surface} = build()
+      refute Map.has_key?(component(surface), "confirmPending")
+    end
+
+    test "a plain submit leaves the argument unset, and the action refuses what waits" do
+      assert {:error, messages} = submit_confirmed(%{})
+      assert_received {:accept_unreviewed, nil}
+
+      assert write(messages, "/ui/document_check/agreement")["errors"]["starts_on"] ==
+               "is pending review"
+    end
+
+    test "the submit sent from the confirmation sets the argument to true" do
+      assert {:ok, messages} = submit_confirmed(%{"confirmed" => true})
+      assert_received {:accept_unreviewed, true}
+      assert write(messages, "/ui/feedback")["kind"] == "success"
+    end
+
+    test "only a boolean true confirms" do
+      assert {:error, _messages} = submit_confirmed(%{"confirmed" => "true"})
+      assert_received {:accept_unreviewed, nil}
+    end
+
+    test "a document without confirm_pending never sets it" do
+      assert {:error, _messages} =
+               handle_on(AgreementReviewedUI, "document_submit", %{
+                 "document" => "agreement",
+                 "draft" => draft(),
+                 "confirmed" => true
+               })
+
+      assert_received {:accept_unreviewed, nil}
     end
   end
 

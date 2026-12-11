@@ -24,7 +24,10 @@
  * (document_submit) sends the drafts; the server parses them again and runs
  * the action. 3.25: with `submitWhilePending: false` the submit is disabled
  * while any value waits; the server hands the action the values still
- * waiting, from the same drafts, and the action is the rule.
+ * waiting, from the same drafts, and the action is the rule. 3.28: with
+ * `confirmPending`, a submit while any value waits opens the catalog's
+ * confirm dialog (`confirmDialogTag`) first: cancel sends nothing, confirm
+ * sends the submit with `confirmed: true` added to its context.
  *
  * A value of kind `record` (3.24) is a choice of records: editing it opens a
  * search over its options (`/document/<name>/choices/<key>`, read by the
@@ -163,6 +166,36 @@ export function submitBlocked(props, pending) {
 }
 
 /**
+ * 3.28: the confirmation's words when a submit with `pending` values
+ * waiting asks first (`confirmPending`), `%{count}` replaced: `{title,
+ * body, confirmLabel, cancelLabel}`, or null when none is asked (none
+ * declared, or nothing waits).
+ */
+export function pendingConfirm(props, pending) {
+  const confirm = props?.confirmPending;
+  if (!confirm || typeof confirm !== "object" || !(pending > 0)) return null;
+  const one = pending === 1;
+  const fill = (text) => str(text).replaceAll("%{count}", String(pending));
+  return {
+    title: fill(one && confirm.titleOne ? confirm.titleOne : confirm.title),
+    body: fill(one && confirm.bodyOne ? confirm.bodyOne : confirm.body),
+    confirmLabel: str(confirm.confirmLabel),
+    cancelLabel: str(confirm.cancelLabel),
+  };
+}
+
+/**
+ * The submit envelope (`submitAction`), or null; with `confirmed` (3.28,
+ * the submit sent from the confirmation) its context also carries
+ * `confirmed: true`.
+ */
+export function submitSpec(props, {confirmed = false} = {}, catalogId) {
+  const spec = documentSpec(props, "submitAction", catalogId);
+  if (!spec || !confirmed) return spec;
+  return {...spec, context: {...spec.context, confirmed: true}};
+}
+
+/**
  * The draft with `text` kept at `address`: unchanged (the same object) when
  * the text is the one it holds; otherwise the value is typed, or empty for
  * a blank text. Typing a value reviews it.
@@ -274,7 +307,8 @@ export function holeError(check, draft, address) {
  * message), `pages` (a list of pages, each a list of blocks: `{kind,
  * runs}` with each run `{text}` or `{hole}`, or `{kind: "rows", rows}`),
  * `pending`, `pendingText`, `submitLabel`, `submitDisabled` (3.25: the
- * submit waits until no value does), `noOptionsLabel`. A hole is
+ * submit waits until no value does), `pendingConfirm` (3.28: the
+ * confirmation a submit asks for now, or null), `noOptionsLabel`. A hole is
  * `{address, key, label, kind, text, state, source, error, editing,
  * placeholder}`, and a record choice's also `{value, choice, searchable,
  * options}` (each option `{label, value}`); a rows view is
@@ -363,6 +397,7 @@ export function documentView(props, editing = null) {
     pendingText,
     submitLabel: str(props?.submitLabel),
     submitDisabled: submitBlocked(props, pending),
+    pendingConfirm: pendingConfirm(props, pending),
     confirmLabel: str(props?.confirmLabel),
     removeRowLabel: str(props?.removeRowLabel),
     noOptionsLabel: str(props?.noOptionsLabel),
@@ -386,6 +421,7 @@ export function defineEditableDocumentElement({
   lit,
   api,
   tag,
+  confirmDialogTag,
   styles,
   renderActionButton,
   dispatchActionSpec,
@@ -545,6 +581,11 @@ export function defineEditableDocumentElement({
     disconnectedCallback() {
       super.disconnectedCallback?.();
       this.unwatchChoices();
+    }
+
+    updated(changedProperties) {
+      super.updated?.(changedProperties);
+      this.syncDialog();
     }
 
     // A search writes one choice's options under the document's path, which
@@ -765,19 +806,120 @@ export function defineEditableDocumentElement({
       if (added && column) this.startEdit({rows, key: added.key, column: column.field});
     }
 
-    /** Sends the submit, with the drafts; nothing while it waits for reviews (3.25). */
+    /**
+     * Sends the submit, with the drafts; nothing while it waits for reviews
+     * (3.25). With values waiting and a `confirmPending` (3.28), opens the
+     * confirmation instead.
+     */
     submit() {
-      if (this._amSubmitBusy) return;
+      if (this._amSubmitBusy || this._amDialog) return;
       const props = this.controller?.props;
-      if (submitBlocked(props, pendingCount(props?.document, props?.draft))) return;
-      if (!this.send("submitAction")) return;
+      const pending = pendingCount(props?.document, props?.draft);
+      if (submitBlocked(props, pending)) return;
+      if (pendingConfirm(props, pending)) {
+        this.openDialog("confirm");
+        return;
+      }
+      this.sendSubmit(false);
+    }
+
+    /** 3.28: the confirmation's confirm: submits, saying the person confirmed. */
+    confirmSubmit() {
+      if (this._amDialog !== "confirm") return;
+      this.closeDialog();
+      this.sendSubmit(true);
+    }
+
+    /** Sends the submit envelope (with `confirmed: true` from the confirmation). */
+    sendSubmit(confirmed) {
+      const spec = submitSpec(this.controller?.props, {confirmed}, catalogId);
+      if (!spec || !this.context?.componentModel) return null;
+      const sent = dispatchActionSpec(this.context, spec);
       this._amSubmitBusy = true;
       markActionBusy(this);
       this.requestUpdate();
+      return sent;
     }
 
     onActionSettled() {
       this._amSubmitBusy = false;
+    }
+
+    // --- dialogs (3.28) --------------------------------------------------------
+
+    /** The dialog open over the document: "confirm", or null. */
+    dialog() {
+      return this._amDialog ?? null;
+    }
+
+    openDialog(kind) {
+      this._amDialog = kind;
+      this.requestUpdate();
+    }
+
+    /** Closes the open dialog, with nothing sent. */
+    closeDialog() {
+      if (!this._amDialog) return;
+      this._amDialog = null;
+      this.requestUpdate();
+    }
+
+    /**
+     * The open dialog's words for the catalog's confirm dialog: `{title,
+     * body, confirmLabel, cancelLabel}`, or null for none. A swap drawing
+     * its own dialog reads this and calls `confirmSubmit` or `closeDialog`.
+     */
+    dialogTexts() {
+      const props = this.controller?.props;
+      if (this._amDialog === "confirm") {
+        return pendingConfirm(props, pendingCount(props?.document, props?.draft));
+      }
+      return null;
+    }
+
+    onDialogConfirm() {
+      if (this._amDialog === "confirm") this.confirmSubmit();
+    }
+
+    onDialogCancel() {
+      if (this._amDialog === "confirm") this.closeDialog();
+    }
+
+    /**
+     * Mounts the catalog's confirm dialog while a dialog is open, and
+     * removes it once none is (as the data grid does: its tag is injected,
+     * so it is not in the template). Its focus trap, focus restore and
+     * Escape come with it.
+     */
+    syncDialog() {
+      const texts = this._amDialog ? this.dialogTexts() : null;
+      let dialog = this._amDialogEl;
+
+      if (!texts) {
+        if (this._amDialog) this._amDialog = null;
+        if (dialog) {
+          dialog.open = false;
+          dialog.remove();
+        }
+        return;
+      }
+
+      if (!confirmDialogTag || !customElements.get(confirmDialogTag)) return;
+      if (!dialog) {
+        dialog = document.createElement(confirmDialogTag);
+        dialog.addEventListener("confirm", () => this.onDialogConfirm());
+        dialog.addEventListener("cancel", () => this.onDialogCancel());
+        this._amDialogEl = dialog;
+      }
+      dialog.dataset.dialog = this._amDialog;
+      dialog.title = texts.title;
+      dialog.body = texts.body;
+      dialog.confirmLabel = texts.confirmLabel;
+      dialog.cancelLabel = texts.cancelLabel;
+      dialog.destructive = false;
+      if (!dialog.parentNode) this.renderRoot.appendChild(dialog);
+      // Open last: the dialog focuses its heading once mounted.
+      if (!dialog.open) dialog.open = true;
     }
 
     focusHole(key) {

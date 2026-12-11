@@ -175,6 +175,7 @@ defmodule AshA2ui.Gettext.Metadata do
     declared =
       [document.hint, document.submit_label, document.success_message] ++
         [document.pending_status, document.pending_status_one] ++
+        confirm_texts(document.confirm_pending) ++
         Enum.flat_map(document.rows, &[&1.total_label || "Total", &1.total_note, &1.add_label])
 
     for text <- declared, is_binary(text), do: Label.translate(l10n, text)
@@ -190,6 +191,18 @@ defmodule AshA2ui.Gettext.Metadata do
 
     for rows <- document.rows, do: Label.resolve(l10n, rows.label, rows.name)
   end
+
+  defp confirm_texts(nil), do: []
+
+  defp confirm_texts(confirm),
+    do: [
+      confirm.title,
+      confirm.title_one,
+      confirm.body,
+      confirm.body_one,
+      confirm.confirm_label,
+      confirm.cancel_label
+    ]
 
   # A flow's words: only the admin catalog draws its flowProgress, and its
   # steps are written to the data model, so the basic encoder run above

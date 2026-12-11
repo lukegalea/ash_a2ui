@@ -158,3 +158,40 @@ defmodule AshA2ui.Test.AgreementReviewedUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.AgreementConfirmedUI do
+  @moduledoc """
+  The agreement's document submitted with values waiting only once the
+  person confirms (admin catalog 3.28): `:generate` refuses the waiting
+  values in `pending` unless `accept_unreviewed`, which the confirmed
+  submit sets.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Agreement
+    surface_id "agreement_confirmed"
+
+    editable_document :agreement do
+      source AshA2ui.Test.AgreementDocument
+      action :generate
+      fields [:starts_on, :ends_on, :client, :renewal, :notice_days, :sites, :fee]
+      kinds fee: :money
+      submit_label "Generate"
+      pending_argument :pending
+
+      confirm_pending do
+        argument :accept_unreviewed
+        title "Generate with %{count} values not reviewed?"
+        title_one "Generate with 1 value not reviewed?"
+        body "%{count} values still wait for review."
+        confirm_label "Generate anyway"
+      end
+
+      rows :lines do
+        columns [:site, :service, :price]
+      end
+    end
+  end
+end

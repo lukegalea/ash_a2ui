@@ -3694,6 +3694,7 @@ defmodule AshA2ui.Encoder do
     name = to_string(document.name)
     draft = %{"@path" => AshA2ui.EditableDocument.draft_path(document)}
     l10n = view.l10n
+    submit_label = translate_declared(l10n, document.submit_label) || L10n.t(l10n, msg("Submit"))
 
     %{
       "id" => editable_document_id(document),
@@ -3702,8 +3703,7 @@ defmodule AshA2ui.Encoder do
       "document" => %{"@path" => AshA2ui.EditableDocument.data_path(document)},
       "draft" => draft,
       "check" => %{"@path" => AshA2ui.EditableDocument.check_path(document)},
-      "submitLabel" =>
-        translate_declared(l10n, document.submit_label) || L10n.t(l10n, msg("Submit")),
+      "submitLabel" => submit_label,
       # The element fills in %{count}: it is bound to itself, so the
       # translation keeps it and no binding is missing.
       "pendingStatus" =>
@@ -3727,7 +3727,26 @@ defmodule AshA2ui.Encoder do
     # 3.25: the submit waits until no value does. Sent only when declared,
     # so a document that lets the submit through keeps its 3.22 wire.
     |> maybe_put("submitWhilePending", if(document.submit_while_pending, do: nil, else: false))
+    |> maybe_put("confirmPending", confirm_pending(document.confirm_pending, l10n, submit_label))
     |> put_record_choice_props(view, document)
+  end
+
+  # Catalog 3.28: the confirmation a submit asks for while values wait. The
+  # element fills in %{count}; it adds `confirmed: true` to the submit it
+  # sends from the dialog, and the server sets the declared argument on
+  # that submit only. Sent only when declared.
+  defp confirm_pending(nil, _l10n, _submit_label), do: nil
+
+  defp confirm_pending(confirm, l10n, submit_label) do
+    %{
+      "title" => L10n.counted(l10n, confirm.title),
+      "confirmLabel" => translate_declared(l10n, confirm.confirm_label) || submit_label,
+      "cancelLabel" =>
+        translate_declared(l10n, confirm.cancel_label) || L10n.t(l10n, msg("Cancel"))
+    }
+    |> maybe_put("titleOne", counted_declared(l10n, confirm.title_one))
+    |> maybe_put("body", counted_declared(l10n, confirm.body))
+    |> maybe_put("bodyOne", counted_declared(l10n, confirm.body_one))
   end
 
   # Catalog 3.24: a document with record choices carries the search envelope

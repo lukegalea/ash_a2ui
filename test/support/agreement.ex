@@ -9,7 +9,9 @@ defmodule AshA2ui.Test.Agreement do
   action on the client field; a row priced 13 fails on its price. Each
   key of `pending` (the values still waiting for review, as a document's
   `pending_argument` sends them) fails at its value, as a host refusing to
-  generate while any waits would.
+  generate while any waits would, unless `accept_unreviewed` (a document's
+  `confirm_pending` argument) is true. The change sends the test process
+  `{:accept_unreviewed, value}`, so a test sees what each submit set.
   """
 
   use Ash.Resource,
@@ -56,14 +58,18 @@ defmodule AshA2ui.Test.Agreement do
       end
 
       argument :pending, {:array, :string}
+      argument :accept_unreviewed, :boolean
 
       change fn changeset, _context ->
         lines = Ash.Changeset.get_argument(changeset, :lines) || []
+        accepted = Ash.Changeset.get_argument(changeset, :accept_unreviewed)
+        send(self(), {:accept_unreviewed, accepted})
 
         changeset =
           changeset
           |> Ash.Changeset.get_argument(:pending)
           |> List.wrap()
+          |> Enum.reject(fn _key -> accepted == true end)
           |> Enum.reduce(changeset, fn key, changeset ->
             at = AshA2ui.EditableDocument.pending_error_at(key, changeset.action)
             Ash.Changeset.add_error(changeset, [message: "is pending review"] ++ at)

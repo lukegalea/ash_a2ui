@@ -241,6 +241,36 @@ of an action's inputs edited where they sit, submitted through that action
 - The list is the client's word on the person's progress. Use it to stop
   a submit, not as proof that anyone reviewed anything.
 
+## Asking before a submit while values wait (`confirm_pending`)
+
+- To let the person go ahead with values unreviewed only after saying
+  so, add a boolean argument to the action and declare `confirm_pending`
+  (admin catalog 3.28):
+
+  ```elixir
+  editable_document :agreement do
+    action :generate
+    pending_argument :pending
+
+    confirm_pending do
+      argument :accept_unreviewed      # argument :accept_unreviewed, :boolean
+      title "Submit with %{count} values not reviewed?"
+      title_one "Submit with 1 value not reviewed?"
+      body "You can still review them later."
+      confirm_label "Submit anyway"    # default: the submit label
+      cancel_label "Back to the document"
+    end
+  end
+  ```
+
+- A submit while any value waits opens the dialog; cancel sends nothing.
+  The submit sent from it sets `accept_unreviewed` to `true`; every other
+  submit leaves it unset. Refuse the `pending_argument` keys in the action
+  unless it is `true`.
+- It is the client's word, like the pending list: never record it as
+  proof that anyone looked at a value.
+- Not with `submit_while_pending false`: the dialog could never open.
+
 ## Drawing it in a design system
 
 - Swap `editableDocument` (ADR 0001, section 6): subclass the stock
@@ -251,6 +281,10 @@ of an action's inputs edited where they sit, submitted through that action
   edited), `renderRows`, `renderBlock` and `renderBar`. `choiceOptions`,
   `keepChoice` and `searchSpec` are the record choice's pure helpers. A
   swapped bar disables its submit on the view's `submitDisabled` (3.25).
+- The element draws its dialogs (3.28) with the catalog's confirm dialog.
+  A swap drawing its own reads `dialog()` and `dialogTexts()` and calls
+  `confirmSubmit()` or `closeDialog()`; `submit()` still decides whether to
+  ask.
 - Put `data-a2ui-hole` (the value's `key`) on each drawn value and
   `data-a2ui-hole-value` on its focusable control: confirming moves focus
   through them.
@@ -263,6 +297,8 @@ of an action's inputs edited where they sit, submitted through that action
   they are the person's progress.
 - ❌ `submit_while_pending false` without the action refusing a non-empty
   `pending_argument`.
+- ❌ Putting a step of your own between the submit and the action (a
+  host modal, a second button): declare `confirm_pending`.
 - ❌ Saving drafts anywhere but the surface's data model.
 - ❌ A free-text field for a value that is a record, or the record's id
   typed by hand: declare a `record_choice`.

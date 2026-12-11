@@ -127,6 +127,17 @@ defmodule AshA2ui.EditableDocument do
   disables the submit while any value waits; it requires
   `pending_argument`, since a disabled button is not a rule.
 
+  A `confirm_pending` entity (admin catalog 3.28, see
+  `AshA2ui.EditableDocument.ConfirmPending`) asks the person before a
+  submit while any value waits, in the host's words, and the submit sent
+  from it sets the entity's boolean `argument` of the action to `true`; a
+  plain submit leaves it unset:
+
+      confirm_pending do
+        argument :accept_unreviewed
+        title "Submit with %{count} values not reviewed?"
+      end
+
   ## Data model
 
     * `/document/<name>` (the server's): `blocks`, `fields` (each field's
@@ -167,6 +178,7 @@ defmodule AshA2ui.EditableDocument do
     :pending_status,
     :pending_status_one,
     :pending_argument,
+    :confirm_pending,
     submit_while_pending: true,
     fields: [],
     kinds: [],
@@ -190,6 +202,7 @@ defmodule AshA2ui.EditableDocument do
           pending_status: String.t() | nil,
           pending_status_one: String.t() | nil,
           pending_argument: atom | nil,
+          confirm_pending: AshA2ui.EditableDocument.ConfirmPending.t() | nil,
           submit_while_pending: boolean
         }
 
