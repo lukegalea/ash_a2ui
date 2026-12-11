@@ -602,7 +602,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.31.0";
+export const ADMIN_CATALOG_VERSION = "3.32.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -2238,6 +2238,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           ],
           title: value(header.title),
           eyebrow: str(this.controller?.props?.eyebrow),
+          description: str(this.controller?.props?.description),
           tags: (header.tags || []).map((entry) => item(entry, "tag")).filter((entry) => entry.text !== ""),
           meta: (header.meta || []).map((entry) => item(entry, "meta")).filter((entry) => entry.text !== ""),
           actions: (header.actions || [])
@@ -2301,6 +2302,11 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return eyebrow ? html`<p class="page-eyebrow" data-a2ui-eyebrow>${eyebrow}</p>` : nothing;
       }
 
+      /** The description under a title (3.32: on a declared header too); nothing when empty. */
+      renderDescription(description) {
+        return description ? html`<p class="page-description" data-a2ui-description>${description}</p>` : nothing;
+      }
+
       /** Runs a header button's action: its envelope, bindings resolved now. */
       onHeaderAction(action) {
         const spec = adminActionSpec(action?.entry);
@@ -2340,6 +2346,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             </nav>
             ${this.renderEyebrow(model.eyebrow)}
             <h1 class="page-title">${model.title}</h1>
+            ${this.renderDescription(model.description)}
             ${model.tags.length + model.meta.length > 0
               ? html`<div class="page-meta">
                   ${model.tags.map(
@@ -2485,9 +2492,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             : html`<header class="page-header">
                 ${this.renderEyebrow(str(props.eyebrow))}
                 <h1 class="page-title">${str(props.title)}</h1>
-                ${props.description
-                  ? html`<p class="page-description">${str(props.description)}</p>`
-                  : nothing}
+                ${this.renderDescription(str(props.description))}
               </header>`;
 
         return html`

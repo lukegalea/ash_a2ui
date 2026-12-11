@@ -12,6 +12,18 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a line under the page's title, able to read a value (admin catalog 3.32.0)
+
+A surface takes `description`, one short line under its title and under
+the "Step N of M" eyebrow, drawn by the plain heading and by a declared
+`page_header` alike. Its `%{name}` placeholders are filled on the client
+from `bind`: `{:page, key}`, a host page value, or `{:context, context,
+field}`, a field of a context's selected record. The text is translated in
+the metadata domain with its placeholders kept. On the wire, the
+entityPage's existing `description`: the text, or a `formatString` call
+over the values' paths; the admin catalog's entityPage now draws it under
+a declared header's title too, and `headerModel()` carries it (#210).
+
 ### Added: aids to an editable document's review (admin catalog 3.31)
 
 `editable_document` takes `secondary_action` (a link drawn before the

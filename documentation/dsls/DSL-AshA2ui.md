@@ -50,6 +50,7 @@ for the resource named by `for_resource`).
    * preset
    * card
  * [diagram](#a2ui-diagram)
+ * [description](#a2ui-description)
  * [page_header](#a2ui-page_header)
    * crumb
    * tag
@@ -448,6 +449,56 @@ end
 ### Introspection
 
 Target: `AshA2ui.Diagram`
+
+### a2ui.description
+```elixir
+description text
+```
+
+
+One short line under the page's title (admin catalog 3.32), and under
+the "Step N of M" eyebrow when the surface's `flow_progress` draws one.
+The plain heading and a declared `page_header` draw it alike. The text
+is translated in the metadata domain; each `%{name}` placeholder in it
+is filled on the client from the source `bind` gives it, and follows
+that value when it changes. See `AshA2ui.Description`.
+
+
+
+
+### Examples
+```
+description "Only the records your team can open."
+```
+
+```
+description "Only records in %{group}'s library.", bind: [group: {:page, :group_name}]
+```
+
+```
+description "Records of %{owner}.", bind: [owner: {:context, :account, :name}]
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`text`](#a2ui-description-text){: #a2ui-description-text .spark-required} | `String.t` |  | The line's words, translated in the metadata domain. A `%{name}` placeholder needs a source in `bind`. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`bind`](#a2ui-description-bind){: #a2ui-description-bind } | `keyword` | `[]` | A source for each placeholder of `text`, by name: `{:page, key}`, a host page value (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`), or `{:context, context, field}`, a public attribute, calculation or aggregate of the record selected into a declared context. An empty value reads as nothing. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.Description`
 
 ### a2ui.page_header
 

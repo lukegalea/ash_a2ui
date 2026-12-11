@@ -75,6 +75,30 @@ topics for the full contracts.
   (`AshA2ui.Dynamic`) specs have no step vocabulary; the importer rejects
   them visibly.
 
+## A line under the page's title (`description`)
+
+- `description` puts one short line under the surface's title (admin
+  catalog 3.32), and under the "Step N of M" eyebrow when there is one. The
+  plain heading and a declared `page_header` draw it alike:
+
+  ```elixir
+  description "Only records in %{group}'s library.", bind: [group: {:page, :group_name}]
+  description "Records of %{owner}.", bind: [owner: {:context, :account, :name}]
+  ```
+
+- The text is translated in the metadata domain with its placeholders kept.
+  Each `%{name}` needs a source in `bind`, and each source a placeholder:
+  `{:page, key}` (a host page value at `/page/<key>`) or `{:context,
+  context, field}` (a public field of the record selected into a declared
+  context, read with it into `/detail/<context>`). All compile-verified;
+  one `description` per surface.
+- On the wire it is the entityPage's `description`: the text, or a
+  `formatString` call (`"Records of ${/detail/account/name}."`) that
+  follows the values as they change. An empty value reads as nothing. A
+  host swap reads it as `props.description`, or `headerModel().description`
+  under a declared header. The basic catalog draws none.
+- Not a table's `description`: that is the table card's caption.
+
 ## A page's place in a flow of pages (`flow_progress`)
 
 - A flow whose steps are whole pages (each its own surface, with its own
