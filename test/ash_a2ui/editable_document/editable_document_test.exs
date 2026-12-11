@@ -15,8 +15,10 @@ defmodule AshA2ui.EditableDocumentTest do
 
   alias AshA2ui.Test.{
     Agreement,
+    AgreementAidedUI,
     AgreementConfirmedUI,
     AgreementDocumentUI,
+    AgreementGuardedUI,
     AgreementQuietUI,
     AgreementQuoteUI,
     AgreementReviewedUI,
@@ -606,7 +608,7 @@ defmodule AshA2ui.EditableDocumentTest do
     end
   end
 
-  describe "the document's title in its label (catalog 3.31)" do
+  describe "the document's title in its label (catalog 3.32)" do
     test "the label keeps %{title} for the element, and validates" do
       {message, surface} = build(AgreementTitledUI)
       SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
@@ -701,6 +703,57 @@ defmodule AshA2ui.EditableDocumentTest do
 
       assert write(messages, "/ui/feedback")["message"] ==
                "Validation failed. Please review the field errors."
+    end
+  end
+
+  describe "a question before leaving with unsaved edits (catalog 3.31)" do
+    test "the guard is on the wire only when declared, with the drafts as loaded, and validates" do
+      {message, surface} = build(AgreementGuardedUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      assert component(surface)["leaveGuard"] == %{
+               "title" => "Leave without saving?",
+               "body" => "Your changes to this document will be lost.",
+               "keepLabel" => "Keep editing",
+               "discardLabel" => "Discard and leave"
+             }
+
+      model = surface["dataModel"]
+      loaded = model["document"]["agreement"]["loaded"]
+      assert loaded == model["ui"]["document"]["agreement"]
+      assert loaded["values"]["client"] == %{"text" => "Northern Services", "state" => "filled"}
+
+      {_message, surface} = build()
+      refute Map.has_key?(component(surface), "leaveGuard")
+      refute Map.has_key?(surface["dataModel"]["document"]["agreement"], "loaded")
+    end
+  end
+
+  describe "aids to the review (catalog 3.31)" do
+    test "the secondary action, the jump and the help are on the wire only when declared, and validate" do
+      {message, surface} = build(AgreementAidedUI, page: %{back: "/agreements/new?step=1"})
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+      document = component(surface)
+
+      assert document["secondaryAction"] == %{
+               "label" => "‹ Previous: Choose a template",
+               "href" => "/agreements/new",
+               "pagePath" => "/page/back",
+               "live" => "navigate"
+             }
+
+      assert surface["dataModel"]["page"] == %{"back" => "/agreements/new?step=1"}
+      assert document["firstPendingLabel"] == "Go to the first value to review"
+
+      assert document["stateHelp"] == %{
+               "filled" => "Check it, edit it if needed, or mark it reviewed.",
+               "missing" => "Type it, or mark it reviewed to leave it blank."
+             }
+
+      {_message, surface} = build()
+
+      for key <- ~w(secondaryAction firstPendingLabel stateHelp),
+          do: refute(Map.has_key?(component(surface), key))
     end
   end
 

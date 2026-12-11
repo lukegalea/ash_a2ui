@@ -186,6 +186,7 @@ export {
   documentSpec,
   documentView,
   draftRows,
+  firstPending,
   holeAddress,
   holeError,
   holeKey,
@@ -197,11 +198,15 @@ export {
   pendingCount,
   documentLabel,
   documentTitle,
+  draftChanged,
+  leaveConfirm,
+  leavingLink,
   pendingConfirm,
   pendingHole,
   removeRow,
   reviewHole,
   searchSpec,
+  secondaryAction,
   submitBlocked,
   submitOutcome,
   submitSpec,
@@ -598,7 +603,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.31.0";
+export const ADMIN_CATALOG_VERSION = "3.32.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1370,6 +1375,13 @@ export function buildSchemas(basicCatalog = null) {
       // 3.30: the dialogs while the submit runs and when it fails.
       submitWorking: RecordAny.optional(),
       submitFailed: RecordAny.optional(),
+      // 3.31: the question a link out of the page asks while edits are unsaved.
+      leaveGuard: RecordAny.optional(),
+      // 3.31: a link before the submit, a jump to the first value waiting,
+      // and the help on a value by its state.
+      secondaryAction: RecordAny.optional(),
+      firstPendingLabel: Str.optional(),
+      stateHelp: RecordAny.optional(),
       checkAction: RecordAny.optional(),
       submitAction: RecordAny.optional(),
       // 3.24: a record choice's search envelope and the words for no options.
