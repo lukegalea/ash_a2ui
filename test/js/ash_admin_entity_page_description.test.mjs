@@ -1,4 +1,4 @@
-// Admin catalog 3.33: the entityPage description, one line under the
+// Admin catalog 3.34: the entityPage description, one line under the
 // title, under the eyebrow when there is one, on the plain heading and on
 // a declared header alike. A formatString description follows the values
 // it reads. An override reads it from headerModel().description.

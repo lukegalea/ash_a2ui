@@ -1153,7 +1153,11 @@ defmodule AshA2ui do
         type: :string,
         doc: """
         The document's name, drawn above its pages. Defaults to the
-        humanized name. Translated in the metadata domain.
+        humanized name. Translated in the metadata domain. It may hold
+        `%{title}` (admin catalog 3.33), which the element fills in with the
+        document's title block, as `submit_working`'s body does: a flow where
+        the person picks the document can name it there (`"%{title} · Click
+        any value to edit it"`). Translated as a pattern, `%{title}` kept.
         """
       ],
       hint: [
@@ -3347,7 +3351,7 @@ defmodule AshA2ui do
   @description %Spark.Dsl.Entity{
     name: :description,
     describe: """
-    One short line under the page's title (admin catalog 3.33), and under
+    One short line under the page's title (admin catalog 3.34), and under
     the "Step N of M" eyebrow when the surface's `flow_progress` draws one.
     The plain heading and a declared `page_header` draw it alike. The text
     is translated in the metadata domain; each `%{name}` placeholder in it

@@ -1623,7 +1623,7 @@ defmodule AshA2ui.ResolvedView do
     end
   end
 
-  # Catalog 3.33: the surface's description, translated once, here, keeping
+  # Catalog 3.34: the surface's description, translated once, here, keeping
   # its placeholders for the client to fill.
   defp resolve_description(resource_or_ui_module, l10n) do
     case AshA2ui.Info.description(resource_or_ui_module) do
@@ -1636,7 +1636,7 @@ defmodule AshA2ui.ResolvedView do
     end
   end
 
-  # Catalog 3.33: the context fields a description reads are read with
+  # Catalog 3.34: the context fields a description reads are read with
   # their context's record like a page header's, into /detail/<context>.
   defp resolve_description_reads(description, contexts, fields) do
     by_name = Map.new(contexts, &{&1.name, &1})

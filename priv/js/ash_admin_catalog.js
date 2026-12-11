@@ -196,6 +196,7 @@ export {
   keepText,
   nextPending,
   pendingCount,
+  documentLabel,
   documentTitle,
   draftChanged,
   leaveConfirm,
@@ -602,7 +603,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.33.0";
+export const ADMIN_CATALOG_VERSION = "3.34.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -2302,7 +2303,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return eyebrow ? html`<p class="page-eyebrow" data-a2ui-eyebrow>${eyebrow}</p>` : nothing;
       }
 
-      /** The description under a title (3.33: on a declared header too); nothing when empty. */
+      /** The description under a title (3.34: on a declared header too); nothing when empty. */
       renderDescription(description) {
         return description ? html`<p class="page-description" data-a2ui-description>${description}</p>` : nothing;
       }

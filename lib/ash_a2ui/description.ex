@@ -1,6 +1,6 @@
 defmodule AshA2ui.Description do
   @moduledoc """
-  A surface's description (`description`, admin catalog 3.33): one short
+  A surface's description (`description`, admin catalog 3.34): one short
   line under the page's title, and under the "Step N of M" eyebrow when the
   surface declares one. The plain heading and a declared `page_header` draw
   it alike.

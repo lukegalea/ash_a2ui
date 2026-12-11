@@ -12,7 +12,7 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
-### Added: a line under the page's title, able to read a value (admin catalog 3.33.0)
+### Added: a line under the page's title, able to read a value (admin catalog 3.34.0)
 
 A surface takes `description`, one short line under its title and under
 the "Step N of M" eyebrow, drawn by the plain heading and by a declared
@@ -23,6 +23,16 @@ the metadata domain with its placeholders kept. On the wire, the
 entityPage's existing `description`: the text, or a `formatString` call
 over the values' paths; the admin catalog's entityPage now draws it under
 a declared header's title too, and `headerModel()` carries it (#210).
+
+### Added: an editable document's label can name the document (admin catalog 3.33.0)
+
+`editable_document`'s `label` may hold `%{title}`, which the element fills
+in with the document's title block as it stands, as `submit_working`'s
+body does: a flow where the person picks the document names it in the
+header (`label "%{title} · Click any value to edit it"`). The label is
+translated as a pattern, `%{title}` kept; a document without a title block
+fills in nothing. On the wire, `editableDocument.label` carries the
+placeholder; the new pure helper `documentLabel` draws it (#211).
 
 ### Added: an `:ai` alert variant, for content filled in for the person (admin catalog 3.32.0)
 

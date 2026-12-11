@@ -1,6 +1,6 @@
 defmodule AshA2ui.Verifiers.VerifyDescription do
   @moduledoc """
-  Verifies a surface's `description` (admin catalog 3.33):
+  Verifies a surface's `description` (admin catalog 3.34):
 
     * the surface declares at most one;
     * each `bind` source is `{:page, key}` or `{:context, context, field}`;

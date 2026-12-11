@@ -1,6 +1,6 @@
 defmodule AshA2ui.Test.DossierDescribedUI do
   @moduledoc """
-  Standalone UI fixture for a surface's description (admin catalog 3.33): a
+  Standalone UI fixture for a surface's description (admin catalog 3.34): a
   line under the title and the "Step N of M" eyebrow, filled from the
   selected dossier's owner and the host page's `group` value.
   """

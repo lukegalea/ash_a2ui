@@ -78,7 +78,7 @@ topics for the full contracts.
 ## A line under the page's title (`description`)
 
 - `description` puts one short line under the surface's title (admin
-  catalog 3.33), and under the "Step N of M" eyebrow when there is one. The
+  catalog 3.34), and under the "Step N of M" eyebrow when there is one. The
   plain heading and a declared `page_header` draw it alike:
 
   ```elixir
