@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.38.0",
+        "version": "3.39.0",
         "changelog": {
+          "3.39.0": "Additive: dataGrid's optional rowLink, a quiet secondary link in each row drawn before the row's primary action (\"Preview\"): {label, hrefPath, icon?, newTab?}. hrefPath (row-relative) is the row's address (the server-computed _row_link_href key), empty for no link on that row; icon a name from the column icon vocabulary drawn after the words; newTab opens the address in a new tab. The column icon vocabulary gains eye. A renderer that ignores rowLink draws the rows without it. No property removed; the catalogId is unchanged.",
           "3.38.0": "Additive: a dataGrid column's optional tag, a status tag drawn after the cell's text (\"Snow clearing · Awarded\"), so a title column can carry its record's status. tag.path (row-relative) is the tag's words, translated per row (the server-computed _tag_<column> key, empty for no tag); tag.tonePath (optional) its tone (_tag_tone_<column>), from the badge tone vocabulary. A renderer that ignores it draws the text without the tag. No property removed; the catalogId is unchanged.",
           "3.37.0": "Additive: the stepBar component, a step's bar pinned to the bottom of the page: label (its accessible name), previous? {label, href?, pagePath?, live?} drawn at the start, separator? drawn between the secondary and the primary actions when both are there, and actions [{name, label, variant (primary | secondary), href?, pagePath?, live?, selection?, hrefPath?, action?}] at the end, secondary first. A navigation's address is pagePath's host page value, else href, or with hrefPath the selected row's value at that key; an action sends its envelope. An action with selection (a /ui/selected/<table> path) is disabled while nothing is selected there. It is the entityPage's last child. Also dataGrid's optional selectRow {path, label, selectedLabel}: one row at a time is selected, by its button (label, or selectedLabel on the selected row) or the row itself, and choosing it again clears it; the grid writes the whole row at path, or null. No existing component changes; the catalogId is unchanged.",
           "3.36.0": "Additive: editableDocument secondaryAction's optional labelPagePath and labels {<value>: text}. The value at labelPagePath (a /page/<key> host page value) picks the entry of labels drawn as the action's words; a value with no entry, or none, draws label. Every entry is translated by the server. The page values the action reads (pagePath, labelPagePath) are followed as the host writes them. Absent, the action draws label as in 3.31. No existing property changes; the catalogId is unchanged.",
@@ -486,7 +487,7 @@
               },
               "icon": {
                 "type": "object",
-                "description": "Optional (1.8): a leading icon picked per row. path (row-relative) is the icon name (the server-computed _icon_<column> key): check | x | user_check | user_x | alert | clock | info | refresh | extend | file | file_pdf | file_doc | file_image (3.27) | chevron_right (3.35), empty for none; labelPath its accessible label (_icon_label_<column>); tonePath (optional) its tone (_icon_tone_<column>), from the badge tone vocabulary. Renderers map the names onto their own icons.",
+                "description": "Optional (1.8): a leading icon picked per row. path (row-relative) is the icon name (the server-computed _icon_<column> key): check | x | user_check | user_x | alert | clock | info | refresh | extend | file | file_pdf | file_doc | file_image (3.27) | chevron_right (3.35) | eye (3.39), empty for none; labelPath its accessible label (_icon_label_<column>); tonePath (optional) its tone (_icon_tone_<column>), from the badge tone vocabulary. Renderers map the names onto their own icons.",
                 "properties": {
                   "path": {
                     "type": "string"
@@ -853,6 +854,29 @@
             ],
             "additionalProperties": false
           }
+        },
+        "rowLink": {
+          "type": "object",
+          "description": "Optional (3.39): a quiet secondary link in each row, drawn before the row's primary action (\"Preview\"). label is its words; hrefPath (row-relative) the row's address (the server-computed _row_link_href key), empty for no link on that row; icon (optional) a name from the column icon vocabulary, drawn after the words; newTab (optional) true to open the address in a new tab. Activating it never activates the row.",
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "hrefPath": {
+              "type": "string"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "newTab": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "label",
+            "hrefPath"
+          ],
+          "additionalProperties": false
         },
         "rowClick": {
           "type": "object",

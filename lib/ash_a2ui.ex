@@ -2144,8 +2144,8 @@ defmodule AshA2ui do
         The icon per `icon` value, from `AshA2ui.Column.icons/0` (`:check`,
         `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`,
         `:refresh`, `:extend`, the file icons `:file`, `:file_pdf`,
-        `:file_doc`, `:file_image`, and `:chevron_right`). A value without
-        an entry gets no icon.
+        `:file_doc`, `:file_image`, `:chevron_right`, and `:eye`). A value
+        without an entry gets no icon.
         """
       ],
       icon_tones: [
@@ -3212,6 +3212,60 @@ defmodule AshA2ui do
     ]
   }
 
+  @row_link %Spark.Dsl.Entity{
+    name: :row_link,
+    describe: """
+    A quiet secondary link in each row of a `:table` ("Preview", with an eye
+    icon), drawn by the admin data grid before the row's primary action. Its
+    address comes from the row: `href` names a field of the table's
+    resource whose value is the address, so each row links to its own page.
+    A row whose value is `nil` or `""` has no link.
+
+    Rows carry the address at the reserved `_row_link_href` key. Without
+    `row_link` nothing changes.
+    """,
+    examples: [
+      """
+      row_link do
+        label "Preview"
+        icon :eye
+        href :preview_url
+        new_tab true
+      end
+      """
+    ],
+    target: AshA2ui.RowLink,
+    schema: [
+      label: [
+        type: :string,
+        required: true,
+        doc: "The link's words, translated in the metadata domain."
+      ],
+      icon: [
+        type: :atom,
+        doc: """
+        An icon drawn after the words, from `AshA2ui.Column.icons/0` (e.g.
+        `:eye`). Decorative: the words name the link.
+        """
+      ],
+      href: [
+        type: :atom,
+        required: true,
+        doc: """
+        A public attribute, calculation or aggregate of the table's resource
+        whose value is the row's address (`/records/42/preview`, or an
+        absolute address). It is loaded for the table; it need not be one of
+        the table's fields.
+        """
+      ],
+      new_tab: [
+        type: :boolean,
+        default: false,
+        doc: "Open the address in a new browser tab."
+      ]
+    ]
+  }
+
   @export %Spark.Dsl.Entity{
     name: :export,
     describe: """
@@ -3946,6 +4000,7 @@ defmodule AshA2ui do
       editable: [@editable],
       export: [@export],
       primary_action: [@primary_action],
+      row_link: [@row_link],
       alert: [@alert],
       review_summary: [@review_summary]
     ],
@@ -3955,6 +4010,7 @@ defmodule AshA2ui do
       :editable,
       :export,
       :primary_action,
+      :row_link,
       :alert,
       :review_summary
     ],
@@ -4742,6 +4798,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyComponents,
     AshA2ui.Verifiers.VerifyLayouts,
     AshA2ui.Verifiers.VerifyPrimaryAction,
+    AshA2ui.Verifiers.VerifyRowLink,
     AshA2ui.Verifiers.VerifySteps,
     AshA2ui.Verifiers.VerifyContexts,
     AshA2ui.Verifiers.VerifyFields,
