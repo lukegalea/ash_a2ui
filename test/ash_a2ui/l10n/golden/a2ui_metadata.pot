@@ -514,6 +514,7 @@ msgid "Code"
 msgstr ""
 
 #: test/support/column_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
 msgid "Column task"
 msgstr ""
 
@@ -1025,6 +1026,7 @@ msgstr ""
 #: test/support/column_task.ex:1
 #: test/support/l10n_review_fixtures.ex:2
 #: test/support/manifest_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
 msgctxt "one_of:priority"
 msgid "High"
 msgstr ""
@@ -1182,6 +1184,7 @@ msgid "Login"
 msgstr ""
 
 #: test/support/column_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
 msgid "Low"
 msgstr ""
 
@@ -1202,6 +1205,7 @@ msgstr ""
 #: test/support/column_task.ex:1
 #: test/support/l10n_review_fixtures.ex:2
 #: test/support/manifest_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
 msgctxt "one_of:priority"
 msgid "Low"
 msgstr ""
@@ -1342,6 +1346,7 @@ msgstr ""
 #: test/support/adoption.ex:394
 #: test/support/adoption_ui.ex:77
 #: test/support/column_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
 msgctxt "one_of:priority"
 msgid "Normal"
 msgstr ""
@@ -1652,6 +1657,7 @@ msgstr ""
 #: test/support/column_task.ex:1
 #: test/support/l10n_review_fixtures.ex:2
 #: test/support/manifest_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
 msgid "Priority"
 msgstr ""
 
@@ -2389,6 +2395,7 @@ msgstr ""
 #: test/support/submission_select_ui.ex:1
 #: test/support/submission_select_ui.ex:32
 #: test/support/tabbed_presets_ui.ex:1
+#: test/support/tagged_tasks_ui.ex:1
 #: test/support/visit_document_ui.ex:1
 #: test/support/visit_progress_ui.ex:1
 #: test/support/visit_review_table_ui.ex:1
@@ -2467,6 +2474,7 @@ msgid "Updated at"
 msgstr ""
 
 #: test/support/manifest_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
 msgid "Urgent"
 msgstr ""
 

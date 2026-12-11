@@ -298,6 +298,8 @@ spark_locals_without_parens = [
   swimlanes_by: 1,
   tag: 1,
   tag: 2,
+  tag_labels: 1,
+  tag_tones: 1,
   then_action: 1,
   then_label: 1,
   then_saved_message: 1,

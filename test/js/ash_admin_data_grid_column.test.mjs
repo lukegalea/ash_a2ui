@@ -144,3 +144,62 @@ test("a column's icon is picked per row: each file is marked by its kind", async
   // a row whose kind has no icon draws none
   assert.equal(icon("f5"), null);
 });
+
+test("3.38: a column's tag is drawn after its text, its words and tone per row", async () => {
+  const hook = mountHook({catalogs: [mergedCatalog, admin]});
+  hook.processMessages([
+    {
+      version: "1.0",
+      createSurface: {
+        surfaceId: "s1",
+        catalogId: admin.id,
+        components: [
+          {id: "root", component: "Column", children: ["grid"]},
+          {
+            id: "grid",
+            component: "dataGrid",
+            columns: [
+              {label: "Title", path: "title", tag: {path: "_tag_title", tonePath: "_tag_tone_title"}},
+              {label: "Price", path: "price"},
+            ],
+            rows: {"@path": "/records"},
+            rowId: "id",
+          },
+        ],
+        dataModel: {
+          records: [
+            {id: "r1", title: "Snow clearing", price: "$1,200", _tag_title: "Awarded", _tag_tone_title: "success"},
+            {id: "r2", title: "Landscaping", price: "$800", _tag_title: "", _tag_tone_title: "neutral"},
+            {id: "r3", title: "Painting", price: "$300", _tag_title: "Open", _tag_tone_title: "mauve"},
+          ],
+          ui: {feedback: feedback()},
+        },
+      },
+    },
+  ]);
+  const element = document.createElement("a2ui-surface");
+  document.body.replaceChildren(element);
+  element.surface = hook.processor.getSurface("s1");
+  await settle();
+  const grid = deep(element, "ash-admin-data-grid");
+  assert.ok(grid, "the grid renders");
+
+  const cell = (id) => grid.renderRoot.querySelector(`tr[data-a2ui-row-id="${id}"] [data-a2ui-column="title"]`);
+
+  const tag = cell("r1").querySelector("[data-a2ui-tag]");
+  assert.ok(tag, "the tag is drawn");
+  assert.equal(tag.textContent.trim(), "Awarded");
+  assert.equal(tag.getAttribute("data-tone"), "success");
+  assert.equal(tag.getAttribute("data-a2ui-tag"), "title");
+  // after the text, on its line
+  assert.equal(tag.previousElementSibling.textContent.trim(), "Snow clearing");
+
+  // no words, no tag; an unknown tone is neutral
+  assert.equal(cell("r2").querySelector("[data-a2ui-tag]"), null);
+  assert.equal(cell("r2").textContent.trim(), "Landscaping");
+  assert.equal(cell("r3").querySelector("[data-a2ui-tag]").getAttribute("data-tone"), "neutral");
+
+  // the narrow layout's card draws it too
+  const card = grid.renderRoot.querySelector('.grid-cards [data-a2ui-row-id="r1"] [data-a2ui-column="title"]');
+  assert.equal(card.querySelector("[data-a2ui-tag]").textContent.trim(), "Awarded");
+});
