@@ -231,7 +231,7 @@ defmodule AshA2ui.Gettext.Metadata do
     AshA2ui.FlowProgress.top_bar(flow, l10n)
   end
 
-  # A step bar's words (3.32): only the admin catalog draws it.
+  # A step bar's words (3.33): only the admin catalog draws it.
   defp collect_step_bar(nil, _l10n), do: :ok
 
   defp collect_step_bar(bar, l10n),

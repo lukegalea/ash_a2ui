@@ -2888,7 +2888,7 @@ defmodule AshA2ui do
     name: :step_bar,
     describe: """
     The bar pinned to the bottom of a page that is one step of a flow
-    (admin catalog 3.32): `previous` at the start, the `step_action`s at
+    (admin catalog 3.33): `previous` at the start, the `step_action`s at
     the end. A primary action can wait for a row selected in the surface's
     table (`selection`, with the table's `select_row`). Drawn by the admin
     catalog's `stepBar`, which a host can swap; the basic catalog draws
@@ -3215,9 +3215,14 @@ defmodule AshA2ui do
     target: AshA2ui.Alert,
     schema: [
       variant: [
-        type: {:one_of, [:info, :success, :warning, :danger, :neutral]},
+        type: {:one_of, [:info, :success, :warning, :danger, :neutral, :ai]},
         default: :info,
-        doc: "The alert's tone."
+        doc: """
+        The alert's tone. `:ai` (admin catalog 3.32) marks content filled in
+        for the person ("These values were filled in for you; check them"),
+        so it reads apart from an ordinary notice. The stock catalogs draw it
+        as `:info`; a host that swaps the alert draws its own.
+        """
       ],
       layout: [
         type: {:one_of, [:inline, :section]},
@@ -4183,7 +4188,7 @@ defmodule AshA2ui do
         type: :boolean,
         default: false,
         doc: """
-        `:table` components only (admin catalog 3.32): one row at a time can
+        `:table` components only (admin catalog 3.33): one row at a time can
         be selected, by its "Select" button or the row itself, and chosen
         again to clear it. The client keeps the selected row at
         `/ui/selected/<table>`; a `step_bar` action reads it through its

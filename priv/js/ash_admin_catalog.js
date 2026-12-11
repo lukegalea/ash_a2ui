@@ -602,7 +602,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.32.0";
+export const ADMIN_CATALOG_VERSION = "3.33.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1100,7 +1100,7 @@ export function buildSchemas(basicCatalog = null) {
       // like rowActions: the grid reads the path and resolves the envelope
       // itself at click time.
       sort: RecordAny.optional(),
-      // 3.32: {path, label, selectedLabel} — one row at a time selected,
+      // 3.33: {path, label, selectedLabel} — one row at a time selected,
       // kept whole at `path` (/ui/selected/<table>). Static: the grid
       // subscribes to the path itself.
       selectRow: RecordAny.optional(),
@@ -1236,7 +1236,7 @@ export function buildSchemas(basicCatalog = null) {
       weight: Num.optional(),
     }),
 
-    // 3.32: a step's bar, pinned to the bottom of the page. previous
+    // 3.33: a step's bar, pinned to the bottom of the page. previous
     // {label, href?, pagePath?, live?}; actions [{name, label, variant,
     // href?, pagePath?, live?, selection?, hrefPath?, action?}]; static:
     // the element reads /page and each selection path itself.
@@ -2852,6 +2852,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const message = str(props.message);
         if (title === "" && message === "") return nothing;
         const href = str(props.linkHref);
+        // 3.32: ai (content filled in for the person) has no style of its
+        // own here: it draws as info, the base style. data-variant keeps
+        // "ai" so a host stylesheet can tell it apart.
         const role = props.variant === "danger" || props.variant === "warning" ? "alert" : "status";
         const count = typeof props.count === "number" ? props.count : nothing;
         return html`<div class="alert" role=${role} data-variant=${props.variant || "info"} data-layout=${props.layout || "inline"} data-count=${count}>
@@ -3193,7 +3196,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     customElements.define(tag, AshAdminFlowProgress);
   }
 
-  // --- StepBar: a step's way back and ways on (3.32) -------------------------
+  // --- StepBar: a step's way back and ways on (3.33) -------------------------
   //
   // Pinned to the bottom of the page: `previous` at the start, the actions
   // at the end, the secondary ones, then `separator` when both kinds are
@@ -3548,7 +3551,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .card.is-current {
             background: var(--am-grid-row-active);
           }
-          /* 3.32: the selected row of a single-row selection. */
+          /* 3.33: the selected row of a single-row selection. */
           .grid-table tbody tr.is-selected,
           .card.is-selected {
             background: var(--am-grid-row-active);
@@ -4099,7 +4102,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this._amCurrent = null;
       }
 
-      // --- the selected row (3.32) -------------------------------------------
+      // --- the selected row (3.33) -------------------------------------------
 
       /** The table's single-row selection ({path, label, selectedLabel}), or null. */
       selectRowModel() {

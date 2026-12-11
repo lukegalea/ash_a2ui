@@ -1755,7 +1755,7 @@ defmodule AshA2ui.ResolvedView do
 
   defp primary_action_loads(_resource, _component), do: []
 
-  # Catalog 3.32: a step bar action's `href_field` is loaded with the table
+  # Catalog 3.33: a step bar action's `href_field` is loaded with the table
   # whose selected row it reads, when it is a calculation or aggregate.
   defp step_bar_loads(resource_or_ui_module, resource, table) do
     for name <- AshA2ui.StepBar.href_fields(AshA2ui.Info.step_bar(resource_or_ui_module), table),

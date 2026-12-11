@@ -2730,7 +2730,7 @@ defmodule AshA2ui.Encoder do
   defp edit_type_kind(Ash.Type.Date), do: "date"
   defp edit_type_kind(_type), do: "text"
 
-  # Catalog 3.32: the step bar, the page's last child.
+  # Catalog 3.33: the step bar, the page's last child.
   defp step_bar_children(%{step_bar: nil}), do: []
   defp step_bar_children(_view), do: [AshA2ui.StepBar.component_id()]
 
@@ -2755,12 +2755,12 @@ defmodule AshA2ui.Encoder do
     %{"label" => action.label, "action" => "invoke", "context" => context}
   end
 
-  # Catalog 3.32: the addresses a step bar reads from a selected row. A
+  # Catalog 3.33: the addresses a step bar reads from a selected row. A
   # table is a plain map here (`table[:name]` is nil without one).
   defp step_bar_row_data(view, table, record),
     do: AshA2ui.StepBar.row_data(view.step_bar, table[:name], record)
 
-  # Catalog 3.32: a `select_row` table's selected row, kept by the client
+  # Catalog 3.33: a `select_row` table's selected row, kept by the client
   # at /ui/selected/<table>, none at first.
   defp put_selected_rows(model, view) do
     case for(%{component: %{select_row: true}} = table <- view.tables, do: table.name) do

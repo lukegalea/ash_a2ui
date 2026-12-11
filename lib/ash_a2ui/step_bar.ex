@@ -1,6 +1,6 @@
 defmodule AshA2ui.StepBar do
   @moduledoc """
-  A surface's step bar (`step_bar`, admin catalog 3.32): the bar pinned to
+  A surface's step bar (`step_bar`, admin catalog 3.33): the bar pinned to
   the bottom of a page that is one step of a flow, holding the step's way
   back and its ways on.
 

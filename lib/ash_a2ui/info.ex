@@ -109,7 +109,7 @@ defmodule AshA2ui.Info do
     |> Enum.find(&is_struct(&1, AshA2ui.FlowProgress))
   end
 
-  @doc "The `step_bar` entity declared in the `a2ui` section, if any (admin catalog 3.32)."
+  @doc "The `step_bar` entity declared in the `a2ui` section, if any (admin catalog 3.33)."
   @spec step_bar(module | Spark.Dsl.t()) :: AshA2ui.StepBar.t() | nil
   def step_bar(resource_or_ui_module) do
     resource_or_ui_module
