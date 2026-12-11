@@ -32,6 +32,10 @@ msgstr ""
 msgid "%{count} values still wait."
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:401
+msgid "%{title} · Click any value to edit it"
+msgstr ""
+
 #: test/support/agreement_document_ui.ex:279
 msgid "0.00"
 msgstr ""
@@ -148,6 +152,8 @@ msgid "Approved"
 msgstr ""
 
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 msgctxt "one_of:state"
 msgid "Approved"
 msgstr ""
@@ -282,6 +288,7 @@ msgctxt "one_of:status"
 msgid "Booked"
 msgstr ""
 
+#: test/support/dossier_described_page_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
 msgid "Breadcrumb"
 msgstr ""
@@ -357,6 +364,7 @@ msgstr ""
 msgid "Change tier"
 msgstr ""
 
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 msgid "Check details"
@@ -390,6 +398,7 @@ msgstr ""
 msgid "Choose a source"
 msgstr ""
 
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 msgid "Choose a template"
@@ -449,6 +458,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:315
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 #: test/support/agreement_document_ui.ex:75
 msgid "Client"
 msgstr ""
@@ -711,6 +721,9 @@ msgstr ""
 msgid "Done tasks"
 msgstr ""
 
+#: test/support/dossier_ai_alert_ui.ex:1
+#: test/support/dossier_described_page_ui.ex:1
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_handed_lines_ui.ex:1
@@ -730,12 +743,18 @@ msgstr ""
 msgid "Dossiers"
 msgstr ""
 
+#: test/support/dossier_described_ui.ex:1
+msgid "Dossiers of %{owner} in %{group}."
+msgstr ""
+
 #: test/support/manifest_note.ex:1
 msgctxt "one_of:stage"
 msgid "Draft"
 msgstr ""
 
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 msgctxt "one_of:state"
 msgid "Draft"
 msgstr ""
@@ -796,6 +815,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 #: test/support/agreement_document_ui.ex:75
 #: test/support/calendar_event.ex:80
 msgid "Ends on"
@@ -862,6 +882,8 @@ msgstr ""
 msgid "Export contract"
 msgstr ""
 
+#: test/support/dossier_described_page_ui.ex:1
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
@@ -897,6 +919,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 #: test/support/agreement_document_ui.ex:75
 msgid "Fee"
 msgstr ""
@@ -1121,6 +1144,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 #: test/support/agreement_document_ui.ex:75
 #: test/support/dossier_handed_lines_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
@@ -1218,6 +1242,7 @@ msgstr ""
 #: test/support/board_task_ui.ex:188
 #: test/support/board_task_ui.ex:52
 #: test/support/board_task_ui.ex:87
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
@@ -1367,6 +1392,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 msgid "Notice days"
 msgstr ""
 
@@ -1376,6 +1402,10 @@ msgstr ""
 
 #: test/support/diagram_flow.ex:138
 msgid "Offline"
+msgstr ""
+
+#: test/support/dossier_described_page_ui.ex:1
+msgid "Only the dossiers your team can open."
 msgstr ""
 
 #: test/support/hub_ui.ex:1
@@ -1451,6 +1481,7 @@ msgstr ""
 #: test/support/appointments_ui.ex:1
 #: test/support/card_visits_ui.ex:1
 #: test/support/document_visits_ui.ex:1
+#: test/support/dossier_described_page_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
@@ -1563,6 +1594,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 #: test/support/agreement_document_ui.ex:75
 #: test/support/kitchen_sink.ex:1
 #: test/support/kitchen_sink_v1_ui.ex:1
@@ -1604,6 +1636,7 @@ msgstr ""
 msgid "Product"
 msgstr ""
 
+#: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/visit_progress_ui.ex:1
 msgid "Progress"
@@ -1718,6 +1751,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 #: test/support/agreement_document_ui.ex:75
 #: test/support/statement_term_edit_ui.ex:1
 msgid "Renewal"
@@ -1874,6 +1908,10 @@ msgstr ""
 msgid "Seen by"
 msgstr ""
 
+#: test/support/submission_select_ui.ex:1
+msgid "Select"
+msgstr ""
+
 #: test/support/appointments_ui.ex:1
 msgctxt "select_context"
 msgid "Select appointment"
@@ -1926,6 +1964,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 #: test/support/agreement_document_ui.ex:75
 msgid "Service"
 msgstr ""
@@ -1972,6 +2011,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 #: test/support/agreement_document_ui.ex:75
 #: test/support/work_order_document.ex:152
 msgid "Site"
@@ -1983,6 +2023,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 #: test/support/agreement_document_ui.ex:75
 msgid "Sites"
 msgstr ""
@@ -2030,6 +2071,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 #: test/support/calendar_event.ex:180
 #: test/support/calendar_event.ex:216
 #: test/support/calendar_event.ex:80
@@ -2040,6 +2082,8 @@ msgstr ""
 #: test/support/labelled_report_ui.ex:1
 #: test/support/review_item.ex:1
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 #: test/support/word_report_ui.ex:1
 #: test/support/word_report_ui.ex:100
 #: test/support/word_report_ui.ex:23
@@ -2137,10 +2181,14 @@ msgid "Subject label"
 msgstr ""
 
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 msgid "Submission"
 msgstr ""
 
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 msgctxt "one_of:state"
 msgid "Submitted"
 msgstr ""
@@ -2218,6 +2266,10 @@ msgstr ""
 
 #: test/support/agreement_document_ui.ex:315
 msgid "Their reference"
+msgstr ""
+
+#: test/support/dossier_ai_alert_ui.ex:1
+msgid "These values were filled in for you"
 msgstr ""
 
 #: test/support/masked_canvas.ex:59
@@ -2298,6 +2350,8 @@ msgstr ""
 #: test/support/statement_edit_ui.ex:1
 #: test/support/statement_term_edit_ui.ex:1
 #: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
 #: test/support/tabbed_presets_ui.ex:1
 #: test/support/visit_document_ui.ex:1
 #: test/support/visit_progress_ui.ex:1
@@ -2324,6 +2378,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:279
 #: test/support/agreement_document_ui.ex:336
 #: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
 #: test/support/work_order_document.ex:152
 msgid "Total"
 msgstr ""

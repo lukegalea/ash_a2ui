@@ -75,6 +75,30 @@ topics for the full contracts.
   (`AshA2ui.Dynamic`) specs have no step vocabulary; the importer rejects
   them visibly.
 
+## A line under the page's title (`description`)
+
+- `description` puts one short line under the surface's title (admin
+  catalog 3.34), and under the "Step N of M" eyebrow when there is one. The
+  plain heading and a declared `page_header` draw it alike:
+
+  ```elixir
+  description "Only records in %{group}'s library.", bind: [group: {:page, :group_name}]
+  description "Records of %{owner}.", bind: [owner: {:context, :account, :name}]
+  ```
+
+- The text is translated in the metadata domain with its placeholders kept.
+  Each `%{name}` needs a source in `bind`, and each source a placeholder:
+  `{:page, key}` (a host page value at `/page/<key>`) or `{:context,
+  context, field}` (a public field of the record selected into a declared
+  context, read with it into `/detail/<context>`). All compile-verified;
+  one `description` per surface.
+- On the wire it is the entityPage's `description`: the text, or a
+  `formatString` call (`"Records of ${/detail/account/name}."`) that
+  follows the values as they change. An empty value reads as nothing. A
+  host swap reads it as `props.description`, or `headerModel().description`
+  under a declared header. The basic catalog draws none.
+- Not a table's `description`: that is the table card's caption.
+
 ## A page's place in a flow of pages (`flow_progress`)
 
 - A flow whose steps are whole pages (each its own surface, with its own
@@ -772,6 +796,11 @@ topics for the full contracts.
 - `lead` is for `:detail` components outside any `section`; `visible` gates
   lead components only. `alert` draws a `:detail` as an `alertBanner`; the
   basic catalog draws it as a card with its title and message.
+- `variant` is `:info` (default), `:success`, `:warning`, `:danger`,
+  `:neutral` or `:ai` (catalog 3.32): content filled in for the person,
+  values they should check. The stock admin catalog draws `:ai` as `:info`
+  (`data-variant="ai"` on the alert, for a host stylesheet); a host that
+  swaps `alertBanner` draws its own icon and colour.
 - A review banner sums up a record's `review` fields with `review_summary`
   on an alert (catalog 3.6): the count still waiting (`pending` or
   `missing`) and a link to the first in declaration order, to its card's
@@ -909,8 +938,8 @@ topics for the full contracts.
   field a column reads from cannot be a column itself.
 - Icons come from a small generic vocabulary (`AshA2ui.Column.icons/0`:
   `:check`, `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`,
-  `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`,
-  `:file_doc`, `:file_image`);
+  `:refresh`, `:extend`, the file icons `:file`, `:file_pdf`,
+  `:file_doc`, `:file_image`, and `:chevron_right`);
   each renderer maps the names onto its own icons. Give every meaningful
   icon an `icon_labels` entry — it is the icon's accessible name.
 - The icon is chosen per row from the `icon` field's value, so a list of
@@ -996,6 +1025,19 @@ topics for the full contracts.
   `visible_when` instead).
 - The table needs a row click: a `select_context`, or a `:form` on the
   surface with the table over the surface's own resource (verified).
+- `icon` (catalog 3.35) draws an icon from the column icon vocabulary in
+  the button beside its label, `icon_position :leading` (default) or
+  `:trailing`: a trailing `:chevron_right` on a "Select" that moves on to
+  the next step. It is decorative; the label stays the button's name.
+  `rowClick` gains `icon` and `iconPosition`.
+
+  ```elixir
+  primary_action do
+    label "Select"
+    icon :chevron_right
+    icon_position :trailing
+  end
+  ```
 
 ## Boards
 
