@@ -879,9 +879,24 @@ topics for the full contracts.
   field a column reads from cannot be a column itself.
 - Icons come from a small generic vocabulary (`AshA2ui.Column.icons/0`:
   `:check`, `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`,
-  `:refresh`, `:extend`);
+  `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`,
+  `:file_doc`, `:file_image`);
   each renderer maps the names onto its own icons. Give every meaningful
   icon an `icon_labels` entry — it is the icon's accessible name.
+- The icon is chosen per row from the `icon` field's value, so a list of
+  files marks each one by its kind: map every kind the field can hold
+  (a value without an entry gets no icon, so give the catch-all kind
+  `:file`). Values are matched by name, atoms or strings alike:
+
+  ```elixir
+  column :file_name do
+    icon :file_kind
+    icon_names pdf: :file_pdf, doc: :file_doc, docx: :file_doc,
+               png: :file_image, jpg: :file_image, other: :file
+    icon_labels pdf: "PDF", doc: "Word document", docx: "Word document",
+                png: "Image", jpg: "Image", other: "File"
+  end
+  ```
 - Rows carry the computed parts at reserved keys: `_icon_<column>`,
   `_icon_tone_<column>`, `_icon_label_<column>`, `_detail_<column>`, and
   with detail icons `_detail_icon_<column>` and `_detail_icon_tone_<column>`

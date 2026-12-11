@@ -105,6 +105,40 @@ defmodule AshA2ui.ColumnCellsTest do
            } = rows["Order filters"]
   end
 
+  describe "file icons" do
+    test "the vocabulary has the file icons, and the stock renderer draws every name in it" do
+      assert [:file, :file_pdf, :file_doc, :file_image] -- AshA2ui.Column.icons() == []
+
+      tokens = File.read!("priv/js/ash_admin_tokens.js")
+      [_, body] = Regex.run(~r/export const CELL_ICONS = \{(.*?)\n\};/s, tokens)
+      drawn = Regex.scan(~r/^  (\w+): \[/m, body, capture: :all_but_first) |> List.flatten()
+
+      assert drawn == Enum.map(AshA2ui.Column.icons(), &Atom.to_string/1)
+    end
+
+    test "each row's icon is picked from its kind, matched by name" do
+      column = %AshA2ui.Column{
+        name: :file_name,
+        icon: :file_kind,
+        icon_names: [pdf: :file_pdf, docx: :file_doc, png: :file_image, other: :file],
+        icon_labels: [pdf: "PDF", docx: "Word document"]
+      }
+
+      icon = fn kind ->
+        data = AshA2ui.Column.row_data([column], %{file_name: "a", file_kind: kind})
+        {data["_icon_file_name"], data["_icon_label_file_name"]}
+      end
+
+      assert icon.("pdf") == {"file_pdf", "PDF"}
+      assert icon.(:docx) == {"file_doc", "Word document"}
+      assert icon.("png") == {"file_image", "Png"}
+      assert icon.("other") == {"file", "Other"}
+      # a kind without an entry gets no icon
+      assert icon.("zip") == {"", ""}
+      assert icon.(nil) == {"", ""}
+    end
+  end
+
   describe "the \"+N more\" tag's words" do
     defmodule FrenchTag do
       @moduledoc false
@@ -379,6 +413,20 @@ defmodule AshA2ui.ColumnCellsTest do
         )
 
       assert result =~ ~r/icon_names for :high must be one of/
+    end
+
+    test "file icons are in the vocabulary" do
+      result =
+        define(
+          quote do
+            column :title do
+              icon :priority
+              icon_names pdf: :file_pdf, docx: :file_doc, png: :file_image, other: :file
+            end
+          end
+        )
+
+      refute result =~ "must be one of"
     end
 
     test "icon options need an icon field" do
