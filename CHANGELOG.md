@@ -12,6 +12,19 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: aids to an editable document's review (admin catalog 3.31)
+
+`editable_document` takes `secondary_action` (a link drawn before the
+submit, addressed like a breadcrumb step: `href`, `page`, `live`),
+`first_pending_label` (a control beside the pending status, while values
+wait, that scrolls to the first value waiting and focuses it), and
+`filled_help` and `missing_help` (a waiting value's tooltip and accessible
+description by its state). On the wire, the optional
+`editableDocument.secondaryAction`, `firstPendingLabel` and `stateHelp`,
+each only when declared. New pure helpers `firstPending` and
+`secondaryAction`; the view's `secondaryAction`, `firstPendingLabel` and
+each value's `help`; the element's `view` and `goToFirstPending` (#195).
+
 ### Added: an editable document asks before the person leaves with unsaved edits (admin catalog 3.31)
 
 `editable_document` takes a `leave_guard` entity (`title`, `body`,

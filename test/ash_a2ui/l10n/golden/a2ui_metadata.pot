@@ -77,6 +77,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 msgid "Agreement"
 msgstr ""
 
@@ -351,6 +352,10 @@ msgstr ""
 msgid "Check in"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:291
+msgid "Check it, edit it if needed, or mark it reviewed."
+msgstr ""
+
 #: test/support/agreement_document_ui.ex:199
 msgid "Check the highlighted values."
 msgstr ""
@@ -422,6 +427,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 #: test/support/agreement_document_ui.ex:75
 msgid "Client"
 msgstr ""
@@ -762,6 +768,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 #: test/support/agreement_document_ui.ex:75
 #: test/support/calendar_event.ex:80
 msgid "Ends on"
@@ -861,6 +868,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 #: test/support/agreement_document_ui.ex:75
 msgid "Fee"
 msgstr ""
@@ -937,6 +945,10 @@ msgstr ""
 #: test/support/dossier_notes_review_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
 msgid "Go to the first field to check"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:291
+msgid "Go to the first value to review"
 msgstr ""
 
 #: test/support/locked_note_edit_ui.ex:1
@@ -1072,6 +1084,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 #: test/support/agreement_document_ui.ex:75
 #: test/support/dossier_handed_lines_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
@@ -1316,6 +1329,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 msgid "Notice days"
 msgstr ""
 
@@ -1509,6 +1523,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 #: test/support/agreement_document_ui.ex:75
 #: test/support/kitchen_sink.ex:1
 #: test/support/kitchen_sink_v1_ui.ex:1
@@ -1658,6 +1673,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 #: test/support/agreement_document_ui.ex:75
 #: test/support/statement_term_edit_ui.ex:1
 msgid "Renewal"
@@ -1862,6 +1878,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 #: test/support/agreement_document_ui.ex:75
 msgid "Service"
 msgstr ""
@@ -1907,6 +1924,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 #: test/support/agreement_document_ui.ex:75
 #: test/support/work_order_document.ex:152
 msgid "Site"
@@ -1917,6 +1935,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 #: test/support/agreement_document_ui.ex:75
 msgid "Sites"
 msgstr ""
@@ -1963,6 +1982,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 #: test/support/calendar_event.ex:180
 #: test/support/calendar_event.ex:216
 #: test/support/calendar_event.ex:80
@@ -2241,6 +2261,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:199
 #: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:260
+#: test/support/agreement_document_ui.ex:291
 #: test/support/work_order_document.ex:152
 msgid "Total"
 msgstr ""
@@ -2263,6 +2284,10 @@ msgstr ""
 
 #: test/support/hub_ui.ex:1
 msgid "Try other words or filters."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:291
+msgid "Type it, or mark it reviewed to leave it blank."
 msgstr ""
 
 #: test/support/table_displays.ex:101
@@ -2420,4 +2445,8 @@ msgstr ""
 
 #: test/support/hub_ui.ex:1
 msgid "properties"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:291
+msgid "‹ Previous: Choose a template"
 msgstr ""

@@ -161,6 +161,19 @@ defmodule AshA2ui.EditableDocument do
         discard_label "Discard and leave"
       end
 
+  ## Aids to the review
+
+  Admin catalog 3.31: `secondary_action` puts a link before the submit (the
+  previous step of a flow, say); `first_pending_label` adds a link beside
+  the pending status that scrolls to the first value waiting and focuses
+  it; `filled_help` and `missing_help` are the help on a value while it
+  waits, by its state:
+
+      secondary_action "‹ Previous: Choose a template", href: "/agreements/new", live: :navigate
+      first_pending_label "Go to the first value to review"
+      filled_help "Check it, edit it if needed, or mark it reviewed."
+      missing_help "Type it, or mark it reviewed to leave it blank."
+
   ## Data model
 
     * `/document/<name>` (the server's): `blocks`, `fields` (each field's
@@ -208,6 +221,10 @@ defmodule AshA2ui.EditableDocument do
     :submit_failed,
     :validation_message,
     :leave_guard,
+    :secondary_action,
+    :first_pending_label,
+    :filled_help,
+    :missing_help,
     submit_while_pending: true,
     fields: [],
     kinds: [],
@@ -236,6 +253,10 @@ defmodule AshA2ui.EditableDocument do
           submit_failed: AshA2ui.EditableDocument.SubmitFailed.t() | nil,
           validation_message: String.t() | false | nil,
           leave_guard: AshA2ui.EditableDocument.LeaveGuard.t() | nil,
+          secondary_action: AshA2ui.EditableDocument.SecondaryAction.t() | nil,
+          first_pending_label: String.t() | nil,
+          filled_help: String.t() | nil,
+          missing_help: String.t() | nil,
           submit_while_pending: boolean
         }
 

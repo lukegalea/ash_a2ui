@@ -287,3 +287,37 @@ defmodule AshA2ui.Test.AgreementGuardedUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.AgreementAidedUI do
+  @moduledoc """
+  The agreement's document with aids to its review (admin catalog 3.31): a
+  way back to the previous step beside the submit, a jump to the first
+  value waiting, and help on a waiting value by its state.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Agreement
+    surface_id "agreement_aided"
+
+    editable_document :agreement do
+      source AshA2ui.Test.AgreementDocument
+      action :generate
+      fields [:starts_on, :ends_on, :client, :renewal, :notice_days, :sites, :fee]
+      kinds fee: :money
+      first_pending_label "Go to the first value to review"
+      filled_help "Check it, edit it if needed, or mark it reviewed."
+      missing_help "Type it, or mark it reviewed to leave it blank."
+
+      secondary_action "‹ Previous: Choose a template",
+        href: "/agreements/new",
+        page: :back,
+        live: :navigate
+
+      rows :lines do
+        columns [:site, :service, :price]
+      end
+    end
+  end
+end

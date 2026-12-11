@@ -26,9 +26,11 @@ const {
   reviewHole,
   documentTitle,
   draftChanged,
+  firstPending,
   leaveConfirm,
   leavingLink,
   pendingConfirm,
+  secondaryAction,
   submitBlocked,
   submitOutcome,
   submitSpec,
@@ -684,4 +686,107 @@ test("without a leave guard nothing is asked", async () => {
   const event = new Event("beforeunload", {cancelable: true});
   globalThis.dispatchEvent(event);
   assert.equal(event.defaultPrevented, false);
+});
+
+// --- 3.31: aids to the review ------------------------------------------------------
+
+const aids = {
+  secondaryAction: {label: "‹ Previous: Choose a template", href: "/agreements/new", live: "navigate"},
+  firstPendingLabel: "Go to the first value to review",
+  stateHelp: {filled: "Check it, edit it if needed, or mark it reviewed.", missing: "Type it, or mark it reviewed to leave it blank."},
+};
+
+test("the first value waiting follows the document; none once all are reviewed", () => {
+  assert.deepEqual(firstPending(documentOf(), draftOf()), {field: "starts_on"});
+  assert.deepEqual(firstPending(documentOf(), reviewHole(draftOf(), {field: "starts_on"})), {field: "client"});
+  assert.equal(firstPending(documentOf(), reviewedDraft()), null);
+});
+
+test("the secondary action's address: the page's value over href, none without one", () => {
+  const props = {secondaryAction: {label: "Back", href: "/list", pagePath: "/page/back", live: "patch"}};
+  assert.deepEqual(secondaryAction(props), {label: "Back", href: "/list", live: "patch"});
+  assert.deepEqual(secondaryAction(props, (path) => (path === "/page/back" ? "/list?page=3" : null)).href, "/list?page=3");
+  assert.equal(secondaryAction({secondaryAction: {label: "Back", pagePath: "/page/back"}}), null, "no address, no link");
+  assert.equal(secondaryAction({secondaryAction: {label: "Back", href: "/list", live: "reload"}}).live, null);
+  assert.equal(secondaryAction({}), null);
+});
+
+test("the view: help by a waiting value's state, the jump only while values wait", () => {
+  const view = documentView({...fixture.component, ...aids, document: documentOf(), draft: draftOf()});
+  const holes = view.pages.flat().flatMap((block) => (block.runs || []).filter((run) => run.hole).map((run) => run.hole));
+  const byKey = Object.fromEntries(holes.map((hole) => [hole.key, hole]));
+  assert.equal(byKey["field:starts_on"].help, aids.stateHelp.filled);
+  assert.equal(byKey["field:renewal"].help, aids.stateHelp.missing);
+  assert.equal(byKey["field:ends_on"].help, "", "a typed value has none");
+  assert.equal(view.firstPendingLabel, "Go to the first value to review");
+  assert.deepEqual(view.secondaryAction, {label: "‹ Previous: Choose a template", href: "/agreements/new", live: "navigate"});
+
+  const done = documentView({...fixture.component, ...aids, document: documentOf(), draft: reviewedDraft()});
+  assert.equal(done.firstPendingLabel, "");
+  const plain = documentView({...fixture.component, document: documentOf(), draft: draftOf()});
+  assert.equal(plain.firstPendingLabel, "");
+  assert.equal(plain.secondaryAction, null);
+});
+
+test("the bar draws the secondary action as a live link before the submit", async () => {
+  const {root} = await mount({...fixture.component, ...aids});
+  const link = root.querySelector(".doc-actions a.doc-secondary");
+  assert.ok(link, "the link is drawn");
+  assert.equal(link.getAttribute("href"), "/agreements/new");
+  assert.equal(link.getAttribute("data-a2ui-live"), "navigate");
+  assert.match(link.textContent, /Previous: Choose a template/);
+  const bar = [...root.querySelector(".doc-actions").children];
+  assert.ok(bar.indexOf(link) < bar.indexOf(submitButton(root)), "before the submit");
+});
+
+test("with a leave guard, the secondary action asks too while edits are unsaved", async () => {
+  const {element, root} = await mount({...fixture.component, ...aids, leaveGuard}, withLoaded);
+  await reviewClient(root);
+  const link = root.querySelector("a.doc-secondary");
+  link.addEventListener("click", (event) => event.preventDefault());
+  link.click();
+  await settle();
+  assert.equal(element.dialog(), "leave");
+  dialogOf(root).cancel();
+  await settle();
+});
+
+test("the jump focuses the first value waiting, and the next once that one is reviewed", async () => {
+  const {element, root} = await mount({...fixture.component, ...aids});
+  const jump = () => root.querySelector(".doc-first-pending");
+  assert.match(jump().textContent, /Go to the first value to review/);
+
+  jump().click();
+  await settle();
+  assert.equal(element.shadowRoot.activeElement, hole(root, "field:starts_on").querySelector("[data-a2ui-hole-value]"));
+
+  hole(root, "field:starts_on").querySelector(".hole-confirm").click();
+  await settle();
+  jump().click();
+  await settle();
+  assert.equal(element.shadowRoot.activeElement, hole(root, "field:client").querySelector("[data-a2ui-hole-value]"));
+});
+
+test("a waiting value carries its state's help as its tooltip and description", async () => {
+  const {root} = await mount({...fixture.component, ...aids});
+  const control = (key) => hole(root, key).querySelector("[data-a2ui-hole-value]");
+  const description = (key) =>
+    (control(key).getAttribute("aria-describedby") || "")
+      .split(" ")
+      .filter(Boolean)
+      .map((id) => root.getElementById?.(id) ?? root.querySelector(`[id="${id}"]`))
+      .map((node) => node?.textContent ?? "")
+      .join(" ");
+
+  assert.match(control("field:starts_on").title, /From the quote request/);
+  assert.match(control("field:starts_on").title, /Check it, edit it if needed/);
+  assert.equal(description("field:starts_on"), aids.stateHelp.filled);
+  assert.equal(description("field:renewal"), aids.stateHelp.missing);
+  assert.equal(control("field:ends_on").getAttribute("aria-describedby"), null);
+
+  // Reviewed, the help goes.
+  hole(root, "field:starts_on").querySelector(".hole-confirm").click();
+  await settle();
+  assert.equal(control("field:starts_on").getAttribute("aria-describedby"), null);
+  assert.equal(control("field:starts_on").getAttribute("title"), null);
 });

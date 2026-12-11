@@ -15,6 +15,7 @@ defmodule AshA2ui.EditableDocumentTest do
 
   alias AshA2ui.Test.{
     Agreement,
+    AgreementAidedUI,
     AgreementConfirmedUI,
     AgreementDocumentUI,
     AgreementGuardedUI,
@@ -695,6 +696,34 @@ defmodule AshA2ui.EditableDocumentTest do
       {_message, surface} = build()
       refute Map.has_key?(component(surface), "leaveGuard")
       refute Map.has_key?(surface["dataModel"]["document"]["agreement"], "loaded")
+    end
+  end
+
+  describe "aids to the review (catalog 3.31)" do
+    test "the secondary action, the jump and the help are on the wire only when declared, and validate" do
+      {message, surface} = build(AgreementAidedUI, page: %{back: "/agreements/new?step=1"})
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+      document = component(surface)
+
+      assert document["secondaryAction"] == %{
+               "label" => "‹ Previous: Choose a template",
+               "href" => "/agreements/new",
+               "pagePath" => "/page/back",
+               "live" => "navigate"
+             }
+
+      assert surface["dataModel"]["page"] == %{"back" => "/agreements/new?step=1"}
+      assert document["firstPendingLabel"] == "Go to the first value to review"
+
+      assert document["stateHelp"] == %{
+               "filled" => "Check it, edit it if needed, or mark it reviewed.",
+               "missing" => "Type it, or mark it reviewed to leave it blank."
+             }
+
+      {_message, surface} = build()
+
+      for key <- ~w(secondaryAction firstPendingLabel stateHelp),
+          do: refute(Map.has_key?(component(surface), key))
     end
   end
 

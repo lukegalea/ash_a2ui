@@ -208,7 +208,8 @@ defmodule AshA2ui.Experience do
   by text); 3.25 its `submitWhilePending` (the submit disabled while values
   wait for review); 3.30 its `confirmPending` (a confirmation before a
   submit while values wait); 3.31 its `leaveGuard` (a question before
-  leaving the page with unsaved edits).
+  leaving the page with unsaved edits) and its review aids
+  (`secondaryAction`, `firstPendingLabel`, `stateHelp`).
   """
   @spec admin_catalog_version() :: String.t()
   def admin_catalog_version, do: "3.31.0"

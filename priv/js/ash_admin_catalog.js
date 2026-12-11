@@ -186,6 +186,7 @@ export {
   documentSpec,
   documentView,
   draftRows,
+  firstPending,
   holeAddress,
   holeError,
   holeKey,
@@ -204,6 +205,7 @@ export {
   removeRow,
   reviewHole,
   searchSpec,
+  secondaryAction,
   submitBlocked,
   submitOutcome,
   submitSpec,
@@ -1370,6 +1372,11 @@ export function buildSchemas(basicCatalog = null) {
       submitFailed: RecordAny.optional(),
       // 3.31: the question a link out of the page asks while edits are unsaved.
       leaveGuard: RecordAny.optional(),
+      // 3.31: a link before the submit, a jump to the first value waiting,
+      // and the help on a value by its state.
+      secondaryAction: RecordAny.optional(),
+      firstPendingLabel: Str.optional(),
+      stateHelp: RecordAny.optional(),
       checkAction: RecordAny.optional(),
       submitAction: RecordAny.optional(),
       // 3.24: a record choice's search envelope and the words for no options.

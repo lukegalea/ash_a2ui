@@ -35,7 +35,10 @@
  * (`/document/<name>/loaded`), a click on a link out of the page opens the
  * confirm dialog (keep editing, or discard and follow the link), LiveView's
  * `phx:before-navigate` (back and forward) asks the same, and
- * `beforeunload` asks with the browser's own prompt.
+ * `beforeunload` asks with the browser's own prompt. 3.31 also:
+ * `secondaryAction`, a link before the submit; `firstPendingLabel`, a
+ * control beside the pending tag that scrolls to the first value waiting
+ * and focuses it; and `stateHelp`, a waiting value's help by its state.
  *
  * A value of kind `record` (3.24) is a choice of records: editing it opens a
  * search over its options (`/document/<name>/choices/<key>`, read by the
@@ -47,9 +50,10 @@
  *
  * The pure helpers below are the whole of that state, shared by the stock
  * element and a host's swap (ADR 0001, section 6): a swap subclasses the
- * stock element, draws from `documentView(props, editing)` and calls the
- * element's `startEdit`, `keepEdit`, `cancelEdit`, `confirm`, `removeRow`,
- * `addRow`, `submit`, and for a record choice `search` and `pick`. A drawn value carries `data-a2ui-hole` (its
+ * stock element, draws from `documentView(props, editing)` (the element's
+ * `view()`) and calls the element's `startEdit`, `keepEdit`, `cancelEdit`,
+ * `confirm`, `removeRow`, `addRow`, `submit`, `goToFirstPending` (3.31),
+ * and for a record choice `search` and `pick`. A drawn value carries `data-a2ui-hole` (its
  * address key) so focus can move to it; its value control carries
  * `data-a2ui-hole-value`.
  */
@@ -157,6 +161,28 @@ export function holeOrder(document, draft) {
     }
   }
   return out;
+}
+
+/** 3.31: the first value waiting in document order, or null when none does. */
+export function firstPending(document, draft) {
+  return holeOrder(document, draft).find((address) => pendingHole(holeOf(draft, address))) ?? null;
+}
+
+/**
+ * 3.31: the bar's second action (`secondaryAction`) as drawn: `{label,
+ * href, live}`, its href the host page's value at its `pagePath` when
+ * `read(path)` has one; null when none is declared or it has no address.
+ */
+export function secondaryAction(props, read = () => null) {
+  const action = props?.secondaryAction;
+  if (!action || typeof action !== "object") return null;
+  const href = (action.pagePath && str(read(action.pagePath))) || str(action.href);
+  if (href === "") return null;
+  return {
+    label: str(action.label),
+    href,
+    live: action.live === "navigate" || action.live === "patch" ? action.live : null,
+  };
 }
 
 /** How many values still wait for a person (filled or missing). */
@@ -431,18 +457,23 @@ export function holeError(check, draft, address) {
  * runs}` with each run `{text}` or `{hole}`, or `{kind: "rows", rows}`),
  * `pending`, `pendingText`, `submitLabel`, `submitDisabled` (3.25: the
  * submit waits until no value does), `pendingConfirm` (3.30: the
- * confirmation a submit asks for now, or null), `noOptionsLabel`. A hole is
- * `{address, key, label, kind, text, state, source, error, editing,
- * placeholder}`, and a record choice's also `{value, choice, searchable,
+ * confirmation a submit asks for now, or null), `noOptionsLabel`,
+ * `secondaryAction` (3.31: `{label, href, live}` or null) and
+ * `firstPendingLabel` (3.31: "" for no jump, and while nothing waits). A
+ * hole is `{address, key, label, kind, text, state, source, help, error,
+ * editing, placeholder}` (`help`, 3.31: the host's words for a waiting
+ * value's state, or ""), and a record choice's also `{value, choice, searchable,
  * options}` (each option `{label, value}`); a rows view is
  * `{field, label, columns, rows: [{key, cells: [hole]}], total, totalLabel,
- * totalNote, addable, addLabel}`.
+ * totalNote, addable, addLabel}`. `read(path)` reads the surface's data
+ * model, for the secondary action's page value.
  */
-export function documentView(props, editing = null) {
+export function documentView(props, editing = null, {read} = {}) {
   const document = obj(props?.document);
   const draft = obj(props?.draft);
   const check = obj(props?.check);
   const fields = obj(document.fields);
+  const stateHelp = obj(props?.stateHelp);
 
   const hole = (address, meta, source) => {
     const {text, state, value} = holeOf(draft, address);
@@ -455,6 +486,7 @@ export function documentView(props, editing = null) {
       text,
       state,
       source: PENDING_STATES.includes(state) ? str(source) : "",
+      help: PENDING_STATES.includes(state) ? str(stateHelp[state]) : "",
       error: holeError(check, draft, address),
       editing: editing === holeKey(address),
       placeholder: `[${label}]`,
@@ -524,6 +556,8 @@ export function documentView(props, editing = null) {
     confirmLabel: str(props?.confirmLabel),
     removeRowLabel: str(props?.removeRowLabel),
     noOptionsLabel: str(props?.noOptionsLabel),
+    secondaryAction: secondaryAction(props, read),
+    firstPendingLabel: pending > 0 ? str(props?.firstPendingLabel) : "",
   };
 }
 
@@ -676,6 +710,9 @@ export function defineEditableDocumentElement({
           margin: var(--am-space-s) var(--am-space-m);
           color: var(--am-text-muted, #6b7280);
         }
+        .doc-secondary {
+          margin-inline-end: auto;
+        }
         .doc-actions {
           display: flex;
           flex-wrap: wrap;
@@ -751,6 +788,11 @@ export function defineEditableDocumentElement({
       const live = path && this.surface?.dataModel?.get?.(path);
       if (!props || !live || typeof live !== "object") return props;
       return {...props, document: {...obj(props.document), choices: live}};
+    }
+
+    /** What the element draws now: `documentView` of its props as they stand. */
+    view() {
+      return documentView(this.viewProps(), this.editing(), {read: (path) => this.surface?.dataModel?.get?.(path)});
     }
 
     /** The address key of the value being edited, or null. */
@@ -832,7 +874,7 @@ export function defineEditableDocumentElement({
     /** The record choice's view at `address` (from the current props), or null. */
     choiceHole(address) {
       const key = holeKey(address);
-      for (const page of documentView(this.viewProps(), this.editing()).pages) {
+      for (const page of this.view().pages) {
         for (const block of page) {
           const holes = block.kind === "rows"
             ? block.rows.rows.flatMap((row) => row.cells)
@@ -1178,12 +1220,27 @@ export function defineEditableDocumentElement({
       if (!dialog.open) dialog.open = true;
     }
 
-    focusHole(key) {
+    focusHole(key, {scroll = false} = {}) {
       if (!key) return;
       this.updateComplete.then(() => {
         const target = this.renderRoot?.querySelector?.(`[${HOLE_ATTRIBUTE}="${key}"] [${HOLE_VALUE_ATTRIBUTE}]`);
-        if (target && typeof target.focus === "function") target.focus();
+        if (!target || typeof target.focus !== "function") return;
+        if (scroll && typeof target.scrollIntoView === "function") {
+          target.scrollIntoView({behavior: "auto", block: "center"});
+          target.focus({preventScroll: true});
+        } else {
+          target.focus();
+        }
       });
+    }
+
+    /** 3.31: scrolls to the first value waiting and focuses it; false when none waits. */
+    goToFirstPending() {
+      const props = this.controller?.props;
+      const first = firstPending(props?.document, props?.draft);
+      if (!first) return false;
+      this.focusHole(holeKey(first), {scroll: true});
+      return true;
     }
 
     onInputKey(event, address) {
@@ -1205,6 +1262,9 @@ export function defineEditableDocumentElement({
     /** One value: its text (or label in brackets), its confirm and its message. */
     renderHole(hole, view) {
       const errorId = `${hole.key}-error`;
+      const helpId = `${hole.key}-help`;
+      const described = [hole.error ? errorId : "", hole.help ? helpId : ""].filter(Boolean).join(" ");
+      const tooltip = [hole.source, hole.help].filter(Boolean).join("\n");
       const control = hole.editing && hole.kind === "record"
         ? this.renderChoice(hole, view)
         : hole.editing
@@ -1226,8 +1286,8 @@ export function defineEditableDocumentElement({
             data-a2ui-hole-value
             aria-label=${`${hole.label}: ${hole.text || hole.placeholder}`}
             aria-invalid=${hole.error ? "true" : "false"}
-            aria-describedby=${hole.error ? errorId : nothing}
-            title=${hole.source || nothing}
+            aria-describedby=${described || nothing}
+            title=${tooltip || nothing}
             @click=${() => this.startEdit(hole.address)}
           >${hole.text || hole.placeholder}</button>`;
       return html`<span class="hole" data-a2ui-hole=${hole.key} data-state=${hole.state}
@@ -1236,6 +1296,8 @@ export function defineEditableDocumentElement({
               @click=${() => this.confirm(hole.address)}>✓</button>`
           : nothing}${hole.error
           ? html`<span class="hole-error" id=${errorId}>${hole.error}</span>`
+          : nothing}${hole.help && !hole.editing
+          ? html`<span class="sr-only" id=${helpId}>${hole.help}</span>`
           : nothing}</span
       >`;
     }
@@ -1335,10 +1397,24 @@ export function defineEditableDocumentElement({
       return html`<p>${runs}</p>`;
     }
 
-    /** The submit, with the tag counting the values still waiting. */
+    /**
+     * The bar: the secondary action (3.31), the tag counting the values
+     * still waiting with its jump to the first (3.31), and the submit.
+     */
     renderBar(view) {
+      const secondary = view.secondaryAction;
       return html`<div class="doc-actions">
+        ${secondary
+          ? html`<a class="am-link doc-secondary" href=${secondary.href} data-a2ui-live=${secondary.live || nothing}
+              >${secondary.label}</a
+            >`
+          : nothing}
         ${view.pendingText ? html`<span class="am-badge" data-tone="warning" aria-live="polite">${view.pendingText}</span>` : nothing}
+        ${view.firstPendingLabel
+          ? html`<button type="button" class="am-link doc-first-pending" @click=${() => this.goToFirstPending()}>
+              ${view.firstPendingLabel}
+            </button>`
+          : nothing}
         ${renderActionButton({
           label: view.submitLabel,
           tone: "primary",
@@ -1352,7 +1428,7 @@ export function defineEditableDocumentElement({
     render() {
       const props = this.controller?.props;
       if (!props) return nothing;
-      const view = documentView(this.viewProps(), this.editing());
+      const view = this.view();
       if (view.error) {
         return html`<section aria-label=${view.label}><p class="doc-bar">${view.label}</p><p role="alert">${view.error}</p></section>`;
       }

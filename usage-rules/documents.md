@@ -332,6 +332,31 @@ of an action's inputs edited where they sit, submitted through that action
 - ❌ A host `beforeunload` or click handler of your own for the same
   document: declare `leave_guard`.
 
+## Aids to the review
+
+- Admin catalog 3.31, each optional:
+
+  ```elixir
+  editable_document :agreement do
+    # a link before the submit, addressed like a breadcrumb step
+    secondary_action "‹ Previous: Choose a template",
+      href: "/agreements/new", page: :back, live: :navigate
+
+    # beside the pending status: scrolls to the first value waiting
+    first_pending_label "Go to the first value to review"
+
+    # a waiting value's tooltip and accessible description, by its state
+    filled_help "Check it, edit it if needed, or mark it reviewed."
+    missing_help "Type it, or mark it reviewed to leave it blank."
+  end
+  ```
+
+- `secondary_action` needs `href` or `page` (the host page's value at
+  `/page/<key>`, passed as `build_surface(..., page: %{back: path})`).
+  With a `leave_guard` it asks like any link off the page.
+- ❌ A second button of your own next to the document's bar, or help
+  text written into the template: declare them here.
+
 ## Drawing it in a design system
 
 - Swap `editableDocument` (ADR 0001, section 6): subclass the stock
@@ -348,7 +373,10 @@ of an action's inputs edited where they sit, submitted through that action
   decides whether to ask. `documentTitle` and `submitOutcome` are pure
   helpers (3.30). The leave dialog (3.31) is `dialog() === "leave"`: call
   `discardAndLeave()` or `closeDialog()`; `dirty()`, `draftChanged`,
-  `leaveConfirm` and `leavingLink` say when it asks.
+  `leaveConfirm` and `leavingLink` say when it asks. A swapped bar draws
+  the view's `secondaryAction` (`{label, href, live}`, with
+  `data-a2ui-live` on the link when live) and `firstPendingLabel` (calls
+  `goToFirstPending()`); a swapped value draws its `help` (3.31).
 - Put `data-a2ui-hole` (the value's `key`) on each drawn value and
   `data-a2ui-hole-value` on its focusable control: confirming moves focus
   through them.
