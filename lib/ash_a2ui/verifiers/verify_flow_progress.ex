@@ -6,7 +6,9 @@ defmodule AshA2ui.Verifiers.VerifyFlowProgress do
       flow;
     * `current` names one of its steps;
     * the current step declares no `skip_when_page`: the page a person is
-      on is never skipped.
+      on is never skipped;
+    * a `back_link` sits in the top bar (`placement :top_bar`, 3.29) and
+      has an address (`href` or `page`).
   """
 
   use Spark.Dsl.Verifier
@@ -60,9 +62,29 @@ defmodule AshA2ui.Verifiers.VerifyFlowProgress do
         )
 
       true ->
-        :ok
+        back_link_error(flow, module)
     end
   end
+
+  defp back_link_error(%{back_link: nil}, _module), do: :ok
+
+  defp back_link_error(%{placement: placement}, module) when placement != :top_bar do
+    error(
+      module,
+      [:a2ui, :flow_progress, :back_link],
+      "back_link is drawn in the top bar; add placement :top_bar to the flow_progress"
+    )
+  end
+
+  defp back_link_error(%{back_link: %{href: nil, page: nil}}, module) do
+    error(
+      module,
+      [:a2ui, :flow_progress, :back_link],
+      "back_link needs an address: give it href or page"
+    )
+  end
+
+  defp back_link_error(_flow, _module), do: :ok
 
   defp error(module, path, message) do
     {:error, DslError.exception(module: module, path: path, message: message)}

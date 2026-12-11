@@ -362,6 +362,30 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert document["properties"]["submitFailed"]["required"] == ~w(title retryLabel backLabel)
   end
 
+  test "catalog 3.29 adds the entityPage topBar and eyebrow, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.29.0"] =~ "Additive: entityPage topBar and eyebrow"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    page = catalog["components"]["entityPage"]
+    assert page["required"] == ~w(component title children)
+
+    bar = page["properties"]["topBar"]
+    assert bar["required"] == ["progress"]
+    assert bar["properties"]["progress"]["$ref"] == "common_types.json#/$defs/ComponentId"
+
+    assert Map.keys(bar["properties"]["back"]["properties"]) |> Enum.sort() ==
+             ~w(href label live pagePath)
+
+    assert bar["properties"]["back"]["properties"]["live"]["enum"] == ~w(navigate patch)
+    assert page["properties"]["eyebrow"]["$ref"] == "common_types.json#/$defs/DynamicString"
+
+    source = File.read!(@renderer_asset_path)
+    assert source =~ "topBar: RecordAny.optional()"
+    assert source =~ "eyebrow: DynamicStringSchema.nullable().optional()"
+  end
+
   test "catalog 3.28 adds a value's and a column's optional help and placeholder, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
