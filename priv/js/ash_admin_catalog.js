@@ -593,7 +593,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.28.0";
+export const ADMIN_CATALOG_VERSION = "3.29.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -949,6 +949,10 @@ export function buildSchemas(basicCatalog = null) {
       lead: ChildListSchema.optional(),
       leadVisible: RecordAny.optional(),
       nav: RecordAny.optional(),
+      // 3.29: a flow's top bar ({progress, back?}: static, the element reads
+      // a back link's page value itself) and the eyebrow over the title.
+      topBar: RecordAny.optional(),
+      eyebrow: DynamicStringSchema.nullable().optional(),
       weight: Num.optional(),
     }),
 
@@ -1956,6 +1960,28 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .page-header {
             margin: 0 0 var(--am-space-xl);
           }
+          .page-eyebrow {
+            margin: 0 0 var(--am-space-2xs);
+            color: var(--am-text-muted);
+            font-size: var(--am-font-size-s);
+            font-weight: var(--am-font-weight-medium);
+          }
+          .page-top-bar {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+            align-items: center;
+            gap: var(--am-space-m);
+            margin: 0 0 var(--am-space-xl);
+            padding: 0 0 var(--am-space-m);
+            border-bottom: var(--am-border-width) solid var(--am-border);
+          }
+          .page-top-bar-start {
+            justify-self: start;
+            font-size: var(--am-font-size-s);
+          }
+          .page-top-bar-progress {
+            justify-self: center;
+          }
           .page-title {
             margin: 0;
             font-size: var(--am-font-size-xl);
@@ -2111,7 +2137,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       watchedPaths(props) {
         const paths = [];
         if (props?.header?.path) paths.push(props.header.path);
-        if (props?.header) paths.push("/page");
+        if (props?.header || props?.topBar?.back?.pagePath) paths.push("/page");
         for (const path of Object.values(props?.leadVisible || {})) {
           if (typeof path === "string") paths.push(path);
         }
@@ -2189,6 +2215,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             {label: value(header.title), href: null, current: true},
           ],
           title: value(header.title),
+          eyebrow: str(this.controller?.props?.eyebrow),
           tags: (header.tags || []).map((entry) => item(entry, "tag")).filter((entry) => entry.text !== ""),
           meta: (header.meta || []).map((entry) => item(entry, "meta")).filter((entry) => entry.text !== ""),
           actions: (header.actions || [])
@@ -2204,6 +2231,52 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             }))
             .filter((action) => action.offered && (action.entry || action.href)),
         };
+      }
+
+      // --- the top bar (3.29) ---------------------------------------------
+
+      /**
+       * The flow's top bar: what an override draws (a host whose layout owns
+       * the top bar draws it there). `progress` is the flowProgress
+       * component's ref, for renderNode; `back` the link out of the flow,
+       * its address read from the host page's values when it names one, or
+       * null when it has no label or no address.
+       */
+      topBarModel() {
+        const bar = this.controller?.props?.topBar;
+        if (!bar || typeof bar !== "object") return null;
+        const [progress] = childRefs([bar.progress]);
+        const link = bar.back && typeof bar.back === "object" ? bar.back : null;
+        const key = typeof link?.pagePath === "string" ? link.pagePath.replace(/^\/page\//, "") : "";
+        const href = (key ? str((this.read("/page") || {})[key]) : "") || str(link?.href);
+        const label = str(link?.label);
+        return {
+          progress: progress || null,
+          back:
+            link && label && href
+              ? {label, href, live: LIVE_LINK_KINDS.includes(link.live) ? link.live : null}
+              : null,
+        };
+      }
+
+      /** The stock top bar: the back link at the start, the progress centred. */
+      renderTopBar(model) {
+        return html`<div class="page-top-bar" data-a2ui-top-bar>
+          <div class="page-top-bar-start">
+            ${model.back
+              ? html`<a class="am-link" href=${model.back.href} data-a2ui-back data-a2ui-live=${model.back.live || nothing}
+                  ><span aria-hidden="true">← </span>${model.back.label}</a
+                >`
+              : nothing}
+          </div>
+          <div class="page-top-bar-progress">${model.progress ? this.renderNode(model.progress) : nothing}</div>
+          <div></div>
+        </div>`;
+      }
+
+      /** The eyebrow over a title ("Step 2 of 3"); nothing when empty. */
+      renderEyebrow(eyebrow) {
+        return eyebrow ? html`<p class="page-eyebrow" data-a2ui-eyebrow>${eyebrow}</p>` : nothing;
       }
 
       /** Runs a header button's action: its envelope, bindings resolved now. */
@@ -2243,6 +2316,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                 )}
               </ol>
             </nav>
+            ${this.renderEyebrow(model.eyebrow)}
             <h1 class="page-title">${model.title}</h1>
             ${model.tags.length + model.meta.length > 0
               ? html`<div class="page-meta">
@@ -2382,10 +2456,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (!props) return nothing;
 
         const model = this.headerModel();
+        const topBar = this.topBarModel();
         const plain =
           props.headerVisible === false
             ? nothing
             : html`<header class="page-header">
+                ${this.renderEyebrow(str(props.eyebrow))}
                 <h1 class="page-title">${str(props.title)}</h1>
                 ${props.description
                   ? html`<p class="page-description">${str(props.description)}</p>`
@@ -2393,7 +2469,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               </header>`;
 
         return html`
-          ${model ? this.renderHeader(model) : plain} ${this.renderLead(props)}
+          ${topBar ? this.renderTopBar(topBar) : nothing} ${model ? this.renderHeader(model) : plain}
+          ${this.renderLead(props)}
           ${props.nav
             ? html`<div class="page-with-nav">${this.renderNav(props.nav)} ${this.renderBody(props)}</div>`
             : this.renderBody(props)}
