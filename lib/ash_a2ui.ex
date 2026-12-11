@@ -3059,9 +3059,14 @@ defmodule AshA2ui do
     target: AshA2ui.Alert,
     schema: [
       variant: [
-        type: {:one_of, [:info, :success, :warning, :danger, :neutral]},
+        type: {:one_of, [:info, :success, :warning, :danger, :neutral, :ai]},
         default: :info,
-        doc: "The alert's tone."
+        doc: """
+        The alert's tone. `:ai` (admin catalog 3.32) marks content filled in
+        for the person ("These values were filled in for you; check them"),
+        so it reads apart from an ordinary notice. The stock catalogs draw it
+        as `:info`; a host that swaps the alert draws its own.
+        """
       ],
       layout: [
         type: {:one_of, [:inline, :section]},
