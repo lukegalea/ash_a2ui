@@ -6,7 +6,8 @@ defmodule AshA2ui.Test.Agreement do
   renewal choice, a client, a list of sites, an amount, and the pricing
   rows), plus `origin`, an input the document never shows. `:quote` is a
   generic action returning a map. A client named "Refused" fails the
-  action on the client field; a row priced 13 fails on its price. Each
+  action on the client field, and one named "Unreachable" fails it with
+  no field; a row priced 13 fails on its price. Each
   key of `pending` (the values still waiting for review, as a document's
   `pending_argument` sends them) fails at its value, as a host refusing to
   generate while any waits would, unless `accept_unreviewed` (a document's
@@ -93,9 +94,16 @@ defmodule AshA2ui.Test.Agreement do
 
         changeset = Ash.Changeset.force_change_attribute(changeset, :lines, lines)
 
-        if Ash.Changeset.get_attribute(changeset, :client) == "Refused",
-          do: Ash.Changeset.add_error(changeset, field: :client, message: "is not a client"),
-          else: changeset
+        case Ash.Changeset.get_attribute(changeset, :client) do
+          "Refused" ->
+            Ash.Changeset.add_error(changeset, field: :client, message: "is not a client")
+
+          "Unreachable" ->
+            Ash.Changeset.add_error(changeset, "the agreement service is unreachable")
+
+          _client ->
+            changeset
+        end
       end
     end
 

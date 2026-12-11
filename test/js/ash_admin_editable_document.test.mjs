@@ -24,8 +24,10 @@ const {
   pendingCount,
   removeRow,
   reviewHole,
+  documentTitle,
   pendingConfirm,
   submitBlocked,
+  submitOutcome,
   submitSpec,
 } = adminCatalog;
 
@@ -372,4 +374,108 @@ test("with nothing waiting the submit goes at once, unconfirmed", async () => {
   const call = sent(hook).at(-1).callAgentFunction.callFunction.args;
   assert.equal(call.name, "document_submit");
   assert.equal(call.context.confirmed, undefined);
+});
+
+// --- 3.28: the submit's working and failed states ---------------------------------
+
+const submitWorking = {title: "Generating", body: "Filling \"%{title}\"…"};
+const submitFailed = {title: "Couldn't generate", body: "Nothing was saved.", retryLabel: "Try again", backLabel: "Back to the document"};
+
+test("the document's title is its title block as it stands; an outcome reads as done, values or failed", () => {
+  assert.equal(documentTitle({...fixture.component, document: documentOf(), draft: draftOf()}), "Service agreement");
+  const titled = {
+    label: "Doc",
+    document: {blocks: [{kind: "title", runs: [{text: "Agreement with "}, {field: "client"}]}], fields: {client: {label: "Client"}}},
+    draft: {values: {client: {text: "Acme", state: "typed"}}},
+  };
+  assert.equal(documentTitle(titled), "Agreement with Acme");
+  assert.equal(documentTitle({...titled, draft: {}}), "Agreement with [Client]");
+  assert.equal(documentTitle({label: "Doc", document: {blocks: []}}), "Doc");
+
+  assert.equal(submitOutcome({kind: "success"}), "done");
+  assert.equal(submitOutcome({kind: "error", code: "VALIDATION_FAILED"}), "values");
+  assert.equal(submitOutcome({kind: "", code: "VALIDATION_FAILED"}), "values");
+  assert.equal(submitOutcome({kind: "error", code: "ACTION_FAILED"}), "failed");
+  assert.equal(submitOutcome({kind: "error", code: "FORBIDDEN"}), "failed");
+});
+
+async function outcome(hook, feedback) {
+  const id = sent(hook).at(-1).callAgentFunction.functionCallId;
+  hook.processMessages([
+    {version: "1.0", updateDataModel: {surfaceId: "agreement_document", path: "/ui/feedback", value: {message: "", code: "", ...feedback, functionCallId: id}}},
+    {version: "1.0", agentFunctionResponse: {functionCallId: id, value: {}}},
+  ]);
+  await settle();
+}
+
+test("a blocking dialog names the document while the submit runs, and closes on success", async () => {
+  const {hook, element, root} = await mount({...fixture.component, submitWorking, submitFailed});
+  submitButton(root).click();
+  await settle();
+  const dialog = dialogOf(root);
+  assert.equal(element.dialog(), "working");
+  assert.equal(dialog.blocking, true);
+  assert.equal(dialog.title, "Generating");
+  assert.equal(dialog.body, "Filling \"Service agreement\"…");
+  assert.equal(dialog.renderRoot.querySelector("[data-am-button]"), null, "no way to close it");
+
+  dialog.renderRoot.querySelector(".overlay").dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+  await settle();
+  assert.equal(element.dialog(), "working", "Escape does not close it");
+
+  await outcome(hook, {kind: "success"});
+  assert.equal(element.dialog(), null);
+  assert.equal(dialogOf(root), null);
+});
+
+test("errors on the values close it with no failed dialog", async () => {
+  const {hook, element, root} = await mount({...fixture.component, submitWorking, submitFailed});
+  submitButton(root).click();
+  await settle();
+  await outcome(hook, {kind: "error", code: "VALIDATION_FAILED"});
+  assert.equal(element.dialog(), null);
+  assert.equal(dialogOf(root), null);
+});
+
+test("any other failure opens the failed dialog: retry sends the same submit, back closes it", async () => {
+  const {hook, element, root, dataModel} = await mount({...fixture.component, confirmPending, submitWorking, submitFailed});
+  submitButton(root).click();
+  await settle();
+  dialogOf(root).confirm();
+  await settle();
+  await outcome(hook, {kind: "error", code: "ACTION_FAILED", message: "the service is unreachable"});
+
+  let dialog = dialogOf(root);
+  assert.equal(element.dialog(), "failed");
+  assert.equal(dialog.blocking, false);
+  assert.equal(dialog.title, "Couldn't generate");
+  assert.equal(dialog.confirmLabel, "Try again");
+  assert.equal(dialog.cancelLabel, "Back to the document");
+  assert.equal(dataModel.get("/ui/document/agreement").values.client.text, "Northern Services", "values kept");
+
+  const before = sent(hook).length;
+  dialog.confirm();
+  await settle();
+  assert.equal(sent(hook).length, before + 1);
+  const call = sent(hook).at(-1).callAgentFunction.callFunction.args;
+  assert.equal(call.name, "document_submit");
+  assert.equal(call.context.confirmed, true, "the retry is the submit that failed, confirmed as it was");
+  assert.equal(element.dialog(), "working");
+
+  await outcome(hook, {kind: "error", code: "ACTION_FAILED"});
+  dialog = dialogOf(root);
+  dialog.cancel();
+  await settle();
+  assert.equal(element.dialog(), null);
+  assert.equal(dialogOf(root), null);
+  assert.equal(sent(hook).length, before + 1, "back sends nothing");
+});
+
+test("without the declarations the submit shows only its busy button", async () => {
+  const {hook, element, root} = await mount();
+  submitButton(root).click();
+  await settle();
+  assert.equal(dialogOf(root), null);
+  await outcome(hook, {kind: "error", code: "ACTION_FAILED"});
+  assert.equal(element.dialog(), null);
 });

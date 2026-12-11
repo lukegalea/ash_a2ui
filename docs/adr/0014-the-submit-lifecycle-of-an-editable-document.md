@@ -1,4 +1,4 @@
-# 0014. An editable document's submit: a confirmation the action hears
+# 0014. An editable document's submit: a confirmation the action hears, and host words for its states
 
 - Status: proposed
 - Date: 2026-12-11
@@ -38,11 +38,26 @@ submit without replacing the component, since the component owns both.
    close), as the data grid does. A swap can draw its own from `dialogTexts()` and call
    `confirmSubmit()` or `closeDialog()`.
 
+6. **The host words the submit's states; the element only follows the outcome.** While the
+   submit runs, `submit_working` holds a blocking dialog with no close (its body may name the
+   document: `%{title}`, the title block as it stands). When the outcome is an error that is
+   not the values' (its code is not `VALIDATION_FAILED`), `submit_failed` opens a dialog with
+   a retry (the same submit, confirmed as it was) and a way back; every value is kept. The
+   server already codes each outcome, so no new state crosses the wire.
+7. **The generic feedback for the values' errors is the host's to word or leave out.**
+   `validation_message` replaces "Validation failed. Please review the field errors." where
+   the library would write it, which is only when every error lands on a value. `false`
+   writes the idle feedback, still coded `VALIDATION_FAILED`, so the outcome settles the
+   submit and the banner shows nothing; the messages at the values say it.
+
 ## Consequences
 
 - Admin catalog 3.28.0, additive: one optional object, `editableDocument.confirmPending`, sent
   only when declared, and one optional context key on the existing `document_submit`. No new
   action name. A renderer without it submits at once, unconfirmed, and the action refuses as
   in 3.25.
+- `submitWorking` and `submitFailed` are optional objects sent only when declared; the
+  confirm dialog element gains `blocking`. A renderer without them shows its busy button
+  and the feedback, as before.
 - A value an Ash input requires, left blank, is not counted: confirming could not make the
   action accept it, so asking would only lead to a refusal at the value.

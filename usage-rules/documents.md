@@ -271,6 +271,36 @@ of an action's inputs edited where they sit, submitted through that action
   proof that anyone looked at a value.
 - Not with `submit_while_pending false`: the dialog could never open.
 
+## While the submit runs, and when it fails
+
+- Declare the host's words for the submit's states (admin catalog 3.28):
+
+  ```elixir
+  editable_document :agreement do
+    validation_message "Check the highlighted values."  # or false: none
+
+    submit_working do
+      title "Generating"
+      body "Filling \"%{title}\"…"      # the title block as it stands
+    end
+
+    submit_failed do
+      title "Couldn't generate"
+      body "Nothing was saved."
+      retry_label "Try again"            # default: the library's
+      back_label "Back to the document"  # default: the library's
+    end
+  end
+  ```
+
+- `submit_working` blocks the page with no close until the outcome.
+  `submit_failed` opens when the outcome is not the values' errors (not
+  coded `VALIDATION_FAILED`: an error with no field, a refusal, an
+  unavailable source); retry sends the same submit again, back keeps
+  every value.
+- `validation_message` applies only when every error lands on a value;
+  otherwise the feedback names what did not. `false` shows nothing then.
+
 ## Drawing it in a design system
 
 - Swap `editableDocument` (ADR 0001, section 6): subclass the stock
@@ -283,8 +313,9 @@ of an action's inputs edited where they sit, submitted through that action
   swapped bar disables its submit on the view's `submitDisabled` (3.25).
 - The element draws its dialogs (3.28) with the catalog's confirm dialog.
   A swap drawing its own reads `dialog()` and `dialogTexts()` and calls
-  `confirmSubmit()` or `closeDialog()`; `submit()` still decides whether to
-  ask.
+  `confirmSubmit()`, `retrySubmit()` or `closeDialog()`; `submit()` still
+  decides whether to ask. `documentTitle` and `submitOutcome` are pure
+  helpers (3.28).
 - Put `data-a2ui-hole` (the value's `key`) on each drawn value and
   `data-a2ui-hole-value` on its focusable control: confirming moves focus
   through them.

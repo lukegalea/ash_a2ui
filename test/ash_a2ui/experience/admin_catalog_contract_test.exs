@@ -341,6 +341,11 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert confirm["type"] == "object"
     assert confirm["required"] == ~w(title confirmLabel cancelLabel)
     refute "confirmPending" in document["required"]
+
+    assert changelog(catalog)["3.28.0"] =~ "submitWorking"
+    assert changelog(catalog)["3.28.0"] =~ "submitFailed"
+    assert document["properties"]["submitWorking"]["required"] == ~w(title)
+    assert document["properties"]["submitFailed"]["required"] == ~w(title retryLabel backLabel)
   end
 
   test "catalog 3.23 adds flowProgress, under the same id" do

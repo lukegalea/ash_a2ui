@@ -862,6 +862,63 @@ defmodule AshA2ui do
     ]
   }
 
+  @editable_document_submit_working %Spark.Dsl.Entity{
+    name: :submit_working,
+    describe: """
+    What the document shows while its submit runs (admin catalog 3.28): a
+    blocking dialog, with no close, until the outcome arrives. Without it
+    the submit button shows its own busy state. `body` may hold
+    `%{title}`, the document's title block as the person sees it.
+    """,
+    examples: [
+      """
+      submit_working do
+        title "Generating"
+        body "Filling \"%{title}\"…"
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.SubmitWorking,
+    schema: [
+      title: [type: :string, required: true, doc: "The dialog's title. Translated."],
+      body: [type: :string, doc: "The dialog's text, with `%{title}`. Translated."]
+    ]
+  }
+
+  @editable_document_submit_failed %Spark.Dsl.Entity{
+    name: :submit_failed,
+    describe: """
+    What the document shows when its submit fails for a reason that is not
+    a value's error (admin catalog 3.28): a dialog with a retry, which sends
+    the same submit again, and a way back to the document. Every value is
+    kept. Errors that land on values show there, without the dialog.
+    Without it the failure reads only in the surface's feedback.
+    """,
+    examples: [
+      """
+      submit_failed do
+        title "Couldn't generate"
+        body "Nothing was saved. Try again, or come back to it later."
+        retry_label "Try again"
+        back_label "Back to the document"
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.SubmitFailed,
+    schema: [
+      title: [type: :string, required: true, doc: "The dialog's title. Translated."],
+      body: [type: :string, doc: "The dialog's text. Translated."],
+      retry_label: [
+        type: :string,
+        doc: ~s(The retry. Translated. Defaults to the library's "Try again".)
+      ],
+      back_label: [
+        type: :string,
+        doc: ~s(The way back. Translated. Defaults to the library's "Back to the document".)
+      ]
+    ]
+  }
+
   @editable_document %Spark.Dsl.Entity{
     name: :editable_document,
     describe: """
@@ -894,9 +951,11 @@ defmodule AshA2ui do
     entities: [
       rows: [@editable_document_rows],
       record_choices: [@editable_document_record_choice],
-      confirm_pending: [@editable_document_confirm_pending]
+      confirm_pending: [@editable_document_confirm_pending],
+      submit_working: [@editable_document_submit_working],
+      submit_failed: [@editable_document_submit_failed]
     ],
-    singleton_entity_keys: [:confirm_pending],
+    singleton_entity_keys: [:confirm_pending, :submit_working, :submit_failed],
     schema: [
       name: [
         type: :atom,
@@ -968,6 +1027,15 @@ defmodule AshA2ui do
       success_message: [
         type: :string,
         doc: "The feedback after a successful submit. Translated in the metadata domain."
+      ],
+      validation_message: [
+        type: {:or, [:string, {:literal, false}]},
+        doc: """
+        The feedback when the submit is refused and every error lands on a
+        value, in place of the library's "Validation failed. Please review
+        the field errors.". `false` shows no feedback then: the messages at
+        the values say it. Translated in the metadata domain.
+        """
       ],
       pending_status: [
         type: :string,

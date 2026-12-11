@@ -176,6 +176,7 @@ defmodule AshA2ui.Gettext.Metadata do
       [document.hint, document.submit_label, document.success_message] ++
         [document.pending_status, document.pending_status_one] ++
         confirm_texts(document.confirm_pending) ++
+        submit_state_texts(document) ++
         Enum.flat_map(document.rows, &[&1.total_label || "Total", &1.total_note, &1.add_label])
 
     for text <- declared, is_binary(text), do: Label.translate(l10n, text)
@@ -190,6 +191,14 @@ defmodule AshA2ui.Gettext.Metadata do
     end
 
     for rows <- document.rows, do: Label.resolve(l10n, rows.label, rows.name)
+  end
+
+  defp submit_state_texts(document) do
+    working = document.submit_working || %{title: nil, body: nil}
+    failed = document.submit_failed || %{title: nil, body: nil, retry_label: nil, back_label: nil}
+
+    [working.title, working.body, failed.title, failed.body, failed.retry_label] ++
+      [failed.back_label, document.validation_message]
   end
 
   defp confirm_texts(nil), do: []

@@ -12,6 +12,23 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: host words for an editable document's submit while it runs and when it fails (admin catalog 3.28.0)
+
+`editable_document` takes `submit_working` (a blocking dialog, with no
+close, from the submit until its outcome; its `body` may hold `%{title}`,
+the document's title block as it stands) and `submit_failed` (a dialog
+when the submit fails for a reason that is not a value's error, with a
+retry that sends the same submit again and a way back, every value kept),
+and `validation_message`, the feedback when every error lands on a value
+in place of "Validation failed. Please review the field errors." (`false`
+writes the idle feedback, coded `VALIDATION_FAILED`, so nothing shows).
+On the wire, the optional `editableDocument.submitWorking` and
+`submitFailed`, sent only when declared; the admin catalog's confirm dialog
+element gains `blocking`. New pure helpers `documentTitle` and
+`submitOutcome`; the element's `retrySubmit`. New library strings "Try
+again" and "Back to the document". `AshA2ui.L10n.kept/3` translates host
+text keeping named placeholders for the client (#192).
+
 ### Added: an editable document asks before a submit while values wait (admin catalog 3.28.0)
 
 `editable_document` takes a `confirm_pending` entity: a submit while any

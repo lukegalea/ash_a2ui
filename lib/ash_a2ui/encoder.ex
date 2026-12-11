@@ -3728,6 +3728,8 @@ defmodule AshA2ui.Encoder do
     # so a document that lets the submit through keeps its 3.22 wire.
     |> maybe_put("submitWhilePending", if(document.submit_while_pending, do: nil, else: false))
     |> maybe_put("confirmPending", confirm_pending(document.confirm_pending, l10n, submit_label))
+    |> maybe_put("submitWorking", submit_working(document.submit_working, l10n))
+    |> maybe_put("submitFailed", submit_failed(document.submit_failed, l10n))
     |> put_record_choice_props(view, document)
   end
 
@@ -3747,6 +3749,34 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("titleOne", counted_declared(l10n, confirm.title_one))
     |> maybe_put("body", counted_declared(l10n, confirm.body))
     |> maybe_put("bodyOne", counted_declared(l10n, confirm.body_one))
+  end
+
+  # Catalog 3.28: the dialog shown while the submit runs; the element fills
+  # in %{title} (the document's title block as it stands).
+  defp submit_working(nil, _l10n), do: nil
+
+  defp submit_working(working, l10n) do
+    maybe_put(
+      %{"title" => translate_declared(l10n, working.title)},
+      "body",
+      working.body && L10n.kept(l10n, working.body, [:title])
+    )
+  end
+
+  # Catalog 3.28: the dialog shown when the submit fails for a reason that
+  # is not a value's error.
+  defp submit_failed(nil, _l10n), do: nil
+
+  defp submit_failed(failed, l10n) do
+    %{
+      "title" => translate_declared(l10n, failed.title),
+      "retryLabel" =>
+        translate_declared(l10n, failed.retry_label) || L10n.t(l10n, msg("Try again")),
+      "backLabel" =>
+        translate_declared(l10n, failed.back_label) ||
+          L10n.t(l10n, msg("Back to the document"))
+    }
+    |> maybe_put("body", translate_declared(l10n, failed.body))
   end
 
   # Catalog 3.24: a document with record choices carries the search envelope

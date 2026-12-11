@@ -4819,13 +4819,48 @@ defmodule AshA2ui.ActionHandler do
       {:error,
        [
          update_data_model(view, AshA2ui.EditableDocument.check_path(document), check.state),
-         status(
-           view,
-           t(view, msg("Validation failed. Please review the field errors.")),
-           "VALIDATION_FAILED"
-         )
+         document_validation_status(view, document)
        ]}
     end
+  end
+
+  # The outcome when every error of a submit lands on a value: the generic
+  # sentence, the document's `validation_message` in its place, or (with
+  # `validation_message false`) the idle feedback, still coded
+  # VALIDATION_FAILED, so the outcome settles the submit and shows nothing.
+  defp document_validation_status(view, %{validation_message: false}),
+    do:
+      update_data_model(
+        view,
+        "/ui/feedback",
+        Experience.feedback("", "", %{"code" => "VALIDATION_FAILED"})
+      )
+
+  defp document_validation_status(view, document) do
+    text =
+      translate_declared(view, document.validation_message) ||
+        t(view, msg("Validation failed. Please review the field errors."))
+
+    status(view, text, "VALIDATION_FAILED")
+  end
+
+  # The action's outcome with the generic sentence (written only when every
+  # error has a value to sit on) replaced as the document says.
+  defp document_validation_outcome(outcome, view, document) do
+    generic = t(view, msg("Validation failed. Please review the field errors."))
+
+    Enum.map(outcome, fn
+      %{
+        "updateDataModel" => %{
+          "path" => "/ui/feedback",
+          "value" => %{"code" => "VALIDATION_FAILED", "message" => ^generic}
+        }
+      } ->
+        document_validation_status(view, document)
+
+      message ->
+        message
+    end)
   end
 
   # The document's `pending_argument`: the values the submitted drafts still
@@ -4918,10 +4953,12 @@ defmodule AshA2ui.ActionHandler do
     shown = document.fields ++ Enum.map(document.rows, & &1.name)
 
     outcome =
-      Enum.reject(error_messages(view, error, shown), fn
+      error_messages(view, error, shown)
+      |> Enum.reject(fn
         %{"updateDataModel" => %{"path" => "/errors/" <> _field}} -> true
         _message -> false
       end)
+      |> document_validation_outcome(view, document)
 
     check =
       if match?(%Ash.Error.Forbidden{}, error),

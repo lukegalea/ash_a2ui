@@ -65,6 +65,8 @@ for the resource named by `for_resource`).
      * record_choice
    * record_choice
    * confirm_pending
+   * submit_working
+   * submit_failed
  * [layout](#a2ui-layout)
    * column
  * [save_bar](#a2ui-save_bar)
@@ -971,6 +973,8 @@ Editable Documents section of the documents usage rules.
    * record_choice
  * [record_choice](#a2ui-editable_document-record_choice)
  * [confirm_pending](#a2ui-editable_document-confirm_pending)
+ * [submit_working](#a2ui-editable_document-submit_working)
+ * [submit_failed](#a2ui-editable_document-submit_failed)
 
 
 ### Examples
@@ -1004,6 +1008,7 @@ end
 | [`kinds`](#a2ui-editable_document-kinds){: #a2ui-editable_document-kinds } | `keyword` | `[]` | A kind per field overriding the inferred one (`:date`, `:number`, `:money`, `:choice`, `:list`, `:text`), e.g. `kinds fee: :money`. |
 | [`submit_label`](#a2ui-editable_document-submit_label){: #a2ui-editable_document-submit_label } | `String.t` |  | The submit button's label. Defaults to "Submit". Translated. |
 | [`success_message`](#a2ui-editable_document-success_message){: #a2ui-editable_document-success_message } | `String.t` |  | The feedback after a successful submit. Translated in the metadata domain. |
+| [`validation_message`](#a2ui-editable_document-validation_message){: #a2ui-editable_document-validation_message } | `String.t \| false` |  | The feedback when the submit is refused and every error lands on a value, in place of the library's "Validation failed. Please review the field errors.". `false` shows no feedback then: the messages at the values say it. Translated in the metadata domain. |
 | [`pending_status`](#a2ui-editable_document-pending_status){: #a2ui-editable_document-pending_status } | `String.t` |  | The status beside the submit while values wait for review, with `%{count}`, e.g. `"%{count} pending review"`. Defaults to the library's "%{count} to review". Translated in the metadata domain. |
 | [`pending_status_one`](#a2ui-editable_document-pending_status_one){: #a2ui-editable_document-pending_status_one } | `String.t` |  | The status for one value waiting. Defaults to the library's. |
 | [`pending_argument`](#a2ui-editable_document-pending_argument){: #a2ui-editable_document-pending_argument } | `atom` |  | An argument of `action` (a list, e.g. `{:array, :string}`) that receives, on every submit, the values still waiting for review: a field by its name (`"starts_on"`), a rows cell as `"<rows>.<position>.<column>"` (`"lines.1.price"`, the row by its position among the rows submitted, as the action's own errors name it). `[]` when nothing waits. The server works the list out from the submitted drafts, reading only the declared fields and columns; the action decides what a pending value means (refuse it, say), and is the authority. |
@@ -1233,6 +1238,87 @@ end
 ### Introspection
 
 Target: `AshA2ui.EditableDocument.ConfirmPending`
+
+### a2ui.editable_document.submit_working
+
+
+What the document shows while its submit runs (admin catalog 3.28): a
+blocking dialog, with no close, until the outcome arrives. Without it
+the submit button shows its own busy state. `body` may hold
+`%{title}`, the document's title block as the person sees it.
+
+
+
+
+### Examples
+```
+submit_working do
+  title "Generating"
+  body "Filling "%{title}"…"
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`title`](#a2ui-editable_document-submit_working-title){: #a2ui-editable_document-submit_working-title .spark-required} | `String.t` |  | The dialog's title. Translated. |
+| [`body`](#a2ui-editable_document-submit_working-body){: #a2ui-editable_document-submit_working-body } | `String.t` |  | The dialog's text, with `%{title}`. Translated. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.SubmitWorking`
+
+### a2ui.editable_document.submit_failed
+
+
+What the document shows when its submit fails for a reason that is not
+a value's error (admin catalog 3.28): a dialog with a retry, which sends
+the same submit again, and a way back to the document. Every value is
+kept. Errors that land on values show there, without the dialog.
+Without it the failure reads only in the surface's feedback.
+
+
+
+
+### Examples
+```
+submit_failed do
+  title "Couldn't generate"
+  body "Nothing was saved. Try again, or come back to it later."
+  retry_label "Try again"
+  back_label "Back to the document"
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`title`](#a2ui-editable_document-submit_failed-title){: #a2ui-editable_document-submit_failed-title .spark-required} | `String.t` |  | The dialog's title. Translated. |
+| [`body`](#a2ui-editable_document-submit_failed-body){: #a2ui-editable_document-submit_failed-body } | `String.t` |  | The dialog's text. Translated. |
+| [`retry_label`](#a2ui-editable_document-submit_failed-retry_label){: #a2ui-editable_document-submit_failed-retry_label } | `String.t` |  | The retry. Translated. Defaults to the library's "Try again". |
+| [`back_label`](#a2ui-editable_document-submit_failed-back_label){: #a2ui-editable_document-submit_failed-back_label } | `String.t` |  | The way back. Translated. Defaults to the library's "Back to the document". |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.SubmitFailed`
 
 
 

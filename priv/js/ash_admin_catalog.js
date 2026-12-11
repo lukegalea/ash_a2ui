@@ -195,12 +195,14 @@ export {
   keepText,
   nextPending,
   pendingCount,
+  documentTitle,
   pendingConfirm,
   pendingHole,
   removeRow,
   reviewHole,
   searchSpec,
   submitBlocked,
+  submitOutcome,
   submitSpec,
 } from "./ash_admin_editable_document.js";
 
@@ -1360,6 +1362,9 @@ export function buildSchemas(basicCatalog = null) {
       submitWhilePending: Bool.optional(),
       // 3.28: the confirmation a submit asks for while values wait.
       confirmPending: RecordAny.optional(),
+      // 3.28: the dialogs while the submit runs and when it fails.
+      submitWorking: RecordAny.optional(),
+      submitFailed: RecordAny.optional(),
       checkAction: RecordAny.optional(),
       submitAction: RecordAny.optional(),
       // 3.24: a record choice's search envelope and the words for no options.
@@ -7871,6 +7876,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         confirmLabel: {type: String},
         cancelLabel: {type: String},
         destructive: {type: Boolean},
+        // 3.28: a dialog the person waits on (a submit running): no
+        // actions, and Escape and the backdrop do nothing.
+        blocking: {type: Boolean},
       };
 
       constructor() {
@@ -7881,6 +7889,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this.confirmLabel = "Confirm";
         this.cancelLabel = "Cancel";
         this.destructive = true;
+        this.blocking = false;
         this._amRestoreFocus = null;
       }
 
@@ -7993,7 +8002,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       onKeydown(event) {
         if (event.key === "Escape") {
           event.preventDefault();
-          this.cancel();
+          if (!this.blocking) this.cancel();
+          return;
+        }
+        if (event.key === "Tab" && this.blocking) {
+          // Nothing to move to: focus stays on the heading.
+          event.preventDefault();
           return;
         }
         if (event.key === "Tab") {
@@ -8036,7 +8050,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             @keydown=${(event) => this.onKeydown(event)}
             @pointerdown=${(event) => {
               // Clicking the backdrop cancels; clicks inside the dialog do not.
-              if (event.target === event.currentTarget) this.cancel();
+              if (event.target === event.currentTarget && !this.blocking) this.cancel();
             }}
           >
             <div
@@ -8045,6 +8059,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               aria-modal="true"
               aria-labelledby="am-dialog-title"
               aria-describedby="am-dialog-body"
+              aria-busy=${this.blocking ? "true" : nothing}
             >
               <h2 class="dialog-title" id="am-dialog-title" tabindex="-1" data-dialog-heading>
                 ${str(this.title)}
@@ -8052,15 +8067,17 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               ${this.body
                 ? html`<p class="dialog-body" id="am-dialog-body">${str(this.body)}</p>`
                 : nothing}
-              <div class="dialog-actions">
-                ${renderActionButton({label: str(this.cancelLabel) || "Cancel", onClick: () => this.cancel()})}
-                ${renderActionButton({
-                  label: str(this.confirmLabel) || "Confirm",
-                  tone: "primary",
-                  destructive: this.destructive,
-                  onClick: () => this.confirm(),
-                })}
-              </div>
+              ${this.blocking
+                ? nothing
+                : html`<div class="dialog-actions">
+                    ${renderActionButton({label: str(this.cancelLabel) || "Cancel", onClick: () => this.cancel()})}
+                    ${renderActionButton({
+                      label: str(this.confirmLabel) || "Confirm",
+                      tone: "primary",
+                      destructive: this.destructive,
+                      onClick: () => this.confirm(),
+                    })}
+                  </div>`}
             </div>
           </div>
         `;

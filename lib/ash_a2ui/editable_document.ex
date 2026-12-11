@@ -138,6 +138,15 @@ defmodule AshA2ui.EditableDocument do
         title "Submit with %{count} values not reviewed?"
       end
 
+  ## While the submit runs, and when it fails
+
+  `submit_working` (admin catalog 3.28) shows a blocking dialog while the
+  submit runs; its body may name the document (`%{title}`, its title block
+  as it stands). `submit_failed` shows a dialog when the submit fails for a
+  reason that is not a value's error, with a retry and a way back, every
+  value kept. `validation_message` replaces the generic feedback when every
+  error lands on a value, or (`false`) leaves it out.
+
   ## Data model
 
     * `/document/<name>` (the server's): `blocks`, `fields` (each field's
@@ -179,6 +188,9 @@ defmodule AshA2ui.EditableDocument do
     :pending_status_one,
     :pending_argument,
     :confirm_pending,
+    :submit_working,
+    :submit_failed,
+    :validation_message,
     submit_while_pending: true,
     fields: [],
     kinds: [],
@@ -203,6 +215,9 @@ defmodule AshA2ui.EditableDocument do
           pending_status_one: String.t() | nil,
           pending_argument: atom | nil,
           confirm_pending: AshA2ui.EditableDocument.ConfirmPending.t() | nil,
+          submit_working: AshA2ui.EditableDocument.SubmitWorking.t() | nil,
+          submit_failed: AshA2ui.EditableDocument.SubmitFailed.t() | nil,
+          validation_message: String.t() | false | nil,
           submit_while_pending: boolean
         }
 

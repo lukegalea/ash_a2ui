@@ -17,8 +17,10 @@ defmodule AshA2ui.EditableDocumentTest do
     Agreement,
     AgreementConfirmedUI,
     AgreementDocumentUI,
+    AgreementQuietUI,
     AgreementQuoteUI,
     AgreementReviewedUI,
+    AgreementStatesUI,
     Messages,
     SchemaHelper
   }
@@ -43,6 +45,8 @@ defmodule AshA2ui.EditableDocumentTest do
         AgreementQuoteUI -> "agreement_quote"
         AgreementReviewedUI -> "agreement_reviewed"
         AgreementConfirmedUI -> "agreement_confirmed"
+        AgreementStatesUI -> "agreement_states"
+        AgreementQuietUI -> "agreement_quiet"
         _document -> "agreement_document"
       end
 
@@ -598,6 +602,75 @@ defmodule AshA2ui.EditableDocumentTest do
                })
 
       assert_received {:accept_unreviewed, nil}
+    end
+  end
+
+  describe "the submit's working and failed states (catalog 3.28)" do
+    defp submit_on(ui, draft),
+      do: handle_on(ui, "document_submit", %{"document" => "agreement", "draft" => draft})
+
+    test "the dialogs are on the wire only when declared, %{title} kept, and validate" do
+      {message, surface} = build(AgreementStatesUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      assert component(surface)["submitWorking"] == %{
+               "title" => "Generating",
+               "body" => "Filling \"%{title}\"…"
+             }
+
+      assert component(surface)["submitFailed"] == %{
+               "title" => "Couldn't generate",
+               "body" => "Nothing was saved.",
+               "retryLabel" => "Try again",
+               "backLabel" => "Back to the document"
+             }
+
+      {_message, surface} = build()
+      refute Map.has_key?(component(surface), "submitWorking")
+      refute Map.has_key?(component(surface), "submitFailed")
+    end
+
+    test "a failure that is no value's error is coded so the element shows its dialog" do
+      assert {:error, messages} =
+               submit_on(AgreementStatesUI, put_text(draft(), "client", "Unreachable"))
+
+      feedback = write(messages, "/ui/feedback")
+      assert feedback["code"] == "ACTION_FAILED"
+      assert feedback["message"] =~ "unreachable"
+    end
+
+    test "errors that all land on values read the document's own feedback" do
+      assert {:error, messages} =
+               submit_on(AgreementStatesUI, put_text(draft(), "client", "Refused"))
+
+      assert write(messages, "/ui/document_check/agreement")["errors"]["client"] ==
+               "is not a client"
+
+      assert %{"code" => "VALIDATION_FAILED", "message" => "Check the highlighted values."} =
+               write(messages, "/ui/feedback")
+
+      # A text that does not parse never reaches the action: the same words.
+      assert {:error, messages} =
+               submit_on(AgreementStatesUI, put_text(draft(), "starts_on", "someday"))
+
+      assert write(messages, "/ui/feedback")["message"] == "Check the highlighted values."
+    end
+
+    test "validation_message false shows no feedback, still coded as the values' errors" do
+      for draft <- [put_text(draft(), "client", "Refused"), put_text(draft(), "starts_on", "x")] do
+        assert {:error, messages} = submit_on(AgreementQuietUI, draft)
+
+        assert %{"kind" => "", "message" => "", "code" => "VALIDATION_FAILED"} =
+                 write(messages, "/ui/feedback")
+      end
+    end
+
+    test "without validation_message the generic sentence stays" do
+      assert {:error, messages} =
+               submit_on(AgreementDocumentUI, put_text(draft(), "client", "Refused"))
+
+      assert write(messages, "/ui/feedback")["message"] ==
+               "Validation failed. Please review the field errors."
     end
   end
 

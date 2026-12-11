@@ -27,7 +27,10 @@
  * waiting, from the same drafts, and the action is the rule. 3.28: with
  * `confirmPending`, a submit while any value waits opens the catalog's
  * confirm dialog (`confirmDialogTag`) first: cancel sends nothing, confirm
- * sends the submit with `confirmed: true` added to its context.
+ * sends the submit with `confirmed: true` added to its context. 3.28:
+ * `submitWorking` holds a blocking dialog over the document while the
+ * submit runs, and `submitFailed` opens a dialog (retry, back) when its
+ * outcome is an error that is not the values' own.
  *
  * A value of kind `record` (3.24) is a choice of records: editing it opens a
  * search over its options (`/document/<name>/choices/<key>`, read by the
@@ -193,6 +196,39 @@ export function submitSpec(props, {confirmed = false} = {}, catalogId) {
   const spec = documentSpec(props, "submitAction", catalogId);
   if (!spec || !confirmed) return spec;
   return {...spec, context: {...spec.context, confirmed: true}};
+}
+
+/**
+ * 3.28: the document's title as the person sees it: its first title
+ * block's text, each value as its text (or its label in brackets); the
+ * document's label when it has no title block.
+ */
+export function documentTitle(props) {
+  const document = obj(props?.document);
+  const draft = obj(props?.draft);
+  const fields = obj(document.fields);
+  const block = list(document.blocks).find((candidate) => candidate?.kind === "title");
+  if (!block) return str(props?.label);
+  return list(block.runs)
+    .map((run) => {
+      if (typeof run?.field !== "string") return str(run?.text);
+      return holeOf(draft, {field: run.field}).text || `[${str(obj(fields[run.field]).label)}]`;
+    })
+    .join("")
+    .trim();
+}
+
+/**
+ * 3.28: what a submit's outcome (the `/ui/feedback` value) means for the
+ * document: "done" (a success), "values" (refused at the values: code
+ * VALIDATION_FAILED, the messages sit on them), or "failed" (any other
+ * error).
+ */
+export function submitOutcome(feedback) {
+  const kind = str(obj(feedback).kind);
+  if (kind === "success") return "done";
+  if (str(obj(feedback).code) === "VALIDATION_FAILED") return "values";
+  return kind === "" ? "done" : "failed";
 }
 
 /**
@@ -830,24 +866,45 @@ export function defineEditableDocumentElement({
       this.sendSubmit(true);
     }
 
-    /** Sends the submit envelope (with `confirmed: true` from the confirmation). */
+    /**
+     * Sends the submit envelope (with `confirmed: true` from the
+     * confirmation), holding the working dialog while it runs (3.28).
+     */
     sendSubmit(confirmed) {
-      const spec = submitSpec(this.controller?.props, {confirmed}, catalogId);
+      const props = this.controller?.props;
+      const spec = submitSpec(props, {confirmed}, catalogId);
       if (!spec || !this.context?.componentModel) return null;
       const sent = dispatchActionSpec(this.context, spec);
       this._amSubmitBusy = true;
+      this._amLastConfirmed = confirmed;
+      if (props?.submitWorking) this._amDialog = "working";
       markActionBusy(this);
       this.requestUpdate();
       return sent;
     }
 
+    /** 3.28: the failed dialog's retry: the same submit again. */
+    retrySubmit() {
+      if (this._amDialog !== "failed") return;
+      this._amDialog = null;
+      this.sendSubmit(Boolean(this._amLastConfirmed));
+    }
+
     onActionSettled() {
       this._amSubmitBusy = false;
+      // The outcome batch lands synchronously; read it once it has.
+      Promise.resolve().then(() => {
+        const feedback = this.surface?.dataModel?.get?.("/ui/feedback");
+        const outcome = submitOutcome(feedback);
+        if (outcome === "failed" && this.controller?.props?.submitFailed) this._amDialog = "failed";
+        else if (this._amDialog === "working") this._amDialog = null;
+        this.requestUpdate();
+      });
     }
 
     // --- dialogs (3.28) --------------------------------------------------------
 
-    /** The dialog open over the document: "confirm", or null. */
+    /** The dialog open over the document: "confirm", "working", "failed", or null. */
     dialog() {
       return this._amDialog ?? null;
     }
@@ -866,23 +923,44 @@ export function defineEditableDocumentElement({
 
     /**
      * The open dialog's words for the catalog's confirm dialog: `{title,
-     * body, confirmLabel, cancelLabel}`, or null for none. A swap drawing
-     * its own dialog reads this and calls `confirmSubmit` or `closeDialog`.
+     * body, confirmLabel, cancelLabel, blocking?}`, or null for none. A swap
+     * drawing its own dialog reads this and calls `confirmSubmit`,
+     * `retrySubmit` or `closeDialog`; the working dialog closes itself.
      */
     dialogTexts() {
       const props = this.controller?.props;
       if (this._amDialog === "confirm") {
         return pendingConfirm(props, pendingCount(props?.document, props?.draft));
       }
+      if (this._amDialog === "working" && props?.submitWorking) {
+        const working = obj(props.submitWorking);
+        return {
+          title: str(working.title),
+          body: str(working.body).replaceAll("%{title}", documentTitle(props)),
+          confirmLabel: "",
+          cancelLabel: "",
+          blocking: true,
+        };
+      }
+      if (this._amDialog === "failed" && props?.submitFailed) {
+        const failed = obj(props.submitFailed);
+        return {
+          title: str(failed.title),
+          body: str(failed.body),
+          confirmLabel: str(failed.retryLabel),
+          cancelLabel: str(failed.backLabel),
+        };
+      }
       return null;
     }
 
     onDialogConfirm() {
       if (this._amDialog === "confirm") this.confirmSubmit();
+      else if (this._amDialog === "failed") this.retrySubmit();
     }
 
     onDialogCancel() {
-      if (this._amDialog === "confirm") this.closeDialog();
+      if (this._amDialog === "confirm" || this._amDialog === "failed") this.closeDialog();
     }
 
     /**
@@ -917,6 +995,7 @@ export function defineEditableDocumentElement({
       dialog.confirmLabel = texts.confirmLabel;
       dialog.cancelLabel = texts.cancelLabel;
       dialog.destructive = false;
+      dialog.blocking = Boolean(texts.blocking);
       if (!dialog.parentNode) this.renderRoot.appendChild(dialog);
       // Open last: the dialog focuses its heading once mounted.
       if (!dialog.open) dialog.open = true;
