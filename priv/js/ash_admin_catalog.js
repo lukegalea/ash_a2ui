@@ -597,7 +597,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.28.0";
+export const ADMIN_CATALOG_VERSION = "3.30.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1360,9 +1360,9 @@ export function buildSchemas(basicCatalog = null) {
       removeRowLabel: Str.optional(),
       // 3.25: false disables the submit while any value waits for review.
       submitWhilePending: Bool.optional(),
-      // 3.28: the confirmation a submit asks for while values wait.
+      // 3.30: the confirmation a submit asks for while values wait.
       confirmPending: RecordAny.optional(),
-      // 3.28: the dialogs while the submit runs and when it fails.
+      // 3.30: the dialogs while the submit runs and when it fails.
       submitWorking: RecordAny.optional(),
       submitFailed: RecordAny.optional(),
       checkAction: RecordAny.optional(),
@@ -7876,7 +7876,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         confirmLabel: {type: String},
         cancelLabel: {type: String},
         destructive: {type: Boolean},
-        // 3.28: a dialog the person waits on (a submit running): no
+        // 3.30: a dialog the person waits on (a submit running): no
         // actions, and Escape and the backdrop do nothing.
         blocking: {type: Boolean},
       };

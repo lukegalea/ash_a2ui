@@ -296,7 +296,7 @@ test("without it the submit can be pressed with values waiting", async () => {
   assert.equal(submit.disabled, false);
 });
 
-// --- 3.28: a confirmation before submitting with values waiting --------------------
+// --- 3.30: a confirmation before submitting with values waiting --------------------
 
 const confirmPending = {
   title: "Generate with %{count} values not reviewed?",
@@ -376,7 +376,7 @@ test("with nothing waiting the submit goes at once, unconfirmed", async () => {
   assert.equal(call.context.confirmed, undefined);
 });
 
-// --- 3.28: the submit's working and failed states ---------------------------------
+// --- 3.30: the submit's working and failed states ---------------------------------
 
 const submitWorking = {title: "Generating", body: "Filling \"%{title}\"…"};
 const submitFailed = {title: "Couldn't generate", body: "Nothing was saved.", retryLabel: "Try again", backLabel: "Back to the document"};

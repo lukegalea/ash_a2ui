@@ -162,7 +162,7 @@ end
 defmodule AshA2ui.Test.AgreementConfirmedUI do
   @moduledoc """
   The agreement's document submitted with values waiting only once the
-  person confirms (admin catalog 3.28): `:generate` refuses the waiting
+  person confirms (admin catalog 3.30): `:generate` refuses the waiting
   values in `pending` unless `accept_unreviewed`, which the confirmed
   submit sets.
   """
@@ -199,7 +199,7 @@ end
 defmodule AshA2ui.Test.AgreementStatesUI do
   @moduledoc """
   The agreement's document with the host's words for its submit (admin
-  catalog 3.28): a blocking dialog while it runs, a dialog when it fails
+  catalog 3.30): a blocking dialog while it runs, a dialog when it fails
   for a reason that is no value's, and its own feedback when every error
   lands on a value.
   """

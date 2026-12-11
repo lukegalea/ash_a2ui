@@ -249,7 +249,7 @@ of an action's inputs edited where they sit, submitted through that action
 
 - To let the person go ahead with values unreviewed only after saying
   so, add a boolean argument to the action and declare `confirm_pending`
-  (admin catalog 3.28):
+  (admin catalog 3.30):
 
   ```elixir
   editable_document :agreement do
@@ -277,7 +277,7 @@ of an action's inputs edited where they sit, submitted through that action
 
 ## While the submit runs, and when it fails
 
-- Declare the host's words for the submit's states (admin catalog 3.28):
+- Declare the host's words for the submit's states (admin catalog 3.30):
 
   ```elixir
   editable_document :agreement do
@@ -315,11 +315,11 @@ of an action's inputs edited where they sit, submitted through that action
   edited), `renderRows`, `renderBlock` and `renderBar`. `choiceOptions`,
   `keepChoice` and `searchSpec` are the record choice's pure helpers. A
   swapped bar disables its submit on the view's `submitDisabled` (3.25).
-- The element draws its dialogs (3.28) with the catalog's confirm dialog.
+- The element draws its dialogs (3.30) with the catalog's confirm dialog.
   A swap drawing its own reads `dialog()` and `dialogTexts()` and calls
   `confirmSubmit()`, `retrySubmit()` or `closeDialog()`; `submit()` still
   decides whether to ask. `documentTitle` and `submitOutcome` are pure
-  helpers (3.28).
+  helpers (3.30).
 - Put `data-a2ui-hole` (the value's `key`) on each drawn value and
   `data-a2ui-hole-value` on its focusable control: confirming moves focus
   through them.

@@ -229,7 +229,7 @@ defmodule AshA2ui.ActionHandler do
 
     * `"document_submit"` — context `%{"document" => name, "draft" =>
       drafts, "contexts" => selections}`, and `"confirmed" => true` when
-      sent from the document's confirmation (catalog 3.28). Parses every text again (the
+      sent from the document's confirmation (catalog 3.30). Parses every text again (the
       client's word is never taken for a value), and refuses the submit
       with each value's message while any text does not parse. Otherwise
       calls the document's source again as the actor (`phase: :submit`)

@@ -542,7 +542,7 @@ defmodule AshA2ui.EditableDocumentTest do
     end
   end
 
-  describe "a confirmation before submitting with values waiting (catalog 3.28)" do
+  describe "a confirmation before submitting with values waiting (catalog 3.30)" do
     defp confirmed_draft do
       {_message, surface} = build(AgreementConfirmedUI)
       surface["dataModel"]["ui"]["document"]["agreement"]
@@ -605,7 +605,7 @@ defmodule AshA2ui.EditableDocumentTest do
     end
   end
 
-  describe "the submit's working and failed states (catalog 3.28)" do
+  describe "the submit's working and failed states (catalog 3.30)" do
     defp submit_on(ui, draft),
       do: handle_on(ui, "document_submit", %{"document" => "agreement", "draft" => draft})
 

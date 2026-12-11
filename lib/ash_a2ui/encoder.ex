@@ -3733,7 +3733,7 @@ defmodule AshA2ui.Encoder do
     |> put_record_choice_props(view, document)
   end
 
-  # Catalog 3.28: the confirmation a submit asks for while values wait. The
+  # Catalog 3.30: the confirmation a submit asks for while values wait. The
   # element fills in %{count}; it adds `confirmed: true` to the submit it
   # sends from the dialog, and the server sets the declared argument on
   # that submit only. Sent only when declared.
@@ -3751,7 +3751,7 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("bodyOne", counted_declared(l10n, confirm.body_one))
   end
 
-  # Catalog 3.28: the dialog shown while the submit runs; the element fills
+  # Catalog 3.30: the dialog shown while the submit runs; the element fills
   # in %{title} (the document's title block as it stands).
   defp submit_working(nil, _l10n), do: nil
 
@@ -3763,7 +3763,7 @@ defmodule AshA2ui.Encoder do
     )
   end
 
-  # Catalog 3.28: the dialog shown when the submit fails for a reason that
+  # Catalog 3.30: the dialog shown when the submit fails for a reason that
   # is not a value's error.
   defp submit_failed(nil, _l10n), do: nil
 

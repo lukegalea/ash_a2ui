@@ -127,7 +127,7 @@ defmodule AshA2ui.EditableDocument do
   disables the submit while any value waits; it requires
   `pending_argument`, since a disabled button is not a rule.
 
-  A `confirm_pending` entity (admin catalog 3.28, see
+  A `confirm_pending` entity (admin catalog 3.30, see
   `AshA2ui.EditableDocument.ConfirmPending`) asks the person before a
   submit while any value waits, in the host's words, and the submit sent
   from it sets the entity's boolean `argument` of the action to `true`; a
@@ -140,7 +140,7 @@ defmodule AshA2ui.EditableDocument do
 
   ## While the submit runs, and when it fails
 
-  `submit_working` (admin catalog 3.28) shows a blocking dialog while the
+  `submit_working` (admin catalog 3.30) shows a blocking dialog while the
   submit runs; its body may name the document (`%{title}`, its title block
   as it stands). `submit_failed` shows a dialog when the submit fails for a
   reason that is not a value's error, with a retry and a way back, every

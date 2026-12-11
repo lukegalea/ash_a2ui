@@ -24,10 +24,10 @@
  * (document_submit) sends the drafts; the server parses them again and runs
  * the action. 3.25: with `submitWhilePending: false` the submit is disabled
  * while any value waits; the server hands the action the values still
- * waiting, from the same drafts, and the action is the rule. 3.28: with
+ * waiting, from the same drafts, and the action is the rule. 3.30: with
  * `confirmPending`, a submit while any value waits opens the catalog's
  * confirm dialog (`confirmDialogTag`) first: cancel sends nothing, confirm
- * sends the submit with `confirmed: true` added to its context. 3.28:
+ * sends the submit with `confirmed: true` added to its context. 3.30:
  * `submitWorking` holds a blocking dialog over the document while the
  * submit runs, and `submitFailed` opens a dialog (retry, back) when its
  * outcome is an error that is not the values' own.
@@ -169,7 +169,7 @@ export function submitBlocked(props, pending) {
 }
 
 /**
- * 3.28: the confirmation's words when a submit with `pending` values
+ * 3.30: the confirmation's words when a submit with `pending` values
  * waiting asks first (`confirmPending`), `%{count}` replaced: `{title,
  * body, confirmLabel, cancelLabel}`, or null when none is asked (none
  * declared, or nothing waits).
@@ -188,7 +188,7 @@ export function pendingConfirm(props, pending) {
 }
 
 /**
- * The submit envelope (`submitAction`), or null; with `confirmed` (3.28,
+ * The submit envelope (`submitAction`), or null; with `confirmed` (3.30,
  * the submit sent from the confirmation) its context also carries
  * `confirmed: true`.
  */
@@ -199,7 +199,7 @@ export function submitSpec(props, {confirmed = false} = {}, catalogId) {
 }
 
 /**
- * 3.28: the document's title as the person sees it: its first title
+ * 3.30: the document's title as the person sees it: its first title
  * block's text, each value as its text (or its label in brackets); the
  * document's label when it has no title block.
  */
@@ -219,7 +219,7 @@ export function documentTitle(props) {
 }
 
 /**
- * 3.28: what a submit's outcome (the `/ui/feedback` value) means for the
+ * 3.30: what a submit's outcome (the `/ui/feedback` value) means for the
  * document: "done" (a success), "values" (refused at the values: code
  * VALIDATION_FAILED, the messages sit on them), or "failed" (any other
  * error).
@@ -343,7 +343,7 @@ export function holeError(check, draft, address) {
  * message), `pages` (a list of pages, each a list of blocks: `{kind,
  * runs}` with each run `{text}` or `{hole}`, or `{kind: "rows", rows}`),
  * `pending`, `pendingText`, `submitLabel`, `submitDisabled` (3.25: the
- * submit waits until no value does), `pendingConfirm` (3.28: the
+ * submit waits until no value does), `pendingConfirm` (3.30: the
  * confirmation a submit asks for now, or null), `noOptionsLabel`. A hole is
  * `{address, key, label, kind, text, state, source, error, editing,
  * placeholder}`, and a record choice's also `{value, choice, searchable,
@@ -844,7 +844,7 @@ export function defineEditableDocumentElement({
 
     /**
      * Sends the submit, with the drafts; nothing while it waits for reviews
-     * (3.25). With values waiting and a `confirmPending` (3.28), opens the
+     * (3.25). With values waiting and a `confirmPending` (3.30), opens the
      * confirmation instead.
      */
     submit() {
@@ -859,7 +859,7 @@ export function defineEditableDocumentElement({
       this.sendSubmit(false);
     }
 
-    /** 3.28: the confirmation's confirm: submits, saying the person confirmed. */
+    /** 3.30: the confirmation's confirm: submits, saying the person confirmed. */
     confirmSubmit() {
       if (this._amDialog !== "confirm") return;
       this.closeDialog();
@@ -868,7 +868,7 @@ export function defineEditableDocumentElement({
 
     /**
      * Sends the submit envelope (with `confirmed: true` from the
-     * confirmation), holding the working dialog while it runs (3.28).
+     * confirmation), holding the working dialog while it runs (3.30).
      */
     sendSubmit(confirmed) {
       const props = this.controller?.props;
@@ -883,7 +883,7 @@ export function defineEditableDocumentElement({
       return sent;
     }
 
-    /** 3.28: the failed dialog's retry: the same submit again. */
+    /** 3.30: the failed dialog's retry: the same submit again. */
     retrySubmit() {
       if (this._amDialog !== "failed") return;
       this._amDialog = null;
@@ -902,7 +902,7 @@ export function defineEditableDocumentElement({
       });
     }
 
-    // --- dialogs (3.28) --------------------------------------------------------
+    // --- dialogs (3.30) --------------------------------------------------------
 
     /** The dialog open over the document: "confirm", "working", "failed", or null. */
     dialog() {

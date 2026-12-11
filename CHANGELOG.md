@@ -21,7 +21,7 @@ a create action, a generic action's map). A create flow can now open the
 record it made (`push_navigate`) instead of re-reading the newest one. A
 refused or failed submit never calls it (#193).
 
-### Added: host words for an editable document's submit while it runs and when it fails (admin catalog 3.28.0)
+### Added: host words for an editable document's submit while it runs and when it fails (admin catalog 3.30.0)
 
 `editable_document` takes `submit_working` (a blocking dialog, with no
 close, from the submit until its outcome; its `body` may hold `%{title}`,
@@ -38,7 +38,7 @@ element gains `blocking`. New pure helpers `documentTitle` and
 again" and "Back to the document". `AshA2ui.L10n.kept/3` translates host
 text keeping named placeholders for the client (#192).
 
-### Added: an editable document asks before a submit while values wait (admin catalog 3.28.0)
+### Added: an editable document asks before a submit while values wait (admin catalog 3.30.0)
 
 `editable_document` takes a `confirm_pending` entity: a submit while any
 value waits for review opens a dialog with the host's `title` and `body`

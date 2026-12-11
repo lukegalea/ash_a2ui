@@ -812,7 +812,7 @@ defmodule AshA2ui do
     name: :confirm_pending,
     describe: """
     The confirmation a submit asks for while values still wait for review
-    (admin catalog 3.28): a dialog with the host's words, whose cancel
+    (admin catalog 3.30): a dialog with the host's words, whose cancel
     (with Escape and the backdrop) returns to the document with nothing
     sent, and whose confirm submits. That submit, and only that one, sets
     `argument`, a boolean argument of the document's action, to `true`; a
@@ -865,7 +865,7 @@ defmodule AshA2ui do
   @editable_document_submit_working %Spark.Dsl.Entity{
     name: :submit_working,
     describe: """
-    What the document shows while its submit runs (admin catalog 3.28): a
+    What the document shows while its submit runs (admin catalog 3.30): a
     blocking dialog, with no close, until the outcome arrives. Without it
     the submit button shows its own busy state. `body` may hold
     `%{title}`, the document's title block as the person sees it.
@@ -889,7 +889,7 @@ defmodule AshA2ui do
     name: :submit_failed,
     describe: """
     What the document shows when its submit fails for a reason that is not
-    a value's error (admin catalog 3.28): a dialog with a retry, which sends
+    a value's error (admin catalog 3.30): a dialog with a retry, which sends
     the same submit again, and a way back to the document. Every value is
     kept. Errors that land on values show there, without the dialog.
     Without it the failure reads only in the surface's feedback.

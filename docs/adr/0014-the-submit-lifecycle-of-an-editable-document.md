@@ -6,7 +6,7 @@
   [0013](0013-values-pending-review-reach-the-action.md) (the values still waiting reach the
   action, and the action is the rule), [0006](0006-the-js-elixir-boundary.md) (the server
   decides meaning, the browser draws) and [0001](0001-custom-component-catalogs.md) section 8
-  (an additive minor, admin catalog 3.28.0).
+  (an additive minor, admin catalog 3.30.0).
 
 ## Context
 
@@ -64,7 +64,7 @@ learns what was made, so a host that opens the new record has to guess which one
 
 ## Consequences
 
-- Admin catalog 3.28.0, additive: one optional object, `editableDocument.confirmPending`, sent
+- Admin catalog 3.30.0, additive: one optional object, `editableDocument.confirmPending`, sent
   only when declared, and one optional context key on the existing `document_submit`. No new
   action name. A renderer without it submits at once, unconfirmed, and the action refuses as
   in 3.25.
