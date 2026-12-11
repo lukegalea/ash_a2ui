@@ -2046,6 +2046,7 @@ defmodule AshA2ui.Encoder do
     column
     |> maybe_put("subtitle", cells.subtitle && %{"path" => to_string(cells.subtitle)})
     |> maybe_put("icon", cells.icon && icon_binding(name, cells))
+    |> maybe_put("tag", Map.get(cells, :tag) && tag_binding(name, cells))
     |> maybe_put("more", cells.more && more_binding(name, cells))
     |> maybe_put("detail", cells.detail && detail_binding(name, cells))
     |> maybe_put("caption", Map.get(cells, :caption) && caption_binding(cells, l10n))
@@ -2073,6 +2074,13 @@ defmodule AshA2ui.Encoder do
   defp icon_binding(name, cells) do
     %{"path" => "_icon_#{name}", "labelPath" => "_icon_label_#{name}"}
     |> maybe_put("tonePath", if(cells.icon_tones != [], do: "_icon_tone_#{name}"))
+  end
+
+  # Catalog 3.38: the status tag after the column's text, its words and
+  # tone read off the row.
+  defp tag_binding(name, cells) do
+    %{"path" => "_tag_#{name}"}
+    |> maybe_put("tonePath", if(cells.tag_tones != [], do: "_tag_tone_#{name}"))
   end
 
   defp detail_binding(name, cells) do

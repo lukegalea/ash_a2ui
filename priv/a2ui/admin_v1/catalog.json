@@ -11,6 +11,7 @@
         "version": "3.39.0",
         "changelog": {
           "3.39.0": "Additive: dataGrid's optional rowLink, a quiet secondary link in each row drawn before the row's primary action (\"Preview\"): {label, hrefPath, icon?, newTab?}. hrefPath (row-relative) is the row's address (the server-computed _row_link_href key), empty for no link on that row; icon a name from the column icon vocabulary drawn after the words; newTab opens the address in a new tab. The column icon vocabulary gains eye. A renderer that ignores rowLink draws the rows without it. No property removed; the catalogId is unchanged.",
+          "3.38.0": "Additive: a dataGrid column's optional tag, a status tag drawn after the cell's text (\"Snow clearing · Awarded\"), so a title column can carry its record's status. tag.path (row-relative) is the tag's words, translated per row (the server-computed _tag_<column> key, empty for no tag); tag.tonePath (optional) its tone (_tag_tone_<column>), from the badge tone vocabulary. A renderer that ignores it draws the text without the tag. No property removed; the catalogId is unchanged.",
           "3.37.0": "Additive: the stepBar component, a step's bar pinned to the bottom of the page: label (its accessible name), previous? {label, href?, pagePath?, live?} drawn at the start, separator? drawn between the secondary and the primary actions when both are there, and actions [{name, label, variant (primary | secondary), href?, pagePath?, live?, selection?, hrefPath?, action?}] at the end, secondary first. A navigation's address is pagePath's host page value, else href, or with hrefPath the selected row's value at that key; an action sends its envelope. An action with selection (a /ui/selected/<table> path) is disabled while nothing is selected there. It is the entityPage's last child. Also dataGrid's optional selectRow {path, label, selectedLabel}: one row at a time is selected, by its button (label, or selectedLabel on the selected row) or the row itself, and choosing it again clears it; the grid writes the whole row at path, or null. No existing component changes; the catalogId is unchanged.",
           "3.36.0": "Additive: editableDocument secondaryAction's optional labelPagePath and labels {<value>: text}. The value at labelPagePath (a /page/<key> host page value) picks the entry of labels drawn as the action's words; a value with no entry, or none, draws label. Every entry is translated by the server. The page values the action reads (pagePath, labelPagePath) are followed as the host writes them. Absent, the action draws label as in 3.31. No existing property changes; the catalogId is unchanged.",
           "3.35.0": "Additive: a table's primary action button can carry an icon. dataGrid rowClick gains optional icon (a name from the column icon vocabulary) and iconPosition (leading or trailing), drawn in the inline button beside its label; the label stays its accessible name. The column icon vocabulary (icon.path, detail.iconPath) gains chevron_right. A renderer that ignores them draws the label alone, as in 1.9. The catalogId is unchanged.",
@@ -501,6 +502,22 @@
                 "required": [
                   "path",
                   "labelPath"
+                ],
+                "additionalProperties": false
+              },
+              "tag": {
+                "type": "object",
+                "description": "Optional (3.38): a status tag drawn after the cell's text. path (row-relative) is the tag's words, translated (the server-computed _tag_<column> key), empty for no tag; tonePath (optional) its tone (_tag_tone_<column>), from the badge tone vocabulary (neutral when absent or unknown).",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "tonePath": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
                 ],
                 "additionalProperties": false
               },
