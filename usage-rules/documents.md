@@ -139,7 +139,7 @@ of an action's inputs edited where they sit, submitted through that action
   `field` entities of the same name, else the humanized name. An
   `argument` also gives a value its `help` (the tooltip) and `placeholder`
   (shown instead of `[Label]`), and its `column` entities name the rows
-  columns (admin catalog 3.27):
+  columns (admin catalog 3.28):
 
   ```elixir
   argument :starts_on do

@@ -280,7 +280,7 @@ export function holeError(check, draft, address) {
  * options}` (each option `{label, value}`); a rows view is
  * `{field, label, columns, rows: [{key, cells: [hole]}], total, totalLabel,
  * totalNote, addable, addLabel}`, each column `{field, label, kind, help}`.
- * 3.27: a field's or column's declared `placeholder` replaces the label in
+ * 3.28: a field's or column's declared `placeholder` replaces the label in
  * brackets, and its `help` is the value's (and the column header's)
  * tooltip; a value's source, while it waits for review, comes first.
  */

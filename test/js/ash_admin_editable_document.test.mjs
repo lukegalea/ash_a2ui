@@ -111,7 +111,7 @@ test("the view: pages split at a page break, the pending tag counted, labels in 
   assert.equal(rows.rows[0].cells[2].text, "5,000");
 });
 
-test("3.27: a declared placeholder replaces the label in brackets, and help is carried to the value and column", () => {
+test("3.28: a declared placeholder replaces the label in brackets, and help is carried to the value and column", () => {
   const document = documentOf();
   document.fields.notice_days = {...document.fields.notice_days, placeholder: "Days", help: "Counted before the end."};
   document.rows.lines.columns[2] = {...document.rows.lines.columns[2], help: "Before tax."};

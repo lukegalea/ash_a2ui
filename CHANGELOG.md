@@ -12,7 +12,7 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
-### Added: `argument` names an action argument and its items' keys (admin catalog 3.27.0)
+### Added: `argument` names an action argument and its items' keys (admin catalog 3.28.0)
 
 A `field` override must name a field of the resource, so an action argument
 was drawn with its humanized name. An `argument` entity gives it a `label`,
@@ -31,7 +31,7 @@ editable document's value and rows column headers, a form field, a prompt
 field, a report or chart param, and the "field: message" line of an error
 not shown at an input. An editable document's field and column meta carry
 `help` (the value's and the header's tooltip) and `placeholder` (instead of
-the label in brackets) when declared (admin catalog 3.27.0); a form's text
+the label in brackets) when declared (admin catalog 3.28.0); a form's text
 field carries the `placeholder`. All three are translated in the metadata
 domain and extracted by `mix ash_a2ui.gettext.extract_metadata`. The
 verifiers check that each names an argument of the resource's actions, once,
