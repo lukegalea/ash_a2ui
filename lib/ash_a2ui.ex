@@ -1063,7 +1063,7 @@ defmodule AshA2ui do
     `live` follows it inside the LiveView. With a `leave_guard`, following
     it with unsaved edits asks first, like any link off the page.
 
-    Admin catalog 3.32: its words can follow the host page too.
+    Admin catalog 3.36: its words can follow the host page too.
     `label_page` names a page value and `labels` the words for each of its
     values, each translated; a value with no entry (or none) keeps
     `label`. For a flow reached from different starts, whose step before
@@ -1108,7 +1108,7 @@ defmodule AshA2ui do
         type: :atom,
         doc: """
         A key of the host page's values (`/page/<key>`) whose value picks
-        the words from `labels` (admin catalog 3.32). Needs `labels`.
+        the words from `labels` (admin catalog 3.36). Needs `labels`.
         """
       ],
       labels: [
@@ -1182,7 +1182,11 @@ defmodule AshA2ui do
         type: :string,
         doc: """
         The document's name, drawn above its pages. Defaults to the
-        humanized name. Translated in the metadata domain.
+        humanized name. Translated in the metadata domain. It may hold
+        `%{title}` (admin catalog 3.33), which the element fills in with the
+        document's title block, as `submit_working`'s body does: a flow where
+        the person picks the document can name it there (`"%{title} · Click
+        any value to edit it"`). Translated as a pattern, `%{title}` kept.
         """
       ],
       hint: [
@@ -2131,8 +2135,9 @@ defmodule AshA2ui do
         doc: """
         The icon per `icon` value, from `AshA2ui.Column.icons/0` (`:check`,
         `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`,
-        `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`,
-        `:file_doc`, `:file_image`). A value without an entry gets no icon.
+        `:refresh`, `:extend`, the file icons `:file`, `:file_pdf`,
+        `:file_doc`, `:file_image`, and `:chevron_right`). A value without
+        an entry gets no icon.
         """
       ],
       icon_tones: [
@@ -2946,6 +2951,13 @@ defmodule AshA2ui do
         labels review: "Review", approve: "Approve", view: "View"
         variants review: :primary, approve: :default, view: :borderless
       end
+      """,
+      """
+      primary_action do
+        label "Select"
+        icon :chevron_right
+        icon_position :trailing
+      end
       """
     ],
     target: AshA2ui.PrimaryAction,
@@ -2989,6 +3001,21 @@ defmodule AshA2ui do
       width: [
         type: :pos_integer,
         doc: "A fixed width in pixels for the button column (`rowClick.width`)."
+      ],
+      icon: [
+        type: :atom,
+        doc: """
+        An icon drawn in the button beside its label (admin catalog 3.35),
+        from `AshA2ui.Column.icons/0` (`:chevron_right` for a row that moves
+        on to a next step). Decorative: the label stays the button's name.
+        """
+      ],
+      icon_position: [
+        type: {:in, [:leading, :trailing]},
+        doc: """
+        Where the icon sits: `:leading` (before the label, the default) or
+        `:trailing` (after it). Needs `icon`.
+        """
       ]
     ]
   }
@@ -3088,9 +3115,14 @@ defmodule AshA2ui do
     target: AshA2ui.Alert,
     schema: [
       variant: [
-        type: {:one_of, [:info, :success, :warning, :danger, :neutral]},
+        type: {:one_of, [:info, :success, :warning, :danger, :neutral, :ai]},
         default: :info,
-        doc: "The alert's tone."
+        doc: """
+        The alert's tone. `:ai` (admin catalog 3.32) marks content filled in
+        for the person ("These values were filled in for you; check them"),
+        so it reads apart from an ordinary notice. The stock catalogs draw it
+        as `:info`; a host that swaps the alert draws its own.
+        """
       ],
       layout: [
         type: {:one_of, [:inline, :section]},
@@ -3364,6 +3396,47 @@ defmodule AshA2ui do
       title: [
         type: :string,
         doc: "A tooltip on the button, translated in the metadata domain."
+      ]
+    ]
+  }
+
+  @description %Spark.Dsl.Entity{
+    name: :description,
+    describe: """
+    One short line under the page's title (admin catalog 3.34), and under
+    the "Step N of M" eyebrow when the surface's `flow_progress` draws one.
+    The plain heading and a declared `page_header` draw it alike. The text
+    is translated in the metadata domain; each `%{name}` placeholder in it
+    is filled on the client from the source `bind` gives it, and follows
+    that value when it changes. See `AshA2ui.Description`.
+    """,
+    examples: [
+      ~s(description "Only the records your team can open."),
+      ~s(description "Only records in %{group}'s library.", bind: [group: {:page, :group_name}]),
+      ~s(description "Records of %{owner}.", bind: [owner: {:context, :account, :name}])
+    ],
+    target: AshA2ui.Description,
+    args: [:text],
+    schema: [
+      text: [
+        type: :string,
+        required: true,
+        doc: """
+        The line's words, translated in the metadata domain. A `%{name}`
+        placeholder needs a source in `bind`.
+        """
+      ],
+      bind: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        A source for each placeholder of `text`, by name:
+        `{:page, key}`, a host page value (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`), or
+        `{:context, context, field}`, a public attribute, calculation or
+        aggregate of the record selected into a declared context. An empty
+        value reads as nothing.
+        """
       ]
     ]
   }
@@ -4063,6 +4136,24 @@ defmodule AshA2ui do
         sectioned tables do not take `select_context`.
         """
       ],
+      hide_when_empty: [
+        type: :boolean,
+        default: false,
+        doc: """
+        `:table` components only: leave the table out of the surface while
+        its read returns no rows, its own headings (`heading`,
+        `description`, and the basic catalog's heading from `label`) and
+        empty state included, instead of showing "No … records yet."; it
+        comes back when a re-read returns rows. For optional parts of a
+        page (a record's attachments, its notes). The table's root
+        children sit in a zero-or-one `List` over the
+        `_rows_visible<suffix>` sentinel, so every catalog and swap draws
+        it. A `section` heading the table shares with other components
+        stays. Not with `display :board` or `:calendar`, a `sections` block,
+        or a `query` with search, filters or presets (a search with no
+        results would hide its own box).
+        """
+      ],
       hide_empty: [
         type: {:list, :atom},
         default: [],
@@ -4421,6 +4512,7 @@ defmodule AshA2ui do
       @context,
       @query,
       @diagram,
+      @description,
       @page_header,
       @section_nav,
       @flow_progress,
@@ -4466,6 +4558,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyDiagrams,
     AshA2ui.Verifiers.VerifyPageLayout,
     AshA2ui.Verifiers.VerifyFlowProgress,
+    AshA2ui.Verifiers.VerifyDescription,
     AshA2ui.Verifiers.VerifyDocumentPanes,
     AshA2ui.Verifiers.VerifyEditableDocuments,
     AshA2ui.Verifiers.VerifySurfaceLayout,

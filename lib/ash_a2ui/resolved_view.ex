@@ -112,6 +112,7 @@ defmodule AshA2ui.ResolvedView do
     prompts: %{},
     prompt_selects: %{},
     diagrams: [],
+    description: nil,
     page_header: nil,
     section_nav: nil,
     flow_progress: nil,
@@ -338,6 +339,7 @@ defmodule AshA2ui.ResolvedView do
           prompts: %{atom => [prompt_field]},
           prompt_selects: %{atom => select},
           diagrams: [AshA2ui.Diagram.t()],
+          description: AshA2ui.Description.t() | nil,
           page_header: AshA2ui.PageHeader.t() | nil,
           section_nav: AshA2ui.SectionNav.t() | nil,
           flow_progress: AshA2ui.FlowProgress.t() | nil,
@@ -436,6 +438,7 @@ defmodule AshA2ui.ResolvedView do
     prompt_selects = resolve_prompt_selects(resource, actions, declared)
     prompt_labels = with_argument_labels(declared, declared_arguments)
     page_header = resolve_page_header(resource_or_ui_module, actions, l10n)
+    description = resolve_description(resource_or_ui_module, l10n)
     details = resolve_details(components, contexts, fields)
 
     %__MODULE__{
@@ -471,11 +474,13 @@ defmodule AshA2ui.ResolvedView do
       notes:
         resolve_notes(components, contexts, fields) ++
           resolve_page_reads(page_header, components, contexts, fields) ++
+          resolve_description_reads(description, contexts, fields) ++
           resolve_save_bar_reads(AshA2ui.Info.save_bar(resource_or_ui_module), contexts, fields),
       reports: resolve_reports(resource, components),
       prompts: resolve_prompts(resource, actions, prompt_labels, prompt_selects, l10n),
       prompt_selects: prompt_selects,
       diagrams: AshA2ui.Info.diagrams(resource_or_ui_module),
+      description: description,
       page_header: page_header,
       section_nav: resolve_section_nav(resource_or_ui_module, l10n),
       flow_progress: AshA2ui.Info.flow_progress(resource_or_ui_module),
@@ -1613,6 +1618,37 @@ defmodule AshA2ui.ResolvedView do
         context: context,
         fields: read,
         loads: field_loads(resource, read, fields),
+        detail_path: "/detail/#{context}"
+      }
+    end
+  end
+
+  # Catalog 3.34: the surface's description, translated once, here, keeping
+  # its placeholders for the client to fill.
+  defp resolve_description(resource_or_ui_module, l10n) do
+    case AshA2ui.Info.description(resource_or_ui_module) do
+      nil ->
+        nil
+
+      description ->
+        keys = Enum.map(description.bind, &elem(&1, 0))
+        %{description | text: AshA2ui.L10n.kept(l10n, description.text, keys)}
+    end
+  end
+
+  # Catalog 3.34: the context fields a description reads are read with
+  # their context's record like a page header's, into /detail/<context>.
+  defp resolve_description_reads(description, contexts, fields) do
+    by_name = Map.new(contexts, &{&1.name, &1})
+
+    for {context, read} <- AshA2ui.Description.context_reads(description),
+        is_map_key(by_name, context) do
+      %{
+        name: :description,
+        component: nil,
+        context: context,
+        fields: read,
+        loads: field_loads(by_name[context].resource, read, fields),
         detail_path: "/detail/#{context}"
       }
     end

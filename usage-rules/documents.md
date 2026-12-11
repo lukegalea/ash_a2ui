@@ -126,6 +126,12 @@ of an action's inputs edited where they sit, submitted through that action
   end
   ```
 
+- `label` may hold `%{title}` (catalog 3.33): the element fills it in with
+  the document's title block as it stands, as `submit_working`'s body does,
+  so a flow where the person picks a document names it in the header
+  (`label "%{title} · Click any value to edit it"`). It is translated as a
+  pattern, `%{title}` kept; a document without a title block fills in
+  nothing.
 - `fields` and `rows` are the allowlist: only those inputs are read from
   the client. Every other input the action needs (the record the document
   was started from) comes from the source's `inputs`, read again on submit
@@ -369,7 +375,7 @@ of an action's inputs edited where they sit, submitted through that action
 - `secondary_action` needs `href` or `page` (the host page's value at
   `/page/<key>`, passed as `build_surface(..., page: %{back: path})`).
   With a `leave_guard` it asks like any link off the page.
-- Its words can follow the page too (3.32), for a flow reached from
+- Its words can follow the page too (3.36), for a flow reached from
   different starts: `label_page` names the page value and `labels` the
   words for each value, translated; any other value keeps the label.
 

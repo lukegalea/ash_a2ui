@@ -24,6 +24,7 @@ const {
   pendingCount,
   removeRow,
   reviewHole,
+  documentLabel,
   documentTitle,
   draftChanged,
   firstPending,
@@ -727,7 +728,7 @@ test("the secondary action's address: the page's value over href, none without o
   assert.equal(secondaryAction({}), null);
 });
 
-test("3.32: the secondary action's words: the labels entry the page's value picks, else label", () => {
+test("3.36: the secondary action's words: the labels entry the page's value picks, else label", () => {
   const props = {
     secondaryAction: {
       label: "‹ Previous",
@@ -745,7 +746,7 @@ test("3.32: the secondary action's words: the labels entry the page's value pick
   assert.equal(secondaryAction(props).label, "‹ Previous");
 });
 
-test("3.32: the bar's link follows the host page's values as the host writes them", async () => {
+test("3.36: the bar's link follows the host page's values as the host writes them", async () => {
   const {root, dataModel} = await mount(
     {
       ...fixture.component,
@@ -847,4 +848,34 @@ test("a waiting value carries its state's help as its tooltip and description", 
   await settle();
   assert.equal(control("field:starts_on").getAttribute("aria-describedby"), null);
   assert.equal(control("field:starts_on").getAttribute("title"), null);
+});
+
+// --- 3.33: the document's title in its label -------------------------------------
+
+test("%{title} in the label is the title block as it stands, nothing without one", () => {
+  const titled = {
+    label: "%{title} · Click any value to edit it",
+    document: {blocks: [{kind: "title", runs: [{text: "Agreement with "}, {field: "client"}]}], fields: {client: {label: "Client"}}},
+    draft: {values: {client: {text: "Acme", state: "typed"}}},
+  };
+  assert.equal(documentLabel(titled), "Agreement with Acme · Click any value to edit it");
+  assert.equal(documentLabel({...titled, draft: {}}), "Agreement with [Client] · Click any value to edit it");
+  assert.equal(documentLabel({...titled, document: {blocks: []}}), "· Click any value to edit it");
+  assert.equal(documentLabel({label: "Service agreement", document: documentOf(), draft: draftOf()}), "Service agreement");
+  // The working dialog's %{title} never reads the placeholder back.
+  assert.equal(documentTitle({...titled, document: {blocks: []}}), "· Click any value to edit it");
+  assert.equal(documentTitle(titled), "Agreement with Acme");
+});
+
+test("the header bar names the document, and follows its title", async () => {
+  const {root, dataModel} = await mount({...fixture.component, label: "%{title} · Click any value to edit it"});
+  const bar = () => root.querySelector(".doc-bar");
+  assert.equal(bar().textContent.trim(), "Service agreement · Click any value to edit it");
+  assert.equal(root.querySelector("section").getAttribute("aria-label"), "Service agreement · Click any value to edit it");
+
+  const document = documentOf();
+  document.blocks[0] = {kind: "title", runs: [{text: "Lease renewal"}]};
+  dataModel.set("/document/agreement", document);
+  await settle();
+  assert.equal(bar().textContent.trim(), "Lease renewal · Click any value to edit it");
 });

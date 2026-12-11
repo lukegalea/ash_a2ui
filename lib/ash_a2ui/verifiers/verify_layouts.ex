@@ -22,7 +22,11 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
       `AshA2ui.Column.icons/0`, `icon_tones` from `AshA2ui.RowLayout.tones/0`,
       and `icon_labels`/`detail_text` values that are strings,
     * `display :board` appears only on `:table` components that declare a
-      `sections` block and a `row_layout` (lanes render cards).
+      `sections` block and a `row_layout` (lanes render cards),
+    * `hide_when_empty` appears only on `:table` components that are not a
+      board or a calendar, declare no `sections` block, and read through no
+      `query` with search, filters or presets (an empty search result would
+      hide its own search box).
 
   Field-membership checks run against the component's field list as filled
   in by `AshA2ui.Transformers.InferFields`; components whose fields could
@@ -43,7 +47,8 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
     module = Verifier.get_persisted(dsl_state, :module)
     components = components(dsl_state)
 
-    with :ok <- verify_placement(components, module) do
+    with :ok <- verify_placement(components, module),
+         :ok <- verify_hide_when_empty(dsl_state, components, module) do
       Enum.reduce_while(components, :ok, fn component, :ok ->
         halt_on_error(verify_component(component, module))
       end)
@@ -106,6 +111,67 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
   end
 
   defp invalid_board?(_component), do: false
+
+  # `hide_when_empty` leaves a table out while its read is empty: only a
+  # plain table whose rows nothing on the table itself can narrow.
+  defp verify_hide_when_empty(dsl_state, components, module) do
+    queries =
+      dsl_state
+      |> Verifier.get_entities([:a2ui])
+      |> Enum.filter(&is_struct(&1, AshA2ui.Query))
+      |> Map.new(&{&1.name, &1})
+
+    Enum.find_value(components, :ok, fn
+      %{hide_when_empty: true} = component ->
+        case hide_when_empty_conflict(component, queries) do
+          nil ->
+            nil
+
+          reason ->
+            {:error,
+             error(
+               module,
+               [:a2ui, :component, AshA2ui.Component.key(component), :hide_when_empty],
+               message:
+                 "component #{inspect(AshA2ui.Component.key(component))} declares " <>
+                   "hide_when_empty #{reason}"
+             )}
+        end
+
+      _component ->
+        nil
+    end)
+  end
+
+  defp hide_when_empty_conflict(%{name: name}, _queries) when name != :table,
+    do: "but it is only valid on :table components"
+
+  defp hide_when_empty_conflict(%{display: display}, _queries)
+       when display in [:board, :calendar],
+       do: "with display #{inspect(display)}: an empty lane or window is part of the view"
+
+  defp hide_when_empty_conflict(%{sections: sections}, _queries) when not is_nil(sections),
+    do: "with a sections block: each section already shows its own empty state"
+
+  defp hide_when_empty_conflict(%{query: query_name}, queries) when not is_nil(query_name) do
+    case Map.get(queries, query_name) do
+      %AshA2ui.Query{} = query ->
+        if narrowing_query?(query),
+          do:
+            "with query #{inspect(query_name)}, which has search, filters or presets: " <>
+              "a search with no results would hide its own controls"
+
+      nil ->
+        nil
+    end
+  end
+
+  defp hide_when_empty_conflict(_component, _queries), do: nil
+
+  defp narrowing_query?(query) do
+    query.search_fields != [] or query.presets != [] or query.range_filters != [] or
+      AshA2ui.Query.filter_names(query) -- query.hidden_filters != []
+  end
 
   defp verify_component(%{name: :form} = component, module) do
     verify_groups(component, module)
