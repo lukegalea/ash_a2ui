@@ -34,7 +34,7 @@ msgstr[1] ""
 msgid "%{action}: done."
 msgstr ""
 
-#: lib/ash_a2ui/column.ex:235
+#: lib/ash_a2ui/column.ex:237
 msgid "%{count} %{noun}"
 msgstr ""
 
@@ -44,7 +44,7 @@ msgid_plural "%{count} failed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/ash_a2ui/column.ex:232
+#: lib/ash_a2ui/column.ex:234
 msgid "%{count} item"
 msgid_plural "%{count} items"
 msgstr[0] ""
@@ -94,7 +94,7 @@ msgstr ""
 msgid "%{first}; %{rest}"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:548
+#: lib/ash_a2ui/experience.ex:549
 msgid "%{first}–%{last} of %{total}"
 msgstr ""
 
@@ -102,7 +102,7 @@ msgstr ""
 msgid "%{label}: +%{count}"
 msgstr ""
 
-#: lib/ash_a2ui/column.ex:198
+#: lib/ash_a2ui/column.ex:200
 msgid "%{more}, show all %{list}"
 msgstr ""
 
@@ -122,7 +122,7 @@ msgstr ""
 msgid "%{status}; %{others}."
 msgstr ""
 
-#: lib/ash_a2ui/column.ex:189
+#: lib/ash_a2ui/column.ex:191
 msgid "+%{count} more"
 msgid_plural "+%{count} more"
 msgstr[0] ""
@@ -205,7 +205,7 @@ msgstr ""
 msgid "Confirm"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:288
+#: lib/ash_a2ui/experience.ex:289
 msgid "Create %{resource}"
 msgstr ""
 
@@ -244,7 +244,7 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:308
+#: lib/ash_a2ui/experience.ex:309
 msgid "Edit %{resource}"
 msgstr ""
 
@@ -321,7 +321,7 @@ msgstr ""
 msgid "Next page"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:351
+#: lib/ash_a2ui/experience.ex:352
 msgid "No %{resource} records yet."
 msgstr ""
 
@@ -420,7 +420,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:295
+#: lib/ash_a2ui/experience.ex:296
 msgid "Save changes"
 msgstr ""
 
@@ -463,7 +463,7 @@ msgstr[1] ""
 msgid "Show document"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:551
+#: lib/ash_a2ui/experience.ex:552
 msgid "Showing %{first}–%{last}"
 msgstr ""
 
@@ -505,7 +505,7 @@ msgstr ""
 msgid "This document is unavailable."
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:262
+#: lib/ash_a2ui/experience.ex:263
 msgid "This is taking longer than usual. Still working…"
 msgstr ""
 
@@ -561,7 +561,7 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:305
+#: lib/ash_a2ui/experience.ex:306
 msgid "View %{resource}"
 msgstr ""
 
@@ -573,7 +573,7 @@ msgstr ""
 msgid "Week"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:260
+#: lib/ash_a2ui/experience.ex:261
 msgid "Working…"
 msgstr ""
 

@@ -1974,6 +1974,13 @@ defmodule AshA2ui do
         detail_date :due_on
         detail_text overdue: "Overdue since {date}", due_soon: "Due {date}"
       end
+      """,
+      """
+      column :file_name do
+        icon :file_kind
+        icon_names pdf: :file_pdf, docx: :file_doc, png: :file_image, other: :file
+        icon_labels pdf: "PDF", docx: "Word document", png: "Image", other: "File"
+      end
       """
     ],
     target: AshA2ui.Column,
@@ -2004,7 +2011,8 @@ defmodule AshA2ui do
         doc: """
         The icon per `icon` value, from `AshA2ui.Column.icons/0` (`:check`,
         `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`,
-        `:refresh`, `:extend`). A value without an entry gets no icon.
+        `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`,
+        `:file_doc`, `:file_image`). A value without an entry gets no icon.
         """
       ],
       icon_tones: [
