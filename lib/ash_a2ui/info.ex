@@ -440,11 +440,15 @@ defmodule AshA2ui.Info do
 
   defp put_editable_document_values(opts, resolved_view, selected) do
     states =
-      Map.new(resolved_view.editable_documents, fn document ->
-        loaded =
-          AshA2ui.EditableDocument.call_source(document, resolved_view, selected, opts, :render)
+      Map.new(resolved_view.editable_documents, fn
+        %{carried: %{}} = document ->
+          {document.name, AshA2ui.EditableDocument.state(document, resolved_view, :carried)}
 
-        {document.name, AshA2ui.EditableDocument.state(document, resolved_view, loaded, opts)}
+        document ->
+          loaded =
+            AshA2ui.EditableDocument.call_source(document, resolved_view, selected, opts, :render)
+
+          {document.name, AshA2ui.EditableDocument.state(document, resolved_view, loaded, opts)}
       end)
 
     Keyword.put(opts, :editable_document_values, states)

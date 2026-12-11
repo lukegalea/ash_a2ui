@@ -170,6 +170,13 @@ defmodule AshA2ui.Gettext.Metadata do
   # field and column labels are written to the data model with a render, so
   # the basic encoder run above never translates them. Where a value came
   # from (the source's `filled`) is the host's data, not a declaration.
+  # 3.40: a carried document's words are its `from`'s, collected there;
+  # only its own secondary action is this surface's.
+  defp collect_editable_document(%{carried: %{}} = document, view) do
+    action = document.secondary_action
+    if action, do: Label.translate(view.l10n, action.label)
+  end
+
   defp collect_editable_document(document, view) do
     l10n = view.l10n
     AshA2ui.EditableDocument.label(document, l10n)
@@ -182,6 +189,7 @@ defmodule AshA2ui.Gettext.Metadata do
         leave_texts(document.leave_guard) ++
         [document.first_pending_label, document.filled_help, document.missing_help] ++
         secondary_texts(document.secondary_action) ++
+        [document.next_step && document.next_step.label] ++
         Enum.flat_map(document.rows, &[&1.total_label || "Total", &1.total_note, &1.add_label])
 
     for text <- declared, is_binary(text), do: Label.translate(l10n, text)

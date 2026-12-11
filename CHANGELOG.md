@@ -34,6 +34,22 @@ structs through `AshA2ui.ActionHandler.handle/3`'s new `:uploads` option. A
 file LiveView refuses refuses the submit at the field, naming the file. The
 basic catalog draws no upload field. ADR 0017 (#206).
 
+### Added: an editable document as a step of a flow (admin catalog 3.40.0)
+
+`editable_document` takes `next_step` (a label and an address, like
+`secondary_action`): the bar's primary button goes to the next page in
+place of the submit, keeping the document, the drafts and the check in the
+tab's session storage, without running the action. A later page declares
+`carried_document :name` with `from` (the module declaring the document)
+and its own `secondary_action`: it draws the document's bar, and its
+submit runs the document's action with the carried drafts, values parsed
+again, the values waiting and `confirm_pending` as on the document. Going
+back restores the drafts as left. The leave guard does not ask on Next or
+on the later page's way back, and treats the carried drafts as unsaved
+until a successful submit. On the wire, `editableDocument`'s optional
+`nextStep`, `carried` and `carryKey`; a step carries
+`/document/<name>/loaded`. ADR 0016 (#207).
+
 ### Added: a table's secondary link per row (admin catalog 3.39.0)
 
 `component :table` takes a `row_link` entity (`label`, `icon`, `href`,

@@ -116,6 +116,8 @@ defmodule AshA2ui.EditableDocumentDslTest do
        ), ~r/it cannot be declared with submit_while_pending false/},
       {document("action :generate\nfields [:client]\nsecondary_action \"Back\""),
        ~r/secondary_action "Back" needs an address: href or page/},
+      {document("action :generate\nfields [:client]\nnext_step \"Next\""),
+       ~r/next_step "Next" needs an address: href or page/},
       {document(
          "action :generate\nfields [:client]\n" <>
            ~s(secondary_action "Back", page: :back, labels: [template: "Back to templates"])
@@ -170,5 +172,53 @@ defmodule AshA2ui.EditableDocumentDslTest do
                  ~s(labels: [template: "Back to templates"])
              )
            ) == ""
+  end
+
+  describe "carried_document (catalog 3.40)" do
+    test "resolves to the document of its from, with its own secondary action" do
+      assert [document] = ResolvedView.resolve(AshA2ui.Test.AgreementCarriedUI).editable_documents
+      assert document.name == :agreement
+      assert document.action == :generate
+      assert document.next_step == nil
+      assert document.secondary_action.label == "‹ Previous: Check details"
+
+      assert document.carried == %{
+               from: AshA2ui.Test.AgreementStepUI,
+               resource: AshA2ui.Test.Agreement,
+               surface_id: "agreement_step"
+             }
+    end
+
+    test "rejects unsound carried documents" do
+      cases = [
+        {document("action :generate\nfields [:client]") <>
+           "carried_document :agreement do\n  from AshA2ui.Test.AgreementStepUI\nend",
+         ~r/carried_document :agreement: the surface also declares an editable_document :agreement/},
+        {"carried_document :agreement do\n  from AshA2ui.Test.AgreementDocumentUI\nend",
+         ~r/AgreementDocumentUI's editable_document :agreement declares no next_step/},
+        {"carried_document :other do\n  from AshA2ui.Test.AgreementStepUI\nend",
+         ~r/AgreementStepUI declares no editable_document :other/},
+        {"carried_document :agreement do\n  from AshA2ui.Test.AgreementStepUI\n" <>
+           "  secondary_action \"Back\"\nend", ~r/secondary_action "Back" needs an address/}
+      ]
+
+      for {body, expected} <- cases do
+        assert compile_ui(body) =~ expected, "expected #{inspect(expected)} for:\n#{body}"
+      end
+    end
+
+    test "a sound step and carried document compile" do
+      assert compile_ui(
+               document(
+                 "action :generate\nfields [:client]\n" <>
+                   ~s(next_step "Next", page: :next, live: :navigate)
+               )
+             ) == ""
+
+      assert compile_ui(
+               "carried_document :agreement do\n  from AshA2ui.Test.AgreementStepUI\n" <>
+                 ~s(  secondary_action "Back", href: "/back"\nend)
+             ) == ""
+    end
   end
 end

@@ -344,6 +344,20 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert source =~ ~s(fileUpload: "ash-admin-file-upload")
   end
 
+  test "catalog 3.40 adds an editableDocument as a step of a flow, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.40.0"] =~ "Additive"
+    assert changelog(catalog)["3.40.0"] =~ "nextStep"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    document = catalog["components"]["editableDocument"]
+    assert document["properties"]["nextStep"]["required"] == ["label"]
+    assert document["properties"]["carried"]["type"] == "boolean"
+    assert document["properties"]["carryKey"]["type"] == "string"
+    refute Enum.any?(~w(nextStep carried carryKey), &(&1 in document["required"]))
+  end
+
   test "catalog 3.39 adds dataGrid's rowLink and the eye icon, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 

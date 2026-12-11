@@ -643,11 +643,12 @@ defmodule AshA2ui.Encoder do
   # 3.29: so does a flow's back link that reads its address from there;
   # 3.34: and a description that binds a page value; 3.36: and an editable
   # document's secondary action that reads its address or its words from
-  # there; 3.37: and a step bar whose links read their address from there.
+  # there; 3.37: and a step bar whose links read their address from there;
+  # 3.40: and an editable document's next step that reads its address there.
   defp put_page_values(model, view, opts) do
     reader =
       view.page_header || back_link_page(view.flow_progress) ||
-        AshA2ui.Description.page?(view.description) || secondary_page_reader(view) ||
+        AshA2ui.Description.page?(view.description) || document_page_reader(view) ||
         AshA2ui.StepBar.page?(view.step_bar)
 
     case {opts[:page], reader} do
@@ -656,18 +657,18 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  defp secondary_page_reader(view) do
-    Enum.find(view.editable_documents, fn
-      %{secondary_action: %{page: page, label_page: label_page}} ->
-        page != nil or label_page != nil
-
-      _document ->
-        false
-    end)
-  end
-
   defp back_link_page(%{placement: :top_bar, back_link: %{page: page}}), do: page
   defp back_link_page(_flow), do: nil
+
+  # An editable document whose secondary action reads its address or its
+  # words from the page (3.31, 3.36), or whose next step reads its address
+  # from there (3.40).
+  defp document_page_reader(view) do
+    Enum.find(view.editable_documents, fn document ->
+      match?(%{label_page: label_page} when not is_nil(label_page), document.secondary_action) or
+        Enum.any?([document.secondary_action, document.next_step], &(&1 && &1.page))
+    end)
+  end
 
   @doc false
   # The host page's values as the wire carries them: string keys, and
@@ -3897,6 +3898,9 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("submitFailed", submit_failed(document.submit_failed, l10n))
     |> maybe_put("leaveGuard", leave_guard(document.leave_guard, l10n))
     |> maybe_put("secondaryAction", secondary_action(document.secondary_action, l10n))
+    |> maybe_put("nextStep", next_step(document.next_step, l10n))
+    |> maybe_put("carried", if(document.carried, do: true))
+    |> maybe_put("carryKey", carry_key(document, view))
     |> maybe_put("firstPendingLabel", translate_declared(l10n, document.first_pending_label))
     |> maybe_put("stateHelp", state_help(document, l10n))
     |> put_record_choice_props(view, document)
@@ -3985,6 +3989,22 @@ defmodule AshA2ui.Encoder do
   defp secondary_labels(labels, l10n),
     do:
       Map.new(labels, fn {value, text} -> {to_string(value), translate_declared(l10n, text)} end)
+
+  # Catalog 3.40: the document as a step: the bar's primary button is a
+  # link to the next page, addressed as the secondary action is.
+  defp next_step(nil, _l10n), do: nil
+
+  defp next_step(step, l10n) do
+    %{"label" => translate_declared(l10n, step.label)}
+    |> maybe_put("href", step.href)
+    |> maybe_put("pagePath", step.page && "/page/#{step.page}")
+    |> maybe_put("live", step.live && Atom.to_string(step.live))
+  end
+
+  # Catalog 3.40: the key the browser keeps the carried drafts under, on
+  # a step and on the page that carries them; neither, none.
+  defp carry_key(%{next_step: nil, carried: nil}, _view), do: nil
+  defp carry_key(document, view), do: AshA2ui.EditableDocument.carry_key(document, view)
 
   # Catalog 3.31: the help on a value by its state while it waits. Sent only
   # when either is declared.

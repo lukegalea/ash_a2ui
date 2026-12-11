@@ -183,6 +183,7 @@ export {
   HOLE_VALUE_ATTRIBUTE,
   PENDING_STATES,
   addRow,
+  carriedStore,
   choiceOptions,
   copyDraft,
   documentSpec,
@@ -197,6 +198,7 @@ export {
   keepChoice,
   keepText,
   nextPending,
+  nextStep,
   pendingCount,
   documentLabel,
   documentTitle,
@@ -206,6 +208,7 @@ export {
   pendingConfirm,
   pendingHole,
   removeRow,
+  restoredCarry,
   reviewHole,
   searchSpec,
   secondaryAction,
@@ -1411,6 +1414,11 @@ export function buildSchemas(basicCatalog = null) {
       secondaryAction: RecordAny.optional(),
       firstPendingLabel: Str.optional(),
       stateHelp: RecordAny.optional(),
+      // 3.40: the document as a step of a flow, and the later page that
+      // carries its drafts.
+      nextStep: RecordAny.optional(),
+      carried: Bool.optional(),
+      carryKey: Str.optional(),
       checkAction: RecordAny.optional(),
       submitAction: RecordAny.optional(),
       // 3.24: a record choice's search envelope and the words for no options.

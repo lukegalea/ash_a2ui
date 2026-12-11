@@ -392,6 +392,41 @@ of an action's inputs edited where they sit, submitted through that action
 - ❌ A second button of your own next to the document's bar, or help
   text written into the template: declare them here.
 
+## A step of a flow (`next_step`, `carried_document`)
+
+- Admin catalog 3.40: when the document is reviewed on one page of a flow
+  and the record made from a later one, declare `next_step` on the
+  document and `carried_document` on the later page:
+
+  ```elixir
+  # the review page
+  editable_document :agreement do
+    # ...
+    next_step "Next: Attachments", href: "/agreements/new/attachments", live: :navigate
+  end
+
+  # the later page (its own UI module)
+  carried_document :agreement do
+    from MyApp.AgreementReviewUi
+    secondary_action "‹ Previous: Check details",
+      href: "/agreements/new/review", live: :navigate
+  end
+  ```
+
+- Next keeps the drafts (values, states, rows) and the check in the tab's
+  session storage and runs nothing. Coming back shows the document as it
+  was left, when the source still loads the same values.
+- The later page draws the document's bar only, in the document's words,
+  with its confirmation, dialogs and leave guard; its submit runs the
+  document's action, parsing every value again. The source is called
+  again there for its `inputs`: make sure it can load them on that page.
+- Next and the later page's `secondary_action` do not ask the leave
+  guard; leaving the flow from either page does, until the submit
+  succeeds. `on_document_submit` (ADR 0014) gets the result on the later
+  page.
+- ❌ Copying the document's declaration onto the later page, or running
+  the action on Next and deleting the record when the flow is abandoned.
+
 ## Drawing it in a design system
 
 - Swap `editableDocument` (ADR 0001, section 6): subclass the stock
@@ -411,7 +446,11 @@ of an action's inputs edited where they sit, submitted through that action
   `leaveConfirm` and `leavingLink` say when it asks. A swapped bar draws
   the view's `secondaryAction` (`{label, href, live}`, with
   `data-a2ui-live` on the link when live) and `firstPendingLabel` (calls
-  `goToFirstPending()`); a swapped value draws its `help` (3.31).
+  `goToFirstPending()`); a swapped value draws its `help` (3.31). 3.40: a
+  swapped bar draws the view's `nextStep` in place of the submit (calls
+  `next()`), and with the view's `carried` draws the bar only; a carried
+  page's secondary link carries `data-a2ui-carry`. `carriedStore`,
+  `restoredCarry` and `nextStep` are the pure helpers.
 - Put `data-a2ui-hole` (the value's `key`) on each drawn value and
   `data-a2ui-hole-value` on its focusable control: confirming moves focus
   through them.
