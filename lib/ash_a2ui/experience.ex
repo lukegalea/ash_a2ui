@@ -223,10 +223,12 @@ defmodule AshA2ui.Experience do
   `icon` and `iconPosition` (an icon in a table's primary action button)
   and `chevron_right` in the column icon vocabulary; 3.36
   `editableDocument`'s secondary action's words picked by a host page
-  value (`labelPagePath`, `labels`).
+  value (`labelPagePath`, `labels`); 3.37 the `stepBar` component (a
+  step's previous link and its ways on, pinned to the bottom) and the
+  dataGrid `selectRow` (one row selected at a time).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.36.0"
+  def admin_catalog_version, do: "3.37.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

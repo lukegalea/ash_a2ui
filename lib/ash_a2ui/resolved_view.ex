@@ -117,6 +117,7 @@ defmodule AshA2ui.ResolvedView do
     section_nav: nil,
     flow_progress: nil,
     save_bar: nil,
+    step_bar: nil,
     recalculated: %{},
     document_panes: [],
     editable_documents: [],
@@ -344,6 +345,7 @@ defmodule AshA2ui.ResolvedView do
           section_nav: AshA2ui.SectionNav.t() | nil,
           flow_progress: AshA2ui.FlowProgress.t() | nil,
           save_bar: AshA2ui.SaveBar.t() | nil,
+          step_bar: AshA2ui.StepBar.t() | nil,
           document_panes: [AshA2ui.DocumentPane.t()],
           editable_documents: [AshA2ui.EditableDocument.t()],
           layout: AshA2ui.Layout.t() | nil,
@@ -485,6 +487,7 @@ defmodule AshA2ui.ResolvedView do
       section_nav: resolve_section_nav(resource_or_ui_module, l10n),
       flow_progress: AshA2ui.Info.flow_progress(resource_or_ui_module),
       save_bar: resolve_save_bar(resource_or_ui_module, l10n),
+      step_bar: AshA2ui.Info.step_bar(resource_or_ui_module),
       document_panes: AshA2ui.DocumentPane.panes(resource_or_ui_module),
       editable_documents: AshA2ui.EditableDocument.documents(resource_or_ui_module),
       layout: AshA2ui.Layout.layout(resource_or_ui_module),
@@ -1103,7 +1106,8 @@ defmodule AshA2ui.ResolvedView do
           Enum.uniq(
             loads(resource, component, fields) ++
               condition_loads(resource, component, actions) ++
-              primary_action_loads(resource, component)
+              primary_action_loads(resource, component) ++
+              step_bar_loads(resource_or_ui_module, resource, name)
           ),
         row_actions: component.row_actions,
         bulk_actions: component.bulk_actions,
@@ -1786,6 +1790,14 @@ defmodule AshA2ui.ResolvedView do
   end
 
   defp primary_action_loads(_resource, _component), do: []
+
+  # Catalog 3.37: a step bar action's `href_field` is loaded with the table
+  # whose selected row it reads, when it is a calculation or aggregate.
+  defp step_bar_loads(resource_or_ui_module, resource, table) do
+    for name <- AshA2ui.StepBar.href_fields(AshA2ui.Info.step_bar(resource_or_ui_module), table),
+        calculation_or_aggregate?(resource, name),
+        do: name
+  end
 
   # --- relationship selects ---------------------------------------------------
 

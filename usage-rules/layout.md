@@ -164,6 +164,51 @@ topics for the full contracts.
   Moving between pages is the host's (links, buttons, `push_navigate`); the
   flow progress only shows the place.
 
+## A step's bar (`step_bar`, `select_row`)
+
+- A page that is one step of a flow can pin its way back and its ways on
+  to the bottom of the page (admin catalog 3.37): `previous` at the start,
+  the `step_action`s at the end, the secondary ones first, then
+  `separator` (when both kinds are there), then the primary ones:
+
+  ```elixir
+  component :table do
+    fields [:name, :owner]
+    row_actions [:archive]
+    select_row true          # one row at a time, at /ui/selected/table
+  end
+
+  step_bar do
+    separator "or"
+    previous "Previous: Choose a template", href: "/records/new", live: :navigate
+    step_action :blank, label: "Start blank", href: "/records/new/details"
+
+    step_action :proceed do
+      label "Proceed with selected"
+      variant :primary
+      selection :table        # disabled until a row is selected there
+      href_field :continue_href
+    end
+  end
+  ```
+
+- A step action is a navigation (`href`, `page` and `live`, like a
+  breadcrumb `crumb`, or `href_field`, a field of the selected row) or an
+  action (`run`, one of the selection table's `row_actions`, sent as that
+  row's own `"invoke"`: the server re-reads the record as the actor). Both
+  `href_field` and `run` need `selection`, a `:table` declared `select_row
+  true`. All compile-verified.
+- `select_row` draws a "Select" button per row ("Selected" on the chosen
+  one) and lets the row itself select; choosing it again clears it. The
+  client keeps the whole row at `/ui/selected/<table>`. Not with
+  `select_context` or `primary_action`, not on a board. A row carries
+  `_step_<action>` for each `href_field` that reads it.
+- On the wire: the entityPage's last child `step_bar`, a `stepBar`
+  (`{label, previous?, separator?, actions}`), and the dataGrid's
+  `selectRow` (`{path, label, selectedLabel}`). A host swap draws its own
+  bar from `barModel()` and calls `onAction(action)`. The basic catalog
+  draws neither.
+
 ## Card-style table rows
 
 - Give a table the record-card shape (title + status badge header, labeled

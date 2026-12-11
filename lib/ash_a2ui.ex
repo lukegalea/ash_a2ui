@@ -2808,6 +2808,162 @@ defmodule AshA2ui do
     ]
   }
 
+  @step_bar_previous %Spark.Dsl.Entity{
+    name: :previous,
+    describe: """
+    The link back to the step before, at the start of the step bar
+    (addressed like a breadcrumb `crumb`). The stock bar draws it with a
+    leading chevron.
+    """,
+    examples: [~s(previous "Previous: Choose a template", href: "/records/new", live: :navigate)],
+    target: AshA2ui.StepBar.Previous,
+    args: [:label],
+    schema: [
+      label: [
+        type: :string,
+        required: true,
+        doc: "The link's words, translated in the metadata domain."
+      ],
+      href: [type: :string, doc: "The address."],
+      page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present,
+        is the address instead of `href`.
+        """
+      ],
+      live: [
+        type: {:one_of, [:navigate, :patch]},
+        doc: """
+        Follow the link inside the LiveView (`:navigate` or `:patch`), as a
+        breadcrumb `crumb`'s `live`.
+        """
+      ]
+    ]
+  }
+
+  @step_bar_action %Spark.Dsl.Entity{
+    name: :step_action,
+    describe: """
+    A way on from the step, at the end of the step bar, in declaration
+    order (the secondary ones, the `separator`, then the primary ones). A
+    navigation (`href`, `page`, or `href_field` with a `selection`) or an
+    action (`run`, with a `selection`). With `selection` it is drawn
+    disabled while that table has no selected row.
+    """,
+    examples: [
+      ~s(step_action :blank, label: "Start blank", href: "/records/new/details"),
+      """
+      step_action :proceed do
+        label "Proceed with selected"
+        variant :primary
+        selection :table
+        href_field :continue_href
+      end
+      """
+    ],
+    target: AshA2ui.StepBar.Action,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true, doc: "The action's name, unique in the bar."],
+      label: [
+        type: :string,
+        doc:
+          "The button's words, translated in the metadata domain. Defaults to the humanized name."
+      ],
+      variant: [
+        type: {:one_of, [:primary, :secondary]},
+        default: :secondary,
+        doc: "The button's emphasis. The primary ones are drawn last, after the `separator`."
+      ],
+      href: [type: :string, doc: "The address."],
+      page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present,
+        is the address instead of `href`.
+        """
+      ],
+      live: [
+        type: {:one_of, [:navigate, :patch]},
+        doc: """
+        Follow the link inside the LiveView (`:navigate` or `:patch`), as a
+        breadcrumb `crumb`'s `live`.
+        """
+      ],
+      selection: [
+        type: :atom,
+        doc: """
+        A `:table` component of the surface (its name, or `as` when it has
+        one) declared `select_row true`: the action waits for a row to be
+        selected there, and `href_field` and `run` read that row.
+        """
+      ],
+      href_field: [
+        type: :atom,
+        doc: """
+        A field of the selected row (one the table loads) holding the
+        address, instead of `href`. Needs `selection`.
+        """
+      ],
+      run: [
+        type: :atom,
+        doc: """
+        One of the `selection` table's `row_actions`, run on the selected
+        row through the `"invoke"` envelope its own row button sends.
+        """
+      ]
+    ]
+  }
+
+  @step_bar %Spark.Dsl.Entity{
+    name: :step_bar,
+    describe: """
+    The bar pinned to the bottom of a page that is one step of a flow
+    (admin catalog 3.37): `previous` at the start, the `step_action`s at
+    the end. A primary action can wait for a row selected in the surface's
+    table (`selection`, with the table's `select_row`). Drawn by the admin
+    catalog's `stepBar`, which a host can swap; the basic catalog draws
+    none. See `AshA2ui.StepBar`.
+    """,
+    examples: [
+      """
+      step_bar do
+        separator "or"
+        previous "Previous: Choose a template", href: "/records/new"
+
+        step_action :blank, label: "Start blank", href: "/records/new/details"
+
+        step_action :proceed do
+          label "Proceed with selected"
+          variant :primary
+          selection :table
+          href_field :continue_href
+        end
+      end
+      """
+    ],
+    target: AshA2ui.StepBar,
+    entities: [previous: [@step_bar_previous], actions: [@step_bar_action]],
+    singleton_entity_keys: [:previous],
+    schema: [
+      label: [
+        type: :string,
+        default: "Step actions",
+        doc: "The bar's accessible name, translated in the metadata domain."
+      ],
+      separator: [
+        type: :string,
+        doc: """
+        Words drawn between the secondary and the primary actions, when the
+        bar has both (e.g. "or"). Translated in the metadata domain.
+        """
+      ]
+    ]
+  }
+
   @save_bar %Spark.Dsl.Entity{
     name: :save_bar,
     describe: """
@@ -4125,6 +4281,17 @@ defmodule AshA2ui do
         wherever it sits.
         """
       ],
+      select_row: [
+        type: :boolean,
+        default: false,
+        doc: """
+        `:table` components only (admin catalog 3.37): one row at a time can
+        be selected, by its "Select" button or the row itself, and chosen
+        again to clear it. The client keeps the selected row at
+        `/ui/selected/<table>`; a `step_bar` action reads it through its
+        `selection`. Not with `select_context` or `primary_action`.
+        """
+      ],
       select_context: [
         type: :atom,
         doc: """
@@ -4520,6 +4687,7 @@ defmodule AshA2ui do
       @editable_document,
       @layout,
       @save_bar,
+      @step_bar,
       @component,
       @field,
       @argument,
@@ -4549,6 +4717,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyTableDisplays,
     AshA2ui.Verifiers.VerifyEditable,
     AshA2ui.Verifiers.VerifySaveBar,
+    AshA2ui.Verifiers.VerifyStepBar,
     AshA2ui.Verifiers.VerifyRecalculate,
     AshA2ui.Verifiers.VerifyReports,
     AshA2ui.Verifiers.VerifyExport,

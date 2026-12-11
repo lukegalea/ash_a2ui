@@ -488,7 +488,12 @@ msgid "Clinic id"
 msgstr ""
 
 #: test/support/dossier_page_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
 msgid "Close"
+msgstr ""
+
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "Close selected"
 msgstr ""
 
 #: test/support/links.ex:135
@@ -734,6 +739,7 @@ msgstr ""
 #: test/support/dossier_notes_review_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
 msgid "Dossier"
 msgstr ""
 
@@ -1255,6 +1261,7 @@ msgstr ""
 #: test/support/dossier_notes_review_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
 #: test/support/enrollment.ex:1
 #: test/support/enrollment.ex:79
 #: test/support/enum_types.ex:15
@@ -1458,6 +1465,10 @@ msgstr ""
 msgid "Open tasks"
 msgstr ""
 
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "Open the file"
+msgstr ""
+
 #: test/support/dossier_page_ui.ex:1
 msgid "Opens the file"
 msgstr ""
@@ -1492,6 +1503,7 @@ msgstr ""
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
 #: test/support/grouped_visits_ui.ex:1
 #: test/support/headed_visits_ui.ex:1
 #: test/support/optional_visits_ui.ex:1
@@ -1592,6 +1604,10 @@ msgstr ""
 
 #: test/support/canvas.ex:172
 msgid "Posts"
+msgstr ""
+
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "Previous: Choose a template"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
@@ -2066,6 +2082,10 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "Start blank"
+msgstr ""
+
 #: test/support/agreement_document_ui.ex:75
 msgid "Start date"
 msgstr ""
@@ -2174,6 +2194,10 @@ msgstr ""
 
 #: test/support/hub_ui.ex:1
 msgid "Statuses update nightly."
+msgstr ""
+
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "Step actions"
 msgstr ""
 
 #: test/support/captioned_task.ex:1
@@ -2572,6 +2596,10 @@ msgstr ""
 
 #: test/support/experience_ui.ex:190
 msgid "legacy user"
+msgstr ""
+
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "or"
 msgstr ""
 
 #: test/support/hub_ui.ex:1

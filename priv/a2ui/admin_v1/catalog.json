@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.36.0",
+        "version": "3.37.0",
         "changelog": {
+          "3.37.0": "Additive: the stepBar component, a step's bar pinned to the bottom of the page: label (its accessible name), previous? {label, href?, pagePath?, live?} drawn at the start, separator? drawn between the secondary and the primary actions when both are there, and actions [{name, label, variant (primary | secondary), href?, pagePath?, live?, selection?, hrefPath?, action?}] at the end, secondary first. A navigation's address is pagePath's host page value, else href, or with hrefPath the selected row's value at that key; an action sends its envelope. An action with selection (a /ui/selected/<table> path) is disabled while nothing is selected there. It is the entityPage's last child. Also dataGrid's optional selectRow {path, label, selectedLabel}: one row at a time is selected, by its button (label, or selectedLabel on the selected row) or the row itself, and choosing it again clears it; the grid writes the whole row at path, or null. No existing component changes; the catalogId is unchanged.",
           "3.36.0": "Additive: editableDocument secondaryAction's optional labelPagePath and labels {<value>: text}. The value at labelPagePath (a /page/<key> host page value) picks the entry of labels drawn as the action's words; a value with no entry, or none, draws label. Every entry is translated by the server. The page values the action reads (pagePath, labelPagePath) are followed as the host writes them. Absent, the action draws label as in 3.31. No existing property changes; the catalogId is unchanged.",
           "3.35.0": "Additive: a table's primary action button can carry an icon. dataGrid rowClick gains optional icon (a name from the column icon vocabulary) and iconPosition (leading or trailing), drawn in the inline button beside its label; the label stays its accessible name. The column icon vocabulary (icon.path, detail.iconPath) gains chevron_right. A renderer that ignores them draws the label alone, as in 1.9. The catalogId is unchanged.",
           "3.34.0": "Additive: entityPage description is drawn under the title of a declared header too (it was drawn only under the plain heading), and under the eyebrow when there is one. It may be a formatString call whose value fills a surface description's placeholders from the data model (/page/<key>, /detail/<context>/<field>). No property is added or changed; the catalogId is unchanged.",
@@ -908,6 +909,17 @@
             "path",
             "action"
           ],
+          "additionalProperties": false
+        },
+        "selectRow": {
+          "type": "object",
+          "description": "Optional (3.37): a single-row selection. The grid draws a button per row in a final column (label, or selectedLabel on the selected row, pressed) and marks each row aria-selected; the button or the row itself selects a row, and choosing the selected row again clears it. The selection is the whole row (with its id) written at path, /ui/selected/<table>, or null. A stepBar action reads it there.",
+          "properties": {
+            "path": {"type": "string"},
+            "label": {"type": "string"},
+            "selectedLabel": {"type": "string"}
+          },
+          "required": ["path", "label", "selectedLabel"],
           "additionalProperties": false
         },
         "children": {
@@ -1963,6 +1975,35 @@
         }
       ]
     },
+    "stepBar": {
+      "type": "object",
+      "description": "Additive (3.37): a step's bar, pinned to the bottom of the page and the entityPage's last child: the link back to the step before at the start, the ways on at the end (the secondary ones, the separator when both kinds are there, then the primary ones). Each way on is a navigation (href, pagePath, or hrefPath on the selected row) or an action (action, an envelope). An action with selection waits, disabled, for a row selected in that table (dataGrid selectRow). Every word is the server's. The stock element draws a chevron pointing back on previous and on after the others; a host swap draws its own.",
+      "properties": {
+        "component": {"const": "stepBar"},
+        "label": {"type": "string", "pattern": "\\S", "description": "The bar's accessible name."},
+        "previous": {"type": "object", "properties": {"label": {"type": "string", "pattern": "\\S"}, "href": {"type": "string"}, "pagePath": {"type": "string"}, "live": {"type": "string", "enum": ["navigate", "patch"]}}, "required": ["label"], "additionalProperties": false, "description": "Optional: the link back, addressed like a breadcrumb step (pagePath's host page value, else href)."},
+        "separator": {"type": "string", "description": "Optional: words between the secondary and the primary actions (e.g. \"or\"), drawn only when both are there."},
+        "actions": {
+          "type": "array",
+          "description": "The ways on, in declaration order.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "variant": {"type": "string", "enum": ["primary", "secondary"]},
+              "label": {"type": "string", "pattern": "\\S"}, "href": {"type": "string"}, "pagePath": {"type": "string"}, "live": {"type": "string", "enum": ["navigate", "patch"]},
+              "selection": {"type": "string", "description": "The selected row's path, /ui/selected/<table>: the action is disabled while it holds nothing."},
+              "hrefPath": {"type": "string", "description": "The key of the selected row holding the address (_step_<action>), in place of href."},
+              "action": {"type": "object", "description": "The envelope an action sends ({label, action, context}), its bindings resolved at click time."}
+            },
+            "required": ["name", "label", "variant"],
+            "additionalProperties": false
+          }
+        },
+        "weight": {"type": "number"}
+      },
+      "required": ["component", "label", "actions"]
+    },
     "flowProgress": {
       "type": "object",
       "description": "Additive (3.23): a surface's place in a flow of several pages, each page its own surface: the flow's steps in order, the current one (this page), the ones done before it and the ones skipped on this visit. Every word is the server's, in the reader's language. The stock element draws a nav named by label over an ordered list, one item per step, the current one marked aria-current=step, each step's stateLabel beside its label, and a skipped step struck through. A host catalog that redraws it (a stepper) draws the same steps and states. It is one of the entityPage's children, or (3.29) the progress of its topBar.",
@@ -2708,7 +2749,7 @@
       "description": "The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column."
     },
     "anyComponent": {
-      "oneOf": [{"$ref": "#/components/entityPage"}, {"$ref": "#/components/dataGrid"}, {"$ref": "#/components/emptyState"}, {"$ref": "#/components/pagination"}, {"$ref": "#/components/recordPanel"}, {"$ref": "#/components/fieldDisplay"}, {"$ref": "#/components/formSection"}, {"$ref": "#/components/actionBar"}, {"$ref": "#/components/statusBanner"}, {"$ref": "#/components/alertBanner"}, {"$ref": "#/components/confirmDialog"}, {"$ref": "#/components/calendarView"}, {"$ref": "#/components/liveDiagram"}, {"$ref": "#/components/documentPane"}, {"$ref": "#/components/documentViewer"}, {"$ref": "#/components/filterPicker"}, {"$ref": "#/components/saveBar"}, {"$ref": "#/components/helpArticle"}, {"$ref": "#/components/flowProgress"}, {"$ref": "#/components/editableDocument"}, {"$ref": "#/components/TextField"}, {"$ref": "#/components/CheckBox"}, {"$ref": "#/components/ChoicePicker"}, {"$ref": "#/components/DateTimeInput"}, {"$ref": "#/components/Modal"}, {"$ref": "#/components/chart"}, {"$ref": "#/components/splitView"}]
+      "oneOf": [{"$ref": "#/components/entityPage"}, {"$ref": "#/components/dataGrid"}, {"$ref": "#/components/emptyState"}, {"$ref": "#/components/pagination"}, {"$ref": "#/components/recordPanel"}, {"$ref": "#/components/fieldDisplay"}, {"$ref": "#/components/formSection"}, {"$ref": "#/components/actionBar"}, {"$ref": "#/components/statusBanner"}, {"$ref": "#/components/alertBanner"}, {"$ref": "#/components/confirmDialog"}, {"$ref": "#/components/calendarView"}, {"$ref": "#/components/liveDiagram"}, {"$ref": "#/components/documentPane"}, {"$ref": "#/components/documentViewer"}, {"$ref": "#/components/filterPicker"}, {"$ref": "#/components/saveBar"}, {"$ref": "#/components/helpArticle"}, {"$ref": "#/components/flowProgress"}, {"$ref": "#/components/stepBar"}, {"$ref": "#/components/editableDocument"}, {"$ref": "#/components/TextField"}, {"$ref": "#/components/CheckBox"}, {"$ref": "#/components/ChoicePicker"}, {"$ref": "#/components/DateTimeInput"}, {"$ref": "#/components/Modal"}, {"$ref": "#/components/chart"}, {"$ref": "#/components/splitView"}]
     },
     "anyFunction": {
       "oneOf": [
