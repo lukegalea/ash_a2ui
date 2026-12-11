@@ -593,7 +593,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.27.0";
+export const ADMIN_CATALOG_VERSION = "3.29.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -949,7 +949,7 @@ export function buildSchemas(basicCatalog = null) {
       lead: ChildListSchema.optional(),
       leadVisible: RecordAny.optional(),
       nav: RecordAny.optional(),
-      // 3.27: a flow's top bar ({progress, back?}: static, the element reads
+      // 3.29: a flow's top bar ({progress, back?}: static, the element reads
       // a back link's page value itself) and the eyebrow over the title.
       topBar: RecordAny.optional(),
       eyebrow: DynamicStringSchema.nullable().optional(),
@@ -2233,7 +2233,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         };
       }
 
-      // --- the top bar (3.27) ---------------------------------------------
+      // --- the top bar (3.29) ---------------------------------------------
 
       /**
        * The flow's top bar: what an override draws (a host whose layout owns

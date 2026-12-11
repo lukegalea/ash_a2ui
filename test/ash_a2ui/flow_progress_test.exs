@@ -162,7 +162,7 @@ defmodule AshA2ui.FlowProgressTest do
     end
   end
 
-  describe "the top bar and the eyebrow (3.27)" do
+  describe "the top bar and the eyebrow (3.29)" do
     test "the flow progress sits in the entityPage's topBar, after its back link", %{
       dossier: dossier
     } do

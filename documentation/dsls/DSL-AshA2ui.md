@@ -795,7 +795,7 @@ before it, and the ones skipped on this visit. Every page of the flow
 declares the same steps and names itself as `current`. Drawn first in
 the page body as a `flowProgress` component, which a host catalog can
 redraw as its own stepper; `placement :top_bar` draws it in the page's
-top bar instead (3.27), after an optional `back_link`. `step_eyebrow`
+top bar instead (3.29), after an optional `back_link`. `step_eyebrow`
 puts "Step N of M" over the page's title, counting only the steps not
 skipped. The basic catalog draws none.
 
@@ -843,8 +843,8 @@ end
 |------|------|---------|------|
 | [`current`](#a2ui-flow_progress-current){: #a2ui-flow_progress-current .spark-required} | `atom` |  | The `flow_step` this surface is. |
 | [`label`](#a2ui-flow_progress-label){: #a2ui-flow_progress-label } | `String.t` | `"Progress"` | The progress list's accessible name, translated in the metadata domain. |
-| [`placement`](#a2ui-flow_progress-placement){: #a2ui-flow_progress-placement } | `:body \| :top_bar` | `:body` | Where the flow progress is drawn: `:body`, first in the page body, or `:top_bar`, in a bar above the page's header, after the `back_link` (admin catalog 3.27). A host whose layout owns the top bar draws it there from the entityPage's `topBar`. |
-| [`step_eyebrow`](#a2ui-flow_progress-step_eyebrow){: #a2ui-flow_progress-step_eyebrow } | `boolean` | `false` | Draw "Step N of M" over the page's title (admin catalog 3.27). N is the current step's number and M the number of steps not skipped on this visit. The words are the library's. |
+| [`placement`](#a2ui-flow_progress-placement){: #a2ui-flow_progress-placement } | `:body \| :top_bar` | `:body` | Where the flow progress is drawn: `:body`, first in the page body, or `:top_bar`, in a bar above the page's header, after the `back_link` (admin catalog 3.29). A host whose layout owns the top bar draws it there from the entityPage's `topBar`. |
+| [`step_eyebrow`](#a2ui-flow_progress-step_eyebrow){: #a2ui-flow_progress-step_eyebrow } | `boolean` | `false` | Draw "Step N of M" over the page's title (admin catalog 3.29). N is the current step's number and M the number of steps not skipped on this visit. The words are the library's. |
 
 
 ### a2ui.flow_progress.flow_step

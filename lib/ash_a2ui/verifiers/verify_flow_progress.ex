@@ -7,7 +7,7 @@ defmodule AshA2ui.Verifiers.VerifyFlowProgress do
     * `current` names one of its steps;
     * the current step declares no `skip_when_page`: the page a person is
       on is never skipped;
-    * a `back_link` sits in the top bar (`placement :top_bar`, 3.27) and
+    * a `back_link` sits in the top bar (`placement :top_bar`, 3.29) and
       has an address (`href` or `page`).
   """
 

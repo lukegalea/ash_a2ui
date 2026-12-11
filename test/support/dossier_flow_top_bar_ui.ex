@@ -1,6 +1,6 @@
 defmodule AshA2ui.Test.DossierFlowTopBarUI do
   @moduledoc """
-  Standalone UI fixture for a flow framed by the page (admin catalog 3.27):
+  Standalone UI fixture for a flow framed by the page (admin catalog 3.29):
   the flow progress in the top bar after a back link whose address the host
   page may give (`back`), and "Step N of M" over the title. The "Choose a
   source" step is skipped while the host page value `from_source` is set.

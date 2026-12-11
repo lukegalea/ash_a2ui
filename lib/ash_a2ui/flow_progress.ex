@@ -33,7 +33,7 @@ defmodule AshA2ui.FlowProgress do
   skipped step has none. The current step is never skipped (the verifier
   refuses `skip_when_page` on it).
 
-  With `step_eyebrow true` (3.27), `/flow` also holds `"eyebrow"`, "Step 2
+  With `step_eyebrow true` (3.29), `/flow` also holds `"eyebrow"`, "Step 2
   of 3" in the reader's words: the current step's number over the number
   of steps not skipped.
 
@@ -44,7 +44,7 @@ defmodule AshA2ui.FlowProgress do
   that redraws `flowProgress` (an ADR 0001 swap) receives the array
   resolved.
 
-  ## Top bar and eyebrow (3.27)
+  ## Top bar and eyebrow (3.29)
 
   With `placement :top_bar` the component is not among the entityPage's
   children: the entityPage carries it in `topBar` instead, with the

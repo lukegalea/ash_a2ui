@@ -12,7 +12,7 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
-### Added: a flow's progress in the top bar, with a back link, and a "Step N of M" eyebrow (admin catalog 3.27.0)
+### Added: a flow's progress in the top bar, with a back link, and a "Step N of M" eyebrow (admin catalog 3.29.0)
 
 `flow_progress` takes `placement :top_bar`: the flow progress is drawn in a
 bar above the page's header instead of first in the body, after an optional

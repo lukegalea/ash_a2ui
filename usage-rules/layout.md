@@ -110,7 +110,7 @@ topics for the full contracts.
   library's. The basic catalog draws none.
 - `current` must name a step, step names are unique, and the current step
   takes no `skip_when_page` (all compile-verified).
-- A flow can frame the page instead (admin catalog 3.27): `placement
+- A flow can frame the page instead (admin catalog 3.29): `placement
   :top_bar` draws the flow progress in a bar above the header, after an
   optional `back_link`; `step_eyebrow true` draws "Step N of M" over the
   title, counting only the steps not skipped on this visit:

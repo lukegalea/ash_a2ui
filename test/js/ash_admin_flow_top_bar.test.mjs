@@ -1,4 +1,4 @@
-// Admin catalog 3.27: a flow of pages framed by the entityPage. topBar
+// Admin catalog 3.29: a flow of pages framed by the entityPage. topBar
 // {progress, back?} draws a bar above the header, the back link first (its
 // address read from the host page's values when it names one) and the
 // flowProgress component centred; eyebrow, bound to /flow/eyebrow, draws

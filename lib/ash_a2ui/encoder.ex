@@ -639,7 +639,7 @@ defmodule AshA2ui.Encoder do
   # Catalog 3.5: the host page's values (`:page`, string keys and values) at
   # `/page`, which a page header's breadcrumb reads. A surface with a page
   # header always carries the key, empty when the host passes nothing.
-  # 3.27: so does a flow's back link that reads its address from there.
+  # 3.29: so does a flow's back link that reads its address from there.
   defp put_page_values(model, view, opts) do
     case {opts[:page], view.page_header || back_link_page(view.flow_progress)} do
       {nil, nil} -> model
@@ -1365,7 +1365,7 @@ defmodule AshA2ui.Encoder do
   end
 
   # Catalog 3.23: the surface's place in a flow of pages (`flow_progress`),
-  # first in the page body. Its steps bind /flow/steps. 3.27: a flow in the
+  # first in the page body. Its steps bind /flow/steps. 3.29: a flow in the
   # top bar is the entityPage's `topBar`, not one of its children.
   defp flow_progress_children(%{flow_progress: nil}), do: []
 
@@ -1373,7 +1373,7 @@ defmodule AshA2ui.Encoder do
     if AshA2ui.FlowProgress.top_bar?(flow), do: [], else: [AshA2ui.FlowProgress.component_id()]
   end
 
-  # Catalog 3.27: the flow's top bar (its progress and back link) and the
+  # Catalog 3.29: the flow's top bar (its progress and back link) and the
   # "Step N of M" eyebrow over the title, bound to /flow/eyebrow.
   defp put_flow_frame(root, %{flow_progress: nil}), do: root
 
