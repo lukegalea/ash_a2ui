@@ -179,7 +179,7 @@ defmodule AshA2ui.Gettext.Metadata do
         submit_state_texts(document) ++
         leave_texts(document.leave_guard) ++
         [document.first_pending_label, document.filled_help, document.missing_help] ++
-        [document.secondary_action && document.secondary_action.label] ++
+        secondary_texts(document.secondary_action) ++
         Enum.flat_map(document.rows, &[&1.total_label || "Total", &1.total_note, &1.add_label])
 
     for text <- declared, is_binary(text), do: Label.translate(l10n, text)
@@ -201,6 +201,9 @@ defmodule AshA2ui.Gettext.Metadata do
     [working.title, working.body, failed.title, failed.body, failed.retry_label] ++
       [failed.back_label, document.validation_message]
   end
+
+  defp secondary_texts(nil), do: []
+  defp secondary_texts(action), do: [action.label | Keyword.values(action.labels)]
 
   defp leave_texts(nil), do: []
 

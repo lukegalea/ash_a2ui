@@ -640,16 +640,28 @@ defmodule AshA2ui.Encoder do
   # `/page`, which a page header's breadcrumb reads. A surface with a page
   # header always carries the key, empty when the host passes nothing.
   # 3.29: so does a flow's back link that reads its address from there;
-  # 3.34: and a description that binds a page value.
+  # 3.34: and a description that binds a page value; 3.36: and an editable
+  # document's secondary action that reads its address or its words from
+  # there.
   defp put_page_values(model, view, opts) do
     reader =
       view.page_header || back_link_page(view.flow_progress) ||
-        AshA2ui.Description.page?(view.description)
+        AshA2ui.Description.page?(view.description) || secondary_page_reader(view)
 
     case {opts[:page], reader} do
       {nil, falsy} when falsy in [nil, false] -> model
       {page, _reader} -> Map.put(model, "page", page_values(page))
     end
+  end
+
+  defp secondary_page_reader(view) do
+    Enum.find(view.editable_documents, fn
+      %{secondary_action: %{page: page, label_page: label_page}} ->
+        page != nil or label_page != nil
+
+      _document ->
+        false
+    end)
   end
 
   defp back_link_page(%{placement: :top_bar, back_link: %{page: page}}), do: page
@@ -3877,7 +3889,9 @@ defmodule AshA2ui.Encoder do
   end
 
   # Catalog 3.31: a link before the submit, addressed as a breadcrumb step
-  # is (href, or the host page's value at /page/<key>, live or not).
+  # is (href, or the host page's value at /page/<key>, live or not). 3.36:
+  # its words per the host page's value at /page/<label_page>, each
+  # translated here; the renderer picks the entry, else `label`.
   defp secondary_action(nil, _l10n), do: nil
 
   defp secondary_action(action, l10n) do
@@ -3885,7 +3899,15 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("href", action.href)
     |> maybe_put("pagePath", action.page && "/page/#{action.page}")
     |> maybe_put("live", action.live && Atom.to_string(action.live))
+    |> maybe_put("labelPagePath", action.label_page && "/page/#{action.label_page}")
+    |> maybe_put("labels", secondary_labels(action.labels, l10n))
   end
+
+  defp secondary_labels([], _l10n), do: nil
+
+  defp secondary_labels(labels, l10n),
+    do:
+      Map.new(labels, fn {value, text} -> {to_string(value), translate_declared(l10n, text)} end)
 
   # Catalog 3.31: the help on a value by its state while it waits. Sent only
   # when either is declared.

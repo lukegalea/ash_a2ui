@@ -221,10 +221,12 @@ defmodule AshA2ui.Experience do
   header); 3.34 the entityPage `description` under a declared header's
   title too (a surface's `description`); 3.35 the dataGrid `rowClick`
   `icon` and `iconPosition` (an icon in a table's primary action button)
-  and `chevron_right` in the column icon vocabulary.
+  and `chevron_right` in the column icon vocabulary; 3.36
+  `editableDocument`'s secondary action's words picked by a host page
+  value (`labelPagePath`, `labels`).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.35.0"
+  def admin_catalog_version, do: "3.36.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

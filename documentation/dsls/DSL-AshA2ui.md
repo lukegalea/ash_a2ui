@@ -1509,6 +1509,12 @@ host page writes at `/page/<key>`, which replaces `href` when set; and
 `live` follows it inside the LiveView. With a `leave_guard`, following
 it with unsaved edits asks first, like any link off the page.
 
+Admin catalog 3.36: its words can follow the host page too.
+`label_page` names a page value and `labels` the words for each of its
+values, each translated; a value with no entry (or none) keeps
+`label`. For a flow reached from different starts, whose step before
+is not always the same one.
+
 
 
 
@@ -1519,6 +1525,15 @@ secondary_action "‹ Previous: Choose a template", href: "/agreements/new", liv
 
 ```
 secondary_action "‹ Back", page: :back
+```
+
+```
+secondary_action "‹ Previous",
+  page: :previous_href,
+  label_page: :previous,
+  labels: [template: "‹ Previous: Choose a template", order: "‹ Previous: Choose an order"],
+  live: :navigate
+
 ```
 
 
@@ -1535,6 +1550,8 @@ secondary_action "‹ Back", page: :back
 | [`href`](#a2ui-editable_document-secondary_action-href){: #a2ui-editable_document-secondary_action-href } | `String.t` |  | The action's address. |
 | [`page`](#a2ui-editable_document-secondary_action-page){: #a2ui-editable_document-secondary_action-page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present, is the address instead of `href`. |
 | [`live`](#a2ui-editable_document-secondary_action-live){: #a2ui-editable_document-secondary_action-live } | `:navigate \| :patch` |  | Follow it inside the LiveView: `:navigate` as `push_navigate`, `:patch` as `push_patch`, as a breadcrumb step's `live`. |
+| [`label_page`](#a2ui-editable_document-secondary_action-label_page){: #a2ui-editable_document-secondary_action-label_page } | `atom` |  | A key of the host page's values (`/page/<key>`) whose value picks the words from `labels` (admin catalog 3.36). Needs `labels`. |
+| [`labels`](#a2ui-editable_document-secondary_action-labels){: #a2ui-editable_document-secondary_action-labels } | `keyword` | `[]` | The action's words per `label_page` value, e.g. `labels template: "‹ Previous: Choose a template"`, each translated in the metadata domain. A value with no entry keeps `label`. Needs `label_page`. |
 
 
 

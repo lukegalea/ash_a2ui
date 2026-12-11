@@ -219,8 +219,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.35.0"
-    assert Experience.admin_catalog_version() == "3.35.0"
+    assert contract(catalog)["version"] == "3.36.0"
+    assert Experience.admin_catalog_version() == "3.36.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -244,7 +244,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.35.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.36.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -327,6 +327,19 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     document = catalog["components"]["editableDocument"]
     assert document["properties"]["submitWhilePending"]["type"] == "boolean"
     refute "submitWhilePending" in document["required"]
+  end
+
+  test "catalog 3.36 adds the secondary action's words from a page value, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.36.0"] =~ "Additive"
+    assert changelog(catalog)["3.36.0"] =~ "labelPagePath"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    action = catalog["components"]["editableDocument"]["properties"]["secondaryAction"]
+    assert action["properties"]["labelPagePath"]["type"] == "string"
+    assert action["properties"]["labels"]["additionalProperties"] == %{"type" => "string"}
+    assert action["required"] == ["label"]
   end
 
   test "catalog 3.35 adds an icon to the dataGrid rowClick, under the same id" do

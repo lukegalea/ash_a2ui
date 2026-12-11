@@ -12,6 +12,17 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: an editable document's secondary action takes its words from a page value (admin catalog 3.36.0)
+
+`secondary_action` takes `label_page` (a key of the host page's values)
+and `labels` (the words for each of its values, each translated in the
+metadata domain); a value with no entry keeps `label`. With `page` for
+the address, a flow reached from different starts names the step before
+and goes to it. On the wire, `secondaryAction`'s optional `labelPagePath`
+and `labels`. The element now follows the page values the action reads
+as the host writes them, and a surface whose document's secondary action
+reads the page carries `/page` (#214).
+
 ### Added: `hide_when_empty` leaves an empty table out of the surface
 
 `component :table` takes `hide_when_empty true`: while the table's read

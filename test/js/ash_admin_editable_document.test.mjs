@@ -728,6 +728,48 @@ test("the secondary action's address: the page's value over href, none without o
   assert.equal(secondaryAction({}), null);
 });
 
+test("3.36: the secondary action's words: the labels entry the page's value picks, else label", () => {
+  const props = {
+    secondaryAction: {
+      label: "‹ Previous",
+      href: "/start",
+      labelPagePath: "/page/start",
+      labels: {template: "‹ Previous: Choose a template", quote: "‹ Previous: Choose a quote"},
+    },
+  };
+  const reading = (start) => (path) => (path === "/page/start" ? start : null);
+  assert.equal(secondaryAction(props, reading("quote")).label, "‹ Previous: Choose a quote");
+  assert.equal(secondaryAction(props, reading("template")).label, "‹ Previous: Choose a template");
+  assert.equal(secondaryAction(props, reading("other")).label, "‹ Previous", "no entry: label");
+  assert.equal(secondaryAction(props, reading(null)).label, "‹ Previous", "no value: label");
+  assert.equal(secondaryAction(props, reading("toString")).label, "‹ Previous", "not an inherited key");
+  assert.equal(secondaryAction(props).label, "‹ Previous");
+});
+
+test("3.36: the bar's link follows the host page's values as the host writes them", async () => {
+  const {root, dataModel} = await mount(
+    {
+      ...fixture.component,
+      secondaryAction: {
+        label: "‹ Previous",
+        href: "/start",
+        pagePath: "/page/previous",
+        live: "navigate",
+        labelPagePath: "/page/start",
+        labels: {template: "‹ Previous: Choose a template", quote: "‹ Previous: Choose a quote"},
+      },
+    },
+    (model) => ({...model, page: {start: "template", previous: "/start?step=1"}}),
+  );
+  const link = () => root.querySelector(".doc-actions a.doc-secondary");
+  assert.match(link().textContent, /Choose a template/);
+  assert.equal(link().getAttribute("href"), "/start?step=1");
+  dataModel.set("/page", {start: "quote", previous: "/start?step=2"});
+  await settle();
+  assert.match(link().textContent, /Choose a quote/);
+  assert.equal(link().getAttribute("href"), "/start?step=2");
+});
+
 test("the view: help by a waiting value's state, the jump only while values wait", () => {
   const view = documentView({...fixture.component, ...aids, document: documentOf(), draft: draftOf()});
   const holes = view.pages.flat().flatMap((block) => (block.runs || []).filter((run) => run.hole).map((run) => run.hole));
