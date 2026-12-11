@@ -116,6 +116,9 @@ topics for the full contracts.
   live navigation (`push_navigate`, a live link, within one
   `live_session`) away and back, not across a full page load. A
   successful submit forgets them.
+- A flow's later page whose `carried_document` runs the action takes
+  files the same way, without a form: `fields [:attachments]` on the
+  `carried_document` (admin catalog 3.43, see the documents rules).
 - Don't read `/form/<field>` as files: it holds descriptions
   (`[%{"id", "name", "type", "size"}]`) for drawing, and the server never
   passes it to the action.

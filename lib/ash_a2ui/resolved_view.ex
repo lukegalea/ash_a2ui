@@ -441,8 +441,14 @@ defmodule AshA2ui.ResolvedView do
     create_action = component_action(form, :create_action, resource, :create)
     update_action = component_action(form, :update_action, resource, :update)
 
+    editable_documents =
+      AshA2ui.EditableDocument.documents(resource_or_ui_module) ++
+        AshA2ui.EditableDocument.carried(resource_or_ui_module)
+
     uploads =
-      AshA2ui.Upload.resolve(resource, form, [create_action, update_action], declared_arguments)
+      resource
+      |> AshA2ui.Upload.resolve(form, [create_action, update_action], declared_arguments)
+      |> Map.merge(AshA2ui.Upload.resolve_carried(editable_documents, declared_arguments))
 
     fields = with_upload_widgets(fields, uploads)
     contexts = resolve_contexts(resource_or_ui_module, l10n)
@@ -499,9 +505,7 @@ defmodule AshA2ui.ResolvedView do
       save_bar: resolve_save_bar(resource_or_ui_module, l10n),
       step_bar: AshA2ui.Info.step_bar(resource_or_ui_module),
       document_panes: AshA2ui.DocumentPane.panes(resource_or_ui_module),
-      editable_documents:
-        AshA2ui.EditableDocument.documents(resource_or_ui_module) ++
-          AshA2ui.EditableDocument.carried(resource_or_ui_module),
+      editable_documents: editable_documents,
       layout: AshA2ui.Layout.layout(resource_or_ui_module),
       charts: resolve_charts(resource, components),
       uploads: uploads,

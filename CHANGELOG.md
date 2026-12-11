@@ -12,6 +12,19 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a carried document's page takes files (admin catalog 3.43.0)
+
+`carried_document` takes `fields`: file arguments (`:file`, `{:array,
+:file}`) of the document's action, on the resource of `from`. The page
+draws each as the admin `fileUpload` above the document's bar, its limits
+from the page's `argument` entity of that name, and the document's
+`document_submit` carries the files as a form's `submit_form` does: the
+hook sends it after them with `_uploads`, `AshA2ui.LiveRenderer` holds it
+until they arrive, and the action gets them beside the document's values.
+A refused file, or the action's error on a file or one of its items, is
+written to `/errors/<field>`. The verifiers refuse a name that is no file
+argument of the action. ADR 0018.
+
 ### Added: a link inside an alert's message (admin catalog 3.42.0)
 
 An `alert`'s `message` may now be the text itself, translated in the

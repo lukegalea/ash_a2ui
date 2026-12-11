@@ -41,6 +41,11 @@ defmodule AshA2ui.Upload do
   `Plug.Upload` structs, which `Ash.Type.File` casts. The descriptions the
   client sent at `/form/<field>` never reach the action. See ADR 0017.
 
+  A flow's later page takes files the same way without a form (admin
+  catalog 3.43, ADR 0018): a `carried_document`'s `fields` name file
+  arguments of the document's action, drawn as upload fields above its bar
+  and sent with its `document_submit` (`resolve_carried/2`).
+
   The basic catalog draws no upload field.
   """
 
@@ -115,6 +120,23 @@ defmodule AshA2ui.Upload do
         into: %{} do
       {field, new(field, kind, Map.get(arguments, field))}
     end
+  end
+
+  @doc """
+  The upload fields of a surface's carried documents (admin catalog 3.43):
+  each of a `carried_document`'s `fields` that is an `Ash.Type.File`
+  argument (or a list of them) of the document's action, on the resource
+  of the module declaring it, with the limits this surface's `argument`
+  entity declares. A field that is no file argument of that action is
+  left out (the verifier refuses it when it can see `from`).
+  """
+  @spec resolve_carried([AshA2ui.EditableDocument.t()], %{atom => AshA2ui.Argument.t()}) ::
+          %{atom => t()}
+  def resolve_carried(documents, arguments) do
+    for %{carried: %{fields: [_ | _] = fields, resource: resource}, action: action} <- documents,
+        upload <- resolve(resource, %{fields: fields}, [action], arguments),
+        into: %{},
+        do: upload
   end
 
   defp new(field, kind, argument) do

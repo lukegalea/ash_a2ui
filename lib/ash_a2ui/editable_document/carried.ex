@@ -6,14 +6,17 @@ defmodule AshA2ui.EditableDocument.Carried do
   declares the `editable_document` of the same name; this surface draws
   only the document's bar: its submit, the dialogs the document declares,
   and an optional `secondary_action` of its own (back to the document,
-  say). See `AshA2ui.EditableDocument`.
+  say). `fields` (3.43) are file arguments of the document's action the
+  page takes, drawn as upload fields and sent with the submit (see
+  `AshA2ui.Upload`). See `AshA2ui.EditableDocument`.
   """
 
-  defstruct [:name, :from, :secondary_action, __spark_metadata__: nil]
+  defstruct [:name, :from, :secondary_action, fields: [], __spark_metadata__: nil]
 
   @type t :: %__MODULE__{
           name: atom,
           from: module,
+          fields: [atom],
           secondary_action: AshA2ui.EditableDocument.SecondaryAction.t() | nil
         }
 end

@@ -1221,12 +1221,24 @@ defmodule AshA2ui do
     its `inputs`, the values still waiting and the confirmation under
     their arguments. Nothing carried (the page opened directly), the
     submit is disabled.
+
+    `fields` (admin catalog 3.43) names file arguments of the document's
+    action (`Ash.Type.File`, or a list of them) this page takes: each is
+    drawn as an upload field above the bar, with the limits of this
+    module's `argument` entity of that name, and its files are sent with
+    the submit (see `AshA2ui.Upload`).
     """,
     examples: [
       """
       carried_document :agreement do
         from MyApp.AgreementDetailsUi
         secondary_action "‹ Previous: Check details", href: "/agreements/new/details", live: :navigate
+      end
+      """,
+      """
+      carried_document :agreement do
+        from MyApp.AgreementDetailsUi
+        fields [:attachments]
       end
       """
     ],
@@ -1247,6 +1259,15 @@ defmodule AshA2ui do
         type: :module,
         required: true,
         doc: "The resource or UI module that declares the `editable_document`."
+      ],
+      fields: [
+        type: {:list, :atom},
+        default: [],
+        doc: """
+        File arguments of the document's action (admin catalog 3.43) this
+        page takes: each an upload field above the bar, its limits from
+        this module's `argument` entity, its files sent with the submit.
+        """
       ]
     ]
   }

@@ -14,7 +14,10 @@ defmodule AshA2ui.Test.Agreement do
   `pending_argument` sends them) fails at its value, as a host refusing to
   generate while any waits would, unless `accept_unreviewed` (a document's
   `confirm_pending` argument) is true. The change sends the test process
-  `{:accept_unreviewed, value}`, so a test sees what each submit set.
+  `{:accept_unreviewed, value}`, so a test sees what each submit set, and
+  `{:attachments, [{name, bytes}]}`, the files `attachments` (a list of
+  `Ash.Type.File`, admin catalog 3.43) brought; one named "refused.pdf"
+  fails at its place in the list.
   """
 
   use Ash.Resource,
@@ -62,6 +65,7 @@ defmodule AshA2ui.Test.Agreement do
 
       argument :pending, {:array, :string}
       argument :accept_unreviewed, :boolean
+      argument :attachments, {:array, :file}, default: []
 
       change fn changeset, _context ->
         lines = Ash.Changeset.get_argument(changeset, :lines) || []
@@ -76,6 +80,35 @@ defmodule AshA2ui.Test.Agreement do
           |> Enum.reduce(changeset, fn key, changeset ->
             at = AshA2ui.EditableDocument.pending_error_at(key, changeset.action)
             Ash.Changeset.add_error(changeset, [message: "is pending review"] ++ at)
+          end)
+
+        files = List.wrap(Ash.Changeset.get_argument(changeset, :attachments))
+
+        send(
+          self(),
+          {:attachments,
+           Enum.map(files, fn file ->
+             {:ok, name} = Ash.Type.File.filename(file)
+             {:ok, path} = Ash.Type.File.path(file)
+             {name, File.read!(path)}
+           end)}
+        )
+
+        changeset =
+          files
+          |> Enum.with_index()
+          |> Enum.reduce(changeset, fn {file, index}, changeset ->
+            case Ash.Type.File.filename(file) do
+              {:ok, "refused.pdf"} ->
+                Ash.Changeset.add_error(changeset,
+                  field: :file,
+                  path: [:attachments, index],
+                  message: "is not a PDF"
+                )
+
+              _other ->
+                changeset
+            end
           end)
 
         changeset =

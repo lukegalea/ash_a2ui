@@ -520,3 +520,36 @@ defmodule AshA2ui.Test.AgreementCarriedUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.AgreementCarriedFilesUI do
+  @moduledoc """
+  A later page of the agreement's flow that takes files (admin catalog
+  3.43): its `attachments` upload field sits above the carried bar, and
+  the files go to `:generate` with the submit.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Lease
+    surface_id "agreement_files"
+
+    carried_document :agreement do
+      from AshA2ui.Test.AgreementStepUI
+      fields [:attachments]
+
+      secondary_action "‹ Previous: Check details",
+        href: "/agreements/new/details",
+        live: :navigate
+    end
+
+    argument :attachments do
+      label "Attachments"
+      help "PDF, up to 1 KB each"
+      placeholder "Click to upload files"
+      accept [".pdf"]
+      max_file_size 1000
+      max_files 3
+    end
+  end
+end

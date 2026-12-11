@@ -1061,7 +1061,10 @@ defmodule AshA2ui.Encoder do
 
     diagram_sections =
       Enum.map(view.diagrams, &admin_diagram_component(view, &1)) ++
-        Enum.map(view.editable_documents, &editable_document_component(view, &1))
+        Enum.flat_map(view.editable_documents, fn document ->
+          carried_upload_components(view, document) ++
+            [editable_document_component(view, document)]
+        end)
 
     {form_sections, form_children} = admin_form_sections(view, form, options)
 
@@ -3877,9 +3880,42 @@ defmodule AshA2ui.Encoder do
   end
 
   defp editable_document_children(view),
-    do: Enum.map(view.editable_documents, &editable_document_id/1)
+    do:
+      Enum.flat_map(view.editable_documents, fn document ->
+        carried_upload_ids(view, document) ++ [editable_document_id(document)]
+      end)
 
   defp editable_document_id(document), do: "editable_document_#{document.name}"
+
+  # Catalog 3.43: the upload fields a carried document's page takes, drawn
+  # above its bar in the order declared, each bound to /form/<field> as a
+  # form's upload field is (AshA2ui.Upload). Their files go with the
+  # document's submit.
+  defp carried_upload_fields(view, %{carried: %{fields: [_ | _] = fields}}),
+    do: Enum.filter(fields, &Map.has_key?(view.uploads, &1))
+
+  defp carried_upload_fields(_view, _document), do: []
+
+  defp carried_upload_ids(view, document),
+    do: Enum.map(carried_upload_fields(view, document), &carried_upload_id/1)
+
+  defp carried_upload_id(field), do: "carried_upload_#{field}"
+
+  defp carried_upload_components(view, document) do
+    for field <- carried_upload_fields(view, document) do
+      label =
+        case view.arguments do
+          %{^field => %{label: label}} when is_binary(label) -> label
+          _undeclared -> Label.resolve(view.l10n, nil, field)
+        end
+
+      file_upload(view, field, %{
+        "id" => carried_upload_id(field),
+        "label" => label,
+        "value" => %{"@path" => "/form/#{field}"}
+      })
+    end
+  end
 
   # The admin catalog's editableDocument (catalog 3.22): the document, the
   # drafts and the check as bindings, and the two envelopes the element

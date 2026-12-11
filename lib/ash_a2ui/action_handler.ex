@@ -4851,8 +4851,9 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp document_submit(context, %{view: view, ash_opts: ash_opts, selected: selected}) do
-    with {:ok, document, view} <- editable_document(view, context, "document_submit") do
+  defp document_submit(context, %{view: view, ash_opts: ash_opts, selected: selected} = env) do
+    with {:ok, document, view} <- editable_document(view, context, "document_submit"),
+         :ok <- document_upload_problems(document, view, env) do
       case AshA2ui.EditableDocument.call_source(document, view, selected, ash_opts, :submit) do
         :error ->
           {:error, [status(view, t(view, msg("This document is unavailable.")), "ACTION_FAILED")]}
@@ -4860,17 +4861,54 @@ defmodule AshA2ui.ActionHandler do
         {:ok, loaded} ->
           draft = context["draft"]
           confirmed? = context["confirmed"] == true
+          files = {document_uploads(document, view), sent_files(env)}
 
-          submit_checked_document(document, view, {draft, confirmed?}, loaded, ash_opts)
+          submit_checked_document(document, view, {draft, confirmed?, files}, loaded, ash_opts)
       end
+    end
+  end
+
+  # 3.43: the upload fields a carried document's page takes (its `fields`
+  # that resolved to uploads), by name.
+  defp document_uploads(%{carried: %{fields: [_ | _] = fields}}, view),
+    do: Map.take(view.uploads, fields)
+
+  defp document_uploads(_document, _view), do: %{}
+
+  # 3.43: a file LiveView refused refuses the submit at its field, as a
+  # form's does, and nothing runs.
+  defp document_upload_problems(document, view, env) do
+    uploads = document_uploads(document, view)
+
+    case upload_problems(%{env | view: %{view | uploads: uploads}}) do
+      [] ->
+        :ok
+
+      problems ->
+        errors =
+          Map.new(problems, fn %{field: field, message: message} ->
+            {to_string(field), message}
+          end)
+
+        {:error,
+         [
+           update_data_model(view, "/errors", errors),
+           status(
+             view,
+             t(view, msg("Validation failed. Please review the field errors.")),
+             "VALIDATION_FAILED"
+           )
+         ]}
     end
   end
 
   # The draft is parsed again against what the source returns at submit
   # time; only a draft with no messages runs the action, with the source's
-  # `inputs` added. Otherwise the messages land at the document's check path.
-  defp submit_checked_document(document, view, {draft, confirmed?}, loaded, ash_opts) do
+  # `inputs` added (and, 3.43, the files sent with it). Otherwise the
+  # messages land at the document's check path.
+  defp submit_checked_document(document, view, {draft, confirmed?, files}, loaded, ash_opts) do
     check = AshA2ui.EditableDocument.check(document, view, draft, loaded.currency, ash_opts)
+    {uploads, sent} = files
 
     if check.valid? do
       params =
@@ -4878,10 +4916,11 @@ defmodule AshA2ui.ActionHandler do
         |> Map.merge(loaded.inputs)
         |> put_pending(document, draft, loaded)
         |> put_confirmed(document, confirmed?)
+        |> AshA2ui.Upload.put_files(uploads, sent)
 
       document
       |> run_document_action(view, params, ash_opts)
-      |> document_outcome(document, view, draft, check.state)
+      |> document_outcome(document, view, {draft, uploads}, check.state)
     else
       {:error,
        [
@@ -5016,10 +5055,10 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp document_outcome({:error, error}, document, view, draft, check) do
+  defp document_outcome({:error, error}, document, view, {draft, uploads}, check) do
     error = error_class(error)
     path = AshA2ui.EditableDocument.check_path(document)
-    shown = document.fields ++ Enum.map(document.rows, & &1.name)
+    shown = document.fields ++ Enum.map(document.rows, & &1.name) ++ Map.keys(uploads)
 
     outcome =
       error_messages(view, error, shown)
@@ -5034,10 +5073,12 @@ defmodule AshA2ui.ActionHandler do
         do: check,
         else: document_errors(document, check, draft, field_errors(view.l10n, error))
 
-    {:error, [update_data_model(view, path, check) | outcome]}
+    {:error,
+     [update_data_model(view, path, check) | upload_error_messages(view, uploads, error)] ++
+       outcome}
   end
 
-  defp document_outcome(ok, document, view, _draft, check) do
+  defp document_outcome(ok, document, view, {_draft, uploads}, check) do
     result =
       case ok do
         {:ok, %{__struct__: _} = record} when is_map_key(record, :id) ->
@@ -5057,10 +5098,31 @@ defmodule AshA2ui.ActionHandler do
     cleared = %{check | "errors" => %{}, "rowErrors" => %{}}
 
     {:ok,
-     [
-       update_data_model(view, AshA2ui.EditableDocument.check_path(document), cleared),
-       update_data_model(view, "/ui/feedback", Experience.feedback("success", text, extra))
-     ]}
+     [update_data_model(view, AshA2ui.EditableDocument.check_path(document), cleared)] ++
+       upload_error_messages(view, uploads, nil) ++
+       [update_data_model(view, "/ui/feedback", Experience.feedback("success", text, extra))]}
+  end
+
+  # 3.43: a carried page's upload fields show the action's errors on their
+  # files under the field (/errors/<field>: every message of the field and
+  # its items, in order), and lose them on the next outcome. A page with no
+  # upload field writes nothing there.
+  defp upload_error_messages(_view, uploads, _error) when map_size(uploads) == 0, do: []
+
+  defp upload_error_messages(view, uploads, error) do
+    names = MapSet.new(uploads, fn {name, _upload} -> to_string(name) end)
+    field_errors = if error, do: field_errors(view.l10n, error), else: []
+
+    errors =
+      Enum.reduce(field_errors, %{}, fn {segments, text}, acc ->
+        # The field, or a list field's item (`path: [:attachments, 1]`).
+        case Enum.find(segments, &MapSet.member?(names, to_string(&1))) do
+          nil -> acc
+          field -> Map.update(acc, to_string(field), text, &(&1 <> " " <> text))
+        end
+      end)
+
+    [update_data_model(view, "/errors", errors)]
   end
 
   # The action's field errors, on their values: a field's at its name, a
