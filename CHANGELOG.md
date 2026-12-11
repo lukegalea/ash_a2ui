@@ -12,6 +12,23 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: an editable document asks before the person leaves with unsaved edits (admin catalog 3.31)
+
+`editable_document` takes a `leave_guard` entity (`title`, `body`,
+`keep_label`, `discard_label`; the last two default to the library's "Keep
+editing" and "Discard and leave"). Once the drafts differ from what the
+source loaded, a click on a link off the page (LiveView patch and navigate
+links, live links, plain links) opens the catalog's confirm dialog before
+LiveView or the hook follow it: keep stays, discard follows the link.
+LiveView's `phx:before-navigate` (1.2.8 and later) asks the same for back
+and forward, and `beforeunload` shows the browser's own prompt. A
+successful submit stands it down until the next edit. On the wire, the
+optional `editableDocument.leaveGuard` and `/document/<name>/loaded` (the
+drafts as loaded), both only when declared. New pure helpers
+`draftChanged`, `leaveConfirm` and `leavingLink`; the element's `dirty`
+and `discardAndLeave`. Admin catalog 3.31.0 follows 3.30.0. ADR 0015
+(#194).
+
 ### Added: `AshA2ui.LiveRenderer` hands the host an editable document's submit result
 
 `use AshA2ui.LiveRenderer` takes `on_document_submit`, a 3-arity function

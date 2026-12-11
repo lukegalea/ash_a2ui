@@ -256,3 +256,34 @@ defmodule AshA2ui.Test.AgreementQuietUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.AgreementGuardedUI do
+  @moduledoc """
+  The agreement's document asking before the person leaves the page with
+  unsaved edits (admin catalog 3.31), with the library's words for its two
+  choices.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Agreement
+    surface_id "agreement_guarded"
+
+    editable_document :agreement do
+      source AshA2ui.Test.AgreementDocument
+      action :generate
+      fields [:starts_on, :ends_on, :client, :renewal, :notice_days, :sites, :fee]
+      kinds fee: :money
+
+      leave_guard do
+        title "Leave without saving?"
+        body "Your changes to this document will be lost."
+      end
+
+      rows :lines do
+        columns [:site, :service, :price]
+      end
+    end
+  end
+end

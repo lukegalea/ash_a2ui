@@ -147,6 +147,20 @@ defmodule AshA2ui.EditableDocument do
   value kept. `validation_message` replaces the generic feedback when every
   error lands on a value, or (`false`) leaves it out.
 
+  ## Leaving with unsaved edits
+
+  A `leave_guard` entity (admin catalog 3.31, see
+  `AshA2ui.EditableDocument.LeaveGuard`) asks, in the host's words, before
+  a click on a link takes the person off the page while the drafts differ
+  from what the source loaded; the browser's own prompt asks when the page
+  itself unloads. A successful submit stands it down:
+
+      leave_guard do
+        title "Leave without saving?"
+        keep_label "Keep editing"
+        discard_label "Discard and leave"
+      end
+
   ## Data model
 
     * `/document/<name>` (the server's): `blocks`, `fields` (each field's
@@ -155,7 +169,9 @@ defmodule AshA2ui.EditableDocument do
       `columns`, `total`, `totalLabel`, `totalNote`, `addable`, `source`),
       `error` (the unavailable message, or `""`) and, with record choices,
       `choices` (`%{key => [%{"label", "value"}]}`, the key a field or
-      `<rows>.<column>`).
+      `<rows>.<column>`). With a `leave_guard` (3.31), `loaded`: the drafts
+      as the source loaded them, which the element compares its drafts
+      with.
     * `/ui/document/<name>` (the client's drafts): `values` (`%{field =>
       %{"text", "state"}}`, a record choice's with its `"value"`) and
       `rows` (`%{rows => [%{"key", "cells" => %{column => %{"text",
@@ -191,6 +207,7 @@ defmodule AshA2ui.EditableDocument do
     :submit_working,
     :submit_failed,
     :validation_message,
+    :leave_guard,
     submit_while_pending: true,
     fields: [],
     kinds: [],
@@ -218,6 +235,7 @@ defmodule AshA2ui.EditableDocument do
           submit_working: AshA2ui.EditableDocument.SubmitWorking.t() | nil,
           submit_failed: AshA2ui.EditableDocument.SubmitFailed.t() | nil,
           validation_message: String.t() | false | nil,
+          leave_guard: AshA2ui.EditableDocument.LeaveGuard.t() | nil,
           submit_while_pending: boolean
         }
 
@@ -633,11 +651,17 @@ defmodule AshA2ui.EditableDocument do
           "rows" => rows,
           "error" => ""
         }
-        |> put_choices(document, resource, ash_opts),
+        |> put_choices(document, resource, ash_opts)
+        |> put_loaded(document, draft),
       draft: draft,
       check: check(document, view, draft, loaded.currency, ash_opts).state
     }
   end
+
+  # 3.31: a document with a leave guard carries the drafts as loaded, for
+  # the element to tell whether the person changed anything.
+  defp put_loaded(state, %{leave_guard: nil}, _draft), do: state
+  defp put_loaded(state, _document, draft), do: Map.put(state, "loaded", draft)
 
   # A record choice's value and column meta name its options' key and say
   # whether they are searched; other kinds carry neither.

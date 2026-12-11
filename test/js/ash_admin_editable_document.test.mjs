@@ -25,6 +25,9 @@ const {
   removeRow,
   reviewHole,
   documentTitle,
+  draftChanged,
+  leaveConfirm,
+  leavingLink,
   pendingConfirm,
   submitBlocked,
   submitOutcome,
@@ -135,7 +138,7 @@ test("a refresh of the whole data model keeps the drafts; a surface created agai
 
 // --- the element ----------------------------------------------------------------
 
-async function mount(component = fixture.component) {
+async function mount(component = fixture.component, adjust = (model) => model) {
   const hook = mountHook({catalogs: [mergedCatalog, admin]});
   hook.processMessages([
     {
@@ -147,7 +150,7 @@ async function mount(component = fixture.component) {
           {id: "root", component: "Column", children: [component.id]},
           component,
         ],
-        dataModel: {...structuredClone(fixture.dataModel), ui: {...structuredClone(fixture.dataModel.ui), feedback: {kind: "", message: ""}}},
+        dataModel: adjust({...structuredClone(fixture.dataModel), ui: {...structuredClone(fixture.dataModel.ui), feedback: {kind: "", message: ""}}}),
       },
     },
   ]);
@@ -478,4 +481,207 @@ test("without the declarations the submit shows only its busy button", async () 
   assert.equal(dialogOf(root), null);
   await outcome(hook, {kind: "error", code: "ACTION_FAILED"});
   assert.equal(element.dialog(), null);
+});
+
+// --- 3.31: a question before leaving with unsaved edits ---------------------------
+
+const leaveGuard = {title: "Leave without saving?", body: "Your changes will be lost.", keepLabel: "Keep editing", discardLabel: "Discard and leave"};
+
+// The drafts as the source loaded them, as the server writes them with a guard.
+const withLoaded = (model) => {
+  model.document.agreement.loaded = structuredClone(model.ui.document.agreement);
+  return model;
+};
+
+test("the drafts are changed by a text, a review or a row, and not otherwise", () => {
+  const loaded = draftOf();
+  assert.equal(draftChanged(loaded, draftOf()), false);
+  assert.equal(draftChanged(loaded, keepText(draftOf(), {field: "client"}, "Northern Services")), false, "the same text");
+  assert.equal(draftChanged(loaded, keepText(draftOf(), {field: "client"}, "Acme")), true);
+  assert.equal(draftChanged(loaded, reviewHole(draftOf(), {field: "client"})), true, "a review is the person's work too");
+  assert.equal(draftChanged(loaded, keepText(draftOf(), {rows: "lines", key: "r1", column: "price"}, "1")), true);
+  assert.equal(draftChanged(loaded, removeRow(draftOf(), "lines", "r1")), true);
+  assert.equal(draftChanged(loaded, addRow(documentOf(), draftOf(), "lines")), true);
+  assert.equal(draftChanged(null, keepText(draftOf(), {field: "client"}, "Acme")), false, "nothing loaded, nothing to compare");
+});
+
+test("the leave dialog's words: discard confirms, keep cancels", () => {
+  assert.deepEqual(leaveConfirm({leaveGuard}), {
+    title: "Leave without saving?",
+    body: "Your changes will be lost.",
+    confirmLabel: "Discard and leave",
+    cancelLabel: "Keep editing",
+    destructive: true,
+  });
+  assert.equal(leaveConfirm({}), null);
+});
+
+function linkTo(href, attributes = {}) {
+  const link = document.createElement("a");
+  link.setAttribute("href", href);
+  for (const [name, value] of Object.entries(attributes)) link.setAttribute(name, value);
+  document.body.appendChild(link);
+  return link;
+}
+
+test("a link leaves the page on a plain click, not to a fragment or a new tab", () => {
+  const location = {href: "http://localhost/documents/new?step=2", origin: "http://localhost"};
+  const click = (link, init = {}) => {
+    let found;
+    link.addEventListener("click", (event) => {
+      found = leavingLink(event, location);
+      event.preventDefault();
+    }, {once: true});
+    link.dispatchEvent(new MouseEvent("click", {bubbles: true, composed: true, cancelable: true, ...init}));
+    return found;
+  };
+
+  const away = linkTo("/documents");
+  assert.equal(click(away), away);
+  assert.equal(click(away, {ctrlKey: true}), null);
+  assert.equal(click(away, {button: 1}), null);
+  assert.equal(click(linkTo("/documents", {target: "_blank"})), null);
+  assert.equal(click(linkTo("/report.pdf", {download: ""})), null);
+  assert.equal(click(linkTo("#schedule")), null, "a fragment of this page");
+  const otherStep = linkTo("/documents/new?step=1#top");
+  assert.equal(click(otherStep), otherStep, "another address, with a fragment, still leaves");
+  assert.equal(click(linkTo("mailto:someone@example.com")), null);
+
+  // A link drawn in a shadow root is found through the composed path.
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const shadowLink = document.createElement("a");
+  shadowLink.setAttribute("href", "/documents");
+  shadowLink.textContent = "Back";
+  host.attachShadow({mode: "open"}).appendChild(shadowLink);
+  let found;
+  globalThis.addEventListener("click", (event) => (found = leavingLink(event, location)), {capture: true, once: true});
+  shadowLink.addEventListener("click", (event) => event.preventDefault(), {once: true});
+  shadowLink.click();
+  assert.equal(found, shadowLink);
+  document.body.replaceChildren();
+});
+
+// Follows a link without loading anything: records that the click got
+// through to the link itself (LiveView's handler or the browser).
+function watchedLink(href = "/documents") {
+  const link = linkTo(href);
+  link.followed = 0;
+  link.addEventListener("click", (event) => {
+    link.followed += 1;
+    event.preventDefault();
+  });
+  return link;
+}
+
+async function guarded() {
+  const mounted = await mount({...fixture.component, leaveGuard}, withLoaded);
+  const link = watchedLink();
+  return {...mounted, link};
+}
+
+const reviewClient = async (root) => {
+  hole(root, "field:client").querySelector(".hole-confirm").click();
+  await settle();
+};
+
+test("nothing changed, a link is followed without asking", async () => {
+  const {element, link} = await guarded();
+  assert.equal(element.dirty(), false);
+  link.click();
+  await settle();
+  assert.equal(link.followed, 1);
+  assert.equal(element.dialog(), null);
+});
+
+test("with an edit, a link asks first; keep stays, discard follows it", async () => {
+  const {element, root, link} = await guarded();
+  await reviewClient(root);
+  assert.equal(element.dirty(), true);
+
+  link.click();
+  await settle();
+  assert.equal(link.followed, 0, "the click is stopped before anything follows it");
+  assert.equal(element.dialog(), "leave");
+  let dialog = dialogOf(root);
+  assert.equal(dialog.title, "Leave without saving?");
+  assert.equal(dialog.body, "Your changes will be lost.");
+  assert.equal(dialog.confirmLabel, "Discard and leave");
+  assert.equal(dialog.cancelLabel, "Keep editing");
+  assert.equal(dialog.destructive, true);
+
+  dialog.cancel();
+  await settle();
+  assert.equal(element.dialog(), null);
+  assert.equal(link.followed, 0);
+  assert.equal(element.dirty(), true, "the edits are still there");
+
+  link.click();
+  await settle();
+  dialog = dialogOf(root);
+  dialog.confirm();
+  await settle();
+  assert.equal(link.followed, 1, "discard follows the link");
+  assert.equal(element.dialog(), null);
+  assert.equal(element.dirty(), false);
+});
+
+test("unloading the page asks with the browser's prompt only while edits are unsaved", async () => {
+  const {hook, element, root} = await guarded();
+  const unload = () => {
+    const event = new Event("beforeunload", {cancelable: true});
+    globalThis.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(unload(), false);
+  await reviewClient(root);
+  assert.equal(unload(), true);
+
+  // A successful submit saves them: leaving no longer asks, until the next edit.
+  submitButton(root).click();
+  await settle();
+  await outcome(hook, {kind: "success"});
+  assert.equal(element.dirty(), false);
+  assert.equal(unload(), false);
+
+  hole(root, "field:starts_on").querySelector(".hole-confirm").click();
+  await settle();
+  assert.equal(unload(), true);
+});
+
+test("LiveView's back and forward ask too; discard goes again", async () => {
+  const {element, root} = await guarded();
+  await reviewClient(root);
+  const calls = [];
+  const original = globalThis.history.back;
+  globalThis.history.back = () => calls.push("back");
+  try {
+    const navigate = new CustomEvent("phx:before-navigate", {cancelable: true, detail: {href: "http://localhost/documents", patch: false, pop: true, direction: "backward"}});
+    globalThis.dispatchEvent(navigate);
+    assert.equal(navigate.defaultPrevented, true);
+    await settle();
+    assert.equal(element.dialog(), "leave");
+    dialogOf(root).confirm();
+    await settle();
+    assert.deepEqual(calls, ["back"]);
+
+    const again = new CustomEvent("phx:before-navigate", {cancelable: true, detail: {pop: true, direction: "backward"}});
+    globalThis.dispatchEvent(again);
+    assert.equal(again.defaultPrevented, false, "after a discard nothing is asked");
+  } finally {
+    globalThis.history.back = original;
+  }
+});
+
+test("without a leave guard nothing is asked", async () => {
+  const {element, root} = await mount();
+  const link = watchedLink();
+  await reviewClient(root);
+  assert.equal(element.dirty(), false);
+  link.click();
+  await settle();
+  assert.equal(link.followed, 1);
+  const event = new Event("beforeunload", {cancelable: true});
+  globalThis.dispatchEvent(event);
+  assert.equal(event.defaultPrevented, false);
 });

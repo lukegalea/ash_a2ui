@@ -67,6 +67,7 @@ for the resource named by `for_resource`).
    * confirm_pending
    * submit_working
    * submit_failed
+   * leave_guard
  * [layout](#a2ui-layout)
    * column
  * [save_bar](#a2ui-save_bar)
@@ -975,6 +976,7 @@ Editable Documents section of the documents usage rules.
  * [confirm_pending](#a2ui-editable_document-confirm_pending)
  * [submit_working](#a2ui-editable_document-submit_working)
  * [submit_failed](#a2ui-editable_document-submit_failed)
+ * [leave_guard](#a2ui-editable_document-leave_guard)
 
 
 ### Examples
@@ -1319,6 +1321,56 @@ end
 ### Introspection
 
 Target: `AshA2ui.EditableDocument.SubmitFailed`
+
+### a2ui.editable_document.leave_guard
+
+
+Asks before the person leaves the page with unsaved edits (admin
+catalog 3.31): once the drafts differ from what the source loaded (a
+value typed or chosen, a value reviewed, a row added or removed), a
+click on any link out of the page (a LiveView patch or navigate link,
+a live link the surface drew, a plain link) opens a dialog with the
+host's words, whose keep choice (with Escape and the backdrop) stays
+on the document and whose discard choice follows the link. Leaving
+the page by the browser (closing the tab, reloading, typing an
+address) asks with the browser's own prompt, whose words no page can
+set. A successful submit stands it down. A navigation the server
+starts (`push_navigate` from an event) is not a click and is not
+asked about.
+
+
+
+
+### Examples
+```
+leave_guard do
+  title "Leave without saving?"
+  body "Your changes to this document will be lost."
+  keep_label "Keep editing"
+  discard_label "Discard and leave"
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`title`](#a2ui-editable_document-leave_guard-title){: #a2ui-editable_document-leave_guard-title .spark-required} | `String.t` |  | The dialog's title. Translated. |
+| [`body`](#a2ui-editable_document-leave_guard-body){: #a2ui-editable_document-leave_guard-body } | `String.t` |  | The dialog's text. Translated. |
+| [`keep_label`](#a2ui-editable_document-leave_guard-keep_label){: #a2ui-editable_document-leave_guard-keep_label } | `String.t` |  | The choice that stays on the document. Translated. Defaults to the library's "Keep editing". |
+| [`discard_label`](#a2ui-editable_document-leave_guard-discard_label){: #a2ui-editable_document-leave_guard-discard_label } | `String.t` |  | The choice that drops the edits and leaves. Translated. Defaults to the library's "Discard and leave". |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.LeaveGuard`
 
 
 

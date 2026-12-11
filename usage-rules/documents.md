@@ -63,6 +63,33 @@ drawn beside the surface's sections with each value boxed on its page
   without `'wasm-unsafe-eval'` is fine: pdf.js falls back to its JavaScript
   decoders.
 
+## Asking before leaving with unsaved edits (`leave_guard`)
+
+- Declare `leave_guard` (admin catalog 3.31) and the document asks before
+  the person leaves with edits not submitted:
+
+  ```elixir
+  editable_document :agreement do
+    leave_guard do
+      title "Leave without saving?"
+      body "Your changes to this document will be lost."
+      keep_label "Keep editing"         # default: the library's
+      discard_label "Discard and leave" # default: the library's
+    end
+  end
+  ```
+
+- It asks once the drafts differ from what the source loaded (a value
+  typed, chosen or reviewed, a row added or removed), on a click on any
+  link off the page (LiveView `patch`/`navigate` links, live links, plain
+  links) and on back and forward with LiveView 1.2.8 or later. Closing or
+  reloading the tab shows the browser's own prompt: its words are the
+  browser's. A successful submit stands it down.
+- A navigation your server starts (`push_navigate` from an event) is not
+  asked about: do not start one while the document may hold edits.
+- ❌ A host `beforeunload` or click handler of your own for the same
+  document: declare `leave_guard`.
+
 ## Drawing it in a design system
 
 - Swap `documentPane` and `documentViewer` (ADR 0001, section 6) and
@@ -319,7 +346,9 @@ of an action's inputs edited where they sit, submitted through that action
   A swap drawing its own reads `dialog()` and `dialogTexts()` and calls
   `confirmSubmit()`, `retrySubmit()` or `closeDialog()`; `submit()` still
   decides whether to ask. `documentTitle` and `submitOutcome` are pure
-  helpers (3.30).
+  helpers (3.30). The leave dialog (3.31) is `dialog() === "leave"`: call
+  `discardAndLeave()` or `closeDialog()`; `dirty()`, `draftChanged`,
+  `leaveConfirm` and `leavingLink` say when it asks.
 - Put `data-a2ui-hole` (the value's `key`) on each drawn value and
   `data-a2ui-hole-value` on its focusable control: confirming moves focus
   through them.

@@ -30,7 +30,12 @@
  * sends the submit with `confirmed: true` added to its context. 3.30:
  * `submitWorking` holds a blocking dialog over the document while the
  * submit runs, and `submitFailed` opens a dialog (retry, back) when its
- * outcome is an error that is not the values' own.
+ * outcome is an error that is not the values' own. 3.31: with `leaveGuard`,
+ * once the drafts differ from those the source loaded
+ * (`/document/<name>/loaded`), a click on a link out of the page opens the
+ * confirm dialog (keep editing, or discard and follow the link), LiveView's
+ * `phx:before-navigate` (back and forward) asks the same, and
+ * `beforeunload` asks with the browser's own prompt.
  *
  * A value of kind `record` (3.24) is a choice of records: editing it opens a
  * search over its options (`/document/<name>/choices/<key>`, read by the
@@ -229,6 +234,88 @@ export function submitOutcome(feedback) {
   if (kind === "success") return "done";
   if (str(obj(feedback).code) === "VALIDATION_FAILED") return "values";
   return kind === "" ? "done" : "failed";
+}
+
+/**
+ * 3.31: whether `draft` differs from `loaded` (the drafts as the source
+ * loaded them, `/document/<name>/loaded`): a value's text, state or chosen
+ * value, or a rows table's rows (one added, removed or moved). False with
+ * no `loaded`.
+ */
+export function draftChanged(loaded, draft) {
+  if (!loaded || typeof loaded !== "object") return false;
+  const before = obj(loaded);
+  const after = obj(draft);
+  const same = (a, b) => a.text === b.text && a.state === b.state && a.value === b.value;
+  const keys = (map) => new Set([...Object.keys(obj(before[map])), ...Object.keys(obj(after[map]))]);
+
+  for (const field of keys("values")) {
+    if (!same(holeOf(before, {field}), holeOf(after, {field}))) return true;
+  }
+  for (const rows of keys("rows")) {
+    const was = draftRows(before, rows);
+    const now = draftRows(after, rows);
+    if (was.length !== now.length) return true;
+    for (let index = 0; index < was.length; index++) {
+      const key = was[index].key;
+      if (now[index].key !== key) return true;
+      const columns = new Set([...Object.keys(obj(was[index].cells)), ...Object.keys(obj(now[index].cells))]);
+      for (const column of columns) {
+        if (!same(holeOf(before, {rows, key, column}), holeOf(after, {rows, key, column}))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * 3.31: the leave guard's words for the confirm dialog: `{title, body,
+ * confirmLabel, cancelLabel, destructive}` (confirm discards and leaves,
+ * cancel keeps editing), or null when the document declares none.
+ */
+export function leaveConfirm(props) {
+  const guard = props?.leaveGuard;
+  if (!guard || typeof guard !== "object") return null;
+  return {
+    title: str(guard.title),
+    body: str(guard.body),
+    confirmLabel: str(guard.discardLabel),
+    cancelLabel: str(guard.keepLabel),
+    destructive: true,
+  };
+}
+
+/**
+ * 3.31: the link a click would follow off the page, or null: the first
+ * `<a href>` in the click's composed path (so a link inside a shadow root
+ * counts), for a plain primary click that the browser or LiveView would
+ * follow in this tab. Not a modified or middle click, a `target` other
+ * than `_self`, a `download`, an address that is not http(s), or a
+ * fragment of the page at `location`.
+ */
+export function leavingLink(click, location) {
+  if (!click || click.defaultPrevented) return null;
+  if (click.button > 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return null;
+  const path = typeof click.composedPath === "function" ? click.composedPath() : [];
+  const link = path.find(
+    (node) => node && typeof node.getAttribute === "function" && node.localName === "a" && node.hasAttribute("href"),
+  );
+  if (!link) return null;
+  const target = link.getAttribute("target");
+  if ((target && target !== "_self") || link.hasAttribute("download")) return null;
+
+  let url;
+  try {
+    url = new URL(link.getAttribute("href"), location?.href);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  const here = location?.href ? new URL(location.href) : null;
+  const samePage =
+    here && url.origin === here.origin && url.pathname === here.pathname && url.search === here.search;
+  if (samePage && url.hash !== "") return null;
+  return link;
 }
 
 /**
@@ -614,9 +701,15 @@ export function defineEditableDocumentElement({
       this.watchChoices();
     }
 
+    connectedCallback() {
+      super.connectedCallback?.();
+      this.listenForLeaving();
+    }
+
     disconnectedCallback() {
       super.disconnectedCallback?.();
       this.unwatchChoices();
+      this.stopListeningForLeaving();
     }
 
     updated(changedProperties) {
@@ -676,6 +769,8 @@ export function defineEditableDocumentElement({
       const path = this.draftPath();
       if (!dataModel || !path || !next) return false;
       dataModel.set(path, next);
+      // 3.31: an edit after a discard or a successful submit is unsaved again.
+      this._amLeaveSettled = false;
       return true;
     }
 
@@ -896,15 +991,93 @@ export function defineEditableDocumentElement({
       Promise.resolve().then(() => {
         const feedback = this.surface?.dataModel?.get?.("/ui/feedback");
         const outcome = submitOutcome(feedback);
+        // 3.31: the edits are saved; leaving no longer asks.
+        if (outcome === "done") this._amLeaveSettled = true;
         if (outcome === "failed" && this.controller?.props?.submitFailed) this._amDialog = "failed";
         else if (this._amDialog === "working") this._amDialog = null;
         this.requestUpdate();
       });
     }
 
+    // --- leaving with unsaved edits (3.31) -------------------------------------
+
+    /**
+     * Whether leaving now would drop edits: the document has a leave guard,
+     * its drafts differ from those loaded, and no discard or successful
+     * submit has stood it down since the last edit.
+     */
+    dirty() {
+      const props = this.controller?.props;
+      if (!props?.leaveGuard || this._amLeaveSettled) return false;
+      return draftChanged(obj(props.document).loaded, props.draft);
+    }
+
+    // On the window, in the capture phase: a link's click is stopped here,
+    // before LiveView's link handler and the AshA2ui hook's live links.
+    listenForLeaving() {
+      if (this._amLeaveListeners || typeof globalThis.addEventListener !== "function") return;
+      this._amLeaveListeners = [
+        ["click", (event) => this.onLeaveClick(event), true],
+        ["phx:before-navigate", (event) => this.onBeforeNavigate(event), false],
+        ["beforeunload", (event) => this.onBeforeUnload(event), false],
+      ];
+      for (const [type, listener, capture] of this._amLeaveListeners) globalThis.addEventListener(type, listener, capture);
+    }
+
+    stopListeningForLeaving() {
+      for (const [type, listener, capture] of this._amLeaveListeners || []) {
+        globalThis.removeEventListener(type, listener, capture);
+      }
+      this._amLeaveListeners = null;
+    }
+
+    onLeaveClick(event) {
+      if (this._amDialog || !this.dirty()) return;
+      const link = leavingLink(event, globalThis.location);
+      if (!link) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this._amLeaveTo = {link};
+      this.openDialog("leave");
+    }
+
+    // LiveView 1.2.8 and later: back and forward (and a navigation link the
+    // click listener did not see) can be cancelled here.
+    onBeforeNavigate(event) {
+      if (!this.dirty()) return;
+      event.preventDefault();
+      if (this._amDialog) return;
+      const detail = obj(event.detail);
+      this._amLeaveTo = {href: str(detail.href), pop: detail.pop === true, direction: str(detail.direction)};
+      this.openDialog("leave");
+    }
+
+    // The browser's own prompt: no page can word it.
+    onBeforeUnload(event) {
+      if (!this.dirty()) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+
+    /**
+     * The leave dialog's discard: stands the guard down and goes where the
+     * person was going (the link clicked again, back or forward again, or
+     * the address).
+     */
+    discardAndLeave() {
+      if (this._amDialog !== "leave") return;
+      const to = this._amLeaveTo || {};
+      this._amLeaveTo = null;
+      this._amLeaveSettled = true;
+      this.closeDialog();
+      if (to.link) to.link.click();
+      else if (to.pop) to.direction === "backward" ? globalThis.history?.back() : globalThis.history?.forward();
+      else if (to.href) globalThis.location?.assign(to.href);
+    }
+
     // --- dialogs (3.30) --------------------------------------------------------
 
-    /** The dialog open over the document: "confirm", "working", "failed", or null. */
+    /** The dialog open over the document: "confirm", "working", "failed", "leave" (3.31), or null. */
     dialog() {
       return this._amDialog ?? null;
     }
@@ -914,21 +1087,24 @@ export function defineEditableDocumentElement({
       this.requestUpdate();
     }
 
-    /** Closes the open dialog, with nothing sent. */
+    /** Closes the open dialog, with nothing sent (the leave dialog: keeps editing). */
     closeDialog() {
       if (!this._amDialog) return;
       this._amDialog = null;
+      this._amLeaveTo = null;
       this.requestUpdate();
     }
 
     /**
      * The open dialog's words for the catalog's confirm dialog: `{title,
-     * body, confirmLabel, cancelLabel, blocking?}`, or null for none. A swap
-     * drawing its own dialog reads this and calls `confirmSubmit`,
-     * `retrySubmit` or `closeDialog`; the working dialog closes itself.
+     * body, confirmLabel, cancelLabel, blocking?, destructive?}`, or null for
+     * none. A swap drawing its own dialog reads this and calls
+     * `confirmSubmit`, `retrySubmit`, `discardAndLeave` or `closeDialog`;
+     * the working dialog closes itself.
      */
     dialogTexts() {
       const props = this.controller?.props;
+      if (this._amDialog === "leave") return leaveConfirm(props);
       if (this._amDialog === "confirm") {
         return pendingConfirm(props, pendingCount(props?.document, props?.draft));
       }
@@ -957,10 +1133,11 @@ export function defineEditableDocumentElement({
     onDialogConfirm() {
       if (this._amDialog === "confirm") this.confirmSubmit();
       else if (this._amDialog === "failed") this.retrySubmit();
+      else if (this._amDialog === "leave") this.discardAndLeave();
     }
 
     onDialogCancel() {
-      if (this._amDialog === "confirm" || this._amDialog === "failed") this.closeDialog();
+      if (["confirm", "failed", "leave"].includes(this._amDialog)) this.closeDialog();
     }
 
     /**
@@ -994,7 +1171,7 @@ export function defineEditableDocumentElement({
       dialog.body = texts.body;
       dialog.confirmLabel = texts.confirmLabel;
       dialog.cancelLabel = texts.cancelLabel;
-      dialog.destructive = false;
+      dialog.destructive = Boolean(texts.destructive);
       dialog.blocking = Boolean(texts.blocking);
       if (!dialog.parentNode) this.renderRoot.appendChild(dialog);
       // Open last: the dialog focuses its heading once mounted.

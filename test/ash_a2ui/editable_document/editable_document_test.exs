@@ -17,6 +17,7 @@ defmodule AshA2ui.EditableDocumentTest do
     Agreement,
     AgreementConfirmedUI,
     AgreementDocumentUI,
+    AgreementGuardedUI,
     AgreementQuietUI,
     AgreementQuoteUI,
     AgreementReviewedUI,
@@ -671,6 +672,29 @@ defmodule AshA2ui.EditableDocumentTest do
 
       assert write(messages, "/ui/feedback")["message"] ==
                "Validation failed. Please review the field errors."
+    end
+  end
+
+  describe "a question before leaving with unsaved edits (catalog 3.31)" do
+    test "the guard is on the wire only when declared, with the drafts as loaded, and validates" do
+      {message, surface} = build(AgreementGuardedUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      assert component(surface)["leaveGuard"] == %{
+               "title" => "Leave without saving?",
+               "body" => "Your changes to this document will be lost.",
+               "keepLabel" => "Keep editing",
+               "discardLabel" => "Discard and leave"
+             }
+
+      model = surface["dataModel"]
+      loaded = model["document"]["agreement"]["loaded"]
+      assert loaded == model["ui"]["document"]["agreement"]
+      assert loaded["values"]["client"] == %{"text" => "Northern Services", "state" => "filled"}
+
+      {_message, surface} = build()
+      refute Map.has_key?(component(surface), "leaveGuard")
+      refute Map.has_key?(surface["dataModel"]["document"]["agreement"], "loaded")
     end
   end
 

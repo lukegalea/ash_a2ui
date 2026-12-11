@@ -3730,6 +3730,7 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("confirmPending", confirm_pending(document.confirm_pending, l10n, submit_label))
     |> maybe_put("submitWorking", submit_working(document.submit_working, l10n))
     |> maybe_put("submitFailed", submit_failed(document.submit_failed, l10n))
+    |> maybe_put("leaveGuard", leave_guard(document.leave_guard, l10n))
     |> put_record_choice_props(view, document)
   end
 
@@ -3777,6 +3778,23 @@ defmodule AshA2ui.Encoder do
           L10n.t(l10n, msg("Back to the document"))
     }
     |> maybe_put("body", translate_declared(l10n, failed.body))
+  end
+
+  # Catalog 3.31: the dialog a link out of the page opens while the drafts
+  # differ from those loaded (`/document/<name>/loaded`). Sent only when
+  # declared.
+  defp leave_guard(nil, _l10n), do: nil
+
+  defp leave_guard(guard, l10n) do
+    %{
+      "title" => translate_declared(l10n, guard.title),
+      "keepLabel" =>
+        translate_declared(l10n, guard.keep_label) || L10n.t(l10n, msg("Keep editing")),
+      "discardLabel" =>
+        translate_declared(l10n, guard.discard_label) ||
+          L10n.t(l10n, msg("Discard and leave"))
+    }
+    |> maybe_put("body", translate_declared(l10n, guard.body))
   end
 
   # Catalog 3.24: a document with record choices carries the search envelope
