@@ -224,6 +224,10 @@ msgstr ""
 msgid "Author id"
 msgstr ""
 
+#: test/support/dossier_flow_top_bar_ui.ex:1
+msgid "Back to dossiers"
+msgstr ""
+
 #: test/support/table_displays.ex:132
 msgctxt "one_of:arm"
 msgid "Baseline"
@@ -350,6 +354,7 @@ msgstr ""
 msgid "Change tier"
 msgstr ""
 
+#: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 msgid "Check details"
 msgstr ""
@@ -373,10 +378,12 @@ msgstr ""
 msgid "Choose a day"
 msgstr ""
 
+#: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 msgid "Choose a source"
 msgstr ""
 
+#: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 msgid "Choose a template"
 msgstr ""
@@ -694,6 +701,7 @@ msgstr ""
 msgid "Done tasks"
 msgstr ""
 
+#: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_handed_lines_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
@@ -842,6 +850,7 @@ msgstr ""
 msgid "Export contract"
 msgstr ""
 
+#: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_lines_save_bar_ui.ex:1
@@ -1185,6 +1194,7 @@ msgstr ""
 #: test/support/board_task_ui.ex:188
 #: test/support/board_task_ui.ex:52
 #: test/support/board_task_ui.ex:87
+#: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_lines_save_bar_ui.ex:1
@@ -1415,6 +1425,7 @@ msgstr ""
 #: test/support/appointments_ui.ex:1
 #: test/support/card_visits_ui.ex:1
 #: test/support/document_visits_ui.ex:1
+#: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
@@ -1564,6 +1575,7 @@ msgstr ""
 msgid "Product"
 msgstr ""
 
+#: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/visit_progress_ui.ex:1
 msgid "Progress"
 msgstr ""
@@ -1871,6 +1883,7 @@ msgctxt "select_context"
 msgid "Select word ctx"
 msgstr ""
 
+#: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 msgid "Send"
 msgstr ""

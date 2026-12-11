@@ -208,7 +208,9 @@ defmodule AshA2ui.Experience do
   by text); 3.25 its `submitWhilePending` (the submit disabled while values
   wait for review); 3.27 the file icons in the dataGrid column icon
   vocabulary; 3.28 a value's and a rows column's declared `help` and
-  `placeholder`; 3.30 `editableDocument`'s `confirmPending` (a confirmation
+  `placeholder`; 3.29 the entityPage `topBar` (a flow's progress and
+  back link above the header) and `eyebrow` ("Step N of M" over the
+  title); 3.30 `editableDocument`'s `confirmPending` (a confirmation
   before a submit while values wait).
   """
   @spec admin_catalog_version() :: String.t()

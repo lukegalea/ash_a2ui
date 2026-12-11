@@ -61,6 +61,23 @@ and `closeDialog` for a host's swap. It cannot be declared with
 with `%{count}` bound to itself, as a save bar's status is, so a Gettext
 translator logs nothing and the element still fills in the count (#199).
 
+### Added: a flow's progress in the top bar, with a back link, and a "Step N of M" eyebrow (admin catalog 3.29.0)
+
+`flow_progress` takes `placement :top_bar`: the flow progress is drawn in a
+bar above the page's header instead of first in the body, after an optional
+`back_link "Back to records", href: "/records"` (`page:` and `live:` as on a
+breadcrumb `crumb`). `step_eyebrow true` puts "Step N of M" over the page's
+title, N the current step's number and M the steps not skipped on this
+visit; the words are the library's and sit at `/flow/eyebrow`, re-sent with
+`/flow` when the page values change. On the wire the entityPage gains
+`topBar` (`{progress, back?}`, the flowProgress component then not among its
+children) and `eyebrow` (bound to `/flow/eyebrow`). The stock element draws
+the bar (`data-a2ui-top-bar`) and the eyebrow (`data-a2ui-eyebrow`) on the
+plain heading and a declared header; `topBarModel()` and `headerModel().eyebrow`
+give an override the same, for a host whose layout owns the top bar. A
+`back_link` needs `placement :top_bar` and an address (compile-verified).
+Additive under the same catalog id (#197).
+
 ### Added: `argument` names an action argument and its items' keys (admin catalog 3.28.0)
 
 A `field` override must name a field of the resource, so an action argument
