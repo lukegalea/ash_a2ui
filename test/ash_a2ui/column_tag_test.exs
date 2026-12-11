@@ -1,6 +1,6 @@
 defmodule AshA2ui.ColumnTagTest do
   @moduledoc """
-  A column's status `tag` (admin catalog 3.32): another field's value drawn
+  A column's status `tag` (admin catalog 3.38): another field's value drawn
   as a tag after the column's text, its words and colour chosen per value.
   """
 

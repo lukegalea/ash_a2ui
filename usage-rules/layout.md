@@ -75,6 +75,30 @@ topics for the full contracts.
   (`AshA2ui.Dynamic`) specs have no step vocabulary; the importer rejects
   them visibly.
 
+## A line under the page's title (`description`)
+
+- `description` puts one short line under the surface's title (admin
+  catalog 3.34), and under the "Step N of M" eyebrow when there is one. The
+  plain heading and a declared `page_header` draw it alike:
+
+  ```elixir
+  description "Only records in %{group}'s library.", bind: [group: {:page, :group_name}]
+  description "Records of %{owner}.", bind: [owner: {:context, :account, :name}]
+  ```
+
+- The text is translated in the metadata domain with its placeholders kept.
+  Each `%{name}` needs a source in `bind`, and each source a placeholder:
+  `{:page, key}` (a host page value at `/page/<key>`) or `{:context,
+  context, field}` (a public field of the record selected into a declared
+  context, read with it into `/detail/<context>`). All compile-verified;
+  one `description` per surface.
+- On the wire it is the entityPage's `description`: the text, or a
+  `formatString` call (`"Records of ${/detail/account/name}."`) that
+  follows the values as they change. An empty value reads as nothing. A
+  host swap reads it as `props.description`, or `headerModel().description`
+  under a declared header. The basic catalog draws none.
+- Not a table's `description`: that is the table card's caption.
+
 ## A page's place in a flow of pages (`flow_progress`)
 
 - A flow whose steps are whole pages (each its own surface, with its own
@@ -139,6 +163,51 @@ topics for the full contracts.
   on one surface. Use `flow_progress` when a step is a page of its own.
   Moving between pages is the host's (links, buttons, `push_navigate`); the
   flow progress only shows the place.
+
+## A step's bar (`step_bar`, `select_row`)
+
+- A page that is one step of a flow can pin its way back and its ways on
+  to the bottom of the page (admin catalog 3.37): `previous` at the start,
+  the `step_action`s at the end, the secondary ones first, then
+  `separator` (when both kinds are there), then the primary ones:
+
+  ```elixir
+  component :table do
+    fields [:name, :owner]
+    row_actions [:archive]
+    select_row true          # one row at a time, at /ui/selected/table
+  end
+
+  step_bar do
+    separator "or"
+    previous "Previous: Choose a template", href: "/records/new", live: :navigate
+    step_action :blank, label: "Start blank", href: "/records/new/details"
+
+    step_action :proceed do
+      label "Proceed with selected"
+      variant :primary
+      selection :table        # disabled until a row is selected there
+      href_field :continue_href
+    end
+  end
+  ```
+
+- A step action is a navigation (`href`, `page` and `live`, like a
+  breadcrumb `crumb`, or `href_field`, a field of the selected row) or an
+  action (`run`, one of the selection table's `row_actions`, sent as that
+  row's own `"invoke"`: the server re-reads the record as the actor). Both
+  `href_field` and `run` need `selection`, a `:table` declared `select_row
+  true`. All compile-verified.
+- `select_row` draws a "Select" button per row ("Selected" on the chosen
+  one) and lets the row itself select; choosing it again clears it. The
+  client keeps the whole row at `/ui/selected/<table>`. Not with
+  `select_context` or `primary_action`, not on a board. A row carries
+  `_step_<action>` for each `href_field` that reads it.
+- On the wire: the entityPage's last child `step_bar`, a `stepBar`
+  (`{label, previous?, separator?, actions}`), and the dataGrid's
+  `selectRow` (`{path, label, selectedLabel}`). A host swap draws its own
+  bar from `barModel()` and calls `onAction(action)`. The basic catalog
+  draws neither.
 
 ## Card-style table rows
 
@@ -772,6 +841,11 @@ topics for the full contracts.
 - `lead` is for `:detail` components outside any `section`; `visible` gates
   lead components only. `alert` draws a `:detail` as an `alertBanner`; the
   basic catalog draws it as a card with its title and message.
+- `variant` is `:info` (default), `:success`, `:warning`, `:danger`,
+  `:neutral` or `:ai` (catalog 3.32): content filled in for the person,
+  values they should check. The stock admin catalog draws `:ai` as `:info`
+  (`data-variant="ai"` on the alert, for a host stylesheet); a host that
+  swaps `alertBanner` draws its own icon and colour.
 - A review banner sums up a record's `review` fields with `review_summary`
   on an alert (catalog 3.6): the count still waiting (`pending` or
   `missing`) and a link to the first in declaration order, to its card's
@@ -847,12 +921,42 @@ topics for the full contracts.
 - Tables only, and not on a board (a lane has no card): elsewhere they do
   not compile.
 
+## Optional tables (`hide_when_empty`)
+
+- A table that is one optional part of a page (a record's attachments, its
+  notes) can leave the page while it has no rows, instead of showing its
+  empty state:
+
+  ```elixir
+  component :table, :attachments do
+    heading "Attachments"
+    hide_when_empty true
+    resource MyApp.Attachment
+    fields [:file_name, :size]
+    context_filter record_id: :record
+  end
+  ```
+
+- Everything the table puts on the page leaves with it: its `heading` and
+  `description`, the basic catalog's heading from `label`, its empty state,
+  pagination and create button. It comes back when a re-read (a context
+  selection, a refresh after an action) returns rows. A `section` heading
+  the table shares with other components stays.
+- On the wire the table's root children sit in a zero-or-one `List`
+  (`table_gate<suffix>`) over the `_rows_visible<suffix>` sentinel
+  (`[{"id": "on"}]` while there are rows, `[]` while there are none),
+  written with every records rewrite beside `_empty_visible`. Only basic
+  components, so every catalog and swap draws it; no catalog change.
+- Tables only, and not with `display :board` or `:calendar`, a `sections`
+  block, or a `query` with search, filters or presets: a search with no
+  results would hide its own box. Those do not compile.
+
 ## Table columns
 
 - A `column` entity on a `:table` says how the admin data grid draws one
   field's cell beyond its value: `subtitle` (a second line), `icon` (a
   leading icon picked per row through `icon_names`, with `icon_tones` and
-  `icon_labels`), `tag` (a status tag after the value, 3.32, below), `more`
+  `icon_labels`), `tag` (a status tag after the value, 3.38, below), `more`
   (a count field; 2 or more adds "+N more") and
   `detail` (a line under the value, its text per value in `detail_text`,
   `{date}` filled from `detail_date`, after an optional icon per value in
@@ -880,8 +984,8 @@ topics for the full contracts.
   field a column reads from cannot be a column itself.
 - Icons come from a small generic vocabulary (`AshA2ui.Column.icons/0`:
   `:check`, `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`,
-  `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`,
-  `:file_doc`, `:file_image`);
+  `:refresh`, `:extend`, the file icons `:file`, `:file_pdf`,
+  `:file_doc`, `:file_image`, and `:chevron_right`);
   each renderer maps the names onto its own icons. Give every meaningful
   icon an `icon_labels` entry — it is the icon's accessible name.
 - The icon is chosen per row from the `icon` field's value, so a list of
@@ -932,7 +1036,7 @@ topics for the full contracts.
   - `sort_first :desc` — the header's first click sorts descending (a date
     read newest first). The column carries `"sortFirst": "desc"`.
   - On the badge column, `badge_help` (on the `row_layout`, see above).
-- Catalog 3.32 adds `tag :field` — another field's value drawn as a status
+- Catalog 3.38 adds `tag :field` — another field's value drawn as a status
   tag after the column's text, so a title column carries its record's
   status ("Snow clearing · Awarded") instead of a column of its own:
 
@@ -987,6 +1091,19 @@ topics for the full contracts.
   `visible_when` instead).
 - The table needs a row click: a `select_context`, or a `:form` on the
   surface with the table over the surface's own resource (verified).
+- `icon` (catalog 3.35) draws an icon from the column icon vocabulary in
+  the button beside its label, `icon_position :leading` (default) or
+  `:trailing`: a trailing `:chevron_right` on a "Select" that moves on to
+  the next step. It is decorative; the label stays the button's name.
+  `rowClick` gains `icon` and `iconPosition`.
+
+  ```elixir
+  primary_action do
+    label "Select"
+    icon :chevron_right
+    icon_position :trailing
+  end
+  ```
 
 ## Boards
 

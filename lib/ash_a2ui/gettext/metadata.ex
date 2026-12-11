@@ -95,6 +95,7 @@ defmodule AshA2ui.Gettext.Metadata do
       Enum.each(view.document_panes, &collect_document_pane(&1, view.l10n))
       Enum.each(view.editable_documents, &collect_editable_document(&1, view))
       collect_flow_progress(view.flow_progress, view.l10n)
+      collect_step_bar(view.step_bar, view.l10n)
     end
 
     drain([]) |> Enum.reverse() |> Enum.uniq()
@@ -180,7 +181,7 @@ defmodule AshA2ui.Gettext.Metadata do
         submit_state_texts(document) ++
         leave_texts(document.leave_guard) ++
         [document.first_pending_label, document.filled_help, document.missing_help] ++
-        [document.secondary_action && document.secondary_action.label] ++
+        secondary_texts(document.secondary_action) ++
         Enum.flat_map(document.rows, &[&1.total_label || "Total", &1.total_note, &1.add_label])
 
     for text <- declared, is_binary(text), do: Label.translate(l10n, text)
@@ -202,6 +203,9 @@ defmodule AshA2ui.Gettext.Metadata do
     [working.title, working.body, failed.title, failed.body, failed.retry_label] ++
       [failed.back_label, document.validation_message]
   end
+
+  defp secondary_texts(nil), do: []
+  defp secondary_texts(action), do: [action.label | Keyword.values(action.labels)]
 
   defp leave_texts(nil), do: []
 
@@ -230,6 +234,12 @@ defmodule AshA2ui.Gettext.Metadata do
     AshA2ui.FlowProgress.value(flow, %{}, l10n)
     AshA2ui.FlowProgress.top_bar(flow, l10n)
   end
+
+  # A step bar's words (3.37): only the admin catalog draws it.
+  defp collect_step_bar(nil, _l10n), do: :ok
+
+  defp collect_step_bar(bar, l10n),
+    do: AshA2ui.StepBar.component(bar, l10n, fn _action -> %{} end)
 
   # A detail card's badge fields: their texts and help show only once a record
   # selects them, like a row layout's badge.

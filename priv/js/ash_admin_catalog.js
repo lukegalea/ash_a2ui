@@ -196,6 +196,7 @@ export {
   keepText,
   nextPending,
   pendingCount,
+  documentLabel,
   documentTitle,
   draftChanged,
   leaveConfirm,
@@ -602,7 +603,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.32.0";
+export const ADMIN_CATALOG_VERSION = "3.38.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -703,6 +704,7 @@ const TAGS = {
   helpArticle: "ash-admin-help-article",
   editableDocument: "ash-admin-editable-document",
   flowProgress: "ash-admin-flow-progress",
+  stepBar: "ash-admin-step-bar",
 };
 
 /** Basic input kinds this catalog replaces with a11y-hardened elements. */
@@ -986,7 +988,7 @@ export function buildSchemas(basicCatalog = null) {
           // icon, a "+N more" tag and a detail line, all row-relative.
           subtitle: RecordAny.optional(),
           icon: RecordAny.optional(),
-          // 3.32: a status tag after the text ({path, tonePath?}).
+          // 3.38: a status tag after the text ({path, tonePath?}).
           tag: RecordAny.optional(),
           more: RecordAny.optional(),
           // 3.3: the row's review of the column's field ({path}); the
@@ -1095,12 +1097,20 @@ export function buildSchemas(basicCatalog = null) {
         inline: Bool.optional(),
         // 1.10: the inline button column's fixed width in px.
         width: Num.optional(),
+        // 3.35: an icon beside the inline button's label (a cell icon
+        // name), leading or trailing.
+        icon: Str.optional(),
+        iconPosition: Str.optional(),
       }).optional(),
       // 1.7: {path, action} — the current sort's binding ({field, dir} or
       // null) and the query envelope a sortable header dispatches. Static,
       // like rowActions: the grid reads the path and resolves the envelope
       // itself at click time.
       sort: RecordAny.optional(),
+      // 3.37: {path, label, selectedLabel} — one row at a time selected,
+      // kept whole at `path` (/ui/selected/<table>). Static: the grid
+      // subscribes to the path itself.
+      selectRow: RecordAny.optional(),
       children: ChildListSchema.optional(),
       weight: Num.optional(),
     }),
@@ -1230,6 +1240,18 @@ export function buildSchemas(basicCatalog = null) {
     flowProgress: EmptyObject.extend({
       label: Str,
       steps: DynamicValueSchema.nullable().optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.37: a step's bar, pinned to the bottom of the page. previous
+    // {label, href?, pagePath?, live?}; actions [{name, label, variant,
+    // href?, pagePath?, live?, selection?, hrefPath?, action?}]; static:
+    // the element reads /page and each selection path itself.
+    stepBar: EmptyObject.extend({
+      label: Str,
+      previous: RecordAny.optional(),
+      separator: Str.optional(),
+      actions: ArrayOf(RecordAny),
       weight: Num.optional(),
     }),
 
@@ -1633,10 +1655,19 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    *   icon           optional icon name (3.2, a field action's): a host may draw
    *                  the button as that icon, the label becoming its accessible
    *                  name and tooltip; the stock button draws the label
+   *   iconPosition   optional, "leading" | "trailing" (3.35, a table's primary
+   *                  action): the icon is drawn beside the label, before or
+   *                  after it, and the label stays the button's name; the stock
+   *                  button draws a cell icon (CELL_ICONS) there
    *   onClick        (event) => void, called for an enabled button
    */
   function stockActionButton(opts) {
-    const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, hasPopup = false, expanded = false, menuItem = false, revealKey, onClick} = opts;
+    const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, hasPopup = false, expanded = false, menuItem = false, revealKey, icon, iconPosition, onClick} = opts;
+    // 3.35: an icon beside the label (decorative), only with a position.
+    const paths = iconPosition === "leading" || iconPosition === "trailing" ? cellIcon(icon) : null;
+    const drawnIcon = paths
+      ? html`<svg class="am-btn-icon" data-position=${iconPosition} viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${paths.join(" ")}></path></svg>`
+      : nothing;
     const classes = ["am-btn"];
     if (tone === "primary") classes.push(destructive ? "am-btn-destructive" : "am-btn-primary");
     if (tone === "quiet") classes.push("am-btn-quiet");
@@ -1657,7 +1688,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       @click=${onClick}
     >
       ${busy === true ? html`<span class="am-spinner" aria-hidden="true"></span>` : nothing}
-      ${label}
+      ${iconPosition === "leading" ? drawnIcon : nothing}${label}${iconPosition === "trailing" ? drawnIcon : nothing}
     </button>`;
   }
 
@@ -1873,6 +1904,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   defineSaveBar();
   defineHelpArticle();
   defineFlowProgress();
+  defineStepBar();
   defineDocumentElements({
     A2uiLitElement,
     A2uiController,
@@ -2240,6 +2272,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           ],
           title: value(header.title),
           eyebrow: str(this.controller?.props?.eyebrow),
+          description: str(this.controller?.props?.description),
           tags: (header.tags || []).map((entry) => item(entry, "tag")).filter((entry) => entry.text !== ""),
           meta: (header.meta || []).map((entry) => item(entry, "meta")).filter((entry) => entry.text !== ""),
           actions: (header.actions || [])
@@ -2303,6 +2336,11 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return eyebrow ? html`<p class="page-eyebrow" data-a2ui-eyebrow>${eyebrow}</p>` : nothing;
       }
 
+      /** The description under a title (3.34: on a declared header too); nothing when empty. */
+      renderDescription(description) {
+        return description ? html`<p class="page-description" data-a2ui-description>${description}</p>` : nothing;
+      }
+
       /** Runs a header button's action: its envelope, bindings resolved now. */
       onHeaderAction(action) {
         const spec = adminActionSpec(action?.entry);
@@ -2342,6 +2380,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             </nav>
             ${this.renderEyebrow(model.eyebrow)}
             <h1 class="page-title">${model.title}</h1>
+            ${this.renderDescription(model.description)}
             ${model.tags.length + model.meta.length > 0
               ? html`<div class="page-meta">
                   ${model.tags.map(
@@ -2487,9 +2526,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             : html`<header class="page-header">
                 ${this.renderEyebrow(str(props.eyebrow))}
                 <h1 class="page-title">${str(props.title)}</h1>
-                ${props.description
-                  ? html`<p class="page-description">${str(props.description)}</p>`
-                  : nothing}
+                ${this.renderDescription(str(props.description))}
               </header>`;
 
         return html`
@@ -2836,6 +2873,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const message = str(props.message);
         if (title === "" && message === "") return nothing;
         const href = str(props.linkHref);
+        // 3.32: ai (content filled in for the person) has no style of its
+        // own here: it draws as info, the base style. data-variant keeps
+        // "ai" so a host stylesheet can tell it apart.
         const role = props.variant === "danger" || props.variant === "warning" ? "alert" : "status";
         const count = typeof props.count === "number" ? props.count : nothing;
         return html`<div class="alert" role=${role} data-variant=${props.variant || "info"} data-layout=${props.layout || "inline"} data-count=${count}>
@@ -3177,6 +3217,223 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     customElements.define(tag, AshAdminFlowProgress);
   }
 
+  // --- StepBar: a step's way back and ways on (3.37) -------------------------
+  //
+  // Pinned to the bottom of the page: `previous` at the start, the actions
+  // at the end, the secondary ones, then `separator` when both kinds are
+  // there, then the primary ones. A navigation is a link (its address from
+  // the host page's values when it names one, or from the selected row's
+  // `hrefPath`); an action dispatches its envelope, bindings resolved at
+  // click time. An action with a `selection` waits, disabled, for that
+  // table's selected row. A swap draws its own bar from `barModel()` and
+  // calls `onAction(action)` for an action entry.
+
+  function defineStepBar() {
+    const tag = TAGS.stepBar;
+    if (customElements.get(tag)) return;
+
+    class AshAdminStepBar extends A2uiLitElement {
+      static styles = [
+        shared,
+        buttons,
+        css`
+          :host {
+            display: block;
+            position: sticky;
+            bottom: 0;
+            z-index: 30;
+          }
+          .bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--am-space-s);
+            padding: var(--am-space-s) var(--am-space-m);
+            border-top: var(--am-border-width) solid var(--am-border);
+            background: var(--am-surface, #fff);
+          }
+          .bar-end {
+            margin-inline-start: auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--am-space-s);
+          }
+          .bar-separator {
+            color: var(--am-text-muted);
+            font-size: var(--am-font-size-s);
+            text-transform: uppercase;
+          }
+          a.am-btn[aria-disabled="true"] {
+            opacity: 0.5;
+            pointer-events: none;
+          }
+        `,
+      ];
+
+      createController() {
+        return new A2uiController(this, adminApis.stepBar);
+      }
+
+      get surface() {
+        return this.context?.dataContext?.surface;
+      }
+
+      willUpdate(changedProperties) {
+        super.willUpdate(changedProperties);
+        applyWeight(this, this.controller?.props);
+        this.watchPaths(this.controller?.props);
+      }
+
+      disconnectedCallback() {
+        super.disconnectedCallback();
+        this.unwatchPaths();
+        dropActionBusySubscriptions(this);
+      }
+
+      /** /page and each action's selection path: static props the controller does not follow. */
+      watchPaths(props) {
+        const dataModel = this.surface?.dataModel;
+        if (!dataModel || typeof dataModel.subscribe !== "function") return;
+        const paths = ["/page"];
+        for (const action of Array.isArray(props?.actions) ? props.actions : []) {
+          if (typeof action?.selection === "string") paths.push(action.selection);
+        }
+        const key = [...new Set(paths)].join("|");
+        if (this._amWatched?.key === key && this._amWatched.dataModel === dataModel) return;
+        this.unwatchPaths();
+        this._amWatched = {
+          key,
+          dataModel,
+          subscriptions: [...new Set(paths)].map((path) => dataModel.subscribe(path, () => this.requestUpdate())),
+        };
+      }
+
+      unwatchPaths() {
+        for (const subscription of this._amWatched?.subscriptions || []) {
+          try {
+            subscription.unsubscribe();
+          } catch {
+            // The data model may already be gone (surface torn down).
+          }
+        }
+        this._amWatched = null;
+      }
+
+      read(path) {
+        const dataModel = this.surface?.dataModel;
+        return path && dataModel ? dataModel.get(path) : undefined;
+      }
+
+      pageHref(link) {
+        const key = typeof link?.pagePath === "string" ? link.pagePath.replace(/^\/page\//, "") : "";
+        return key ? str((this.read("/page") || {})[key]) : "";
+      }
+
+      /**
+       * What the bar draws: `previous` ({label, href, live} or null) and
+       * `actions` in drawing order, each {name, label, variant, href, live,
+       * entry, enabled, busy}, with `separator` (or null) between the
+       * secondary and the primary ones. A navigation's href is resolved now;
+       * one with no address, and an action whose selection is empty, is not
+       * enabled.
+       */
+      barModel() {
+        const props = this.controller?.props;
+        if (!props) return null;
+        const live = (link) => (LIVE_LINK_KINDS.includes(link?.live) ? link.live : null);
+        const previous = props.previous && typeof props.previous === "object" ? props.previous : null;
+        const previousHref = previous ? this.pageHref(previous) || str(previous.href) : "";
+
+        const actions = (Array.isArray(props.actions) ? props.actions : [])
+          .filter((action) => action && typeof action === "object" && str(action.label) !== "")
+          .map((action) => {
+            const selected = typeof action.selection === "string" ? this.read(action.selection) : null;
+            const waiting = typeof action.selection === "string" && !(selected && typeof selected === "object");
+            const entry = action.action && typeof action.action === "object" ? action.action : null;
+            const href = entry
+              ? null
+              : (typeof action.hrefPath === "string"
+                  ? str(selected?.[action.hrefPath])
+                  : this.pageHref(action) || str(action.href)) || null;
+            return {
+              name: str(action.name),
+              label: str(action.label),
+              variant: action.variant === "primary" ? "primary" : "secondary",
+              href,
+              live: live(action),
+              entry,
+              enabled: !waiting && (entry !== null || href !== null),
+              busy: this._amBusyAction === action.name,
+            };
+          });
+        const secondary = actions.filter((action) => action.variant !== "primary");
+        const primary = actions.filter((action) => action.variant === "primary");
+        return {
+          label: str(props.label),
+          previous: previous && str(previous.label) ? {label: str(previous.label), href: previousHref || null, live: live(previous)} : null,
+          secondary,
+          separator: str(props.separator) && secondary.length > 0 && primary.length > 0 ? str(props.separator) : null,
+          primary,
+        };
+      }
+
+      /** Sends an action entry's envelope, its bindings resolved now. */
+      onAction(action) {
+        const spec = adminActionSpec(action?.entry);
+        if (!spec || !action.enabled || this._amBusyAction || !this.context?.componentModel) return;
+        this._amBusyAction = action.name;
+        markActionBusy(this);
+        this.requestUpdate();
+        dispatchActionSpec(this.context, spec);
+      }
+
+      onActionSettled() {
+        this._amBusyAction = null;
+      }
+
+      renderLink(link, {lead = false, primary = false} = {}) {
+        const classes = primary ? "am-btn am-btn-primary" : "am-btn";
+        const words = lead
+          ? html`<span aria-hidden="true">‹ </span>${link.label}`
+          : html`${link.label}<span aria-hidden="true"> ›</span>`;
+        if (!link.href) {
+          return html`<a class=${classes} role="link" aria-disabled="true">${words}</a>`;
+        }
+        return html`<a class=${classes} href=${link.href} data-a2ui-live=${link.live || nothing}>${words}</a>`;
+      }
+
+      renderAction(action) {
+        const primary = action.variant === "primary";
+        const body = action.entry
+          ? renderActionButton({
+              label: action.label,
+              tone: primary ? "primary" : "default",
+              busy: action.busy,
+              disabled: !action.enabled,
+              onClick: () => this.onAction(action),
+            })
+          : this.renderLink({...action, href: action.enabled ? action.href : null}, {primary});
+        return html`<span data-a2ui-step-action=${action.name} data-variant=${action.variant}>${body}</span>`;
+      }
+
+      render() {
+        const model = this.barModel();
+        if (!model) return nothing;
+        return html`<div class="bar" role="group" aria-label=${model.label || nothing} data-a2ui-step-bar>
+          ${model.previous ? html`<span data-a2ui-step-previous>${this.renderLink(model.previous, {lead: true})}</span>` : nothing}
+          <div class="bar-end">
+            ${model.secondary.map((action) => this.renderAction(action))}
+            ${model.separator ? html`<span class="bar-separator" data-a2ui-step-separator>${model.separator}</span>` : nothing}
+            ${model.primary.map((action) => this.renderAction(action))}
+          </div>
+        </div>`;
+      }
+    }
+
+    customElements.define(tag, AshAdminStepBar);
+  }
+
   // --- DataGrid: table / card collection -----------------------------------
 
   function defineDataGrid() {
@@ -3314,6 +3571,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .grid-table tbody tr.is-current,
           .card.is-current {
             background: var(--am-grid-row-active);
+          }
+          /* 3.37: the selected row of a single-row selection. */
+          .grid-table tbody tr.is-selected,
+          .card.is-selected {
+            background: var(--am-grid-row-active);
+            box-shadow: inset 3px 0 0 var(--am-primary);
           }
           .grid-table tbody tr.is-clickable:focus-visible {
             outline: 2px solid var(--am-focus);
@@ -3670,6 +3933,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         applyWeight(this, this.controller?.props);
         this.watchSort(this.controller?.props);
         this.watchCurrent();
+        this.watchSelected();
       }
 
       updated(changedProperties) {
@@ -3718,6 +3982,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         dropActionBusySubscriptions(this);
         this.unwatchSort();
         this.unwatchCurrent();
+        this.unwatchSelected();
         this._amResize?.disconnect();
         if (this._confirmEl && this._confirmEl.parentNode) {
           this._confirmEl.parentNode.removeChild(this._confirmEl);
@@ -3856,6 +4121,81 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         }
         this._amCurrentWatch = null;
         this._amCurrent = null;
+      }
+
+      // --- the selected row (3.37) -------------------------------------------
+
+      /** The table's single-row selection ({path, label, selectedLabel}), or null. */
+      selectRowModel() {
+        const select = this.controller?.props?.selectRow;
+        return select && typeof select === "object" && typeof select.path === "string" ? select : null;
+      }
+
+      /** Follows the selected row at the selection's path (written by this
+       * grid, or by anything else that writes the path). */
+      watchSelected() {
+        const path = this.selectRowModel()?.path;
+        const dataModel = this.surface?.dataModel;
+        if (!path || !dataModel || typeof dataModel.subscribe !== "function") {
+          this.unwatchSelected();
+          return;
+        }
+        if (this._amSelectedWatch?.path === path && this._amSelectedWatch.dataModel === dataModel) return;
+        this.unwatchSelected();
+        this._amSelectedWatch = {
+          path,
+          dataModel,
+          subscription: dataModel.subscribe(path, () => this.requestUpdate()),
+        };
+      }
+
+      unwatchSelected() {
+        try {
+          this._amSelectedWatch?.subscription?.unsubscribe();
+        } catch {
+          // The data model may already be gone (surface torn down).
+        }
+        this._amSelectedWatch = null;
+      }
+
+      /** The id of the selected row, or null. */
+      selectedRowId() {
+        const path = this.selectRowModel()?.path;
+        const selected = path ? this.surface?.dataModel?.get(path) : null;
+        const id = selected && typeof selected === "object" ? selected.id : null;
+        return id === undefined || id === null || id === "" ? null : String(id);
+      }
+
+      isSelectedRow(row) {
+        const id = this.selectedRowId();
+        return id !== null && row && row.id !== undefined && String(row.id) === id;
+      }
+
+      /** Selects `row` (the whole row, at the selection's path), or clears the
+       * selection when `row` is the one selected. */
+      toggleRow(row) {
+        const path = this.selectRowModel()?.path;
+        const dataModel = this.surface?.dataModel;
+        if (!path || !dataModel || !row || typeof row !== "object") return;
+        dataModel.set(path, this.isSelectedRow(row) ? null : {...row});
+        this.requestUpdate();
+      }
+
+      /** The row's select button: "Select", or "Selected" (pressed) on the
+       * selected row. A click here never reaches the row's own handler. */
+      renderSelectButton(row) {
+        const select = this.selectRowModel();
+        const selected = this.isSelectedRow(row);
+        return html`<span class="primary-action" data-a2ui-select-row>${renderActionButton({
+          label: selected ? str(select.selectedLabel) || "Selected" : str(select.label) || "Select",
+          tone: selected ? "primary" : "default",
+          size: "sm",
+          pressed: selected,
+          onClick: (event) => {
+            event.stopPropagation();
+            this.toggleRow(row);
+          },
+        })}</span>`;
       }
 
       /** Whether `row` holds the open record (3.22): its select key — the
@@ -4016,6 +4356,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                   ${primary
                     ? html`<th scope="col"><span class="sr-only">${str(primary.label)}</span></th>`
                     : nothing}
+                  ${this.selectRowModel()
+                    ? html`<th scope="col"><span class="sr-only">${str(this.selectRowModel().label) || "Select"}</span></th>`
+                    : nothing}
                   ${hasActions
                     ? html`<th scope="col"><span class="sr-only">${str(this.controller?.props?.actionsLabel) || "Actions"}</span></th>`
                     : nothing}
@@ -4120,7 +4463,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const rowId = this.rowIdentity(row, index);
         const clickable = this.rowClickable();
         const current = this.isCurrentRow(row);
-        const rowClass = [clickable ? "is-clickable" : "", current ? "is-current" : ""]
+        const selected = this.isSelectedRow(row);
+        const rowClass = [clickable ? "is-clickable" : "", current ? "is-current" : "", selected ? "is-selected" : ""]
           .filter(Boolean)
           .join(" ");
         return html`
@@ -4130,6 +4474,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             data-a2ui-region=${regionAddresses(rowReviews(row, columns)) || nothing}
             class=${rowClass}
             aria-current=${current ? "true" : nothing}
+            aria-selected=${this.selectRowModel() ? String(selected) : nothing}
             tabindex=${clickable ? (this.isRovingTarget(rowId, index) ? "0" : "-1") : nothing}
             @click=${clickable ? (event) => this.onRowClick(event, index) : nothing}
             @keydown=${clickable ? (event) => this.onRowKey(event, index) : nothing}
@@ -4143,6 +4488,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             ${this.inlinePrimary()
               ? html`<td class="cell-primary">${this.renderPrimaryAction(row, index)}</td>`
               : nothing}
+            ${this.selectRowModel() ? html`<td class="cell-primary">${this.renderSelectButton(row)}</td>` : nothing}
             ${hasActions
               ? html`<td class="cell-actions">${this.renderRowActions(row, index, rowActions)}</td>`
               : nothing}
@@ -4162,7 +4508,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const hasActions = rowActions.length > 0;
         const clickable = this.rowClickable();
         const current = this.isCurrentRow(row);
-        const cardClass = ["card", clickable ? "is-clickable" : "", current ? "is-current" : ""]
+        const cardClass = [
+          "card",
+          clickable ? "is-clickable" : "",
+          current ? "is-current" : "",
+          this.isSelectedRow(row) ? "is-selected" : "",
+        ]
           .filter(Boolean)
           .join(" ");
         return html`
@@ -4183,9 +4534,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                 `,
               )}
             </dl>
-            ${hasActions || this.inlinePrimary()
+            ${hasActions || this.inlinePrimary() || this.selectRowModel()
               ? html`<div class="card-actions">
                   ${this.inlinePrimary() ? this.renderPrimaryAction(row, index) : nothing}
+                  ${this.selectRowModel() ? this.renderSelectButton(row) : nothing}
                   ${hasActions ? this.renderRowActions(row, index, rowActions) : nothing}
                 </div>`
               : nothing}
@@ -4338,7 +4690,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const icon = cellIcon(at(column.icon));
         const label = column.icon ? str(getByPath(row, column.icon.labelPath)) : "";
         const tone = column.icon?.tonePath ? badgeTone(getByPath(row, column.icon.tonePath)) : "neutral";
-        // 3.32: a status tag after the text, its words and tone per row
+        // 3.38: a status tag after the text, its words and tone per row
         // (an empty one draws nothing).
         const tagText = str(at(column.tag));
         const tagTone = column.tag?.tonePath ? badgeTone(getByPath(row, column.tag.tonePath)) : "neutral";
@@ -4574,12 +4926,18 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           this._amBusyRowAction.label === label;
         // The wrapper (display: contents) carries data-a2ui-primary-action,
         // naming what the click sends, whatever draws the button.
+        // 3.35: an icon beside the label, sent only when declared.
+        const icon =
+          typeof rowClick.icon === "string" && rowClick.icon !== ""
+            ? {icon: rowClick.icon, iconPosition: rowClick.iconPosition === "trailing" ? "trailing" : "leading"}
+            : {};
         return html`<span class="primary-action" data-a2ui-primary-action=${rowClick.action}>${renderActionButton({
           label,
           tone: variant,
           size: "sm",
           busy,
           primaryAction: true,
+          ...icon,
           onClick: (event) => {
             event.stopPropagation();
             this.onRowAction(action, index);
@@ -4589,7 +4947,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       rowClickable() {
         const rowClick = this.controller?.props?.rowClick;
-        return !!(rowClick && typeof rowClick.action === "string");
+        return !!(rowClick && typeof rowClick.action === "string") || !!this.selectRowModel();
       }
 
       /** Whole-row activation dispatches the row's primary action — unless
@@ -4597,13 +4955,18 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
        * button, a link) or finished a text selection. */
       onRowClick(event, index) {
         const rowClick = this.controller?.props?.rowClick;
-        if (!rowClick) return;
+        const select = this.selectRowModel();
+        if (!rowClick && !select) return;
         for (const node of event.composedPath()) {
           if (node === event.currentTarget) break;
           if (node.tagName && /^(A|BUTTON|INPUT|SELECT|TEXTAREA|LABEL)$/.test(node.tagName)) return;
         }
         const selection = globalThis.getSelection ? globalThis.getSelection() : null;
         if (selection && String(selection).trim() !== "") return;
+        if (select) {
+          this.toggleRow((this.controller?.props?.rows || [])[index]);
+          return;
+        }
         this.onRowAction(rowClick, index);
       }
 
@@ -4612,6 +4975,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (event.key === "Enter") {
           if (event.target !== event.currentTarget) return;
           event.preventDefault();
+          if (this.selectRowModel()) {
+            this.toggleRow((this.controller?.props?.rows || [])[index]);
+            return;
+          }
           this.onRowAction(this.controller?.props?.rowClick, index);
           return;
         }

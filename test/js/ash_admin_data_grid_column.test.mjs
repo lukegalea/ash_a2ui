@@ -145,7 +145,7 @@ test("a column's icon is picked per row: each file is marked by its kind", async
   assert.equal(icon("f5"), null);
 });
 
-test("3.32: a column's tag is drawn after its text, its words and tone per row", async () => {
+test("3.38: a column's tag is drawn after its text, its words and tone per row", async () => {
   const hook = mountHook({catalogs: [mergedCatalog, admin]});
   hook.processMessages([
     {

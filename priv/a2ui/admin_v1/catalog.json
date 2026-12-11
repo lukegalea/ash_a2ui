@@ -8,9 +8,15 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.32.0",
+        "version": "3.38.0",
         "changelog": {
-          "3.32.0": "Additive: a dataGrid column's optional tag, a status tag drawn after the cell's text (\"Snow clearing · Awarded\"), so a title column can carry its record's status. tag.path (row-relative) is the tag's words, translated per row (the server-computed _tag_<column> key, empty for no tag); tag.tonePath (optional) its tone (_tag_tone_<column>), from the badge tone vocabulary. A renderer that ignores it draws the text without the tag. No property removed; the catalogId is unchanged.",
+          "3.38.0": "Additive: a dataGrid column's optional tag, a status tag drawn after the cell's text (\"Snow clearing · Awarded\"), so a title column can carry its record's status. tag.path (row-relative) is the tag's words, translated per row (the server-computed _tag_<column> key, empty for no tag); tag.tonePath (optional) its tone (_tag_tone_<column>), from the badge tone vocabulary. A renderer that ignores it draws the text without the tag. No property removed; the catalogId is unchanged.",
+          "3.37.0": "Additive: the stepBar component, a step's bar pinned to the bottom of the page: label (its accessible name), previous? {label, href?, pagePath?, live?} drawn at the start, separator? drawn between the secondary and the primary actions when both are there, and actions [{name, label, variant (primary | secondary), href?, pagePath?, live?, selection?, hrefPath?, action?}] at the end, secondary first. A navigation's address is pagePath's host page value, else href, or with hrefPath the selected row's value at that key; an action sends its envelope. An action with selection (a /ui/selected/<table> path) is disabled while nothing is selected there. It is the entityPage's last child. Also dataGrid's optional selectRow {path, label, selectedLabel}: one row at a time is selected, by its button (label, or selectedLabel on the selected row) or the row itself, and choosing it again clears it; the grid writes the whole row at path, or null. No existing component changes; the catalogId is unchanged.",
+          "3.36.0": "Additive: editableDocument secondaryAction's optional labelPagePath and labels {<value>: text}. The value at labelPagePath (a /page/<key> host page value) picks the entry of labels drawn as the action's words; a value with no entry, or none, draws label. Every entry is translated by the server. The page values the action reads (pagePath, labelPagePath) are followed as the host writes them. Absent, the action draws label as in 3.31. No existing property changes; the catalogId is unchanged.",
+          "3.35.0": "Additive: a table's primary action button can carry an icon. dataGrid rowClick gains optional icon (a name from the column icon vocabulary) and iconPosition (leading or trailing), drawn in the inline button beside its label; the label stays its accessible name. The column icon vocabulary (icon.path, detail.iconPath) gains chevron_right. A renderer that ignores them draws the label alone, as in 1.9. The catalogId is unchanged.",
+          "3.34.0": "Additive: entityPage description is drawn under the title of a declared header too (it was drawn only under the plain heading), and under the eyebrow when there is one. It may be a formatString call whose value fills a surface description's placeholders from the data model (/page/<key>, /detail/<context>/<field>). No property is added or changed; the catalogId is unchanged.",
+          "3.33.0": "Additive: editableDocument's label may hold %{title}, which the renderer replaces with the document's title as submitWorking's body does (its first title block as it stands, each value its text or its label in brackets; nothing while there is no title block), so the header can name the document the person picked. The server translates the label as a pattern, %{title} kept. A renderer that ignores it draws the label as sent. The catalogId is unchanged.",
+          "3.32.0": "Additive: alertBanner variant gains ai, for content filled in for the person (values to check), so it reads apart from an ordinary notice. The stock renderer draws it as info, with role status and data-variant ai; a renderer that does not know it draws its default tone. The catalogId is unchanged.",
           "3.31.0": "Additive: editableDocument's optional leaveGuard {title, body?, keepLabel, discardLabel}. While the drafts differ from /document/<name>/loaded (the drafts as the source loaded them, written only with a leaveGuard: a value's text, state or chosen value, a row added or removed), a plain primary click on a link out of the page (any <a href> in the click's composed path: LiveView patch and navigate links, live links, plain links; not a fragment of this page, a modified or middle click, target or download) is stopped before LiveView or the hook sees it and opens the catalog's confirm dialog: keepLabel (with Escape and the backdrop) stays, discardLabel follows the link. LiveView's cancellable phx:before-navigate (1.2.8 and later) is asked the same for back and forward; beforeunload asks with the browser's own prompt. A success outcome of the submit stands the guard down until the next edit. Absent, nothing is asked, as in 3.30. Also three optional aids to the review: secondaryAction {label, href?, pagePath?, live?}, a link drawn before the submit (pagePath, a /page/<key> value, replaces href when set; live navigate or patch as a breadcrumb step's); firstPendingLabel, a control beside the pending status, while any value waits, that scrolls to the first value waiting in document order and focuses its control; stateHelp {filled?, missing?}, the help on a value in that state, drawn as its tooltip and accessible description. No existing component changes; the catalogId is unchanged.",
           "3.30.0": "Additive: editableDocument's optional confirmPending {title, titleOne?, body?, bodyOne?, confirmLabel, cancelLabel}, the confirmation a submit asks for while any value waits for review (the values pendingStatus counts): %{count} in its texts is replaced, titleOne and bodyOne are the forms for one. Cancel (with Escape and the backdrop) returns to the document with nothing sent; confirm sends submitAction with confirmed: true added to its context, and the server sets the action's declared boolean argument on that submit only. Nothing waiting, the submit goes at once. Absent, the submit behaves as in 3.25. Also editableDocument's optional submitWorking {title, body?} (a blocking dialog from the submit until its outcome, %{title} replaced with the document's title block) and submitFailed {title, body?, retryLabel, backLabel} (a dialog when the outcome is an error not coded VALIDATION_FAILED: retry sends the same submit, back closes it, every value kept); confirmDialog's element gains a blocking property (no actions, Escape and the backdrop do nothing). An outcome whose errors all land on values may be written with kind \"\" and code VALIDATION_FAILED, which shows no banner. No existing component changes; the catalogId is unchanged.",
           "3.29.0": "Additive: entityPage topBar and eyebrow, for a flow of pages (flow_progress). topBar {progress, back?} draws a bar above the page header: progress is the id of the flowProgress component, which then is not among the children; back is a link out of the flow, {label, href?, pagePath?, live?} with a breadcrumb step's shape, drawn first in the bar. eyebrow is a DynamicString over the page title (the plain heading or the declared header), bound to /flow/eyebrow, \"Step N of M\" in the reader's words, counting only the steps not skipped. All optional: a surface without them carries neither, and a renderer that ignores them draws the progress nowhere and no eyebrow. No existing property changes; the catalogId is unchanged.",
@@ -84,7 +90,7 @@
         },
         "description": {
           "$ref": "common_types.json#/$defs/DynamicString",
-          "description": "Optional page description: a literal string or a data-model path binding."
+          "description": "Optional page description: a literal string, a data-model path binding or a formatString call. Drawn under the title, of the plain heading and (3.34) of a declared header alike, and under the eyebrow when there is one; empty draws nothing."
         },
         "children": {
           "$ref": "common_types.json#/$defs/ChildList",
@@ -480,7 +486,7 @@
               },
               "icon": {
                 "type": "object",
-                "description": "Optional (1.8): a leading icon picked per row. path (row-relative) is the icon name (the server-computed _icon_<column> key): check | x | user_check | user_x | alert | clock | info | refresh | extend | file | file_pdf | file_doc | file_image (3.27), empty for none; labelPath its accessible label (_icon_label_<column>); tonePath (optional) its tone (_icon_tone_<column>), from the badge tone vocabulary. Renderers map the names onto their own icons.",
+                "description": "Optional (1.8): a leading icon picked per row. path (row-relative) is the icon name (the server-computed _icon_<column> key): check | x | user_check | user_x | alert | clock | info | refresh | extend | file | file_pdf | file_doc | file_image (3.27) | chevron_right (3.35), empty for none; labelPath its accessible label (_icon_label_<column>); tonePath (optional) its tone (_icon_tone_<column>), from the badge tone vocabulary. Renderers map the names onto their own icons.",
                 "properties": {
                   "path": {
                     "type": "string"
@@ -500,7 +506,7 @@
               },
               "tag": {
                 "type": "object",
-                "description": "Optional (3.32): a status tag drawn after the cell's text. path (row-relative) is the tag's words, translated (the server-computed _tag_<column> key), empty for no tag; tonePath (optional) its tone (_tag_tone_<column>), from the badge tone vocabulary (neutral when absent or unknown).",
+                "description": "Optional (3.38): a status tag drawn after the cell's text. path (row-relative) is the tag's words, translated (the server-computed _tag_<column> key), empty for no tag; tonePath (optional) its tone (_tag_tone_<column>), from the badge tone vocabulary (neutral when absent or unknown).",
                 "properties": {
                   "path": {
                     "type": "string"
@@ -880,6 +886,18 @@
               "type": "integer",
               "minimum": 1,
               "description": "Optional (1.10): the inline button column's fixed width in pixels."
+            },
+            "icon": {
+              "type": "string",
+              "description": "Optional (3.35): an icon drawn in the inline button beside its label, a name from the column icon vocabulary (chevron_right for a row that moves on to a next step). Decorative: the label stays the button's accessible name. A renderer without the name draws the label alone."
+            },
+            "iconPosition": {
+              "type": "string",
+              "enum": [
+                "leading",
+                "trailing"
+              ],
+              "description": "Optional (3.35): where the icon sits, before the label (leading) or after it (trailing). Sent with icon."
             }
           },
           "required": [
@@ -908,6 +926,17 @@
             "path",
             "action"
           ],
+          "additionalProperties": false
+        },
+        "selectRow": {
+          "type": "object",
+          "description": "Optional (3.37): a single-row selection. The grid draws a button per row in a final column (label, or selectedLabel on the selected row, pressed) and marks each row aria-selected; the button or the row itself selects a row, and choosing the selected row again clears it. The selection is the whole row (with its id) written at path, /ui/selected/<table>, or null. A stepBar action reads it there.",
+          "properties": {
+            "path": {"type": "string"},
+            "label": {"type": "string"},
+            "selectedLabel": {"type": "string"}
+          },
+          "required": ["path", "label", "selectedLabel"],
           "additionalProperties": false
         },
         "children": {
@@ -1532,9 +1561,10 @@
             "success",
             "warning",
             "danger",
-            "neutral"
+            "neutral",
+            "ai"
           ],
-          "description": "The alert's tone."
+          "description": "The alert's tone. ai (3.32) marks content filled in for the person; a renderer without its own style draws it as info."
         },
         "layout": {
           "type": "string",
@@ -1856,7 +1886,7 @@
       "description": "3.22: an editable document. A template's text, from the host's source, with the values of an action's inputs edited where they sit, each filled (by the system, to review), missing (not found by the system, to fill), reviewed, typed or empty, and a table of unsaved rows with a total. Nothing is stored on the client: the texts are drafts in the data model until submitAction runs the action on the server, which parses every text by its kind.",
       "properties": {
         "component": {"const": "editableDocument"},
-        "label": {"type": "string", "description": "The document's name, drawn above its pages. Translated."},
+        "label": {"type": "string", "description": "The document's name, drawn above its pages. Translated. 3.33: %{title} in it is replaced with the document's title (its first title block as it stands, each value its text or its label in brackets), or with nothing while there is no title block."},
         "hint": {"type": "string", "description": "Optional: a line under the document saying how to edit it. Translated."},
         "document": {"$ref": "common_types.json#/$defs/DataBinding", "description": "Binding to /document/<name>: {blocks, fields, rows, error, choices?}. A non-empty error draws the message instead of the document. 3.24: a field or column of kind record carries choice (its options' key) and searchable, and choices maps each key to its options [{label, value}]. 3.28: a field or column may carry help and placeholder, both optional and translated."},
         "draft": {"$ref": "common_types.json#/$defs/DataBinding", "description": "Binding to /ui/document/<name>, the drafts: {values: {<field>: {text, state, value?}}, rows: {<rows>: [{key, cells: {<column>: {text, state, value?}}}]}}. value (3.24) is a record choice's chosen option value, its text the option's label. The element writes it whole."},
@@ -1873,7 +1903,7 @@
         "noOptionsLabel": {"type": "string", "description": "3.24, optional: the words for a record choice with no options to offer. Translated."},
         "submitWorking": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}}, "required": ["title"], "additionalProperties": false, "description": "3.30, optional: a blocking dialog, with no close, shown from the submit until its outcome. %{title} in body is replaced with the document's title block as it stands. Translated. Present only when declared."},
         "submitFailed": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}, "retryLabel": {"type": "string"}, "backLabel": {"type": "string"}}, "required": ["title", "retryLabel", "backLabel"], "additionalProperties": false, "description": "3.30, optional: a dialog shown when the submit's outcome is an error that is not the values' (its code is not VALIDATION_FAILED). retryLabel sends the same submit again; backLabel, Escape and the backdrop close it. Every value is kept. Translated. Present only when declared."},
-        "secondaryAction": {"type": "object", "properties": {"label": {"type": "string"}, "href": {"type": "string"}, "pagePath": {"type": "string"}, "live": {"type": "string", "enum": ["navigate", "patch"]}}, "required": ["label"], "additionalProperties": false, "description": "3.31, optional: a link drawn before the submit. pagePath (a /page/<key> value, when set) replaces href; live follows it inside the LiveView (data-a2ui-live). Translated. Present only when declared."},
+        "secondaryAction": {"type": "object", "properties": {"label": {"type": "string"}, "href": {"type": "string"}, "pagePath": {"type": "string"}, "live": {"type": "string", "enum": ["navigate", "patch"]}, "labelPagePath": {"type": "string"}, "labels": {"type": "object", "additionalProperties": {"type": "string"}}}, "required": ["label"], "additionalProperties": false, "description": "3.31, optional: a link drawn before the submit. pagePath (a /page/<key> value, when set) replaces href; live follows it inside the LiveView (data-a2ui-live). 3.36: labelPagePath (a /page/<key> value) picks the entry of labels drawn instead of label. Translated. Present only when declared."},
         "firstPendingLabel": {"type": "string", "description": "3.31, optional: a control beside the pending status, shown while any value waits, that scrolls to the first value waiting in document order and focuses it. Translated. Present only when declared."},
         "stateHelp": {"type": "object", "properties": {"filled": {"type": "string"}, "missing": {"type": "string"}}, "additionalProperties": false, "description": "3.31, optional: the help on a value by its state while it waits (filled, missing): its tooltip and accessible description. Translated. Present only when declared."},
         "leaveGuard": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}, "keepLabel": {"type": "string"}, "discardLabel": {"type": "string"}}, "required": ["title", "keepLabel", "discardLabel"], "additionalProperties": false, "description": "3.31, optional: the dialog a link out of the page opens while the drafts differ from /document/<name>/loaded. keepLabel, Escape and the backdrop stay on the document; discardLabel follows the link. Translated. Present only when declared."},
@@ -1961,6 +1991,35 @@
           ]
         }
       ]
+    },
+    "stepBar": {
+      "type": "object",
+      "description": "Additive (3.37): a step's bar, pinned to the bottom of the page and the entityPage's last child: the link back to the step before at the start, the ways on at the end (the secondary ones, the separator when both kinds are there, then the primary ones). Each way on is a navigation (href, pagePath, or hrefPath on the selected row) or an action (action, an envelope). An action with selection waits, disabled, for a row selected in that table (dataGrid selectRow). Every word is the server's. The stock element draws a chevron pointing back on previous and on after the others; a host swap draws its own.",
+      "properties": {
+        "component": {"const": "stepBar"},
+        "label": {"type": "string", "pattern": "\\S", "description": "The bar's accessible name."},
+        "previous": {"type": "object", "properties": {"label": {"type": "string", "pattern": "\\S"}, "href": {"type": "string"}, "pagePath": {"type": "string"}, "live": {"type": "string", "enum": ["navigate", "patch"]}}, "required": ["label"], "additionalProperties": false, "description": "Optional: the link back, addressed like a breadcrumb step (pagePath's host page value, else href)."},
+        "separator": {"type": "string", "description": "Optional: words between the secondary and the primary actions (e.g. \"or\"), drawn only when both are there."},
+        "actions": {
+          "type": "array",
+          "description": "The ways on, in declaration order.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "variant": {"type": "string", "enum": ["primary", "secondary"]},
+              "label": {"type": "string", "pattern": "\\S"}, "href": {"type": "string"}, "pagePath": {"type": "string"}, "live": {"type": "string", "enum": ["navigate", "patch"]},
+              "selection": {"type": "string", "description": "The selected row's path, /ui/selected/<table>: the action is disabled while it holds nothing."},
+              "hrefPath": {"type": "string", "description": "The key of the selected row holding the address (_step_<action>), in place of href."},
+              "action": {"type": "object", "description": "The envelope an action sends ({label, action, context}), its bindings resolved at click time."}
+            },
+            "required": ["name", "label", "variant"],
+            "additionalProperties": false
+          }
+        },
+        "weight": {"type": "number"}
+      },
+      "required": ["component", "label", "actions"]
     },
     "flowProgress": {
       "type": "object",
@@ -2707,7 +2766,7 @@
       "description": "The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column."
     },
     "anyComponent": {
-      "oneOf": [{"$ref": "#/components/entityPage"}, {"$ref": "#/components/dataGrid"}, {"$ref": "#/components/emptyState"}, {"$ref": "#/components/pagination"}, {"$ref": "#/components/recordPanel"}, {"$ref": "#/components/fieldDisplay"}, {"$ref": "#/components/formSection"}, {"$ref": "#/components/actionBar"}, {"$ref": "#/components/statusBanner"}, {"$ref": "#/components/alertBanner"}, {"$ref": "#/components/confirmDialog"}, {"$ref": "#/components/calendarView"}, {"$ref": "#/components/liveDiagram"}, {"$ref": "#/components/documentPane"}, {"$ref": "#/components/documentViewer"}, {"$ref": "#/components/filterPicker"}, {"$ref": "#/components/saveBar"}, {"$ref": "#/components/helpArticle"}, {"$ref": "#/components/flowProgress"}, {"$ref": "#/components/editableDocument"}, {"$ref": "#/components/TextField"}, {"$ref": "#/components/CheckBox"}, {"$ref": "#/components/ChoicePicker"}, {"$ref": "#/components/DateTimeInput"}, {"$ref": "#/components/Modal"}, {"$ref": "#/components/chart"}, {"$ref": "#/components/splitView"}]
+      "oneOf": [{"$ref": "#/components/entityPage"}, {"$ref": "#/components/dataGrid"}, {"$ref": "#/components/emptyState"}, {"$ref": "#/components/pagination"}, {"$ref": "#/components/recordPanel"}, {"$ref": "#/components/fieldDisplay"}, {"$ref": "#/components/formSection"}, {"$ref": "#/components/actionBar"}, {"$ref": "#/components/statusBanner"}, {"$ref": "#/components/alertBanner"}, {"$ref": "#/components/confirmDialog"}, {"$ref": "#/components/calendarView"}, {"$ref": "#/components/liveDiagram"}, {"$ref": "#/components/documentPane"}, {"$ref": "#/components/documentViewer"}, {"$ref": "#/components/filterPicker"}, {"$ref": "#/components/saveBar"}, {"$ref": "#/components/helpArticle"}, {"$ref": "#/components/flowProgress"}, {"$ref": "#/components/stepBar"}, {"$ref": "#/components/editableDocument"}, {"$ref": "#/components/TextField"}, {"$ref": "#/components/CheckBox"}, {"$ref": "#/components/ChoicePicker"}, {"$ref": "#/components/DateTimeInput"}, {"$ref": "#/components/Modal"}, {"$ref": "#/components/chart"}, {"$ref": "#/components/splitView"}]
     },
     "anyFunction": {
       "oneOf": [
