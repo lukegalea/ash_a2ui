@@ -1126,7 +1126,7 @@ defmodule AshA2ui do
   @editable_document_next_step %Spark.Dsl.Entity{
     name: :next_step,
     describe: """
-    Makes the document a step of a flow (admin catalog 3.38). The bar's
+    Makes the document a step of a flow (admin catalog 3.40). The bar's
     primary button is this link, in place of the submit: it keeps the
     drafts (values, their states, rows, the check) in the browser's
     session for this tab, without running the action, and goes to the
@@ -1169,7 +1169,7 @@ defmodule AshA2ui do
     name: :carried_document,
     describe: """
     A later page of a flow that runs an editable document's action with
-    the drafts its `next_step` carried (admin catalog 3.38). `from` names
+    the drafts its `next_step` carried (admin catalog 3.40). `from` names
     the resource or UI module declaring the `editable_document` of the
     same name. The surface draws the document's bar only: its submit (in
     the document's words), the confirmation, working and failed dialogs

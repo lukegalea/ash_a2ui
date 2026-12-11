@@ -169,7 +169,7 @@ defmodule AshA2ui.Gettext.Metadata do
   # field and column labels are written to the data model with a render, so
   # the basic encoder run above never translates them. Where a value came
   # from (the source's `filled`) is the host's data, not a declaration.
-  # 3.38: a carried document's words are its `from`'s, collected there;
+  # 3.40: a carried document's words are its `from`'s, collected there;
   # only its own secondary action is this surface's.
   defp collect_editable_document(%{carried: %{}} = document, view) do
     action = document.secondary_action

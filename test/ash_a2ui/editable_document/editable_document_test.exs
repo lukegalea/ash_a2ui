@@ -762,7 +762,7 @@ defmodule AshA2ui.EditableDocumentTest do
     end
   end
 
-  describe "a document as a step of a flow (catalog 3.38)" do
+  describe "a document as a step of a flow (catalog 3.40)" do
     defp step_draft do
       {_message, surface} = build(AgreementStepUI)
       surface["dataModel"]["ui"]["document"]["agreement"]

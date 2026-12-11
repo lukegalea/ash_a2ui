@@ -41,7 +41,7 @@
  * and focuses it; and `stateHelp`, a waiting value's help by its state.
  * 3.36: the secondary action's words can follow a host page value
  * (`labelPagePath`, picking one of `labels`).
- * 3.38: the document as a step of a flow. With `nextStep`, the bar's
+ * 3.40: the document as a step of a flow. With `nextStep`, the bar's
  * primary button goes to the next page instead of submitting: it keeps the
  * document, the drafts and the check in the tab's session storage under
  * `carryKey` (`carriedStore`), and the element restores the drafts from
@@ -217,12 +217,12 @@ export function submitBlocked(props, pending) {
   return props?.submitWhilePending === false && pending > 0;
 }
 
-/** 3.38: whether a carried document holds what a step carried (its drafts as loaded). */
+/** 3.40: whether a carried document holds what a step carried (its drafts as loaded). */
 function carriedLoaded(props) {
   return Boolean(obj(props?.document).loaded);
 }
 
-/** 3.38: where a step's drafts are kept: the tab's session storage, else this page's memory. */
+/** 3.40: where a step's drafts are kept: the tab's session storage, else this page's memory. */
 const CARRY_PREFIX = "ash_a2ui:carried:";
 const carriedMemory = new Map();
 
@@ -240,7 +240,7 @@ function sessionStore() {
 }
 
 /**
- * 3.38: the store a step keeps its carried drafts in, for the tab: `read`,
+ * 3.40: the store a step keeps its carried drafts in, for the tab: `read`,
  * `write` and `clear` by carry key, each value `{document, draft, check}`.
  * Session storage when the browser lets the page use it, else a map that
  * lives as long as the page (enough across LiveView navigation).
@@ -280,7 +280,7 @@ export const carriedStore = {
 };
 
 /**
- * 3.38: the drafts (and check) to restore on a step drawn again: the
+ * 3.40: the drafts (and check) to restore on a step drawn again: the
  * carried ones when they were carried over the same loaded drafts (the
  * same document, as the source loads it now), else null.
  */
@@ -293,7 +293,7 @@ export function restoredCarry(props, carried) {
 }
 
 /**
- * 3.38: the step's next page (`nextStep`) as drawn: `{label, href, live}`,
+ * 3.40: the step's next page (`nextStep`) as drawn: `{label, href, live}`,
  * addressed as `secondaryAction` is; null when none is declared or it has
  * no address.
  */
@@ -587,7 +587,7 @@ export function holeError(check, draft, address) {
  * confirmation a submit asks for now, or null), `noOptionsLabel`,
  * `secondaryAction` (3.31: `{label, href, live}` or null),
  * `firstPendingLabel` (3.31: "" for no jump, and while nothing waits),
- * `nextStep` (3.38: `{label, href, live}` or null) and `carried` (3.38:
+ * `nextStep` (3.40: `{label, href, live}` or null) and `carried` (3.40:
  * the bar of a later page only). A
  * hole is `{address, key, label, kind, text, state, source, help, error,
  * editing, placeholder}`, and a record choice's also `{value, choice,
@@ -897,7 +897,7 @@ export function defineEditableDocumentElement({
       this.syncDialog();
     }
 
-    // --- a step of a flow (3.38) -------------------------------------------------
+    // --- a step of a flow (3.40) -------------------------------------------------
 
     /** The key the step's drafts are carried under, or "". */
     carryKey() {
@@ -1263,13 +1263,13 @@ export function defineEditableDocumentElement({
       Promise.resolve().then(() => {
         const feedback = this.surface?.dataModel?.get?.("/ui/feedback");
         const outcome = submitOutcome(feedback);
-        // 3.31: the edits are saved; leaving no longer asks. 3.38: and
+        // 3.31: the edits are saved; leaving no longer asks. 3.40: and
         // nothing stays carried.
         if (outcome === "done") {
           this._amLeaveSettled = true;
           carriedStore.clear(this.carryKey());
         }
-        // 3.38: the action's messages on the values go back with them.
+        // 3.40: the action's messages on the values go back with them.
         if (outcome === "values" && this.controller?.props?.carried === true) this.carryCheck();
         if (outcome === "failed" && this.controller?.props?.submitFailed) this._amDialog = "failed";
         else if (this._amDialog === "working") this._amDialog = null;
@@ -1277,7 +1277,7 @@ export function defineEditableDocumentElement({
       });
     }
 
-    // 3.38: a carried page's check (the messages a refused submit left on
+    // 3.40: a carried page's check (the messages a refused submit left on
     // the values) goes into what is carried, for the step to show them.
     carryCheck() {
       const key = this.carryKey();
@@ -1323,7 +1323,7 @@ export function defineEditableDocumentElement({
       if (this._amDialog || !this.dirty()) return;
       const link = leavingLink(event, globalThis.location);
       if (!link) return;
-      // 3.38: a carried page's way back to its document keeps the carried
+      // 3.40: a carried page's way back to its document keeps the carried
       // drafts: it is not leaving them.
       if (link.hasAttribute?.("data-a2ui-carry") && this.renderRoot?.contains?.(link)) {
         this._amCarrying = true;
@@ -1363,7 +1363,7 @@ export function defineEditableDocumentElement({
       const to = this._amLeaveTo || {};
       this._amLeaveTo = null;
       this._amLeaveSettled = true;
-      // 3.38: discarding drops what a step carried too.
+      // 3.40: discarding drops what a step carried too.
       carriedStore.clear(this.carryKey());
       this.closeDialog();
       if (to.link) to.link.click();
@@ -1695,7 +1695,7 @@ export function defineEditableDocumentElement({
       const props = this.controller?.props;
       if (!props) return nothing;
       const view = this.view();
-      // 3.38: a later page of the flow draws the document's bar only.
+      // 3.40: a later page of the flow draws the document's bar only.
       if (view.carried) {
         return html`<section aria-label=${view.label} data-carried>${this.renderBar(view)}</section>`;
       }

@@ -458,7 +458,7 @@ end
 
 defmodule AshA2ui.Test.AgreementStepUI do
   @moduledoc """
-  The agreement's document as a step of a flow (admin catalog 3.38): its
+  The agreement's document as a step of a flow (admin catalog 3.40): its
   Next carries the drafts to a later page, `AshA2ui.Test.AgreementCarriedUI`,
   whose submit runs `:generate`, confirmed while values wait.
   """
@@ -500,7 +500,7 @@ end
 
 defmodule AshA2ui.Test.AgreementCarriedUI do
   @moduledoc """
-  A later page of the agreement's flow (admin catalog 3.38), over another
+  A later page of the agreement's flow (admin catalog 3.40), over another
   resource: it draws the step's bar and runs its action with the drafts
   the step carried.
   """

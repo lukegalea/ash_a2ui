@@ -606,7 +606,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.38.0";
+export const ADMIN_CATALOG_VERSION = "3.40.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1406,7 +1406,7 @@ export function buildSchemas(basicCatalog = null) {
       secondaryAction: RecordAny.optional(),
       firstPendingLabel: Str.optional(),
       stateHelp: RecordAny.optional(),
-      // 3.38: the document as a step of a flow, and the later page that
+      // 3.40: the document as a step of a flow, and the later page that
       // carries its drafts.
       nextStep: RecordAny.optional(),
       carried: Bool.optional(),

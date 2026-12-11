@@ -30,7 +30,7 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       for the confirmation to open).
     * a `secondary_action` has an address: `href` or `page`; and `labels`
       and `label_page` come together. A `next_step` has an address too.
-    * a `carried_document` (3.38) names no `editable_document` of the
+    * a `carried_document` (3.40) names no `editable_document` of the
       same surface, its `secondary_action` has an address, and its
       `from`, when it can be loaded, declares an `editable_document` of
       that name with a `next_step`.

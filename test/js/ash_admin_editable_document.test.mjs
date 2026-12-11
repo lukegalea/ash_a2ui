@@ -853,7 +853,7 @@ test("a waiting value carries its state's help as its tooltip and description", 
   assert.equal(control("field:starts_on").getAttribute("title"), null);
 });
 
-// --- 3.38: the document as a step of a flow -----------------------------------------
+// --- 3.40: the document as a step of a flow -----------------------------------------
 
 const step = {label: "Next: Attachments", href: "/agreements/new/attachments", live: "navigate"};
 const carryKey = "agreement_step:agreement";
@@ -873,7 +873,7 @@ function catchFollow() {
   return {caught, stop: () => globalThis.removeEventListener("click", listener)};
 }
 
-test("3.38: the next step's address, as the secondary action's", () => {
+test("3.40: the next step's address, as the secondary action's", () => {
   const props = {nextStep: {label: "Next", href: "/next", pagePath: "/page/next", live: "patch"}};
   assert.deepEqual(nextStep(props), {label: "Next", href: "/next", live: "patch"});
   assert.equal(nextStep(props, (path) => (path === "/page/next" ? "/next?q=1" : null)).href, "/next?q=1");
@@ -881,7 +881,7 @@ test("3.38: the next step's address, as the secondary action's", () => {
   assert.equal(nextStep({}), null);
 });
 
-test("3.38: the carried store keeps a value per key, in memory where storage is refused", () => {
+test("3.40: the carried store keeps a value per key, in memory where storage is refused", () => {
   const memory = null;
   assert.equal(carriedStore.read("k", memory), null);
   carriedStore.write("k", {draft: {values: {}}}, memory);
@@ -891,7 +891,7 @@ test("3.38: the carried store keeps a value per key, in memory where storage is 
   assert.equal(carriedStore.write("", {}, memory), false, "no key, nothing kept");
 });
 
-test("3.38: drafts are restored only over the same loaded drafts", () => {
+test("3.40: drafts are restored only over the same loaded drafts", () => {
   const document = {...documentOf(), loaded: draftOf()};
   const draft = reviewHole(draftOf(), {field: "client"});
   const carried = {document, draft, check: {errors: {fee: "bad"}}};
@@ -902,12 +902,12 @@ test("3.38: drafts are restored only over the same loaded drafts", () => {
   assert.equal(restoredCarry({document}, null), null);
 });
 
-test("3.38: a carried page with nothing carried cannot submit", () => {
+test("3.40: a carried page with nothing carried cannot submit", () => {
   assert.equal(submitBlocked({carried: true, document: {blocks: []}}, 0), true);
   assert.equal(submitBlocked({carried: true, document: {loaded: draftOf()}}, 0), false);
 });
 
-test("3.38: Next carries the drafts and follows the link, without submitting or asking", async () => {
+test("3.40: Next carries the drafts and follows the link, without submitting or asking", async () => {
   carriedStore.clear(carryKey);
   const {hook, element, root} = await mount({...fixture.component, nextStep: step, carryKey, leaveGuard}, withLoaded);
   await reviewClient(root);
@@ -930,7 +930,7 @@ test("3.38: Next carries the drafts and follows the link, without submitting or 
   carriedStore.clear(carryKey);
 });
 
-test("3.38: a step drawn again shows the document as it was left", async () => {
+test("3.40: a step drawn again shows the document as it was left", async () => {
   const draft = keepText(draftOf(), {field: "client"}, "Acme");
   carriedStore.write(carryKey, {document: {...documentOf(), loaded: draftOf()}, draft, check: {errors: {client: "is taken"}, rowErrors: {}, totals: {}}});
   const {dataModel, root} = await mount({...fixture.component, nextStep: step, carryKey}, withLoaded);
@@ -941,7 +941,7 @@ test("3.38: a step drawn again shows the document as it was left", async () => {
   carriedStore.clear(carryKey);
 });
 
-test("3.38: carried drafts over other loaded drafts are not restored", async () => {
+test("3.40: carried drafts over other loaded drafts are not restored", async () => {
   const otherLoaded = keepText(draftOf(), {field: "client"}, "Someone else");
   carriedStore.write(carryKey, {document: {...documentOf(), loaded: otherLoaded}, draft: otherLoaded, check: null});
   const {dataModel} = await mount({...fixture.component, nextStep: step, carryKey}, withLoaded);
@@ -971,7 +971,7 @@ async function carry(draft = reviewHole(draftOf(), {field: "client"})) {
   return mounted;
 }
 
-test("3.38: a carried page draws the bar only and submits the carried drafts, confirmed", async () => {
+test("3.40: a carried page draws the bar only and submits the carried drafts, confirmed", async () => {
   const {hook, root, dataModel} = await carry();
   assert.equal(root.querySelector("article.page"), null, "no pages");
   assert.equal(root.querySelector(".am-badge"), null, "no pending tag");
@@ -992,7 +992,7 @@ test("3.38: a carried page draws the bar only and submits the carried drafts, co
   assert.equal(carriedStore.read(carryKey), null, "a successful submit clears what was carried");
 });
 
-test("3.38: a refused submit keeps its messages with the carried drafts", async () => {
+test("3.40: a refused submit keeps its messages with the carried drafts", async () => {
   const {hook, root, dataModel} = await carry(reviewedDraft());
   submitButton(root).click();
   await settle();
@@ -1002,14 +1002,14 @@ test("3.38: a refused submit keeps its messages with the carried drafts", async 
   carriedStore.clear(carryKey);
 });
 
-test("3.38: a carried page with nothing carried disables its submit", async () => {
+test("3.40: a carried page with nothing carried disables its submit", async () => {
   carriedStore.clear(carryKey);
   const {root} = await mount(carriedPage, emptyDocument);
   await settle();
   assert.equal(submitButton(root).disabled, true);
 });
 
-test("3.38: on a carried page the way back keeps the drafts; leaving asks, and discard drops them", async () => {
+test("3.40: on a carried page the way back keeps the drafts; leaving asks, and discard drops them", async () => {
   const {element, root} = await carry();
   assert.equal(element.dirty(), true, "the carried values are unsaved");
 

@@ -7,7 +7,7 @@
   [0014](0014-the-submit-lifecycle-of-an-editable-document.md) (the values waiting and the
   confirmation reach the action), [0015](0015-leaving-an-editable-document-with-unsaved-edits.md)
   (the leave guard), and [0001](0001-custom-component-catalogs.md) section 8 (an additive
-  minor, admin catalog 3.38.0).
+  minor, admin catalog 3.40.0).
 
 ## Context
 
@@ -50,7 +50,7 @@ not declare the document, and it has nothing to run it with.
 
 ## Consequences
 
-- Admin catalog 3.38.0, additive: `editableDocument`'s optional `nextStep`, `carried` and
+- Admin catalog 3.40.0, additive: `editableDocument`'s optional `nextStep`, `carried` and
   `carryKey`. A renderer without them draws the submit on the step (the action runs there, as
   before) and an empty document on the later page.
 - A step declares `/document/<name>/loaded` (as a leave guard does) so the element can tell

@@ -244,7 +244,7 @@ defmodule AshA2ui.ActionHandler do
       and the rest read in the outcome. A success clears the check and
       reports the document's `success_message`, with the created record's
       `id` (or a generic action's map result) as the feedback's `result`.
-      A `carried_document` (catalog 3.38) names the document of its
+      A `carried_document` (catalog 3.40) names the document of its
       `from`: the same submit, its values read and its action run on that
       module's resource, the source given this surface's selections.
 
@@ -4943,7 +4943,7 @@ defmodule AshA2ui.ActionHandler do
         {:error,
          [status(view, ~s(Malformed #{name} action: "document" names no editable document.))]}
 
-      # 3.38: a carried document's values are read, and its action run, on
+      # 3.40: a carried document's values are read, and its action run, on
       # the resource of the module declaring it.
       document ->
         {:ok, document, AshA2ui.EditableDocument.action_view(document, view)}

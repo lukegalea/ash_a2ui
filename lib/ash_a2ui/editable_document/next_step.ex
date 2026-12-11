@@ -1,7 +1,7 @@
 defmodule AshA2ui.EditableDocument.NextStep do
   @moduledoc """
   An editable document as a step of a flow (the `next_step` entity of
-  `editable_document`, admin catalog 3.38): the bar's primary button goes
+  `editable_document`, admin catalog 3.40): the bar's primary button goes
   to the next page of the flow instead of running the action, and carries
   the drafts there. Addressed as a breadcrumb step is: `href`, or the host
   page's value at `/page/<page>`, followed inside the LiveView with `live`.

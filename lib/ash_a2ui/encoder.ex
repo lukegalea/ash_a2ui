@@ -644,7 +644,7 @@ defmodule AshA2ui.Encoder do
   # 3.34: and a description that binds a page value; 3.36: and an editable
   # document's secondary action that reads its address or its words from
   # there; 3.37: and a step bar whose links read their address from there;
-  # 3.38: and an editable document's next step that reads its address there.
+  # 3.40: and an editable document's next step that reads its address there.
   defp put_page_values(model, view, opts) do
     reader =
       view.page_header || back_link_page(view.flow_progress) ||
@@ -662,7 +662,7 @@ defmodule AshA2ui.Encoder do
 
   # An editable document whose secondary action reads its address or its
   # words from the page (3.31, 3.36), or whose next step reads its address
-  # from there (3.38).
+  # from there (3.40).
   defp document_page_reader(view) do
     Enum.find(view.editable_documents, fn document ->
       match?(%{label_page: label_page} when not is_nil(label_page), document.secondary_action) or
@@ -3968,7 +3968,7 @@ defmodule AshA2ui.Encoder do
     do:
       Map.new(labels, fn {value, text} -> {to_string(value), translate_declared(l10n, text)} end)
 
-  # Catalog 3.38: the document as a step: the bar's primary button is a
+  # Catalog 3.40: the document as a step: the bar's primary button is a
   # link to the next page, addressed as the secondary action is.
   defp next_step(nil, _l10n), do: nil
 
@@ -3979,7 +3979,7 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("live", step.live && Atom.to_string(step.live))
   end
 
-  # Catalog 3.38: the key the browser keeps the carried drafts under, on
+  # Catalog 3.40: the key the browser keeps the carried drafts under, on
   # a step and on the page that carries them; neither, none.
   defp carry_key(%{next_step: nil, carried: nil}, _view), do: nil
   defp carry_key(document, view), do: AshA2ui.EditableDocument.carry_key(document, view)

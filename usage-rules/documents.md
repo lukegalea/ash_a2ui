@@ -394,7 +394,7 @@ of an action's inputs edited where they sit, submitted through that action
 
 ## A step of a flow (`next_step`, `carried_document`)
 
-- Admin catalog 3.38: when the document is reviewed on one page of a flow
+- Admin catalog 3.40: when the document is reviewed on one page of a flow
   and the record made from a later one, declare `next_step` on the
   document and `carried_document` on the later page:
 
@@ -446,7 +446,7 @@ of an action's inputs edited where they sit, submitted through that action
   `leaveConfirm` and `leavingLink` say when it asks. A swapped bar draws
   the view's `secondaryAction` (`{label, href, live}`, with
   `data-a2ui-live` on the link when live) and `firstPendingLabel` (calls
-  `goToFirstPending()`); a swapped value draws its `help` (3.31). 3.38: a
+  `goToFirstPending()`); a swapped value draws its `help` (3.31). 3.40: a
   swapped bar draws the view's `nextStep` in place of the submit (calls
   `next()`), and with the view's `carried` draws the bar only; a carried
   page's secondary link carries `data-a2ui-carry`. `carriedStore`,

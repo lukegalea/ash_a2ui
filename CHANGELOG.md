@@ -12,7 +12,7 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
-### Added: an editable document as a step of a flow (admin catalog 3.38.0)
+### Added: an editable document as a step of a flow (admin catalog 3.40.0)
 
 `editable_document` takes `next_step` (a label and an address, like
 `secondary_action`): the bar's primary button goes to the next page in

@@ -174,7 +174,7 @@ defmodule AshA2ui.EditableDocumentDslTest do
            ) == ""
   end
 
-  describe "carried_document (catalog 3.38)" do
+  describe "carried_document (catalog 3.40)" do
     test "resolves to the document of its from, with its own secondary action" do
       assert [document] = ResolvedView.resolve(AshA2ui.Test.AgreementCarriedUI).editable_documents
       assert document.name == :agreement
