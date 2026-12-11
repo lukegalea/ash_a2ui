@@ -219,8 +219,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.31.0"
-    assert Experience.admin_catalog_version() == "3.31.0"
+    assert contract(catalog)["version"] == "3.32.0"
+    assert Experience.admin_catalog_version() == "3.32.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -244,7 +244,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.31.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.32.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -329,11 +329,11 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     refute "submitWhilePending" in document["required"]
   end
 
-  test "catalog 3.31 adds an icon to the dataGrid rowClick, under the same id" do
+  test "catalog 3.32 adds an icon to the dataGrid rowClick, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
-    assert changelog(catalog)["3.31.0"] =~ "Additive: a table's primary action button"
-    assert changelog(catalog)["3.31.0"] =~ "chevron_right"
+    assert changelog(catalog)["3.32.0"] =~ "Additive: a table's primary action button"
+    assert changelog(catalog)["3.32.0"] =~ "chevron_right"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
 
     grid = catalog["components"]["dataGrid"]["properties"]
@@ -344,6 +344,20 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
     icon = grid["columns"]["items"]["properties"]["icon"]
     assert icon["description"] =~ "chevron_right"
+  end
+
+  test "catalog 3.31 adds editableDocument's leaveGuard, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.31.0"] =~ "Additive"
+    assert changelog(catalog)["3.31.0"] =~ "leaveGuard"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    document = catalog["components"]["editableDocument"]
+    guard = document["properties"]["leaveGuard"]
+    assert guard["type"] == "object"
+    assert guard["required"] == ~w(title keepLabel discardLabel)
+    refute "leaveGuard" in document["required"]
   end
 
   test "catalog 3.30 adds editableDocument's confirmPending, under the same id" do

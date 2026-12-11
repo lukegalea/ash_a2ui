@@ -966,7 +966,7 @@ topics for the full contracts.
   `visible_when` instead).
 - The table needs a row click: a `select_context`, or a `:form` on the
   surface with the table over the surface's own resource (verified).
-- `icon` (catalog 3.31) draws an icon from the column icon vocabulary in
+- `icon` (catalog 3.32) draws an icon from the column icon vocabulary in
   the button beside its label, `icon_position :leading` (default) or
   `:trailing`: a trailing `:chevron_right` on a "Select" that moves on to
   the next step. It is decorative; the label stays the button's name.

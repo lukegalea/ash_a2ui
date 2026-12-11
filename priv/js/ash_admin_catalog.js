@@ -186,6 +186,7 @@ export {
   documentSpec,
   documentView,
   draftRows,
+  firstPending,
   holeAddress,
   holeError,
   holeKey,
@@ -196,11 +197,15 @@ export {
   nextPending,
   pendingCount,
   documentTitle,
+  draftChanged,
+  leaveConfirm,
+  leavingLink,
   pendingConfirm,
   pendingHole,
   removeRow,
   reviewHole,
   searchSpec,
+  secondaryAction,
   submitBlocked,
   submitOutcome,
   submitSpec,
@@ -597,7 +602,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.31.0";
+export const ADMIN_CATALOG_VERSION = "3.32.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1088,7 +1093,7 @@ export function buildSchemas(basicCatalog = null) {
         inline: Bool.optional(),
         // 1.10: the inline button column's fixed width in px.
         width: Num.optional(),
-        // 3.31: an icon beside the inline button's label (a cell icon
+        // 3.32: an icon beside the inline button's label (a cell icon
         // name), leading or trailing.
         icon: Str.optional(),
         iconPosition: Str.optional(),
@@ -1373,6 +1378,13 @@ export function buildSchemas(basicCatalog = null) {
       // 3.30: the dialogs while the submit runs and when it fails.
       submitWorking: RecordAny.optional(),
       submitFailed: RecordAny.optional(),
+      // 3.31: the question a link out of the page asks while edits are unsaved.
+      leaveGuard: RecordAny.optional(),
+      // 3.31: a link before the submit, a jump to the first value waiting,
+      // and the help on a value by its state.
+      secondaryAction: RecordAny.optional(),
+      firstPendingLabel: Str.optional(),
+      stateHelp: RecordAny.optional(),
       checkAction: RecordAny.optional(),
       submitAction: RecordAny.optional(),
       // 3.24: a record choice's search envelope and the words for no options.
@@ -1623,7 +1635,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    *   icon           optional icon name (3.2, a field action's): a host may draw
    *                  the button as that icon, the label becoming its accessible
    *                  name and tooltip; the stock button draws the label
-   *   iconPosition   optional, "leading" | "trailing" (3.31, a table's primary
+   *   iconPosition   optional, "leading" | "trailing" (3.32, a table's primary
    *                  action): the icon is drawn beside the label, before or
    *                  after it, and the label stays the button's name; the stock
    *                  button draws a cell icon (CELL_ICONS) there
@@ -1631,7 +1643,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    */
   function stockActionButton(opts) {
     const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, hasPopup = false, expanded = false, menuItem = false, revealKey, icon, iconPosition, onClick} = opts;
-    // 3.31: an icon beside the label (decorative), only with a position.
+    // 3.32: an icon beside the label (decorative), only with a position.
     const paths = iconPosition === "leading" || iconPosition === "trailing" ? cellIcon(icon) : null;
     const drawnIcon = paths
       ? html`<svg class="am-btn-icon" data-position=${iconPosition} viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${paths.join(" ")}></path></svg>`
@@ -4563,7 +4575,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           this._amBusyRowAction.label === label;
         // The wrapper (display: contents) carries data-a2ui-primary-action,
         // naming what the click sends, whatever draws the button.
-        // 3.31: an icon beside the label, sent only when declared.
+        // 3.32: an icon beside the label, sent only when declared.
         const icon =
           typeof rowClick.icon === "string" && rowClick.icon !== ""
             ? {icon: rowClick.icon, iconPosition: rowClick.iconPosition === "trailing" ? "trailing" : "leading"}

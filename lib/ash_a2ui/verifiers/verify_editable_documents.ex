@@ -28,6 +28,7 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       not a field, a rows entity or the `pending_argument`, and does not
       come with `submit_while_pending false` (the submit must be pressable
       for the confirmation to open).
+    * a `secondary_action` has an address: `href` or `page`.
 
   Resource and source checks are skipped when the module cannot be loaded
   at verification time (cross-module compile ordering), matching the other
@@ -79,6 +80,7 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       fn -> overlap_error(document) end,
       fn -> pending_error(document) end,
       fn -> confirm_error(document) end,
+      fn -> secondary_error(document.secondary_action) end,
       fn -> Enum.find_value(document.rows, &rows_error/1) end,
       fn -> choices_error(document.record_choices, document.fields, document.kinds, "field") end,
       fn -> Enum.find_value(document.rows, &rows_choices_error/1) end,
@@ -144,6 +146,11 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
     if argument in document.fields or Enum.any?(document.rows, &(&1.name == argument)),
       do: "pending_argument #{inspect(argument)} is also a field or a rows entity"
   end
+
+  defp secondary_error(%{href: nil, page: nil, label: label}),
+    do: "secondary_action #{inspect(label)} needs an address: href or page"
+
+  defp secondary_error(_action), do: nil
 
   defp confirm_error(%{confirm_pending: nil}), do: nil
 
