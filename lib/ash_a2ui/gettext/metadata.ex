@@ -94,6 +94,7 @@ defmodule AshA2ui.Gettext.Metadata do
       Enum.each(view.document_panes, &collect_document_pane(&1, view.l10n))
       Enum.each(view.editable_documents, &collect_editable_document(&1, view))
       collect_flow_progress(view.flow_progress, view.l10n)
+      collect_step_bar(view.step_bar, view.l10n)
     end
 
     drain([]) |> Enum.reverse() |> Enum.uniq()
@@ -229,6 +230,12 @@ defmodule AshA2ui.Gettext.Metadata do
     AshA2ui.FlowProgress.value(flow, %{}, l10n)
     AshA2ui.FlowProgress.top_bar(flow, l10n)
   end
+
+  # A step bar's words (3.32): only the admin catalog draws it.
+  defp collect_step_bar(nil, _l10n), do: :ok
+
+  defp collect_step_bar(bar, l10n),
+    do: AshA2ui.StepBar.component(bar, l10n, fn _action -> %{} end)
 
   # A detail card's badge fields: their texts and help show only once a record
   # selects them, like a row layout's badge.

@@ -74,6 +74,9 @@ for the resource named by `for_resource`).
    * column
  * [save_bar](#a2ui-save_bar)
    * confirm
+ * [step_bar](#a2ui-step_bar)
+   * previous
+   * step_action
  * [component](#a2ui-component)
    * nested_form
    * group
@@ -1730,6 +1733,157 @@ Target: `AshA2ui.SaveBar.Confirm`
 
 Target: `AshA2ui.SaveBar`
 
+### a2ui.step_bar
+
+
+The bar pinned to the bottom of a page that is one step of a flow
+(admin catalog 3.32): `previous` at the start, the `step_action`s at
+the end. A primary action can wait for a row selected in the surface's
+table (`selection`, with the table's `select_row`). Drawn by the admin
+catalog's `stepBar`, which a host can swap; the basic catalog draws
+none. See `AshA2ui.StepBar`.
+
+
+### Nested DSLs
+ * [previous](#a2ui-step_bar-previous)
+ * [step_action](#a2ui-step_bar-step_action)
+
+
+### Examples
+```
+step_bar do
+  separator "or"
+  previous "Previous: Choose a template", href: "/records/new"
+
+  step_action :blank, label: "Start blank", href: "/records/new/details"
+
+  step_action :proceed do
+    label "Proceed with selected"
+    variant :primary
+    selection :table
+    href_field :continue_href
+  end
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-step_bar-label){: #a2ui-step_bar-label } | `String.t` | `"Step actions"` | The bar's accessible name, translated in the metadata domain. |
+| [`separator`](#a2ui-step_bar-separator){: #a2ui-step_bar-separator } | `String.t` |  | Words drawn between the secondary and the primary actions, when the bar has both (e.g. "or"). Translated in the metadata domain. |
+
+
+### a2ui.step_bar.previous
+```elixir
+previous label
+```
+
+
+The link back to the step before, at the start of the step bar
+(addressed like a breadcrumb `crumb`). The stock bar draws it with a
+leading chevron.
+
+
+
+
+### Examples
+```
+previous "Previous: Choose a template", href: "/records/new", live: :navigate
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-step_bar-previous-label){: #a2ui-step_bar-previous-label .spark-required} | `String.t` |  | The link's words, translated in the metadata domain. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`href`](#a2ui-step_bar-previous-href){: #a2ui-step_bar-previous-href } | `String.t` |  | The address. |
+| [`page`](#a2ui-step_bar-previous-page){: #a2ui-step_bar-previous-page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present, is the address instead of `href`. |
+| [`live`](#a2ui-step_bar-previous-live){: #a2ui-step_bar-previous-live } | `:navigate \| :patch` |  | Follow the link inside the LiveView (`:navigate` or `:patch`), as a breadcrumb `crumb`'s `live`. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.StepBar.Previous`
+
+### a2ui.step_bar.step_action
+```elixir
+step_action name
+```
+
+
+A way on from the step, at the end of the step bar, in declaration
+order (the secondary ones, the `separator`, then the primary ones). A
+navigation (`href`, `page`, or `href_field` with a `selection`) or an
+action (`run`, with a `selection`). With `selection` it is drawn
+disabled while that table has no selected row.
+
+
+
+
+### Examples
+```
+step_action :blank, label: "Start blank", href: "/records/new/details"
+```
+
+```
+step_action :proceed do
+  label "Proceed with selected"
+  variant :primary
+  selection :table
+  href_field :continue_href
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-step_bar-step_action-name){: #a2ui-step_bar-step_action-name .spark-required} | `atom` |  | The action's name, unique in the bar. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-step_bar-step_action-label){: #a2ui-step_bar-step_action-label } | `String.t` |  | The button's words, translated in the metadata domain. Defaults to the humanized name. |
+| [`variant`](#a2ui-step_bar-step_action-variant){: #a2ui-step_bar-step_action-variant } | `:primary \| :secondary` | `:secondary` | The button's emphasis. The primary ones are drawn last, after the `separator`. |
+| [`href`](#a2ui-step_bar-step_action-href){: #a2ui-step_bar-step_action-href } | `String.t` |  | The address. |
+| [`page`](#a2ui-step_bar-step_action-page){: #a2ui-step_bar-step_action-page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present, is the address instead of `href`. |
+| [`live`](#a2ui-step_bar-step_action-live){: #a2ui-step_bar-step_action-live } | `:navigate \| :patch` |  | Follow the link inside the LiveView (`:navigate` or `:patch`), as a breadcrumb `crumb`'s `live`. |
+| [`selection`](#a2ui-step_bar-step_action-selection){: #a2ui-step_bar-step_action-selection } | `atom` |  | A `:table` component of the surface (its name, or `as` when it has one) declared `select_row true`: the action waits for a row to be selected there, and `href_field` and `run` read that row. |
+| [`href_field`](#a2ui-step_bar-step_action-href_field){: #a2ui-step_bar-step_action-href_field } | `atom` |  | A field of the selected row (one the table loads) holding the address, instead of `href`. Needs `selection`. |
+| [`run`](#a2ui-step_bar-step_action-run){: #a2ui-step_bar-step_action-run } | `atom` |  | One of the `selection` table's `row_actions`, run on the selected row through the `"invoke"` envelope its own row button sends. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.StepBar.Action`
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.StepBar`
+
 ### a2ui.component
 ```elixir
 component name, as \\ nil
@@ -1826,6 +1980,7 @@ end
 | [`require_context`](#a2ui-component-require_context){: #a2ui-component-require_context } | `list(atom)` | `[]` | Context names (a subset of this table's `context_filter` contexts) of which **at least one** must be selected before the table reads — otherwise it renders no records (and no read is executed). |
 | [`context_record`](#a2ui-component-context_record){: #a2ui-component-context_record } | `keyword` | `[]` | Hands the table's reads the record a context selected, so a row calculation can use what is already loaded on it instead of reading it again. Keys are context names from this table's `context_filter`, values the loads the record must carry (`context_record order: [:totals]`). The surface fetches each selected record once, with these loads added to those of the context's `:detail` components and page header, before the table reads, and puts it in the read's query context; a calculation reads it with `AshA2ui.ContextRunner.context_record/2`. A context with nothing selected hands nothing. `AshA2ui.Info.build_surface/2` and `build_data_model/2` hand it; a read the action handler runs alone (a page, a sort, a search) does not, so the calculation must still work without it. |
 | [`column_order`](#a2ui-component-column_order){: #a2ui-component-column_order } | `:layout \| :fields` | `:layout` | The order of the admin data grid's columns on a table with a `row_layout`. `:layout` (the default) is the layout's title, badge, then meta fields; `:fields` keeps the component's `fields` order (the fields `column` entities read from still fold into their columns). The badge column keeps its `badge_text`/`badge_tones` wherever it sits. |
+| [`select_row`](#a2ui-component-select_row){: #a2ui-component-select_row } | `boolean` | `false` | `:table` components only (admin catalog 3.32): one row at a time can be selected, by its "Select" button or the row itself, and chosen again to clear it. The client keeps the selected row at `/ui/selected/<table>`; a `step_bar` action reads it through its `selection`. Not with `select_context` or `primary_action`. |
 | [`select_context`](#a2ui-component-select_context){: #a2ui-component-select_context } | `atom` |  | A declared context (over the same resource as this table) the table's per-row "Select <context>" button selects into — the master/detail pattern: the button sends `"context_select"` with the row's record id, and the detail panels and related tables bound to the context follow. On a board (`display :board`) every card carries the button; other sectioned tables do not take `select_context`. |
 | [`hide_empty`](#a2ui-component-hide_empty){: #a2ui-component-hide_empty } | `list(atom)` | `[]` | `:detail` components only: fields whose row is left out of the card while the record has no value for them (`nil` or `""`), instead of showing a blank or the field's `empty_text` — "Cancelled by" on an order that was never cancelled. Admin catalog (`fieldDisplay`'s `hideWhenEmpty`); the basic catalog shows the row. |
 | [`context`](#a2ui-component-context){: #a2ui-component-context } | `atom` |  | The declared context a `:detail` component renders: its selected record's fields are written to `/detail/<context>` and displayed as a read-only label/value grid. Required on `:detail` components. |

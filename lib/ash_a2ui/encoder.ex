@@ -278,7 +278,7 @@ defmodule AshA2ui.Encoder do
   # Every other component the encoder emits is a basic-catalog component.
   @admin_components ~w(actionBar alertBanner calendarView chart confirmDialog dataGrid documentPane
                        documentViewer editableDocument emptyState entityPage fieldDisplay filterPicker flowProgress formSection
-                       liveDiagram pagination recordPanel saveBar splitView statusBanner)
+                       liveDiagram pagination recordPanel saveBar splitView statusBanner stepBar)
 
   @numeric_types [Ash.Type.Integer, Ash.Type.Decimal, Ash.Type.Float]
 
@@ -613,6 +613,7 @@ defmodule AshA2ui.Encoder do
     |> put_document_state(view, opts)
     |> put_editable_document_state(view, opts)
     |> put_page_values(view, opts)
+    |> put_selected_rows(view)
     |> put_flow_state(view, opts)
   end
 
@@ -641,8 +642,12 @@ defmodule AshA2ui.Encoder do
   # header always carries the key, empty when the host passes nothing.
   # 3.29: so does a flow's back link that reads its address from there.
   defp put_page_values(model, view, opts) do
-    case {opts[:page], view.page_header || back_link_page(view.flow_progress)} do
-      {nil, nil} -> model
+    reader =
+      view.page_header || back_link_page(view.flow_progress) ||
+        AshA2ui.StepBar.page?(view.step_bar)
+
+    case {opts[:page], reader} do
+      {nil, falsy} when falsy in [nil, false] -> model
       {page, _reader} -> Map.put(model, "page", page_values(page))
     end
   end
@@ -1075,7 +1080,8 @@ defmodule AshA2ui.Encoder do
             form_children ++
             ["status_banner"] ++
             (context_children(view) -- placed_contexts) ++
-            body_children ++ ["action_result_panel"] ++ save_bar_children(view)
+            body_children ++
+            ["action_result_panel"] ++ save_bar_children(view) ++ step_bar_children(view)
       }
       |> put_page_header(view)
       |> put_lead(view, lead)
@@ -1092,7 +1098,9 @@ defmodule AshA2ui.Encoder do
           report_sections ++
           chart_sections ++
           section_wrappers ++ pane_components ++ split_components ++ form_sections
-    ] ++ [admin_status_banner() | action_result_components()] ++ save_bar_components(view)
+    ] ++
+      [admin_status_banner() | action_result_components()] ++
+      save_bar_components(view) ++ step_bar_components(view)
   end
 
   # 3.13: each placed component's root id, keyed by component name — the
@@ -1586,6 +1594,7 @@ defmodule AshA2ui.Encoder do
         if(length(row_actions) > 2, do: t(view, msg("More actions")))
       )
       |> put_row_click(view, table)
+      |> put_select_row(view, table)
       |> maybe_put("layout", grid_layout(table.component.display))
       |> maybe_put("expandLabel", expand_label(view, table.component.row_layout))
       |> maybe_put(
@@ -2720,6 +2729,56 @@ defmodule AshA2ui.Encoder do
   defp edit_type_kind(type) when type in [Ash.Type.Decimal, Ash.Type.Float], do: "number"
   defp edit_type_kind(Ash.Type.Date), do: "date"
   defp edit_type_kind(_type), do: "text"
+
+  # Catalog 3.32: the step bar, the page's last child.
+  defp step_bar_children(%{step_bar: nil}), do: []
+  defp step_bar_children(_view), do: [AshA2ui.StepBar.component_id()]
+
+  defp step_bar_components(%{step_bar: nil}), do: []
+
+  defp step_bar_components(%{step_bar: bar} = view) do
+    [AshA2ui.StepBar.component(bar, view.l10n, &step_bar_envelope(view, &1))]
+  end
+
+  # A step action that runs a row action: the invoke a row's own button
+  # sends, on the selected row of its table.
+  defp step_bar_envelope(view, action) do
+    context =
+      %{
+        "action" => to_string(action.run),
+        "recordId" => %{"@path" => AshA2ui.StepBar.selected_path(action.selection) <> "/id"},
+        "component" => to_string(action.selection)
+      }
+      |> put_query_binding(view)
+      |> put_contexts_binding(view)
+
+    %{"label" => action.label, "action" => "invoke", "context" => context}
+  end
+
+  # Catalog 3.32: the addresses a step bar reads from a selected row.
+  defp step_bar_row_data(_view, nil, _record), do: %{}
+
+  defp step_bar_row_data(view, table, record),
+    do: AshA2ui.StepBar.row_data(view.step_bar, table.name, record)
+
+  # Catalog 3.32: a `select_row` table's selected row, kept by the client
+  # at /ui/selected/<table>, none at first.
+  defp put_selected_rows(model, view) do
+    case for(%{component: %{select_row: true}} = table <- view.tables, do: table.name) do
+      [] -> model
+      keys -> put_in(model, ["ui", "selected"], Map.new(keys, &{to_string(&1), nil}))
+    end
+  end
+
+  defp put_select_row(grid, view, %{component: %{select_row: true}} = table) do
+    Map.put(grid, "selectRow", %{
+      "path" => AshA2ui.StepBar.selected_path(table.name),
+      "label" => t(view, msg("Select")),
+      "selectedLabel" => t(view, msg("Selected"))
+    })
+  end
+
+  defp put_select_row(grid, _view, _table), do: grid
 
   # Catalog 3.11: the save bar, last in the page.
   defp save_bar_children(%{save_bar: nil}), do: []
@@ -6724,6 +6783,7 @@ defmodule AshA2ui.Encoder do
     )
     |> Map.merge(AshA2ui.Links.row_data(links, record, row))
     |> Map.merge(AshA2ui.Bulk.row_data(table))
+    |> Map.merge(step_bar_row_data(view, table, record))
     |> Map.merge(AshA2ui.Calendar.row_data(table, record))
     |> Map.merge(AshA2ui.Timeline.row_data(table, record))
     |> Map.merge(primary_action_data(view, table, record))
