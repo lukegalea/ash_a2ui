@@ -505,7 +505,7 @@ msgid "This document can't be shown here."
 msgstr ""
 
 #: lib/ash_a2ui/action_handler.ex:4794
-#: lib/ash_a2ui/editable_document.ex:714
+#: lib/ash_a2ui/editable_document.ex:715
 msgid "This document is unavailable."
 msgstr ""
 
@@ -614,7 +614,7 @@ msgstr ""
 msgid "is not an amount"
 msgstr ""
 
-#: lib/ash_a2ui/editable_document.ex:1128
+#: lib/ash_a2ui/editable_document.ex:1129
 msgid "is not one you can choose"
 msgstr ""
 
@@ -622,7 +622,7 @@ msgstr ""
 msgid "must be one of: %{options}"
 msgstr ""
 
-#: lib/ash_a2ui/editable_document.ex:1134
+#: lib/ash_a2ui/editable_document.ex:1135
 msgid "must be picked from the list"
 msgstr ""
 

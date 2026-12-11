@@ -684,11 +684,12 @@ defmodule AshA2ui.EditableDocument do
   @doc """
   The data model of each document of `view` for one render: a map of the
   three paths' values, keyed by document name. `loaded` is the
-  `call_source/5` result per document (`:error` or `{:ok, normalized}`).
+  `call_source/5` result per document (`:error` or `{:ok, normalized}`),
+  or `:carried` for a carried document (3.32), which loads nothing.
   `opts` (`:actor`, `:tenant`, `:authorize?`) are what a record choice's
   options and its starting values are read with.
   """
-  @spec state(t(), ResolvedView.t(), {:ok, map} | :error, keyword) :: %{
+  @spec state(t(), ResolvedView.t(), {:ok, map} | :error | :carried, keyword) :: %{
           document: map,
           draft: map,
           check: map
