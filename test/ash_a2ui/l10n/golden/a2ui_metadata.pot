@@ -24,6 +24,10 @@ msgstr ""
 msgid "%{count} to check"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:162
+msgid "%{count} values still wait for review."
+msgstr ""
+
 #: test/support/statement_edit_ui.ex:1
 msgid "%{count} values still wait."
 msgstr ""
@@ -69,6 +73,9 @@ msgid "Add note"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 msgid "Agreement"
 msgstr ""
 
@@ -343,6 +350,10 @@ msgstr ""
 msgid "Check in"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:199
+msgid "Check the highlighted values."
+msgstr ""
+
 #: test/support/dossier_handed_lines_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_notes_review_ui.ex:1
@@ -406,6 +417,9 @@ msgstr ""
 
 #: test/support/agreement_document_ui.ex:117
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:75
 msgid "Client"
 msgstr ""
@@ -529,6 +543,10 @@ msgstr ""
 
 #: test/support/hub_ui.ex:1
 msgid "Contracts you add show here."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:199
+msgid "Couldn't generate"
 msgstr ""
 
 #: test/support/kitchen_sink.ex:1
@@ -738,6 +756,9 @@ msgid "Ends at"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:75
 #: test/support/calendar_event.ex:80
 msgid "Ends on"
@@ -833,8 +854,15 @@ msgid "Feature"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:75
 msgid "Fee"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:199
+msgid "Filling \"%{title}\"…"
 msgstr ""
 
 #: test/support/finding_fields_ui.ex:1
@@ -869,12 +897,29 @@ msgstr ""
 msgid "Gadget"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:162
 #: test/support/agreement_document_ui.ex:75
 msgid "Generate"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:162
+msgid "Generate anyway"
+msgstr ""
+
 #: test/support/action_handler_fixtures.ex:67
 msgid "Generate secret"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:162
+msgid "Generate with %{count} values not reviewed?"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:162
+msgid "Generate with 1 value not reviewed?"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:199
+msgid "Generating"
 msgstr ""
 
 #: test/support/dossier_lines_review_ui.ex:1
@@ -1015,6 +1060,9 @@ msgid "Line count"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:75
 #: test/support/dossier_handed_lines_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
@@ -1241,6 +1289,10 @@ msgstr ""
 msgid "Notes"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:199
+msgid "Nothing was saved."
+msgstr ""
+
 #: test/support/lease_edit_ui.ex:1
 #: test/support/statement_term_edit_ui.ex:1
 msgid "Notice"
@@ -1251,6 +1303,9 @@ msgid "Notice by"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 msgid "Notice days"
 msgstr ""
 
@@ -1440,6 +1495,9 @@ msgid "Posts"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:75
 #: test/support/kitchen_sink.ex:1
 #: test/support/kitchen_sink_v1_ui.ex:1
@@ -1585,6 +1643,9 @@ msgid "Remark"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:75
 #: test/support/statement_term_edit_ui.ex:1
 msgid "Renewal"
@@ -1785,6 +1846,9 @@ msgid "Send"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:75
 msgid "Service"
 msgstr ""
@@ -1826,12 +1890,18 @@ msgid "Show referral"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:75
 #: test/support/work_order_document.ex:152
 msgid "Site"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 #: test/support/agreement_document_ui.ex:75
 msgid "Sites"
 msgstr ""
@@ -1874,6 +1944,9 @@ msgstr ""
 
 #: test/support/agreement_document_ui.ex:117
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 #: test/support/calendar_event.ex:180
 #: test/support/calendar_event.ex:216
 #: test/support/calendar_event.ex:80
@@ -2148,6 +2221,9 @@ msgid "To do"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
 #: test/support/work_order_document.ex:152
 msgid "Total"
 msgstr ""
