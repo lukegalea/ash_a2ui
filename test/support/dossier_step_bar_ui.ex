@@ -1,6 +1,6 @@
 defmodule AshA2ui.Test.DossierStepBarUI do
   @moduledoc """
-  Standalone UI fixture for a step bar (admin catalog 3.33): a list of
+  Standalone UI fixture for a step bar (admin catalog 3.37): a list of
   dossiers where one row at a time is selected, and a bar with a previous
   link, a secondary way on whose address the host page may give, "or", and
   two primary ways on that wait for the selected row: one opens its file,

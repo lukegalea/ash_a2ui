@@ -39,6 +39,8 @@
  * `secondaryAction`, a link before the submit; `firstPendingLabel`, a
  * control beside the pending tag that scrolls to the first value waiting
  * and focuses it; and `stateHelp`, a waiting value's help by its state.
+ * 3.36: the secondary action's words can follow a host page value
+ * (`labelPagePath`, picking one of `labels`).
  *
  * A value of kind `record` (3.24) is a choice of records: editing it opens a
  * search over its options (`/document/<name>/choices/<key>`, read by the
@@ -172,14 +174,18 @@ export function firstPending(document, draft) {
  * 3.31: the bar's second action (`secondaryAction`) as drawn: `{label,
  * href, live}`, its href the host page's value at its `pagePath` when
  * `read(path)` has one; null when none is declared or it has no address.
+ * 3.36: its label the entry of `labels` the host page's value at
+ * `labelPagePath` picks, else `label`.
  */
 export function secondaryAction(props, read = () => null) {
   const action = props?.secondaryAction;
   if (!action || typeof action !== "object") return null;
   const href = (action.pagePath && str(read(action.pagePath))) || str(action.href);
   if (href === "") return null;
+  const picked = action.labelPagePath ? str(read(action.labelPagePath)) : "";
+  const labels = obj(action.labels);
   return {
-    label: str(action.label),
+    label: (picked !== "" && Object.hasOwn(labels, picked) && str(labels[picked])) || str(action.label),
     href,
     live: action.live === "navigate" || action.live === "patch" ? action.live : null,
   };
@@ -232,14 +238,31 @@ export function submitSpec(props, {confirmed = false} = {}, catalogId) {
 /**
  * 3.30: the document's title as the person sees it: its first title
  * block's text, each value as its text (or its label in brackets); the
- * document's label when it has no title block.
+ * document's label (see documentLabel) when it has no title block.
  */
 export function documentTitle(props) {
+  const title = titleBlockText(props);
+  return title === null ? documentLabel(props) : title;
+}
+
+/**
+ * 3.33: the document's label as drawn: `%{title}` in it is the document's
+ * title block as it stands (as documentTitle reads it), or nothing while
+ * the document has no title block.
+ */
+export function documentLabel(props) {
+  const label = str(props?.label);
+  if (!label.includes("%{title}")) return label;
+  return label.replaceAll("%{title}", titleBlockText(props) ?? "").trim();
+}
+
+// The first title block's text, or null when the document has none.
+function titleBlockText(props) {
   const document = obj(props?.document);
   const draft = obj(props?.draft);
   const fields = obj(document.fields);
   const block = list(document.blocks).find((candidate) => candidate?.kind === "title");
-  if (!block) return str(props?.label);
+  if (!block) return null;
   return list(block.runs)
     .map((run) => {
       if (typeof run?.field !== "string") return str(run?.text);
@@ -553,7 +576,7 @@ export function documentView(props, editing = null, {read} = {}) {
     pending === 0 ? "" : str(pending === 1 && one ? one : props?.pendingStatus).replaceAll("%{count}", String(pending));
 
   return {
-    label: str(props?.label),
+    label: documentLabel(props),
     hint: str(props?.hint),
     error: str(document.error),
     pages: pages.filter((page, index) => page.length > 0 || index === 0),
@@ -745,6 +768,7 @@ export function defineEditableDocumentElement({
       super.willUpdate(changedProperties);
       applyWeight(this, this.controller?.props);
       this.watchChoices();
+      this.watchPage();
     }
 
     connectedCallback() {
@@ -755,6 +779,7 @@ export function defineEditableDocumentElement({
     disconnectedCallback() {
       super.disconnectedCallback?.();
       this.unwatchChoices();
+      this.unwatchPage();
       this.stopListeningForLeaving();
     }
 
@@ -788,6 +813,32 @@ export function defineEditableDocumentElement({
         // The data model may already be gone (surface torn down).
       }
       this._amChoices = null;
+    }
+
+    // 3.36: the secondary action's address and words follow host page
+    // values (`/page/<key>`) that are not props: the element watches them
+    // and draws again when the host writes new ones.
+    watchPage() {
+      const dataModel = this.surface?.dataModel;
+      const action = obj(this.controller?.props?.secondaryAction);
+      const paths = [action.pagePath, action.labelPagePath].filter((path) => typeof path === "string" && path !== "");
+      if (!dataModel || typeof dataModel.subscribe !== "function" || paths.length === 0) return;
+      const key = paths.join(" ");
+      if (this._amPage?.key === key && this._amPage.dataModel === dataModel) return;
+      this.unwatchPage();
+      const subscriptions = paths.map((path) => dataModel.subscribe(path, () => this.requestUpdate()));
+      this._amPage = {key, dataModel, subscriptions};
+    }
+
+    unwatchPage() {
+      for (const subscription of this._amPage?.subscriptions || []) {
+        try {
+          subscription?.unsubscribe();
+        } catch {
+          // The data model may already be gone (surface torn down).
+        }
+      }
+      this._amPage = null;
     }
 
     /** The props to draw from: the document with its record choices' options as they stand. */

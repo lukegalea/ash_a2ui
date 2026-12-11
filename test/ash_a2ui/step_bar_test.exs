@@ -1,6 +1,6 @@
 defmodule AshA2ui.StepBarTest do
   @moduledoc """
-  Admin catalog 3.33: a step bar pinned to the bottom of the page (a
+  Admin catalog 3.37: a step bar pinned to the bottom of the page (a
   previous link, ways on, an "or" between the secondary and the primary
   ones) and a table whose rows are selected one at a time. A way on that
   needs the selected row reads its address from the row, or runs one of

@@ -1,7 +1,7 @@
 defmodule AshA2ui.Verifiers.VerifyStepBar do
   @moduledoc """
   Verifies a surface's selectable tables and its `step_bar` (admin catalog
-  3.33):
+  3.37):
 
     * `select_row` is only on a `:table`, not drawn as a board, and not
       with `select_context` or `primary_action` (each gives the row its own

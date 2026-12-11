@@ -1,4 +1,4 @@
-// Admin catalog 3.33: a step bar pinned to the bottom of the page, and a
+// Admin catalog 3.37: a step bar pinned to the bottom of the page, and a
 // dataGrid whose rows are selected one at a time (selectRow). The bar draws
 // previous at the start, then the secondary ways on, the separator and the
 // primary ones; a way on with a selection waits, disabled, for the row

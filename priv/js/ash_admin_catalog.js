@@ -196,6 +196,7 @@ export {
   keepText,
   nextPending,
   pendingCount,
+  documentLabel,
   documentTitle,
   draftChanged,
   leaveConfirm,
@@ -602,7 +603,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.33.0";
+export const ADMIN_CATALOG_VERSION = "3.37.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1094,13 +1095,17 @@ export function buildSchemas(basicCatalog = null) {
         inline: Bool.optional(),
         // 1.10: the inline button column's fixed width in px.
         width: Num.optional(),
+        // 3.35: an icon beside the inline button's label (a cell icon
+        // name), leading or trailing.
+        icon: Str.optional(),
+        iconPosition: Str.optional(),
       }).optional(),
       // 1.7: {path, action} — the current sort's binding ({field, dir} or
       // null) and the query envelope a sortable header dispatches. Static,
       // like rowActions: the grid reads the path and resolves the envelope
       // itself at click time.
       sort: RecordAny.optional(),
-      // 3.33: {path, label, selectedLabel} — one row at a time selected,
+      // 3.37: {path, label, selectedLabel} — one row at a time selected,
       // kept whole at `path` (/ui/selected/<table>). Static: the grid
       // subscribes to the path itself.
       selectRow: RecordAny.optional(),
@@ -1236,7 +1241,7 @@ export function buildSchemas(basicCatalog = null) {
       weight: Num.optional(),
     }),
 
-    // 3.33: a step's bar, pinned to the bottom of the page. previous
+    // 3.37: a step's bar, pinned to the bottom of the page. previous
     // {label, href?, pagePath?, live?}; actions [{name, label, variant,
     // href?, pagePath?, live?, selection?, hrefPath?, action?}]; static:
     // the element reads /page and each selection path itself.
@@ -1648,10 +1653,19 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    *   icon           optional icon name (3.2, a field action's): a host may draw
    *                  the button as that icon, the label becoming its accessible
    *                  name and tooltip; the stock button draws the label
+   *   iconPosition   optional, "leading" | "trailing" (3.35, a table's primary
+   *                  action): the icon is drawn beside the label, before or
+   *                  after it, and the label stays the button's name; the stock
+   *                  button draws a cell icon (CELL_ICONS) there
    *   onClick        (event) => void, called for an enabled button
    */
   function stockActionButton(opts) {
-    const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, hasPopup = false, expanded = false, menuItem = false, revealKey, onClick} = opts;
+    const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, hasPopup = false, expanded = false, menuItem = false, revealKey, icon, iconPosition, onClick} = opts;
+    // 3.35: an icon beside the label (decorative), only with a position.
+    const paths = iconPosition === "leading" || iconPosition === "trailing" ? cellIcon(icon) : null;
+    const drawnIcon = paths
+      ? html`<svg class="am-btn-icon" data-position=${iconPosition} viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${paths.join(" ")}></path></svg>`
+      : nothing;
     const classes = ["am-btn"];
     if (tone === "primary") classes.push(destructive ? "am-btn-destructive" : "am-btn-primary");
     if (tone === "quiet") classes.push("am-btn-quiet");
@@ -1672,7 +1686,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       @click=${onClick}
     >
       ${busy === true ? html`<span class="am-spinner" aria-hidden="true"></span>` : nothing}
-      ${label}
+      ${iconPosition === "leading" ? drawnIcon : nothing}${label}${iconPosition === "trailing" ? drawnIcon : nothing}
     </button>`;
   }
 
@@ -2256,6 +2270,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           ],
           title: value(header.title),
           eyebrow: str(this.controller?.props?.eyebrow),
+          description: str(this.controller?.props?.description),
           tags: (header.tags || []).map((entry) => item(entry, "tag")).filter((entry) => entry.text !== ""),
           meta: (header.meta || []).map((entry) => item(entry, "meta")).filter((entry) => entry.text !== ""),
           actions: (header.actions || [])
@@ -2319,6 +2334,11 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return eyebrow ? html`<p class="page-eyebrow" data-a2ui-eyebrow>${eyebrow}</p>` : nothing;
       }
 
+      /** The description under a title (3.34: on a declared header too); nothing when empty. */
+      renderDescription(description) {
+        return description ? html`<p class="page-description" data-a2ui-description>${description}</p>` : nothing;
+      }
+
       /** Runs a header button's action: its envelope, bindings resolved now. */
       onHeaderAction(action) {
         const spec = adminActionSpec(action?.entry);
@@ -2358,6 +2378,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             </nav>
             ${this.renderEyebrow(model.eyebrow)}
             <h1 class="page-title">${model.title}</h1>
+            ${this.renderDescription(model.description)}
             ${model.tags.length + model.meta.length > 0
               ? html`<div class="page-meta">
                   ${model.tags.map(
@@ -2503,9 +2524,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             : html`<header class="page-header">
                 ${this.renderEyebrow(str(props.eyebrow))}
                 <h1 class="page-title">${str(props.title)}</h1>
-                ${props.description
-                  ? html`<p class="page-description">${str(props.description)}</p>`
-                  : nothing}
+                ${this.renderDescription(str(props.description))}
               </header>`;
 
         return html`
@@ -3196,7 +3215,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     customElements.define(tag, AshAdminFlowProgress);
   }
 
-  // --- StepBar: a step's way back and ways on (3.33) -------------------------
+  // --- StepBar: a step's way back and ways on (3.37) -------------------------
   //
   // Pinned to the bottom of the page: `previous` at the start, the actions
   // at the end, the secondary ones, then `separator` when both kinds are
@@ -3551,7 +3570,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .card.is-current {
             background: var(--am-grid-row-active);
           }
-          /* 3.33: the selected row of a single-row selection. */
+          /* 3.37: the selected row of a single-row selection. */
           .grid-table tbody tr.is-selected,
           .card.is-selected {
             background: var(--am-grid-row-active);
@@ -4102,7 +4121,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this._amCurrent = null;
       }
 
-      // --- the selected row (3.33) -------------------------------------------
+      // --- the selected row (3.37) -------------------------------------------
 
       /** The table's single-row selection ({path, label, selectedLabel}), or null. */
       selectRowModel() {
@@ -4895,12 +4914,18 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           this._amBusyRowAction.label === label;
         // The wrapper (display: contents) carries data-a2ui-primary-action,
         // naming what the click sends, whatever draws the button.
+        // 3.35: an icon beside the label, sent only when declared.
+        const icon =
+          typeof rowClick.icon === "string" && rowClick.icon !== ""
+            ? {icon: rowClick.icon, iconPosition: rowClick.iconPosition === "trailing" ? "trailing" : "leading"}
+            : {};
         return html`<span class="primary-action" data-a2ui-primary-action=${rowClick.action}>${renderActionButton({
           label,
           tone: variant,
           size: "sm",
           busy,
           primaryAction: true,
+          ...icon,
           onClick: (event) => {
             event.stopPropagation();
             this.onRowAction(action, index);
