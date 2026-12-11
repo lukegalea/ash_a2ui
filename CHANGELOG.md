@@ -12,6 +12,17 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a column's status tag after its text (admin catalog 3.32.0)
+
+A table `column` takes `tag :field`, with `tag_labels` and `tag_tones`:
+the field's value is drawn as a status tag right after the column's text
+("Snow clearing · Awarded"), its words per value (translated, the
+humanized value by default) and its colour per value from the badge tones
+(`:neutral` by default). A `nil` or `""` value draws no tag. Rows carry
+`_tag_<column>` and `_tag_tone_<column>`; the admin dataGrid column gains
+the optional `tag` (`{path, tonePath}`) and the stock grid draws it in rows
+and cards (#215).
+
 ### Added: aids to an editable document's review (admin catalog 3.31)
 
 `editable_document` takes `secondary_action` (a link drawn before the

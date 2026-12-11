@@ -16,6 +16,7 @@ defmodule AshA2ui.Gettext.Metadata do
   `ash_a2ui.pot` and are not collected.
 
   Labels that only a record selects (an enum's choice labels, the `icon_labels`,
+  `tag_labels`,
   `detail_text`, `badge_text`, `badge_help` and primary action `labels` of a
   row, a column's `caption_text`, a query's empty states) are collected from their declarations, every value once.
   A canvas registry (`AshA2ui.Canvas.Registry`) is collected by building its
@@ -278,8 +279,19 @@ defmodule AshA2ui.Gettext.Metadata do
           not Keyword.has_key?(column.icon_labels, value),
           do: Label.humanize(value)
 
+    # A tag's words: its declared labels, and the humanized values it
+    # colours without naming.
+    tag_labels = Map.get(column, :tag_labels, [])
+
+    unlabeled_tags =
+      for {value, _tone} <- Map.get(column, :tag_tones, []),
+          not Keyword.has_key?(tag_labels, value),
+          do: Label.humanize(value)
+
     Enum.reject(help, &is_nil/1) ++
-      Keyword.values(column.icon_labels) ++ Keyword.values(column.detail_text) ++ unlabeled
+      Keyword.values(column.icon_labels) ++
+      Keyword.values(column.detail_text) ++
+      unlabeled ++ Keyword.values(tag_labels) ++ unlabeled_tags
   end
 
   defp layout_texts(nil, _resource), do: []

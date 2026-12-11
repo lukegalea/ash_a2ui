@@ -602,7 +602,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.31.0";
+export const ADMIN_CATALOG_VERSION = "3.32.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -986,6 +986,8 @@ export function buildSchemas(basicCatalog = null) {
           // icon, a "+N more" tag and a detail line, all row-relative.
           subtitle: RecordAny.optional(),
           icon: RecordAny.optional(),
+          // 3.32: a status tag after the text ({path, tonePath?}).
+          tag: RecordAny.optional(),
           more: RecordAny.optional(),
           // 3.3: the row's review of the column's field ({path}); the
           // subtitle's own review rides on subtitle.reviewPath.
@@ -4316,6 +4318,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (
           !column.subtitle &&
           !column.icon &&
+          !column.tag &&
           !column.more &&
           !column.detail &&
           !column.caption &&
@@ -4335,6 +4338,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const icon = cellIcon(at(column.icon));
         const label = column.icon ? str(getByPath(row, column.icon.labelPath)) : "";
         const tone = column.icon?.tonePath ? badgeTone(getByPath(row, column.icon.tonePath)) : "neutral";
+        // 3.32: a status tag after the text, its words and tone per row
+        // (an empty one draws nothing).
+        const tagText = str(at(column.tag));
+        const tagTone = column.tag?.tonePath ? badgeTone(getByPath(row, column.tag.tonePath)) : "neutral";
         const more = moreCount(at(column.more));
         // 1.10: all the values behind the tag, listed in its title.
         const moreValues =
@@ -4404,6 +4411,11 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                 </svg>`
               : nothing}
             <span class="am-cell-value" data-review=${review ? review.state : nothing}>${value}</span>
+            ${tagText
+              ? html`<span class="am-badge am-cell-tag" data-tone=${tagTone} data-a2ui-tag=${column.path || nothing}
+                  >${tagText}</span
+                >`
+              : nothing}
             ${renderCellReview(review)} ${this.renderCellAction(row, column)}
             ${more > 0 && revealKey !== null
               ? html`<span

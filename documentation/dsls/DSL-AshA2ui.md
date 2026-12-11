@@ -2062,7 +2062,8 @@ column name
 
 
 How the data grid draws one of a `:table` component's fields: a second
-line under the value, a leading icon chosen per row, a "+N more" tag
+line under the value, a leading icon chosen per row, a status tag after
+the value, a "+N more" tag
 from a count, and a detail line under the value (under the badge, on
 the `row_layout` badge column). The fields a column reads from must be
 table fields; the grid draws them inside the column rather than as
@@ -2095,6 +2096,15 @@ end
 ```
 
 ```
+column :title do
+  tag :status
+  tag_labels awarded: "Awarded", open: "Open", closed: "Closed"
+  tag_tones awarded: :success, open: :info
+end
+
+```
+
+```
 column :file_name do
   icon :file_kind
   icon_names pdf: :file_pdf, docx: :file_doc, png: :file_image, other: :file
@@ -2119,6 +2129,9 @@ end
 | [`icon_names`](#a2ui-component-column-icon_names){: #a2ui-component-column-icon_names } | `keyword` | `[]` | The icon per `icon` value, from `AshA2ui.Column.icons/0` (`:check`, `:x`, `:user_check`, `:user_x`, `:alert`, `:clock`, `:info`, `:refresh`, `:extend`, and the file icons `:file`, `:file_pdf`, `:file_doc`, `:file_image`). A value without an entry gets no icon. |
 | [`icon_tones`](#a2ui-component-column-icon_tones){: #a2ui-component-column-icon_tones } | `keyword` | `[]` | The tone per `icon` value, from the badge tone vocabulary (`AshA2ui.RowLayout.tones/0`). Unmatched values are `:neutral`. |
 | [`icon_labels`](#a2ui-component-column-icon_labels){: #a2ui-component-column-icon_labels } | `keyword` | `[]` | The accessible label per `icon` value. Defaults to the humanized value. |
+| [`tag`](#a2ui-component-column-tag){: #a2ui-component-column-tag } | `atom` |  | A table field whose value is drawn as a status tag after the column's text ("Snow clearing · Awarded"), so a title column can carry its record's status. Rows carry the tag's words at the reserved `_tag_<column>` key (`""` when the value is `nil` or `""`: no tag) and its tone at `_tag_tone_<column>`. |
+| [`tag_labels`](#a2ui-component-column-tag_labels){: #a2ui-component-column-tag_labels } | `keyword` | `[]` | The tag's words per `tag` value, e.g. `tag_labels awarded: "Awarded"`, translated in the metadata domain. Defaults to the humanized value. |
+| [`tag_tones`](#a2ui-component-column-tag_tones){: #a2ui-component-column-tag_tones } | `keyword` | `[]` | The tag's colour per `tag` value, from the badge tone vocabulary (`AshA2ui.RowLayout.tones/0`: `:neutral`, `:info`, `:success`, `:warning`, `:danger`, `:accent`). Unmatched values are `:neutral`. |
 | [`more`](#a2ui-component-column-more){: #a2ui-component-column-more } | `atom` |  | A table field holding how many values the cell's field has (a `count` aggregate beside a `first` one): when it is 2 or more the grid adds a "+N more" tag, N being the count minus one. Rows carry the tag's text, translated and pluralized, at `_more_text_<column>` (the binding's `textPath`). |
 | [`detail`](#a2ui-component-column-detail){: #a2ui-component-column-detail } | `atom` |  | A table field whose value picks a detail line drawn under the value (`detail_text`). Rows carry the text at the reserved `_detail_<column>` key (`""` when the value has none). |
 | [`detail_date`](#a2ui-component-column-detail_date){: #a2ui-component-column-detail_date } | `atom` |  | A table field holding the date the renderer puts in place of `{date}` in the detail text, formatted in the reader's locale. |

@@ -2041,7 +2041,8 @@ defmodule AshA2ui do
     name: :column,
     describe: """
     How the data grid draws one of a `:table` component's fields: a second
-    line under the value, a leading icon chosen per row, a "+N more" tag
+    line under the value, a leading icon chosen per row, a status tag after
+    the value, a "+N more" tag
     from a count, and a detail line under the value (under the badge, on
     the `row_layout` badge column). The fields a column reads from must be
     table fields; the grid draws them inside the column rather than as
@@ -2064,6 +2065,13 @@ defmodule AshA2ui do
         detail :status_detail
         detail_date :due_on
         detail_text overdue: "Overdue since {date}", due_soon: "Due {date}"
+      end
+      """,
+      """
+      column :title do
+        tag :status
+        tag_labels awarded: "Awarded", open: "Open", closed: "Closed"
+        tag_tones awarded: :success, open: :info
       end
       """,
       """
@@ -2120,6 +2128,34 @@ defmodule AshA2ui do
         doc: """
         The accessible label per `icon` value. Defaults to the humanized
         value.
+        """
+      ],
+      tag: [
+        type: :atom,
+        doc: """
+        A table field whose value is drawn as a status tag after the
+        column's text ("Snow clearing · Awarded"), so a title column can
+        carry its record's status. Rows carry the tag's words at the
+        reserved `_tag_<column>` key (`""` when the value is `nil` or `""`:
+        no tag) and its tone at `_tag_tone_<column>`.
+        """
+      ],
+      tag_labels: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        The tag's words per `tag` value, e.g. `tag_labels awarded:
+        "Awarded"`, translated in the metadata domain. Defaults to the
+        humanized value.
+        """
+      ],
+      tag_tones: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        The tag's colour per `tag` value, from the badge tone vocabulary
+        (`AshA2ui.RowLayout.tones/0`: `:neutral`, `:info`, `:success`,
+        `:warning`, `:danger`, `:accent`). Unmatched values are `:neutral`.
         """
       ],
       more: [

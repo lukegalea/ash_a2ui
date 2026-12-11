@@ -19,8 +19,9 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
       of their own, the icon options only alongside an `icon`, the detail
       options only alongside a `detail` and `caption_text` only alongside a
       `caption`, `icon_names` drawn from
-      `AshA2ui.Column.icons/0`, `icon_tones` from `AshA2ui.RowLayout.tones/0`,
-      and `icon_labels`/`detail_text` values that are strings,
+      `AshA2ui.Column.icons/0`, `icon_tones`/`tag_tones` from
+      `AshA2ui.RowLayout.tones/0`, and `icon_labels`/`tag_labels`/
+      `detail_text` values that are strings,
     * `display :board` appears only on `:table` components that declare a
       `sections` block and a `row_layout` (lanes render cards).
 
@@ -317,7 +318,9 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
       {is_nil(Map.get(column, :help)) and not is_nil(Map.get(column, :help_title)),
        "help_title without help"},
       {is_nil(Map.get(column, :caption)) and not is_nil(Map.get(column, :caption_text)),
-       "caption_text without a caption field"}
+       "caption_text without a caption field"},
+      {is_nil(Map.get(column, :tag)) and [column.tag_labels, column.tag_tones] != [[], []],
+       "tag_labels or tag_tones without a tag field"}
     ]
   end
 
@@ -333,6 +336,9 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
       {:icon_tones, column.icon_tones, &(&1 in AshA2ui.RowLayout.tones()),
        "one of #{inspect(AshA2ui.RowLayout.tones())}"},
       {:icon_labels, column.icon_labels, &is_binary/1, "a string"},
+      {:tag_labels, column.tag_labels, &is_binary/1, "a string"},
+      {:tag_tones, column.tag_tones, &(&1 in AshA2ui.RowLayout.tones()),
+       "one of #{inspect(AshA2ui.RowLayout.tones())}"},
       {:detail_text, column.detail_text, &is_binary/1, "a string"},
       {:detail_icon_names, column.detail_icon_names, &(&1 in AshA2ui.Column.icons()),
        "one of #{inspect(AshA2ui.Column.icons())}"},
