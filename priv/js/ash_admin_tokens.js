@@ -617,6 +617,8 @@ export const CELL_ICONS = {
     "M8 10a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5z",
     "M6.5 15.5l2.5-2.5 1.5 1.5 1.5-1.5 1.5 1.5",
   ],
+  // 3.31: points on to a next step (a table's primary action button).
+  chevron_right: ["M8 5l5 5-5 5"],
 };
 
 /** The cell icon for a row's `_icon_<column>` value, or null for none. */

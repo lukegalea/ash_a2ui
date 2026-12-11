@@ -1661,6 +1661,18 @@ defmodule AshA2ui.Encoder do
       "inline" => true
     })
     |> maybe_put("width", Map.get(action, :width))
+    |> put_primary_icon(action)
+  end
+
+  # Catalog 3.31: an icon beside the button's label, leading unless declared
+  # trailing. Sent only when declared.
+  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: nil}), do: entry
+
+  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: icon, icon_position: position}) do
+    Map.merge(entry, %{
+      "icon" => to_string(icon),
+      "iconPosition" => to_string(position || :leading)
+    })
   end
 
   defp put_primary_action(entry, _table), do: entry

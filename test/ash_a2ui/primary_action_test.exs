@@ -18,7 +18,7 @@ defmodule AshA2ui.PrimaryActionTest do
   alias AshA2ui.Dynamic.Importer
   alias AshA2ui.Encoder
   alias AshA2ui.ResolvedView
-  alias AshA2ui.Test.{Paginated, Submission}
+  alias AshA2ui.Test.{Paginated, Submission, SubmissionLeadingIconUI, SubmissionSelectUI}
   alias AshA2ui.Test.SchemaHelper
 
   setup do
@@ -109,6 +109,36 @@ defmodule AshA2ui.PrimaryActionTest do
     refute Map.has_key?(by_id["data_grid"]["rowClick"], "inline")
     refute Map.has_key?(by_id["data_grid"]["rowClick"], "labelPath")
     refute Enum.any?(data["records"], &Map.has_key?(&1, "_primary_label"))
+  end
+
+  describe "an icon beside the label (catalog 3.31)" do
+    test "the row click carries the icon and its position, and validates" do
+      {by_id, _data} = surface(SubmissionSelectUI)
+      grid = by_id["data_grid"]
+
+      assert %{"label" => "View", "icon" => "chevron_right", "iconPosition" => "trailing"} =
+               grid["rowClick"]
+
+      catalog = "priv/a2ui/admin_v1/catalog.json" |> File.read!() |> Jason.decode!()
+      assert SchemaHelper.validate_catalog_component(catalog, "dataGrid", grid) == :ok
+    end
+
+    test "the icon leads unless declared trailing" do
+      {by_id, _data} = surface(SubmissionLeadingIconUI)
+
+      assert %{"icon" => "check", "iconPosition" => "leading"} = by_id["data_grid"]["rowClick"]
+    end
+
+    test "without an icon the row click carries neither" do
+      {by_id, _data} = surface(Submission)
+
+      refute Map.has_key?(by_id["data_grid"]["rowClick"], "icon")
+      refute Map.has_key?(by_id["data_grid"]["rowClick"], "iconPosition")
+    end
+
+    test "chevron_right is in the icon vocabulary" do
+      assert :chevron_right in AshA2ui.Column.icons()
+    end
   end
 
   describe "dynamic specs" do
@@ -315,6 +345,48 @@ defmodule AshA2ui.PrimaryActionTest do
         )
 
       assert result =~ ~r/has an unknown variant in variants/
+    end
+
+    test "the icon must be one of the column icons" do
+      result =
+        define(
+          resource(
+            quote do
+              component :table do
+                fields [:title]
+
+                primary_action do
+                  icon :rocket
+                end
+              end
+
+              unquote(@form)
+            end
+          )
+        )
+
+      assert result =~ ~r/has an unknown icon :rocket/
+    end
+
+    test "icon_position needs an icon" do
+      result =
+        define(
+          resource(
+            quote do
+              component :table do
+                fields [:title]
+
+                primary_action do
+                  icon_position :trailing
+                end
+              end
+
+              unquote(@form)
+            end
+          )
+        )
+
+      assert result =~ ~r/declares icon_position without icon/
     end
 
     test "only tables take a primary_action" do

@@ -211,10 +211,12 @@ defmodule AshA2ui.Experience do
   `placeholder`; 3.29 the entityPage `topBar` (a flow's progress and
   back link above the header) and `eyebrow` ("Step N of M" over the
   title); 3.30 `editableDocument`'s `confirmPending` (a confirmation
-  before a submit while values wait).
+  before a submit while values wait); 3.31 the dataGrid `rowClick` `icon`
+  and `iconPosition` (an icon in a table's primary action button) and
+  `chevron_right` in the column icon vocabulary.
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.30.0"
+  def admin_catalog_version, do: "3.31.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders
