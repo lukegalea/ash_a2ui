@@ -2755,11 +2755,10 @@ defmodule AshA2ui.Encoder do
     %{"label" => action.label, "action" => "invoke", "context" => context}
   end
 
-  # Catalog 3.32: the addresses a step bar reads from a selected row.
-  defp step_bar_row_data(_view, nil, _record), do: %{}
-
+  # Catalog 3.32: the addresses a step bar reads from a selected row. A
+  # table is a plain map here (`table[:name]` is nil without one).
   defp step_bar_row_data(view, table, record),
-    do: AshA2ui.StepBar.row_data(view.step_bar, table.name, record)
+    do: AshA2ui.StepBar.row_data(view.step_bar, table[:name], record)
 
   # Catalog 3.32: a `select_row` table's selected row, kept by the client
   # at /ui/selected/<table>, none at first.
