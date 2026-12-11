@@ -103,8 +103,10 @@ Work down this ladder and stop at the first rung that fits:
 3. The page needs bespoke interactions, custom widgets, or pixel-level
    control → **write plain LiveView** (or use Backpex for Ecto-first admin
    panels). Don't fight the fixed component catalog. A *linear* multi-step
-   form over one Ash action is not a reason to leave: declare form `step`s.
-   Branching flows, uploads and steps that wait on background jobs are.
+   form over one Ash action is not a reason to leave: declare form `step`s,
+   and a form field over an `Ash.Type.File` argument takes files (admin
+   catalog, through `AshA2ui.LiveRenderer`). Branching flows and steps that
+   wait on background jobs are.
 4. Only one Phoenix web client exists and nothing needs to consume a UI
    protocol → plain LiveView; the protocol indirection buys nothing yet.
 

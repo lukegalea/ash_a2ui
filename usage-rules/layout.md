@@ -70,10 +70,55 @@ topics for the full contracts.
 - The panel's primary label reads "Next" until the last step, then the
   usual "Create X" / "Save changes"; the submit button appears only on the
   last step.
-- Use steps for linear, server-validated flows. Branching flows, uploads,
-  and steps that wait on background jobs belong in a LiveView. Agent-composed
+- Use steps for linear, server-validated flows. A step may hold a field
+  that takes files (see "Form fields that take files"): Next never checks
+  the files, which go with the submit. Branching flows and steps that wait
+  on background jobs belong in a LiveView. Agent-composed
   (`AshA2ui.Dynamic`) specs have no step vocabulary; the importer rejects
   them visibly.
+
+## Form fields that take files
+
+- A `:form` field whose name is an `Ash.Type.File` argument of the form's
+  action takes files: `:file` for one, `{:array, :file}` for several. Its
+  `argument` entity declares the limits:
+
+  ```elixir
+  component :form do
+    create_action :submit
+    fields [:title, :attachments]
+  end
+
+  argument :attachments do
+    label "Supporting documents"
+    help "PDF, DOC or DOCX, up to 100 MB each"   # the line under the drop zone
+    placeholder "Click to upload files"          # the call to choose
+    accept [".pdf", ".doc", ".docx"]             # extensions or MIME types
+    max_file_size 100_000_000                    # bytes, default 8_000_000
+    max_files 10                                 # a list only, default 10
+  end
+  ```
+
+- The action receives each file as a `Plug.Upload` (`Ash.Type.File` casts
+  it): read it with `Ash.Type.File.path/1`, `filename/1` and
+  `content_type/1` inside the action. The file is removed after the action
+  runs, so copy what you keep.
+- Admin catalog only, through `AshA2ui.LiveRenderer` (it calls
+  `allow_upload/3` and draws the hidden inputs). A page with its own
+  `render/1` adds
+  `<AshA2ui.LiveRenderer.upload_inputs uploads={@uploads} names={@ash_a2ui_upload_names} />`.
+  The basic catalog draws no upload field, and the `:surfaces` take none.
+- Each file is checked when it is chosen, on its own; a refused one shows
+  its own error and the others stay. LiveView checks them again when they
+  arrive, and a refused one refuses the submit at the field.
+- The browser keeps the chosen files until the submit, by surface and
+  field. A flow whose pages are separate LiveViews keeps them across a
+  live navigation (`push_navigate`, a live link, within one
+  `live_session`) away and back, not across a full page load. A
+  successful submit forgets them.
+- Don't read `/form/<field>` as files: it holds descriptions
+  (`[%{"id", "name", "type", "size"}]`) for drawing, and the server never
+  passes it to the action.
 
 ## A page's place in a flow of pages (`flow_progress`)
 
