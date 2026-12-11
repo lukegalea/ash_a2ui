@@ -2567,7 +2567,7 @@ defmodule AshA2ui.Encoder do
         "layout" => to_string(alert.layout)
       }
       |> maybe_put("title", alert.title && Label.translate(view.l10n, alert.title))
-      |> maybe_put("message", alert.message && %{"@path" => "#{path}/#{alert.message}"})
+      |> put_alert_message(view, alert, path)
       |> maybe_put("linkHref", alert.link_href && %{"@path" => "#{path}/#{alert.link_href}"})
       |> maybe_put("linkLabel", alert.link_label && %{"@path" => "#{path}/#{alert.link_label}"})
       |> put_review_summary(detail, path)
@@ -2613,6 +2613,35 @@ defmodule AshA2ui.Encoder do
       }
       | heading ++ fields
     ]
+  end
+
+  # An alert's message: a record field's binding, or (catalog 3.42) the
+  # declared text, translated; a text with a `message_link` is sent as its
+  # parts instead (`messageLink`): the words around the link, split after
+  # translation, and the link's words and address bound to the record.
+  defp put_alert_message(banner, _view, %AshA2ui.Alert{message: nil}, _path), do: banner
+
+  defp put_alert_message(banner, _view, %AshA2ui.Alert{message: field}, path)
+       when is_atom(field),
+       do: Map.put(banner, "message", %{"@path" => "#{path}/#{field}"})
+
+  defp put_alert_message(banner, view, %AshA2ui.Alert{message_link: nil} = alert, _path),
+    do: Map.put(banner, "message", AshA2ui.Alert.text(alert, view.l10n))
+
+  defp put_alert_message(banner, view, %AshA2ui.Alert{message_link: link} = alert, path) do
+    {before, rest} = alert |> AshA2ui.Alert.text(view.l10n) |> AshA2ui.Alert.split()
+
+    Map.put(
+      banner,
+      "messageLink",
+      %{
+        "before" => before,
+        "label" => %{"@path" => "#{path}/#{link.label}"},
+        "href" => %{"@path" => "#{path}/#{link.href}"},
+        "after" => rest
+      }
+      |> maybe_put("newTab", link.new_tab || nil)
+    )
   end
 
   # Catalog 3.6: an alert's review summary: its link and count, computed
@@ -5900,12 +5929,35 @@ defmodule AshA2ui.Encoder do
     header ++ controls ++ options
   end
 
+  # The basic alert's message (3.42: a declared text, its link's words
+  # in the sentence).
+  defp basic_alert_message(_view, %AshA2ui.Alert{message: field}, path) when is_atom(field),
+    do: %{"@path" => "#{path}/#{field}"}
+
+  defp basic_alert_message(view, %AshA2ui.Alert{message_link: nil} = alert, _path),
+    do: AshA2ui.Alert.text(alert, view.l10n)
+
+  defp basic_alert_message(view, %AshA2ui.Alert{message_link: link} = alert, path) do
+    {before, rest} = alert |> AshA2ui.Alert.text(view.l10n) |> AshA2ui.Alert.split()
+
+    # A literal `${` in the words is escaped, so it is drawn as typed.
+    escape = &String.replace(&1, "${", "\\${")
+
+    %{
+      "@call" => "formatString",
+      "args" => %{
+        "value" => escape.(before) <> "${" <> path <> "/#{link.label}}" <> escape.(rest)
+      }
+    }
+  end
+
   # A :detail component renders its context's selected record: a heading
   # and one label/value Row per field, each value Text bound to the
   # absolute /detail/<context>/<field> path (an unselected context renders
   # empty values — the server writes %{}).
   # An alert (catalog 3.5) in the basic catalog: its title and message in a
-  # Card, the link left out.
+  # Card, the link left out. A message text's `message_link` (3.42) leaves
+  # its words in the sentence, not linked.
   defp detail_components(view, %{component: %{alert: %AshA2ui.Alert{} = alert}} = detail) do
     base = "detail_#{detail.name}"
 
@@ -5926,7 +5978,7 @@ defmodule AshA2ui.Encoder do
           %{
             "id" => "#{base}_message",
             "component" => "Text",
-            "text" => %{"@path" => "/detail/#{detail.context}/#{alert.message}"}
+            "text" => basic_alert_message(view, alert, "/detail/#{detail.context}")
           }
         ],
         else: []

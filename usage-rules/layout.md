@@ -921,9 +921,34 @@ topics for the full contracts.
   end
   ```
 
+- A link inside the alert's sentence (catalog 3.42): declare `message` as
+  the text, with a `%{link}` placeholder, and a `message_link` whose `label`
+  and `href` are fields of the record. The text translates as one pattern,
+  the placeholder kept. The stock alert draws the link inline (`new_tab`
+  opens a new tab); a record with no address leaves the words plain, and a
+  `javascript:`/`vbscript:`/`data:` address is never followed. A host that
+  swaps `alertBanner` gets `messageLink` `{before, label, href, newTab?,
+  after}`. The alert's own `link_href`/`link_label` button is separate.
+
+  ```elixir
+  alert do
+    variant :ai
+    title "These values were filled in for you"
+    message "Filled in from the %{link} request."
+
+    message_link do
+      label :request_title
+      href :request_url
+      new_tab true
+    end
+  end
+  ```
+
 - A header field, a nav entry that does not start a section, a `run` that is
   not an update action, a button with both or neither of `run` and `href`,
-  or a lead component with a `section` does not compile.
+  a lead component with a `section`, or a `message_link` without a message
+  text naming `%{link}` exactly once (or such a text without one) does not
+  compile.
 
 ## Table card headers (`heading`, `description`)
 

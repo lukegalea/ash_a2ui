@@ -13,8 +13,13 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
     * `lead` is only on `:detail` components outside any `section`, and
       `visible` only on lead ones, naming a public field of the context's
       resource;
-    * an `alert` is only on a `:detail` component, its `message`,
-      `link_href` and `link_label` public fields of the context's resource;
+    * an `alert` is only on a `:detail` component, its `message` (when a
+      field), `link_href` and `link_label` public fields of the context's
+      resource;
+    * an alert's `message_link` (3.42) fills the `%{link}` placeholder of
+      a `message` text, once: the text names it exactly once, and a text
+      naming it declares the link; its `label` and `href` are public fields
+      of the context's resource;
     * a `review_summary` is only on an `alert`, which then declares no link
       of its own.
   """
@@ -22,6 +27,7 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
   use Spark.Dsl.Verifier
 
   alias Ash.Resource.Info
+  alias AshA2ui.Alert.MessageLink
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -233,7 +239,33 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
          {:review_summary,
           "a review summary draws the alert's link: drop the alert's `link_href` and `link_label`"}
 
+  defp placement_error(%{alert: %AshA2ui.Alert{} = alert}), do: message_link_error(alert)
+
   defp placement_error(_component), do: nil
+
+  # 3.42: a message_link fills the `%{link}` of a message text, once.
+  defp message_link_error(%{message: message, message_link: link}) do
+    placeholders =
+      if is_binary(message),
+        do: length(String.split(message, MessageLink.placeholder())) - 1,
+        else: 0
+
+    cond do
+      link && not is_binary(message) ->
+        {:alert,
+         "a message_link fills the `%{link}` of a message text: declare `message` as a " <>
+           "string naming `%{link}`"}
+
+      link && placeholders != 1 ->
+        {:alert, "the message text must name `%{link}` exactly once, where the link goes"}
+
+      is_nil(link) and placeholders > 0 ->
+        {:alert, "the message text names `%{link}`: declare its `message_link`"}
+
+      true ->
+        nil
+    end
+  end
 
   defp component_fields_error(%{name: :detail} = component, contexts, error) do
     resource = contexts[component.context] && contexts[component.context].resource
@@ -259,7 +291,15 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
           []
 
         alert ->
-          [message: alert.message, link_href: alert.link_href, link_label: alert.link_label]
+          link = alert.message_link
+
+          [
+            message: if(is_atom(alert.message), do: alert.message),
+            link_href: alert.link_href,
+            link_label: alert.link_label,
+            message_link: link && link.label,
+            message_link: link && link.href
+          ]
       end
 
     Enum.reject([visible: component.visible] ++ alert, fn {_option, name} -> is_nil(name) end)

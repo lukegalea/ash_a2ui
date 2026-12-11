@@ -12,6 +12,20 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a link inside an alert's message (admin catalog 3.42.0)
+
+An `alert`'s `message` may now be the text itself, translated in the
+metadata domain, instead of a field of the record. Its `%{link}`
+placeholder is the alert's new `message_link` (`label`, `href`, optional
+`new_tab`): a link inside the sentence whose words and address come from
+the record. The text translates as one pattern with the placeholder kept,
+so a translation places the link. The admin alertBanner gains
+`messageLink` `{before, label, href, newTab?, after}`: the stock element
+draws the link inline, plain words when the record has no address, and
+never follows a `javascript:`, `vbscript:` or `data:` address. The basic
+catalog draws the link's words in the sentence, unlinked. The alert's
+`link_href`/`link_label` link is unchanged. (#228)
+
 ### Added: a form field that takes files (admin catalog 3.41.0)
 
 A `:form` field whose name is an `Ash.Type.File` argument of the form's
