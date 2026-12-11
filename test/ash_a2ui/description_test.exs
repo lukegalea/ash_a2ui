@@ -1,6 +1,6 @@
 defmodule AshA2ui.DescriptionTest do
   @moduledoc """
-  Admin catalog 3.32: a surface's `description`, one line under the page's
+  Admin catalog 3.33: a surface's `description`, one line under the page's
   title. The entityPage carries it as `description`: the translated text,
   or a `formatString` call that fills its placeholders from the host page's
   values and the context's record, which is read for them.

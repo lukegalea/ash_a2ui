@@ -1,7 +1,7 @@
 defmodule AshA2ui.Test.DossierDescribedPageUI do
   @moduledoc """
   Standalone UI fixture for a description under a declared page header's
-  title (admin catalog 3.32), with no placeholder.
+  title (admin catalog 3.33), with no placeholder.
   """
 
   use AshA2ui.Standalone

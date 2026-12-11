@@ -456,7 +456,7 @@ description text
 ```
 
 
-One short line under the page's title (admin catalog 3.32), and under
+One short line under the page's title (admin catalog 3.33), and under
 the "Step N of M" eyebrow when the surface's `flow_progress` draws one.
 The plain heading and a declared `page_header` draw it alike. The text
 is translated in the metadata domain; each `%{name}` placeholder in it
@@ -2509,7 +2509,7 @@ end
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`variant`](#a2ui-component-alert-variant){: #a2ui-component-alert-variant } | `:info \| :success \| :warning \| :danger \| :neutral` | `:info` | The alert's tone. |
+| [`variant`](#a2ui-component-alert-variant){: #a2ui-component-alert-variant } | `:info \| :success \| :warning \| :danger \| :neutral \| :ai` | `:info` | The alert's tone. `:ai` (admin catalog 3.32) marks content filled in for the person ("These values were filled in for you; check them"), so it reads apart from an ordinary notice. The stock catalogs draw it as `:info`; a host that swaps the alert draws its own. |
 | [`layout`](#a2ui-component-alert-layout){: #a2ui-component-alert-layout } | `:inline \| :section` | `:inline` | `:inline` sits with the content around it; `:section` spans the page with its link at the end, for a notice that is about the whole page. |
 | [`title`](#a2ui-component-alert-title){: #a2ui-component-alert-title } | `String.t` |  | The alert's title, translated in the metadata domain. |
 | [`message`](#a2ui-component-alert-message){: #a2ui-component-alert-message } | `atom` |  | A public attribute, calculation or aggregate of the context's record holding the alert's text. Read with the record at `/detail/<context>/<field>`. |

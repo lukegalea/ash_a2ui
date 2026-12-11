@@ -93,7 +93,7 @@ defmodule AshA2ui.Info do
     |> Enum.find(&is_struct(&1, AshA2ui.PageHeader))
   end
 
-  @doc "The `description` entity declared in the `a2ui` section, if any (admin catalog 3.32)."
+  @doc "The `description` entity declared in the `a2ui` section, if any (admin catalog 3.33)."
   @spec description(module | Spark.Dsl.t()) :: AshA2ui.Description.t() | nil
   def description(resource_or_ui_module) do
     resource_or_ui_module
