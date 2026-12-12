@@ -26,6 +26,7 @@ defmodule AshA2ui.Gettext.Metadata do
   records are record data, not metadata.
   """
 
+  alias AshA2ui.Experience
   alias AshA2ui.L10n
   alias AshA2ui.Label
   alias AshA2ui.ResolvedView
@@ -94,6 +95,7 @@ defmodule AshA2ui.Gettext.Metadata do
       Enum.each(view.details, &collect_detail(&1, view))
       Enum.each(view.document_panes, &collect_document_pane(&1, view.l10n))
       Enum.each(view.editable_documents, &collect_editable_document(&1, view))
+      collect_form(view)
       collect_flow_progress(view.flow_progress, view.l10n)
       collect_step_bar(view.step_bar, view.l10n)
     end
@@ -107,6 +109,20 @@ defmodule AshA2ui.Gettext.Metadata do
     for %{kind: :resource, id: id} <-
           registry |> AshA2ui.Canvas.build_graph(opts) |> Map.fetch!(:nodes) |> Map.values() do
       AshA2ui.Canvas.resolve(id, [registry: registry] ++ opts)
+    end
+  end
+
+  # A form's submit words and a context form's heading are written to the
+  # task panel when it opens, never by a render without records.
+  defp collect_form(view) do
+    case Enum.find(view.components, &(&1.name == :form)) do
+      nil ->
+        :ok
+
+      form ->
+        if view.form_context, do: Experience.panel_state(:edit, view, nil)
+        if form.submit_label, do: Label.translate(view.l10n, form.submit_label)
+        :ok
     end
   end
 

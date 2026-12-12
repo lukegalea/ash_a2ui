@@ -367,8 +367,24 @@ defmodule AshA2ui.Info do
       |> put_context_values(resolved_view, selected, fetched)
       |> put_diagram_values(resolved_view, selected)
       |> put_editable_document_values(resolved_view, selected)
+      |> put_context_form_state(resolved_view, selected)
 
     {records, opts}
+  end
+
+  # A form bound to a context opens on the record it selects, read as the
+  # actor through the context's read (`AshA2ui.ContextForm`).
+  defp put_context_form_state(opts, %{form_context: nil}, _selected), do: opts
+
+  defp put_context_form_state(opts, resolved_view, selected) do
+    record =
+      case AshA2ui.ContextForm.fetch(resolved_view, selected, read_opts(resolved_view, opts)) do
+        {:ok, record} -> record
+        {:error, error} -> raise Ash.Error.to_error_class(error)
+        _none -> nil
+      end
+
+    Keyword.put(opts, :context_form_state, AshA2ui.ContextForm.state(resolved_view, record))
   end
 
   # The selected record of every context a `:detail` component (or the page

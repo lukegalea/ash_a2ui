@@ -17,6 +17,9 @@ defmodule AshA2ui.ResolvedView do
     * `read_action`/`create_action`/`update_action` fall back to the
       resource's primary action of the matching type when a component omits
       them
+    * `form_context` is the context a `:form` edits the record of (its
+      `context`), `nil` for a form a table row's Edit fills (see
+      `AshA2ui.ContextForm`)
     * `selects` maps every form field backed by a `belongs_to` relationship
       (inferred by matching the field name against a relationship's
       `source_attribute`, or declared explicitly via the field's
@@ -93,6 +96,7 @@ defmodule AshA2ui.ResolvedView do
     :read_action,
     :create_action,
     :update_action,
+    :form_context,
     :query,
     :catalog,
     component_order: :kind,
@@ -328,6 +332,7 @@ defmodule AshA2ui.ResolvedView do
           read_action: atom | nil,
           create_action: atom | nil,
           update_action: atom | nil,
+          form_context: atom | nil,
           query: AshA2ui.Query.t() | nil,
           row_actions: [atom],
           bulk_actions: [atom],
@@ -438,7 +443,12 @@ defmodule AshA2ui.ResolvedView do
     sectioned? = Enum.any?(tables, & &1.sections)
     single = if match?([_only], tables) and not sectioned?, do: hd(tables)
 
-    create_action = component_action(form, :create_action, resource, :create)
+    # A form bound to a context only edits its record (AshA2ui.ContextForm).
+    create_action =
+      if form && form.context,
+        do: nil,
+        else: component_action(form, :create_action, resource, :create)
+
     update_action = component_action(form, :update_action, resource, :update)
 
     editable_documents =
@@ -476,6 +486,7 @@ defmodule AshA2ui.ResolvedView do
       read_action: single && single.read_action,
       create_action: create_action,
       update_action: update_action,
+      form_context: form && form.context,
       query: single && single.query,
       row_actions: tables |> Enum.flat_map(& &1.row_actions) |> Enum.uniq(),
       bulk_actions: tables |> Enum.flat_map(& &1.bulk_actions) |> Enum.uniq(),

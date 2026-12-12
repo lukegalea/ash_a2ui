@@ -606,6 +606,7 @@ defmodule AshA2ui.Encoder do
     |> put_export_state(view)
     |> put_bulk_state(view)
     |> put_experience_state(view)
+    |> put_context_form_state(opts)
     |> put_lane_totals(view)
     |> put_matrix_data(view)
     |> put_wizard_state(view)
@@ -1583,7 +1584,7 @@ defmodule AshA2ui.Encoder do
 
   defp admin_form_sections(view, form, options) do
     if form.nested_forms == [] and form.steps == [] do
-      {[admin_record_panel(form) | admin_panel_descendants(view, form, options)],
+      {[admin_record_panel(view, form) | admin_panel_descendants(view, form, options)],
        ["record_panel"]}
     else
       {form_components(view, form) ++ form_descendants(view, form, options), ["form_slot"]}
@@ -2412,7 +2413,9 @@ defmodule AshA2ui.Encoder do
     }
   end
 
-  defp admin_record_panel(form) do
+  # Catalog 3.47: a form bound to a context is part of the page (`inline`),
+  # not a task opened from it.
+  defp admin_record_panel(view, form) do
     %{
       "id" => "record_panel",
       "component" => "recordPanel",
@@ -2422,6 +2425,7 @@ defmodule AshA2ui.Encoder do
       "children" =>
         Enum.map(form.fields, &"field_display_#{&1}") ++ ["form_section", "action_bar"]
     }
+    |> maybe_put("inline", if(view.form_context, do: true))
   end
 
   defp admin_panel_descendants(view, form, options) do
@@ -2450,7 +2454,7 @@ defmodule AshA2ui.Encoder do
       "primaryLabel" => %{"@path" => "/ui/panel/primary_label"},
       "busy" => false,
       "action" => submit_action(view, "action_bar"),
-      "children" => ["form_cancel_button"]
+      "children" => cancel_ids(view)
     }
 
     field_displays ++
@@ -4697,6 +4701,9 @@ defmodule AshA2ui.Encoder do
 
   # Whether the surface has a record-task panel for view_record to open:
   # the form component's panel is the only view target.
+  # A form bound to a context is no target: it edits its context's record.
+  defp form_target?(%{form_context: context}) when not is_nil(context), do: false
+
   defp form_target?(view) do
     Enum.any?(view.components, &(&1.name == :form))
   end
@@ -5473,7 +5480,7 @@ defmodule AshA2ui.Encoder do
       %{
         "id" => "form_footer",
         "component" => "Column",
-        "children" => ["form_submit_slot", "form_cancel_button"]
+        "children" => ["form_submit_slot" | cancel_ids(view)]
       }
     ]
 
@@ -5692,8 +5699,15 @@ defmodule AshA2ui.Encoder do
       cancel_components(view)
   end
 
+  # A form bound to a context has no Cancel: it is always open on its record
+  # (AshA2ui.ContextForm).
+  defp cancel_ids(%{form_context: nil}), do: ["form_cancel_button"]
+  defp cancel_ids(_view), do: []
+
   # The Cancel button (basic form and the admin ActionBar secondary):
   # dispatches the existing cancel_record_task envelope.
+  defp cancel_components(%{form_context: context}) when not is_nil(context), do: []
+
   defp cancel_components(view) do
     [
       %{
@@ -6842,6 +6856,23 @@ defmodule AshA2ui.Encoder do
       Map.update!(value, "ui", &Map.put(&1, "wizard", AshA2ui.Wizard.state(view, 0)))
     else
       value
+    end
+  end
+
+  # A form bound to a context opens on its record (`AshA2ui.ContextForm`):
+  # its state, built with the record, replaces the form's and the panel's
+  # initial values (`:context_form_state`, from `AshA2ui.Info`).
+  defp put_context_form_state(value, opts) do
+    case Keyword.get(opts, :context_form_state) do
+      nil ->
+        value
+
+      state ->
+        Enum.reduce(state, value, fn
+          {"/form", form}, acc -> Map.put(acc, "form", form)
+          {"/select", select}, acc -> Map.put(acc, "select", select)
+          {"/ui/" <> key, ui}, acc -> put_in(acc, ["ui", key], ui)
+        end)
     end
   end
 
