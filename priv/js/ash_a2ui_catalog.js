@@ -1008,6 +1008,8 @@ function defineAnatomyElements({lit, basicCatalog}) {
           gap: 0.5rem;
           box-sizing: border-box;
           min-height: var(--a2ui-button-height, 2.5rem);
+          /* A button takes the browser's own font unless it is told otherwise. */
+          font-family: var(--a2ui-button-font-family, inherit);
           font-size: var(--a2ui-button-font-size, 0.875rem);
           font-weight: var(--a2ui-button-font-weight, 500);
           line-height: 1.25;
@@ -1031,12 +1033,12 @@ function defineAnatomyElements({lit, basicCatalog}) {
          * INTO its own shadow — translate +4px/+4px and the shadow goes
          * none. No fill shift, no scale. */
         .a2ui-button:hover:not(:disabled) {
-          transform: translate(4px, 4px);
+          transform: var(--a2ui-button-press-transform, translate(4px, 4px));
           box-shadow: var(--a2ui-button-box-shadow-none, none);
           background: var(--a2ui-button-background, var(--a2ui-color-surface, #ffffff));
         }
         .a2ui-button:active:not(:disabled) {
-          transform: translate(4px, 4px);
+          transform: var(--a2ui-button-press-transform, translate(4px, 4px));
           box-shadow: none;
         }
 
@@ -1060,7 +1062,7 @@ function defineAnatomyElements({lit, basicCatalog}) {
         }
         .a2ui-button.primary:hover:not(:disabled) {
           background: var(--a2ui-color-primary, #3b82f6);
-          transform: translate(4px, 4px);
+          transform: var(--a2ui-button-press-transform, translate(4px, 4px));
           box-shadow: none;
         }
 
