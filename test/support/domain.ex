@@ -56,5 +56,6 @@ defmodule AshA2ui.Test.Domain do
     resource AshA2ui.Test.SecureLease
     resource AshA2ui.Test.Packet
     resource AshA2ui.Test.Receipt
+    resource AshA2ui.Test.Docket
   end
 end

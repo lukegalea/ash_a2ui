@@ -236,8 +236,10 @@ defmodule AshA2ui.Experience do
   selected) and `untilSelected` (hidden while it waits); 3.45 the
   entityPage's `descriptionPagePath` and `descriptions` (a description
   picked by a host page value); 3.46 the dataGrid `rowClick` `iconPath`
-  (the primary action button's icon per row); 3.49 inputs the host
-  supplies to a form's or a document's action (server only).
+  (the primary action button's icon per row); 3.47 recordPanel's
+  `inline` (a form bound to a context's record, part of the page);
+  3.49 inputs the host supplies to a form's or a document's action
+  (server only).
   """
   @spec admin_catalog_version() :: String.t()
   def admin_catalog_version, do: "3.49.0"
@@ -435,6 +437,10 @@ defmodule AshA2ui.Experience do
     * `:edit` — visible, editable form showing, primary label =
       `save_changes_label/0` — the save/cancel pair together.
 
+  A form's declared `submit_label` replaces the create and edit primary
+  labels. A form bound to a context (`AshA2ui.ContextForm`) is titled by
+  its `label` in edit mode.
+
   Only `form_visible`/`view_visible` ever differ from the submit gate: the
   panel content is either the editable form (create/edit) or the derived
   read-only display (view), never both.
@@ -466,21 +472,46 @@ defmodule AshA2ui.Experience do
     primary_label =
       case mode do
         _form_mode when next_step? -> AshA2ui.Wizard.next_label(view.l10n)
-        :create -> create_label(view)
-        :edit -> save_changes_label(view.l10n)
         :view -> ""
+        form_mode -> submit_label(view, form_mode)
       end
 
     %{
       "visible" => sentinel(true),
       "mode" => to_string(mode),
-      "title" => panel_title(mode, view),
+      "title" => form_title(mode, view),
       "primary_label" => primary_label,
       "record_id" => (record_id && to_string(record_id)) || nil,
       "submit_visible" => sentinel(primary_label != "" and not next_step?),
       "form_visible" => sentinel(mode in [:create, :edit]),
       "view_visible" => sentinel(mode == :view)
     }
+  end
+
+  @doc """
+  The words of the form's submit in `mode` (`:create` or `:edit`): the
+  form's declared `submit_label`, else `create_label/1` or
+  `save_changes_label/1`.
+  """
+  @spec submit_label(ResolvedView.t(), :create | :edit) :: String.t()
+  def submit_label(view, :create), do: form_text(view, :submit_label) || create_label(view)
+
+  def submit_label(view, :edit),
+    do: form_text(view, :submit_label) || save_changes_label(view.l10n)
+
+  # A context form's heading is its `label`; any other panel's is the
+  # mode's title.
+  defp form_title(:edit, %ResolvedView{form_context: context} = view) when not is_nil(context),
+    do: form_text(view, :label) || panel_title(:edit, view)
+
+  defp form_title(mode, view), do: panel_title(mode, view)
+
+  # A declared text of the surface's form, translated in the metadata domain.
+  defp form_text(view, key) do
+    case Enum.find(view.components, &(&1.name == :form)) do
+      %{^key => text} when is_binary(text) -> Label.translate(view.l10n, text)
+      _undeclared -> nil
+    end
   end
 
   @doc """

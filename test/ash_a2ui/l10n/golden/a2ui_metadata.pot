@@ -230,6 +230,14 @@ msgstr ""
 msgid "At a glance"
 msgstr ""
 
+#: test/support/docket.ex:57
+msgid "Attach copy"
+msgstr ""
+
+#: test/support/docket.ex:57
+msgid "Attach the signed copy"
+msgstr ""
+
 #: test/support/agreement_document_ui.ex:524
 #: test/support/packet.ex:92
 msgid "Attachments"
@@ -623,6 +631,14 @@ msgstr ""
 msgid "Contracts you add show here."
 msgstr ""
 
+#: test/support/docket.ex:57
+msgid "Copy"
+msgstr ""
+
+#: test/support/docket.ex:57
+msgid "Copy name"
+msgstr ""
+
 #: test/support/agreement_document_ui.ex:199
 msgid "Couldn't generate"
 msgstr ""
@@ -715,6 +731,10 @@ msgstr ""
 msgid "Destroy"
 msgstr ""
 
+#: test/support/docket.ex:57
+msgid "Detail"
+msgstr ""
+
 #: test/support/card_visits_ui.ex:1
 #: test/support/owner_overview_ui.ex:1
 #: test/support/packet.ex:92
@@ -729,6 +749,10 @@ msgstr ""
 
 #: test/support/article.ex:1
 msgid "Display title"
+msgstr ""
+
+#: test/support/docket.ex:57
+msgid "Docket"
 msgstr ""
 
 #: test/support/manifest_note.ex:1
@@ -1423,6 +1447,7 @@ msgstr ""
 
 #: test/support/adoption.ex:243
 #: test/support/adoption.ex:356
+#: test/support/docket.ex:57
 #: test/support/finding_fields_ui.ex:1
 #: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/links.ex:135
@@ -2459,6 +2484,7 @@ msgstr ""
 #: test/support/captioned_task.ex:1
 #: test/support/card_visits_ui.ex:1
 #: test/support/column_task.ex:1
+#: test/support/docket.ex:57
 #: test/support/document_visits_ui.ex:1
 #: test/support/dossier_notes_review_ui.ex:1
 #: test/support/finding_fields_ui.ex:1
