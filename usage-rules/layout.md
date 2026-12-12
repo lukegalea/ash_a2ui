@@ -145,6 +145,21 @@ topics for the full contracts.
   follows the values as they change. An empty value reads as nothing. A
   host swap reads it as `props.description`, or `headerModel().description`
   under a declared header. The basic catalog draws none.
+- A host page value can pick the text (3.45), as `secondary_action`'s
+  `label_page`/`labels` pick its words. `text` stays the one for a missing
+  value or one without an entry; every text is translated and may use
+  `bind`'s placeholders:
+
+  ```elixir
+  description "Check the details, then continue.",
+    text_page: :start,
+    texts: [blank: "Fill in the details yourself, then continue."]
+  ```
+
+  On the wire: `descriptionPagePath` (`/page/start`) and `descriptions`
+  (`[{value, text}]`). The stock element follows the page value; a swap
+  reads the text in force from `pageDescription(props)` (or
+  `headerModel().description`).
 - Not a table's `description`: that is the table card's caption.
 
 ## A page's place in a flow of pages (`flow_progress`)
@@ -1197,6 +1212,23 @@ topics for the full contracts.
   primary_action do
     label "Select"
     icon :chevron_right
+    icon_position :trailing
+  end
+  ```
+
+- `icons` (catalog 3.46) picks the icon per `label_from` value, matched
+  like `labels` and `variants`: a name, or `nil` for no icon on those rows.
+  `icon` stays the one for values without an entry; `icon_position`
+  places it on every row. Rows carry `_primary_icon` (`""` for none) and
+  `rowClick` gains `iconPath`.
+
+  ```elixir
+  primary_action do
+    label_from :choice
+    labels current: "Selected"
+    variants current: :primary
+    icon :chevron_right
+    icons current: :check
     icon_position :trailing
   end
   ```

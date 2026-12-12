@@ -1670,7 +1670,13 @@ defmodule AshA2ui.ResolvedView do
 
       description ->
         keys = Enum.map(description.bind, &elem(&1, 0))
-        %{description | text: AshA2ui.L10n.kept(l10n, description.text, keys)}
+        kept = &AshA2ui.L10n.kept(l10n, &1, keys)
+
+        %{
+          description
+          | text: kept.(description.text),
+            texts: Enum.map(description.texts, fn {value, text} -> {value, kept.(text)} end)
+        }
     end
   end
 

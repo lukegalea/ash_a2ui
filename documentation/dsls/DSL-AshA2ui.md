@@ -469,7 +469,9 @@ the "Step N of M" eyebrow when the surface's `flow_progress` draws one.
 The plain heading and a declared `page_header` draw it alike. The text
 is translated in the metadata domain; each `%{name}` placeholder in it
 is filled on the client from the source `bind` gives it, and follows
-that value when it changes. See `AshA2ui.Description`.
+that value when it changes. A host page value can pick the text
+(`text_page` and `texts`, admin catalog 3.45). See
+`AshA2ui.Description`.
 
 
 
@@ -487,6 +489,13 @@ description "Only records in %{group}'s library.", bind: [group: {:page, :group_
 description "Records of %{owner}.", bind: [owner: {:context, :account, :name}]
 ```
 
+```
+description "Check the details, then continue.",
+  text_page: :start,
+  texts: [blank: "Fill in the details yourself, then continue."]
+
+```
+
 
 
 ### Arguments
@@ -499,6 +508,8 @@ description "Records of %{owner}.", bind: [owner: {:context, :account, :name}]
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`bind`](#a2ui-description-bind){: #a2ui-description-bind } | `keyword` | `[]` | A source for each placeholder of `text`, by name: `{:page, key}`, a host page value (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`), or `{:context, context, field}`, a public attribute, calculation or aggregate of the record selected into a declared context. An empty value reads as nothing. |
+| [`text_page`](#a2ui-description-text_page){: #a2ui-description-text_page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`) whose value picks the text from `texts` (admin catalog 3.45). A missing value, or one without an entry, keeps `text`. Needs `texts`. |
+| [`texts`](#a2ui-description-texts){: #a2ui-description-texts } | `keyword` | `[]` | The text per `text_page` value, e.g. `texts blank: "Fill in the details yourself."`. Each is translated in the metadata domain and may use `bind`'s placeholders. Needs `text_page`. |
 
 
 
@@ -2835,6 +2846,18 @@ end
 
 ```
 
+```
+primary_action do
+  label_from :choice
+  labels current: "Selected"
+  variants current: :primary
+  icon :chevron_right
+  icons current: :check
+  icon_position :trailing
+end
+
+```
+
 
 
 
@@ -2849,7 +2872,8 @@ end
 | [`variant`](#a2ui-component-primary_action-variant){: #a2ui-component-primary_action-variant } | `:default \| :primary \| :borderless` | `:default` | The variant for rows whose value has no `variants` entry. |
 | [`width`](#a2ui-component-primary_action-width){: #a2ui-component-primary_action-width } | `pos_integer` |  | A fixed width in pixels for the button column (`rowClick.width`). |
 | [`icon`](#a2ui-component-primary_action-icon){: #a2ui-component-primary_action-icon } | `atom` |  | An icon drawn in the button beside its label (admin catalog 3.35), from `AshA2ui.Column.icons/0` (`:chevron_right` for a row that moves on to a next step). Decorative: the label stays the button's name. |
-| [`icon_position`](#a2ui-component-primary_action-icon_position){: #a2ui-component-primary_action-icon_position } | `:leading \| :trailing` |  | Where the icon sits: `:leading` (before the label, the default) or `:trailing` (after it). Needs `icon`. |
+| [`icon_position`](#a2ui-component-primary_action-icon_position){: #a2ui-component-primary_action-icon_position } | `:leading \| :trailing` |  | Where the icon sits: `:leading` (before the label, the default) or `:trailing` (after it), on every row. Needs `icon` or `icons`. |
+| [`icons`](#a2ui-component-primary_action-icons){: #a2ui-component-primary_action-icons } | `keyword` | `[]` | The icon per `label_from` value (admin catalog 3.46), matched like `labels`: a name from `AshA2ui.Column.icons/0`, or `nil` for no icon on those rows, e.g. `icons selected: :check, locked: nil`. Values without an entry get `icon`. |
 
 
 

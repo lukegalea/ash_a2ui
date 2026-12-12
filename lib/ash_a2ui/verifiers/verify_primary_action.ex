@@ -8,11 +8,13 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
       resource (the View task),
     * `label_from` is a public attribute, calculation or aggregate of the
       table's resource,
-    * `labels` and `variants` are declared only alongside `label_from`,
-      `labels` values are strings and `variants` values are
+    * `labels`, `variants` and `icons` are declared only alongside
+      `label_from`, `labels` values are strings and `variants` values are
       `AshA2ui.PrimaryAction.variants/0`,
     * `icon` is one of `AshA2ui.Column.icons/0`, and `icon_position` is
-      declared only alongside `icon`.
+      declared only alongside `icon` or `icons`,
+    * `icons` (admin catalog 3.46) is declared only alongside `label_from`,
+      and its values are `AshA2ui.Column.icons/0` or `nil`.
 
   Skipped for the resource checks when no resource can be resolved
   (standalone UI module without a compilable `for_resource`).
@@ -86,13 +88,17 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
     )
   end
 
-  defp verify_mappings(%{label_from: nil, labels: labels, variants: variants}, key, module)
-       when labels != [] or variants != [] do
+  defp verify_mappings(
+         %{label_from: nil, labels: labels, variants: variants, icons: icons},
+         key,
+         module
+       )
+       when labels != [] or variants != [] or icons != [] do
     error(
       module,
       key,
-      "the primary_action of table #{inspect(key)} declares labels or variants without " <>
-        "label_from: they are picked by the label_from field's value"
+      "the primary_action of table #{inspect(key)} declares labels, variants or icons " <>
+        "without label_from: they are picked by the label_from field's value"
     )
   end
 
@@ -117,17 +123,29 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
             "#{inspect(PrimaryAction.variants())})"
         )
 
+      not Enum.all?(action.icons, fn {_value, icon} ->
+        is_nil(icon) or icon in AshA2ui.Column.icons()
+      end) ->
+        error(
+          module,
+          key,
+          "the primary_action of table #{inspect(key)} has an unknown icon in icons: " <>
+            "#{inspect(action.icons)} (icons are #{inspect(AshA2ui.Column.icons())}, or nil " <>
+            "for none)"
+        )
+
       true ->
         :ok
     end
   end
 
-  defp verify_icon(%{icon: nil, icon_position: position}, key, module)
+  defp verify_icon(%{icon: nil, icons: [], icon_position: position}, key, module)
        when not is_nil(position) do
     error(
       module,
       key,
-      "the primary_action of table #{inspect(key)} declares icon_position without icon"
+      "the primary_action of table #{inspect(key)} declares icon_position without icon " <>
+        "or icons"
     )
   end
 
