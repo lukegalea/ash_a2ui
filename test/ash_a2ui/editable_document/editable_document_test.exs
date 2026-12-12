@@ -287,6 +287,27 @@ defmodule AshA2ui.EditableDocumentTest do
       assert Decimal.equal?(price, 4800)
     end
 
+    test "the host's :inputs for the document's action go over the source's" do
+      draft =
+        draft()
+        |> put_text("renewal", "renew")
+        |> put_text("notice_days", "30")
+        |> put_text("sites", "North")
+        |> put_text("fee", "$1,200.50")
+        |> put_cell(0, "price", "4,800")
+
+      assert {:ok, messages} =
+               handle("document_submit", %{"document" => "agreement", "draft" => draft},
+                 inputs: %{generate: %{origin: "host-page"}, quote: %{origin: "elsewhere"}}
+               )
+
+      feedback = write(messages, "/ui/feedback")
+      assert feedback["kind"] == "success"
+
+      assert Ash.get!(Agreement, feedback["result"]["id"], authorize?: false).origin ==
+               "host-page"
+    end
+
     test "a text that does not parse refuses the submit and writes nothing" do
       draft = put_text(draft(), "starts_on", "someday")
       before = Ash.read!(Agreement, authorize?: false) |> length()

@@ -511,6 +511,17 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       on_document_submit: &Stubs.document_submitted/3
   end
 
+  defmodule AshA2ui.Test.HostInputsLive do
+    @moduledoc false
+
+    # A form whose action gets an input from the host page (`inputs_fn`).
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.ReceiptUI,
+      inputs_fn: &__MODULE__.inputs/1
+
+    def inputs(_socket), do: %{file_receipt: %{channel: "live-page"}}
+  end
+
   defmodule AshA2ui.Test.FormSubmitLive do
     @moduledoc false
 

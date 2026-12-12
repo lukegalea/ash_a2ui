@@ -2524,6 +2524,7 @@ msgstr ""
 #: test/support/prompt_scope.ex:132
 #: test/support/prompt_scope.ex:161
 #: test/support/prompt_scope.ex:190
+#: test/support/receipt.ex:51
 #: test/support/record_page_ui.ex:1
 #: test/support/shared_owner_visits_ui.ex:1
 #: test/support/sort_only_ui.ex:1

@@ -12,6 +12,18 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: inputs the host supplies to an action (admin catalog 3.49.0)
+
+`AshA2ui.ActionHandler.handle/3` takes `:inputs`, `%{action => %{input =>
+value}}`: inputs the person cannot edit (a user agent, a channel, an id
+the page holds). The form's action gets its entry on `submit_form` and a
+stepped form's Next, and an editable document's action gets its own on
+`document_submit`, over the source's `inputs`. They are merged on the
+server after the client's values and files, so a client that sends the
+same key never sets it. `AshA2ui.LiveRenderer` takes `inputs_fn`
+(`socket -> map`, like `page_fn`), called on every action call; nothing of
+it reaches the browser. ADR 0021. (#236)
+
 ### Added: a form's submit result reaches the host (admin catalog 3.48.0)
 
 `AshA2ui.LiveRenderer` takes `on_form_submit`, a `(record, action, socket)
