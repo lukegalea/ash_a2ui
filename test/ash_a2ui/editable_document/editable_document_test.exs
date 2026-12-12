@@ -303,7 +303,9 @@ defmodule AshA2ui.EditableDocumentTest do
 
       feedback = write(messages, "/ui/feedback")
       assert feedback["kind"] == "success"
-      assert Ash.get!(Agreement, feedback["result"]["id"], authorize?: false).origin == "host-page"
+
+      assert Ash.get!(Agreement, feedback["result"]["id"], authorize?: false).origin ==
+               "host-page"
     end
 
     test "a text that does not parse refuses the submit and writes nothing" do

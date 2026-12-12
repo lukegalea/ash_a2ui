@@ -336,6 +336,20 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
   end
 
+  test "catalog 3.44 adds a stepBar action's whenSelected and untilSelected, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.44.0"] =~ "Additive: a stepBar action's emphasis"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    action = catalog["components"]["stepBar"]["properties"]["actions"]["items"]
+    follows = action["properties"]["whenSelected"]
+    assert follows["required"] == ~w(selection variant)
+    assert follows["properties"]["variant"]["enum"] == ~w(primary secondary)
+    assert action["properties"]["untilSelected"]["enum"] == ["hidden"]
+    assert action["required"] == ~w(name label variant)
+  end
+
   test "catalog 3.43 sends a carried document's files with its submit, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
