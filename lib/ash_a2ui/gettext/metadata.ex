@@ -94,6 +94,7 @@ defmodule AshA2ui.Gettext.Metadata do
       Enum.each(view.details, &collect_detail(&1, view))
       Enum.each(view.document_panes, &collect_document_pane(&1, view.l10n))
       Enum.each(view.editable_documents, &collect_editable_document(&1, view))
+      collect_form(view)
       collect_flow_progress(view.flow_progress, view.l10n)
       collect_step_bar(view.step_bar, view.l10n)
     end
@@ -108,6 +109,13 @@ defmodule AshA2ui.Gettext.Metadata do
           registry |> AshA2ui.Canvas.build_graph(opts) |> Map.fetch!(:nodes) |> Map.values() do
       AshA2ui.Canvas.resolve(id, [registry: registry] ++ opts)
     end
+  end
+
+  # A form's success words show only once its action's result picks one.
+  defp collect_form(view) do
+    for %{name: :form, success_messages: texts} <- view.components,
+        {_value, text} <- texts,
+        do: Label.translate(view.l10n, text)
   end
 
   # A report param's placeholder shows only under the admin catalog.

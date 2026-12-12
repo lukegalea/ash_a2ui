@@ -12,6 +12,19 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a form's submit result reaches the host (admin catalog 3.48.0)
+
+`AshA2ui.LiveRenderer` takes `on_form_submit`, a `(record, action, socket)
+-> socket` function called after a form's submit succeeds with the record
+the form's action returned, `__metadata__` included, so the host can show
+its own outcome or navigate. `AshA2ui.ActionHandler.handle/3` takes the
+matching `:on_form_submit` (`(record, action) -> any`); the record never
+crosses the wire. A `:form` may declare its success words from the
+result: `success_from` names a key of the record's `__metadata__` and
+`success_messages` gives the words for each value, translated in the
+metadata domain; without them, or for a value with no entry, the stock
+"Created successfully." / "Updated successfully." stay. ADR 0020. (#235)
+
 ### Added: a carried document's page takes files (admin catalog 3.43.0)
 
 `carried_document` takes `fields`: file arguments (`:file`, `{:array,

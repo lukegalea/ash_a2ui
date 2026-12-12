@@ -4206,6 +4206,14 @@ defmodule AshA2ui do
         read_action :new_items
         row_actions [:approve]
       end
+      """,
+      """
+      component :form do
+        create_action :register
+        fields [:name, :email]
+        success_from :outcome
+        success_messages created: "Registered.", existing: "Already registered."
+      end
       """
     ],
     target: AshA2ui.Component,
@@ -4415,6 +4423,26 @@ defmodule AshA2ui do
       update_action: [
         type: :atom,
         doc: "The update action submitted by the form."
+      ],
+      success_from: [
+        type: :atom,
+        doc: """
+        A `:form`'s success words read from its result: a key of the
+        `__metadata__` of the record its action returns (`success_from
+        :outcome`), whose value picks one of `success_messages`. A value
+        with no entry, or no value, keeps the stock "Created successfully."
+        / "Updated successfully.". Needs `success_messages`.
+        """
+      ],
+      success_messages: [
+        type: :keyword_list,
+        doc: """
+        The words of a `:form`'s success, one per value of its
+        `success_from` key (`success_messages applied: "The copy is
+        attached.", kept: "This copy is kept with the record."`). The value
+        matches the key by name (an atom or a string). Translated in the
+        metadata domain like a field's `label`.
+        """
       ],
       row_actions: [
         type: {:list, :atom},

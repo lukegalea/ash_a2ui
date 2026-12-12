@@ -25,3 +25,4 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0016](0016-an-editable-document-as-a-step-of-a-flow.md) | An editable document as a step of a flow: its drafts carried in the browser, its action run from a later page | proposed |
 | [0017](0017-form-fields-that-take-files.md) | Form fields that take files: the browser keeps them, LiveView's uploads carry them with the submit | proposed |
 | [0018](0018-a-carried-document-page-that-takes-files.md) | A carried document's page that takes files: its upload fields go with the document's submit | proposed |
+| [0020](0020-a-form-submit-result-reaches-the-host.md) | A form's submit result reaches the host, and its success words can follow it | proposed |

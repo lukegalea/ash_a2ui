@@ -109,6 +109,10 @@ msgstr ""
 msgid "All visits"
 msgstr ""
 
+#: test/support/signup.ex:36
+msgid "Already registered."
+msgstr ""
+
 #: test/support/dossier_handed_lines_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_lines_save_bar_ui.ex:1
@@ -1335,6 +1339,8 @@ msgstr ""
 #: test/support/review_item.ex:1
 #: test/support/secured_lease.ex:117
 #: test/support/shared_owner_visits_ui.ex:1
+#: test/support/signup.ex:36
+#: test/support/signup.ex:54
 #: test/support/time_travel.ex:47
 msgid "Name"
 msgstr ""
@@ -1804,6 +1810,10 @@ msgstr ""
 
 #: test/support/referral.ex:1
 msgid "Referral"
+msgstr ""
+
+#: test/support/signup.ex:36
+msgid "Registered."
 msgstr ""
 
 #: test/support/masked_canvas.ex:59
