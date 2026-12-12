@@ -1112,7 +1112,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # surface's query/context state or the URL.
     defp handle_surface_message(config, surface, message, socket) do
       {outcome, messages} =
-        config.action_fn.(surface.ui, message, call_opts(socket) ++ inputs_opts(config, socket) ++ form_submit_opts(config))
+        config.action_fn.(
+          surface.ui,
+          message,
+          call_opts(socket) ++ inputs_opts(config, socket) ++ form_submit_opts(config)
+        )
 
       socket =
         socket
@@ -1144,7 +1148,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         config.action_fn.(
           config.ui,
           message,
-          call_opts(socket) ++ extra_opts ++ inputs_opts(config, socket) ++ form_submit_opts(config)
+          call_opts(socket) ++
+            extra_opts ++ inputs_opts(config, socket) ++ form_submit_opts(config)
         )
 
       case {outcome, message} do

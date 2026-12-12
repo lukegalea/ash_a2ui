@@ -520,6 +520,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       inputs_fn: &__MODULE__.inputs/1
 
     def inputs(_socket), do: %{file_receipt: %{channel: "live-page"}}
+  end
+
   defmodule AshA2ui.Test.FormSubmitLive do
     @moduledoc false
 
