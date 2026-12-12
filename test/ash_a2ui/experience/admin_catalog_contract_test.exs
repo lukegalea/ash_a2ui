@@ -340,6 +340,34 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     refute "inline" in panel["required"]
   end
 
+  test "catalog 3.46 adds rowClick's iconPath, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.46.0"] =~ "Additive: dataGrid rowClick's optional iconPath"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    row_click = catalog["components"]["dataGrid"]["properties"]["rowClick"]
+    assert row_click["properties"]["iconPath"]["type"] == "string"
+    assert row_click["properties"]["icon"]["type"] == "string"
+    assert row_click["required"] == ~w(label action context)
+  end
+
+  test "catalog 3.45 adds entityPage's descriptionPagePath and descriptions, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.45.0"] =~ "Additive: entityPage's optional descriptionPagePath"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    page = catalog["components"]["entityPage"]["properties"]
+    assert page["descriptionPagePath"]["type"] == "string"
+    assert page["descriptions"]["items"]["required"] == ~w(value text)
+
+    assert page["descriptions"]["items"]["properties"]["text"]["$ref"] ==
+             "common_types.json#/$defs/DynamicString"
+
+    assert page["description"]["$ref"] == "common_types.json#/$defs/DynamicString"
+  end
+
   test "catalog 3.44 adds a stepBar action's whenSelected and untilSelected, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 

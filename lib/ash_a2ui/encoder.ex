@@ -642,7 +642,8 @@ defmodule AshA2ui.Encoder do
   # `/page`, which a page header's breadcrumb reads. A surface with a page
   # header always carries the key, empty when the host passes nothing.
   # 3.29: so does a flow's back link that reads its address from there;
-  # 3.34: and a description that binds a page value; 3.36: and an editable
+  # 3.34: and a description that binds a page value (3.45: or picks its
+  # text by one); 3.36: and an editable
   # document's secondary action that reads its address or its words from
   # there; 3.37: and a step bar whose links read their address from there;
   # 3.40: and an editable document's next step that reads its address there.
@@ -1104,6 +1105,8 @@ defmodule AshA2ui.Encoder do
             ["action_result_panel"] ++ save_bar_children(view) ++ step_bar_children(view)
       }
       |> maybe_put("description", AshA2ui.Description.wire(view.description))
+      |> maybe_put("descriptionPagePath", AshA2ui.Description.page_path(view.description))
+      |> maybe_put("descriptions", AshA2ui.Description.variants(view.description))
       |> put_page_header(view)
       |> put_lead(view, lead)
       |> put_section_nav(view)
@@ -1705,14 +1708,15 @@ defmodule AshA2ui.Encoder do
   defp put_primary_action(entry, _table), do: entry
 
   # Catalog 3.35: an icon beside the button's label, leading unless declared
-  # trailing. Sent only when declared.
-  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: nil}), do: entry
+  # trailing. Sent only when declared. 3.46: with `icons`, the row's own
+  # icon at `_primary_icon` (`iconPath`), `icon` staying the default.
+  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: nil, icons: []}), do: entry
 
-  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: icon, icon_position: position}) do
-    Map.merge(entry, %{
-      "icon" => to_string(icon),
-      "iconPosition" => to_string(position || :leading)
-    })
+  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{} = action) do
+    entry
+    |> Map.put("iconPosition", to_string(action.icon_position || :leading))
+    |> maybe_put("icon", action.icon && to_string(action.icon))
+    |> maybe_put("iconPath", if(action.icons != [], do: "_primary_icon"))
   end
 
   # Catalog 3.39: a secondary link in each row, drawn before the primary

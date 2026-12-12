@@ -31,7 +31,7 @@ const bound = {
   args: {value: "Records of ${/detail/record/owner} in ${/page/group}."},
 };
 
-async function mount({description = bound, header = null, page = {group: "Harbour"}} = {}) {
+async function mount({description = bound, header = null, page = {group: "Harbour"}, extra = {}} = {}) {
   const root = {
     id: "root",
     component: "entityPage",
@@ -41,6 +41,7 @@ async function mount({description = bound, header = null, page = {group: "Harbou
   };
   if (description !== null) root.description = description;
   if (header) root.header = header;
+  Object.assign(root, extra);
 
   const hook = mountHook({catalogs: [mergedCatalog, admin]});
   hook.processMessages([
@@ -113,4 +114,51 @@ test("the description sits under a declared header's title", async () => {
   assert.equal(line.previousElementSibling.textContent, "Harbour lease");
   assert.equal(element.headerModel().description, "Records of Ana in Harbour.");
   assert.equal(element.headerModel().eyebrow, "Step 2 of 3");
+});
+
+// 3.45: a description per host page value (descriptionPagePath and
+// descriptions), the declared one for a missing value or one without an
+// entry, following the page value as the host writes it.
+const byPage = {
+  descriptionPagePath: "/page/start",
+  descriptions: [
+    {value: "blank", text: "Fill in the details yourself."},
+    {value: "copy", text: {"@call": "formatString", catalogId: BASIC, args: {value: "Copied from ${/page/group}."}}},
+  ],
+};
+
+test("the host page's value picks the description; none or an unknown one keeps the declared", async () => {
+  let {root} = await mount({description: "Check the details.", extra: byPage, page: {start: "blank"}});
+  assert.equal(text(root.querySelector("[data-a2ui-description]")), "Fill in the details yourself.");
+
+  ({root} = await mount({description: "Check the details.", extra: byPage, page: {start: "copy", group: "Harbour"}}));
+  assert.equal(text(root.querySelector("[data-a2ui-description]")), "Copied from Harbour.");
+
+  ({root} = await mount({description: "Check the details.", extra: byPage, page: {}}));
+  assert.equal(text(root.querySelector("[data-a2ui-description]")), "Check the details.");
+
+  ({root} = await mount({description: "Check the details.", extra: byPage, page: {start: "toString"}}));
+  assert.equal(text(root.querySelector("[data-a2ui-description]")), "Check the details.");
+});
+
+test("the picked description follows the page value, under a declared header too", async () => {
+  const {root, hook, element} = await mount({
+    description: "Check the details.",
+    extra: byPage,
+    page: {},
+    header: {context: "record", path: "/detail/record", title: "name", breadcrumbLabel: "Breadcrumb", breadcrumb: []},
+  });
+  const line = () => text(root.querySelector("[data-a2ui-page-header] [data-a2ui-description]"));
+  assert.equal(line(), "Check the details.");
+
+  hook.processMessages([
+    {version: "1.0", updateDataModel: {surfaceId: "described", path: "/page", value: {start: "copy", group: "Docks"}}},
+  ]);
+  await settle();
+  assert.equal(line(), "Copied from Docks.");
+  assert.equal(element.headerModel().description, "Copied from Docks.");
+
+  hook.processMessages([{version: "1.0", updateDataModel: {surfaceId: "described", path: "/page/start", value: "blank"}}]);
+  await settle();
+  assert.equal(line(), "Fill in the details yourself.");
 });

@@ -31,7 +31,7 @@ const rowClick = {
   inline: true,
 };
 
-async function mountGrid(click) {
+async function mountGrid(click, rows = [{id: "r1", title: "One"}]) {
   const hook = mountHook({catalogs: [mergedCatalog, admin]});
   hook.processMessages([
     {
@@ -51,7 +51,7 @@ async function mountGrid(click) {
             rowClick: click,
           },
         ],
-        dataModel: {rows: [{id: "r1", title: "One"}], ui: {feedback: feedback()}},
+        dataModel: {rows, ui: {feedback: feedback()}},
       },
     },
   ]);
@@ -63,7 +63,7 @@ async function mountGrid(click) {
   assert.ok(grid, "the grid renders");
   const button = grid.renderRoot.querySelector('tr[data-a2ui-row-id="r1"] [data-a2ui-primary-action] button');
   assert.ok(button, "the inline button is drawn");
-  return {hook, button};
+  return {hook, button, grid};
 }
 
 test("a trailing icon is drawn after the label, decorative", async () => {
@@ -95,4 +95,27 @@ test("no icon, or a name the renderer does not know, draws the label alone", asy
     assert.equal(button.querySelector("svg"), null);
     assert.equal(button.textContent.trim(), "Select");
   }
+});
+
+// 3.46: the icon per row, read off the row at iconPath ("" for none on that
+// row); icon stays the default for a row without the key.
+test("each row draws its own icon: the default, another, or none", async () => {
+  const rows = [
+    {id: "r1", title: "One", _primary_icon: "chevron_right"},
+    {id: "r2", title: "Two", _primary_icon: "check"},
+    {id: "r3", title: "Three", _primary_icon: ""},
+    {id: "r4", title: "Four"},
+  ];
+  const {grid} = await mountGrid({...rowClick, icon: "chevron_right", iconPosition: "trailing", iconPath: "_primary_icon"}, rows);
+  const drawn = (id) => {
+    const button = grid.renderRoot.querySelector(`tr[data-a2ui-row-id="${id}"] [data-a2ui-primary-action] button`);
+    const icon = button.querySelector("svg.am-btn-icon");
+    return icon ? `${icon.getAttribute("data-position")}:${icon.querySelector("path").getAttribute("d")}` : null;
+  };
+  const chevron = drawn("r1");
+  assert.ok(chevron && chevron.startsWith("trailing:"));
+  assert.ok(drawn("r2").startsWith("trailing:"));
+  assert.notEqual(drawn("r2"), chevron, "another icon on that row");
+  assert.equal(drawn("r3"), null, "no icon on that row");
+  assert.equal(drawn("r4"), chevron, "the default without the key");
 });
