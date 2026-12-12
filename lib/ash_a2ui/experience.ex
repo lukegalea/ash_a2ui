@@ -231,10 +231,12 @@ defmodule AshA2ui.Experience do
   `editableDocument` as a step of a flow (`nextStep`, and `carried` and
   `carryKey` on the later page that runs its action); 3.41 the
   `fileUpload` component (a form field that takes files); 3.42 the
-  alertBanner's `messageLink` (a link inside the alert's message).
+  alertBanner's `messageLink` (a link inside the alert's message); 3.45
+  the entityPage's `descriptionPagePath` and `descriptions` (a description
+  picked by a host page value).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.43.0"
+  def admin_catalog_version, do: "3.45.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

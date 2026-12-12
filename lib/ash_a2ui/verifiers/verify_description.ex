@@ -4,8 +4,10 @@ defmodule AshA2ui.Verifiers.VerifyDescription do
 
     * the surface declares at most one;
     * each `bind` source is `{:page, key}` or `{:context, context, field}`;
-    * every `%{name}` placeholder of the text has a source, and every
-      source a placeholder;
+    * every `%{name}` placeholder of its texts has a source, and every
+      source a placeholder of one of them;
+    * `text_page` and `texts` go together (admin catalog 3.45), and each
+      of `texts` is a string;
     * a context source reads a declared context, and its field is a public
       attribute, calculation or aggregate of that context's resource.
   """
@@ -39,7 +41,39 @@ defmodule AshA2ui.Verifiers.VerifyDescription do
 
   defp description_error(description, contexts, module) do
     names = Enum.map(description.bind, fn {name, _source} -> Atom.to_string(name) end)
-    placeholders = Description.placeholders(description.text)
+
+    with :ok <- texts_error(description, module) do
+      bind_error(description, names, contexts, module)
+    end
+  end
+
+  # text_page and texts go together; each text is a string.
+  defp texts_error(%{text_page: nil, texts: [_ | _]}, module),
+    do: error(module, [:a2ui, :description, :texts], "description texts need text_page")
+
+  defp texts_error(%{text_page: key, texts: []}, module) when not is_nil(key),
+    do: error(module, [:a2ui, :description, :text_page], "description text_page needs texts")
+
+  defp texts_error(%{texts: texts}, module) do
+    case Enum.find(texts, fn {_value, text} -> not is_binary(text) end) do
+      nil ->
+        :ok
+
+      {value, text} ->
+        error(
+          module,
+          [:a2ui, :description, :texts, value],
+          "description texts #{inspect(value)} is #{inspect(text)}; give it a string"
+        )
+    end
+  end
+
+  defp bind_error(description, names, contexts, module) do
+    placeholders =
+      description
+      |> Description.all_texts()
+      |> Enum.flat_map(&Description.placeholders/1)
+      |> Enum.uniq()
 
     with :ok <- sources_error(description.bind, module),
          :ok <- unbound_error(placeholders -- names, module),

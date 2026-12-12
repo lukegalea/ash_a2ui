@@ -313,6 +313,8 @@ spark_locals_without_parens = [
   tag: 2,
   tag_labels: 1,
   tag_tones: 1,
+  text_page: 1,
+  texts: 1,
   then_action: 1,
   then_label: 1,
   then_saved_message: 1,

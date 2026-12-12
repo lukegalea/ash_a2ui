@@ -12,6 +12,19 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a surface description picked by a host page value (admin catalog 3.45.0)
+
+`description` takes `text_page` (a key of the host page's values) and
+`texts` (a text per value of it), as an editable document's
+`secondary_action` picks its words with `label_page` and `labels`. The
+declared text stays the one for a missing value or one without an entry.
+Every text is translated in the metadata domain, collected by the
+extractor and may use the description's `bind` placeholders. The
+entityPage gains `descriptionPagePath` and `descriptions` (`[{value,
+text}]`); the stock element draws the entry the page value picks, under
+the plain heading and a declared header alike, and follows the value as
+it changes. (#232)
+
 ### Added: a carried document's page takes files (admin catalog 3.43.0)
 
 `carried_document` takes `fields`: file arguments (`:file`, `{:array,
