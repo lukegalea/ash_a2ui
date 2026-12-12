@@ -47,7 +47,8 @@
  * Misc         hover-tint · focus (focus-ring color) ·
  *              shadow-1 · shadow-2 · shadow-3
  * Lines (1.1)  border-width (falls back to --a2ui-border-width, then 1px)
- * Type (1.1)   font-mono (identifier cells)
+ * Type (1.1)   font-mono (identifier cells) ·
+ *              font-label (column headers, field labels, badges)
  * Links (1.1)  link · link-hover
  * Badges (1.1) badge-radius · badge-border · badge-<tone>-background ·
  *              badge-<tone>-text for tone in neutral/info/success/warning/
@@ -179,6 +180,7 @@ export function createAdminStyles(css) {
         Consolas,
         monospace
       );
+      --am-font-label: var(--ash-admin-font-label, inherit);
       --am-link: var(--ash-admin-link, var(--am-primary));
       --am-link-hover: var(--ash-admin-link-hover, var(--am-primary-hover));
       --am-badge-radius: var(--ash-admin-badge-radius, var(--am-radius-pill));
@@ -353,6 +355,7 @@ export function createAdminStyles(css) {
       padding: 0.0625rem var(--am-space-s);
       border: var(--am-border-width) solid var(--am-badge-border);
       border-radius: var(--am-badge-radius);
+      font-family: var(--am-font-label);
       font-size: var(--am-font-size-xs);
       font-weight: var(--am-font-weight-semibold);
       line-height: var(--am-line-height-body);

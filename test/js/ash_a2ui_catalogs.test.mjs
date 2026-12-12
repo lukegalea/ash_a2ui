@@ -651,3 +651,15 @@ test("the Text element's skin selects the DOM the renderer draws", async () => {
   );
   assert.ok(title.classList.contains("nb-title"));
 });
+
+test("a Button uses the page's font, and a theme can change its font and its press", () => {
+  const css = [customElements.get("ash-a2ui-button").styles]
+    .flat(Infinity)
+    .map((sheet) => (typeof sheet === "string" ? sheet : sheet.cssText ?? ""))
+    .join("\n");
+
+  assert.match(css, /font-family: var\(--a2ui-button-font-family, inherit\)/);
+  const presses = css.match(/transform: [^;]*translate\(4px, 4px\)[^;]*;/g);
+  assert.equal(presses.length, 3);
+  for (const press of presses) assert.match(press, /var\(--a2ui-button-press-transform, translate\(4px, 4px\)\)/);
+});

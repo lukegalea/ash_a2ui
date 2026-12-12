@@ -12,6 +12,14 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: fonts for labels and buttons
+
+- `--ash-admin-font-label` sets the font of column headers, field labels and badges. It inherits by default.
+- `--a2ui-button-font-family` sets the font of the catalog's `Button`. A button now uses the page's font by
+  default. Before, it used the browser's own, so it did not match the text around it.
+- `--a2ui-button-press-transform` sets the move a `Button` makes on hover. A theme without the hard shadow can
+  set it to `none`, so the button stays still.
+
 ### Added: inputs the host supplies to an action (admin catalog 3.49.0)
 
 `AshA2ui.ActionHandler.handle/3` takes `:inputs`, `%{action => %{input =>

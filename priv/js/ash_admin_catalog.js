@@ -3648,6 +3648,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             z-index: 1;
             height: var(--am-grid-row-size);
             text-align: left;
+            font-family: var(--am-font-label);
             font-size: var(--am-grid-header-size);
             font-weight: var(--am-grid-header-weight);
             letter-spacing: var(--am-grid-header-tracking);
@@ -3897,6 +3898,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
           }
           .card-field dt {
+            font-family: var(--am-font-label);
             font-size: var(--am-grid-header-size);
             font-weight: var(--am-grid-header-weight);
             letter-spacing: var(--am-grid-header-tracking);
@@ -6350,6 +6352,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             border-bottom: none;
           }
           .field-label {
+            font-family: var(--am-font-label);
             font-size: var(--am-font-size-xs);
             font-weight: var(--am-font-weight-semibold);
             letter-spacing: var(--ash-admin-field-label-tracking, var(--am-tracking-wide));
