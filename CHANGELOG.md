@@ -41,7 +41,8 @@ from inside its definition-list cell, which is valid markup.
 - `documentViewer`'s pages can be scrolled with the keyboard, its marks stay readable in dark, and its controls wrap.
 - Long labels wrap in `stepBar`, `saveBar`, `confirmDialog`, `flowProgress` and `splitView`. A check box sits on the
   first line of its label.
-- `calendarView` fades only the rows while it waits, and `actionBar`'s quiet buttons have no shadow.
+- `calendarView` fades only the rows while it waits, and less. Days outside the month are muted but not faded.
+- `actionBar`'s quiet buttons have no shadow.
 
 ### Fixed: charts with params, and charts with a band per point
 

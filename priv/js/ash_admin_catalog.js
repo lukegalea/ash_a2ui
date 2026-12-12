@@ -7671,7 +7671,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           /* Only the rows fade: the heading and its button stay readable. */
           .cal-list[aria-busy="true"] > :not(.cal-scope) {
-            opacity: 0.6;
+            opacity: 0.85;
           }
           .cal-scope {
             display: flex;

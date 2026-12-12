@@ -1469,7 +1469,6 @@ class NbCalendar extends NbElement {
       }
       .day--out {
         color: var(--n-text-muted);
-        opacity: 0.75;
       }
       span.day--out {
         display: inline-flex;
