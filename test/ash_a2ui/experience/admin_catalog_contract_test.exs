@@ -336,6 +336,17 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
   end
 
+  test "catalog 3.47 adds recordPanel's optional inline, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.47.0"] =~ "Additive: recordPanel's optional inline"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    panel = catalog["components"]["recordPanel"]
+    assert panel["properties"]["inline"]["type"] == "boolean"
+    refute "inline" in panel["required"]
+  end
+
   test "catalog 3.46 adds rowClick's iconPath, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 

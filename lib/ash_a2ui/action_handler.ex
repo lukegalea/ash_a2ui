@@ -416,10 +416,12 @@ defmodule AshA2ui.ActionHandler do
   alias Ash.Error.Changes.InvalidArgument
   alias Ash.Error.Changes.InvalidAttribute
   alias Ash.Error.Invalid
+  alias Ash.Error.Query.NotFound
   alias Ash.Error.Unknown.UnknownError
   alias Ash.Resource.Info, as: ResourceInfo
   alias AshA2ui.Bulk
   alias AshA2ui.Conditions
+  alias AshA2ui.ContextForm
   alias AshA2ui.ContextRunner
   alias AshA2ui.Csv
   alias AshA2ui.DocumentPane
@@ -452,6 +454,10 @@ defmodule AshA2ui.ActionHandler do
 
   # Actions that write, or open a form that would. On a surface pinned to an
   # instant (`:as_of`) every one is refused.
+  # The record task actions: none on a surface whose form is bound to a
+  # context (AshA2ui.ContextForm), which has no task panel to open.
+  @record_tasks ~w(start_create view_record start_edit cancel_record_task)
+
   @writes ~w(submit_form invoke field_action page_action save_changes preview_changes bulk_invoke
              prompt edit_cell
              nested_add nested_remove start_create start_edit wizard_next wizard_back
@@ -964,6 +970,14 @@ defmodule AshA2ui.ActionHandler do
 
   # --- dispatch --------------------------------------------------------------
 
+  defp dispatch(name, _context, %{view: %{form_context: context} = view})
+       when name in @record_tasks and not is_nil(context) do
+    {:error,
+     [status(view, "This surface's form edits its context's record; it has no record task.")]}
+  end
+
+  # A context form's submit updates the context's record whatever recordId
+  # the client sends (AshA2ui.ContextForm): form_record/2 reads it again.
   defp dispatch("submit_form", context, env) do
     values = Map.get(context, "values") || %{}
 
@@ -972,7 +986,12 @@ defmodule AshA2ui.ActionHandler do
       |> Map.put(:submitted, values)
       |> Map.put(:shown_fields, form_shown_fields(env.view))
 
-    case {upload_problems(env), Map.get(context, "recordId")} do
+    record_id =
+      if ContextForm.context_form?(env.view),
+        do: :context,
+        else: Map.get(context, "recordId")
+
+    case {upload_problems(env), record_id} do
       {[_ | _] = problems, _record_id} ->
         after_write({:error, Ash.Error.to_error_class(problems)}, env, nil)
 
@@ -1781,6 +1800,7 @@ defmodule AshA2ui.ActionHandler do
   # carried-or-default query params, like any other refresh).
   defp context_change_messages(change, %{view: view} = env) do
     with {:ok, detail_messages} <- context_detail_messages(view, change, env.ash_opts),
+         {:ok, form_messages} <- context_change_form(view, change, env.ash_opts),
          {:ok, table_messages} <- context_table_messages(view, change, env) do
       option_messages =
         for {name, options} <- change.options do
@@ -1794,12 +1814,30 @@ defmodule AshA2ui.ActionHandler do
        [update_data_model(view, "/context", ContextRunner.state(view, change.selected))] ++
          option_messages ++
          detail_messages ++
+         form_messages ++
          table_messages ++
          [update_data_model(view, "/ui/feedback", Experience.clear_feedback())]}
     else
       {:error, error} -> {:error, error_messages(view, error)}
     end
   end
+
+  # A context form follows its context: filled from the newly selected
+  # record, closed when the context is cleared.
+  defp context_change_form(%{form_context: context} = view, change, ash_opts)
+       when not is_nil(context) do
+    if context in change.changed do
+      case ContextForm.fetch(view, change.selected, ash_opts) do
+        {:ok, record} -> {:ok, context_form_messages(view, record)}
+        {:error, error} -> {:error, error}
+        _none -> {:ok, context_form_messages(view, nil)}
+      end
+    else
+      {:ok, []}
+    end
+  end
+
+  defp context_change_form(_view, _change, _ash_opts), do: {:ok, []}
 
   # One /detail/<context> write per changed context that has detail
   # components (details of the same context share the path — loads and
@@ -1950,9 +1988,24 @@ defmodule AshA2ui.ActionHandler do
         {:ok, Ash.Changeset.for_create(view.resource, action, cast, ash_opts)}
 
       record_id ->
-        with {:ok, record} <- fetch_record(view, record_id, ash_opts) do
+        with {:ok, record} <- form_record(env, record_id) do
           {:ok, Ash.Changeset.for_update(record, action, cast, ash_opts)}
         end
+    end
+  end
+
+  # The record a form's update runs on: the row the client named, read
+  # through the surface's read, or a context form's context record, read
+  # through the context's read (never an id from the client).
+  defp form_record(%{view: view, ash_opts: ash_opts} = env, record_id) do
+    if ContextForm.context_form?(view) do
+      case ContextForm.fetch(view, env.selected, ash_opts) do
+        {:ok, record} -> {:ok, record}
+        {:error, error} -> {:error, error}
+        _none -> {:error, NotFound.exception(resource: view.resource)}
+      end
+    else
+      fetch_record(view, record_id, ash_opts)
     end
   end
 
@@ -3831,12 +3884,26 @@ defmodule AshA2ui.ActionHandler do
   # argument's relationship), then the searchable selects' label rewrite
   # (/select).
   defp form_population(view, record) do
+    {form, select} = form_values(view, record)
+    [update_data_model(view, "/form", form)] ++ maybe_select_message(view, select)
+  end
+
+  defp maybe_select_message(_view, nil), do: []
+  defp maybe_select_message(view, select), do: [update_data_model(view, "/select", select)]
+
+  @doc false
+  # The form's values for `record` (`/form`, an upload field's empty list
+  # of descriptions included) and its searchable selects' state (`/select`,
+  # `nil` without one). Shared with `AshA2ui.ContextForm`.
+  @spec form_values(ResolvedView.t(), Ash.Resource.record()) :: {map, map | nil}
+  def form_values(view, record) do
     form =
       view
       |> record_values(record, form_fields(view))
       |> Map.merge(nested_row_values(view, record))
+      |> Map.merge(Map.new(view.uploads, fn {name, _upload} -> {to_string(name), []} end))
 
-    [update_data_model(view, "/form", form) | select_state_messages(view, record)]
+    {form, select_state(view, record)}
   end
 
   # The VIEW task's population — the read-only half of the state machine.
@@ -3902,23 +3969,20 @@ defmodule AshA2ui.ActionHandler do
 
   # One wholesale /select rewrite: searchable selects get their current
   # selection's label (through the loaded belongs_to), pickers reset.
-  defp select_state_messages(view, record) do
+  defp select_state(view, record) do
     case ResolvedView.select_state(view) do
       state when state == %{} ->
-        []
+        nil
 
       state ->
-        filled =
-          Enum.reduce(view.selects, state, fn
-            {name, %{search_fields: [_ | _]} = select}, acc ->
-              label = related_label(record, select)
-              Map.put(acc, to_string(name), %{"search" => "", "label" => label})
+        Enum.reduce(view.selects, state, fn
+          {name, %{search_fields: [_ | _]} = select}, acc ->
+            label = related_label(record, select)
+            Map.put(acc, to_string(name), %{"search" => "", "label" => label})
 
-            _plain_select, acc ->
-              acc
-          end)
-
-        [update_data_model(view, "/select", filled)]
+          _plain_select, acc ->
+            acc
+        end)
     end
   end
 
@@ -4613,10 +4677,8 @@ defmodule AshA2ui.ActionHandler do
       {:ok, refresh} ->
         {:ok,
          refresh ++
-           [
-             update_data_model(view, "/form", ResolvedView.initial_form(view)),
-             update_data_model(view, "/errors", %{})
-           ] ++
+           form_reset(env) ++
+           [update_data_model(view, "/errors", %{})] ++
            select_clear(view) ++
            prompt_clear(env) ++
            task_success(env, status_text) ++
@@ -4628,9 +4690,23 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
+  # A success empties /form, except a context form's submit, which fills it
+  # again from its record (context_form_success/1).
+  defp form_reset(%{submitted: _values, view: %{form_context: context}})
+       when not is_nil(context),
+       do: []
+
+  defp form_reset(%{view: view}),
+    do: [update_data_model(view, "/form", ResolvedView.initial_form(view))]
+
   # A successful task submission (submit_form) closes the panel and
   # returns to browse. The typed success feedback itself is written for
   # EVERY success (see success_feedback/2).
+  defp task_success(%{submitted: _values, view: %{form_context: context}} = env, _status_text)
+       when not is_nil(context) do
+    context_form_success(env)
+  end
+
   defp task_success(%{submitted: _values, view: view}, _status_text) do
     [
       update_data_model(view, "/ui/intent", "browse"),
@@ -4639,6 +4715,36 @@ defmodule AshA2ui.ActionHandler do
   end
 
   defp task_success(_env, _status_text), do: []
+
+  # A context form stays open after its submit: filled again from the record
+  # as the action left it (closed should the actor no longer read it), and
+  # the context's detail components read it again.
+  defp context_form_success(%{view: view, ash_opts: ash_opts, selected: selected}) do
+    record =
+      case ContextForm.fetch(view, selected, ash_opts) do
+        {:ok, record} -> record
+        _none_or_error -> nil
+      end
+
+    details =
+      case context_detail_messages(
+             view,
+             %{changed: [view.form_context], selected: selected},
+             ash_opts
+           ) do
+        {:ok, messages} -> messages
+        {:error, _error} -> []
+      end
+
+    context_form_messages(view, record) ++ details
+  end
+
+  defp context_form_messages(view, record) do
+    view
+    |> ContextForm.state(record)
+    |> Enum.sort()
+    |> Enum.map(fn {path, value} -> update_data_model(view, path, value) end)
+  end
 
   # Feedback for EVERY successful outcome, invoke and submit alike: the
   # /ui/feedback success value is what the status Text and the admin

@@ -26,6 +26,7 @@ defmodule AshA2ui.Gettext.Metadata do
   records are record data, not metadata.
   """
 
+  alias AshA2ui.Experience
   alias AshA2ui.L10n
   alias AshA2ui.Label
   alias AshA2ui.ResolvedView
@@ -111,11 +112,20 @@ defmodule AshA2ui.Gettext.Metadata do
     end
   end
 
-  # A form's success words show only once its action's result picks one.
+  # A form's submit words and a context form's heading are written to the
+  # task panel when it opens, never by a render without records; its
+  # success words show only once its action's result picks one.
   defp collect_form(view) do
-    for %{name: :form, success_messages: texts} <- view.components,
-        {_value, text} <- texts,
-        do: Label.translate(view.l10n, text)
+    case Enum.find(view.components, &(&1.name == :form)) do
+      nil ->
+        :ok
+
+      form ->
+        if view.form_context, do: Experience.panel_state(:edit, view, nil)
+        if form.submit_label, do: Label.translate(view.l10n, form.submit_label)
+        for {_value, text} <- form.success_messages, do: Label.translate(view.l10n, text)
+        :ok
+    end
   end
 
   # A report param's placeholder shows only under the admin catalog.

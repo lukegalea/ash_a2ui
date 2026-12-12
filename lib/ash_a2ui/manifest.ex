@@ -801,11 +801,7 @@ defmodule AshA2ui.Manifest do
       table: table,
       open_label: open_label,
       open_selector: open_selector,
-      submit_label:
-        if(mode == :create,
-          do: Experience.create_label(view),
-          else: Experience.save_changes_label(view.l10n)
-        ),
+      submit_label: Experience.submit_label(view, if(mode == :create, do: :create, else: :edit)),
       submit_selector: ~s([data-a2ui-action="submit_form"]),
       fields: Enum.map(form.fields, &form_field(view, ash_action, &1)),
       steps: steps(view, form.steps)

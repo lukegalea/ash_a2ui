@@ -4286,6 +4286,15 @@ defmodule AshA2ui do
       """,
       """
       component :form do
+        context :order
+        label "Attach the signed copy"
+        update_action :attach_copy
+        submit_label "Attach copy"
+        fields [:copy, :note]
+      end
+      """,
+      """
+      component :form do
         create_action :register
         fields [:name, :email]
         success_from :outcome
@@ -4500,6 +4509,14 @@ defmodule AshA2ui do
       update_action: [
         type: :atom,
         doc: "The update action submitted by the form."
+      ],
+      submit_label: [
+        type: :string,
+        doc: """
+        The words of a `:form`'s submit button, in place of "Create
+        <resource>" and "Save changes" (`submit_label "Attach copy"`).
+        Translated in the metadata domain like a field's `label`.
+        """
       ],
       success_from: [
         type: :atom,
@@ -4755,6 +4772,17 @@ defmodule AshA2ui do
         The declared context a `:detail` component renders: its selected
         record's fields are written to `/detail/<context>` and displayed as a
         read-only label/value grid. Required on `:detail` components.
+
+        On a `:form`, the context whose record the form edits (a page about
+        one record): the form is open in edit mode, filled from the
+        selected record, whenever the context has one, with no table row's
+        Edit and no Cancel. Its submit runs `update_action` on the context's
+        record, read again as the actor through the context's read, never
+        on an id the client sends; after a success the form is filled again
+        from the record and the context's `:detail` components read it
+        again. The context must be over the surface's resource, and the form
+        declares `update_action`, no `create_action` and no steps. Its
+        `label` is the form's heading.
         """
       ],
       lead: [
