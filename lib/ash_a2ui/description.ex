@@ -16,7 +16,7 @@ defmodule AshA2ui.Description do
 
   ## Wire
 
-  The entityPage's `description`: the text as it is when nothing is bound,
+  The entityPage's `description`: the text as it is when it has no placeholder,
   else a basic-catalog `formatString` call whose value puts each
   placeholder's path in its place:
 
@@ -26,13 +26,34 @@ defmodule AshA2ui.Description do
       }
 
   A literal `${` in the text is escaped (`\\${`), so it is drawn as typed.
+
+  ## A text per page value
+
+  `text_page` names a host page value and `texts` gives a text per value of
+  it (admin catalog 3.45), as an editable document's `secondary_action`
+  picks its words with `label_page` and `labels`. The declared `text` is
+  the one for a missing value, or one without an entry. Every text is
+  translated alike and may use any of `bind`'s placeholders. On the wire,
+  the entityPage's `descriptionPagePath` (`/page/<key>`) and
+  `descriptions`, one `{value, text}` per entry, `text` shaped like
+  `description`:
+
+      "descriptionPagePath" => "/page/start",
+      "descriptions" => [%{"value" => "blank", "text" => "Fill in the details yourself."}]
+
+  The client picks the entry and follows the page value as it changes.
   """
 
-  defstruct [:text, bind: [], __spark_metadata__: nil]
+  defstruct [:text, :text_page, bind: [], texts: [], __spark_metadata__: nil]
 
   @type source :: {:page, atom} | {:context, atom, atom}
 
-  @type t :: %__MODULE__{text: String.t(), bind: [{atom, source}]}
+  @type t :: %__MODULE__{
+          text: String.t(),
+          bind: [{atom, source}],
+          text_page: atom | nil,
+          texts: keyword(String.t())
+        }
 
   @placeholder ~r/%\{(\w+)\}/
 
@@ -75,12 +96,48 @@ defmodule AshA2ui.Description do
   @doc "Whether `description` reads a host page value (so `/page` must be on the wire)."
   @spec page?(t() | nil) :: boolean
   def page?(nil), do: false
+  def page?(%__MODULE__{text_page: key}) when not is_nil(key), do: true
   def page?(%__MODULE__{bind: bind}), do: Enum.any?(bind, &match?({_name, {:page, _key}}, &1))
+
+  @doc "Every text of `description`: the declared one, then each of `texts`."
+  @spec all_texts(t()) :: [String.t()]
+  def all_texts(%__MODULE__{text: text, texts: texts}), do: [text | Keyword.values(texts)]
+
+  @doc """
+  The entityPage's `descriptionPagePath`: the page value that picks one of
+  `texts`, or `nil` without one.
+  """
+  @spec page_path(t() | nil) :: String.t() | nil
+  def page_path(%__MODULE__{text_page: key, texts: [_ | _]}) when not is_nil(key),
+    do: path({:page, key})
+
+  def page_path(_description), do: nil
+
+  @doc """
+  The entityPage's `descriptions`, whose texts are already translated: one
+  `{value, text}` per `texts` entry, `text` shaped like `wire/1`'s. `nil`
+  without a `text_page`.
+
+      iex> AshA2ui.Description.variants(%AshA2ui.Description{
+      ...>   text: "Check the details.",
+      ...>   text_page: :start,
+      ...>   texts: [blank: "Fill in the details."]
+      ...> })
+      [%{"value" => "blank", "text" => "Fill in the details."}]
+  """
+  @spec variants(t() | nil) :: [map] | nil
+  def variants(%__MODULE__{text_page: key, texts: [_ | _] = texts} = description)
+      when not is_nil(key) do
+    for {value, text} <- texts,
+        do: %{"value" => Atom.to_string(value), "text" => wire(%{description | text: text})}
+  end
+
+  def variants(_description), do: nil
 
   @doc """
   The entityPage's `description` for `description`, whose text is already
-  translated: the text itself when nothing is bound, else a `formatString`
-  call.
+  translated: the text itself when it has no placeholder, else a
+  `formatString` call.
 
       iex> AshA2ui.Description.wire(%AshA2ui.Description{text: "All records."})
       "All records."
@@ -96,6 +153,10 @@ defmodule AshA2ui.Description do
   def wire(%__MODULE__{text: text, bind: []}), do: text
 
   def wire(%__MODULE__{text: text, bind: bind}) do
+    if placeholders(text) == [], do: text, else: format(text, bind)
+  end
+
+  defp format(text, bind) do
     paths = Map.new(bind, fn {name, source} -> {Atom.to_string(name), path(source)} end)
 
     value =

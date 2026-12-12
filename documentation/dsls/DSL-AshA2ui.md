@@ -469,7 +469,9 @@ the "Step N of M" eyebrow when the surface's `flow_progress` draws one.
 The plain heading and a declared `page_header` draw it alike. The text
 is translated in the metadata domain; each `%{name}` placeholder in it
 is filled on the client from the source `bind` gives it, and follows
-that value when it changes. See `AshA2ui.Description`.
+that value when it changes. A host page value can pick the text
+(`text_page` and `texts`, admin catalog 3.45). See
+`AshA2ui.Description`.
 
 
 
@@ -487,6 +489,13 @@ description "Only records in %{group}'s library.", bind: [group: {:page, :group_
 description "Records of %{owner}.", bind: [owner: {:context, :account, :name}]
 ```
 
+```
+description "Check the details, then continue.",
+  text_page: :start,
+  texts: [blank: "Fill in the details yourself, then continue."]
+
+```
+
 
 
 ### Arguments
@@ -499,6 +508,8 @@ description "Records of %{owner}.", bind: [owner: {:context, :account, :name}]
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`bind`](#a2ui-description-bind){: #a2ui-description-bind } | `keyword` | `[]` | A source for each placeholder of `text`, by name: `{:page, key}`, a host page value (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`), or `{:context, context, field}`, a public attribute, calculation or aggregate of the record selected into a declared context. An empty value reads as nothing. |
+| [`text_page`](#a2ui-description-text_page){: #a2ui-description-text_page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`) whose value picks the text from `texts` (admin catalog 3.45). A missing value, or one without an entry, keeps `text`. Needs `texts`. |
+| [`texts`](#a2ui-description-texts){: #a2ui-description-texts } | `keyword` | `[]` | The text per `text_page` value, e.g. `texts blank: "Fill in the details yourself."`. Each is translated in the metadata domain and may use `bind`'s placeholders. Needs `text_page`. |
 
 
 
@@ -2123,6 +2134,8 @@ end
 | [`selection`](#a2ui-step_bar-step_action-selection){: #a2ui-step_bar-step_action-selection } | `atom` |  | A `:table` component of the surface (its name, or `as` when it has one) declared `select_row true`: the action waits for a row to be selected there, and `href_field` and `run` read that row. |
 | [`href_field`](#a2ui-step_bar-step_action-href_field){: #a2ui-step_bar-step_action-href_field } | `atom` |  | A field of the selected row (one the table loads) holding the address, instead of `href`. Needs `selection`. |
 | [`run`](#a2ui-step_bar-step_action-run){: #a2ui-step_bar-step_action-run } | `atom` |  | One of the `selection` table's `row_actions`, run on the selected row through the `"invoke"` envelope its own row button sends. |
+| [`when_selected`](#a2ui-step_bar-step_action-when_selected){: #a2ui-step_bar-step_action-when_selected } | `keyword` |  | The variant the action takes while a row is selected in a table (admin catalog 3.44), e.g. `when_selected variant: :secondary, selection: :table`: a way on that is primary while nothing is picked steps back once a row is. `variant` stays the one without a selection. |
+| [`until_selected`](#a2ui-step_bar-step_action-until_selected){: #a2ui-step_bar-step_action-until_selected } | `:disabled \| :hidden` | `:disabled` | How an action with `selection` waits while nothing is selected: drawn `:disabled` (the default), or `:hidden` (admin catalog 3.44). |
 
 
 

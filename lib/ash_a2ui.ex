@@ -3101,6 +3101,38 @@ defmodule AshA2ui do
         One of the `selection` table's `row_actions`, run on the selected
         row through the `"invoke"` envelope its own row button sends.
         """
+      ],
+      when_selected: [
+        type: :keyword_list,
+        keys: [
+          variant: [
+            type: {:one_of, [:primary, :secondary]},
+            required: true,
+            doc: "The button's emphasis while the table has a selected row."
+          ],
+          selection: [
+            type: :atom,
+            doc: """
+            The `select_row` table to follow (its name, or `as`). Defaults
+            to the action's own `selection`.
+            """
+          ]
+        ],
+        doc: """
+        The variant the action takes while a row is selected in a table
+        (admin catalog 3.44), e.g. `when_selected variant: :secondary,
+        selection: :table`: a way on that is primary while nothing is
+        picked steps back once a row is. `variant` stays the one without a
+        selection.
+        """
+      ],
+      until_selected: [
+        type: {:one_of, [:disabled, :hidden]},
+        default: :disabled,
+        doc: """
+        How an action with `selection` waits while nothing is selected:
+        drawn `:disabled` (the default), or `:hidden` (admin catalog 3.44).
+        """
       ]
     ]
   }
@@ -3894,12 +3926,19 @@ defmodule AshA2ui do
     The plain heading and a declared `page_header` draw it alike. The text
     is translated in the metadata domain; each `%{name}` placeholder in it
     is filled on the client from the source `bind` gives it, and follows
-    that value when it changes. See `AshA2ui.Description`.
+    that value when it changes. A host page value can pick the text
+    (`text_page` and `texts`, admin catalog 3.45). See
+    `AshA2ui.Description`.
     """,
     examples: [
       ~s(description "Only the records your team can open."),
       ~s(description "Only records in %{group}'s library.", bind: [group: {:page, :group_name}]),
-      ~s(description "Records of %{owner}.", bind: [owner: {:context, :account, :name}])
+      ~s(description "Records of %{owner}.", bind: [owner: {:context, :account, :name}]),
+      """
+      description "Check the details, then continue.",
+        text_page: :start,
+        texts: [blank: "Fill in the details yourself, then continue."]
+      """
     ],
     target: AshA2ui.Description,
     args: [:text],
@@ -3922,6 +3961,24 @@ defmodule AshA2ui do
         `{:context, context, field}`, a public attribute, calculation or
         aggregate of the record selected into a declared context. An empty
         value reads as nothing.
+        """
+      ],
+      text_page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`) whose value picks the text
+        from `texts` (admin catalog 3.45). A missing value, or one without
+        an entry, keeps `text`. Needs `texts`.
+        """
+      ],
+      texts: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        The text per `text_page` value, e.g. `texts blank: "Fill in the
+        details yourself."`. Each is translated in the metadata domain and
+        may use `bind`'s placeholders. Needs `text_page`.
         """
       ]
     ]

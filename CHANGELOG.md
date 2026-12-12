@@ -22,6 +22,31 @@ an entry, and `icon_position` places it on every row. Rows carry
 button draws the row's icon, none for `""`. A renderer that ignores
 `iconPath` draws `icon` on every row. (#233)
 
+### Added: a surface description picked by a host page value (admin catalog 3.45.0)
+
+`description` takes `text_page` (a key of the host page's values) and
+`texts` (a text per value of it), as an editable document's
+`secondary_action` picks its words with `label_page` and `labels`. The
+declared text stays the one for a missing value or one without an entry.
+Every text is translated in the metadata domain, collected by the
+extractor and may use the description's `bind` placeholders. The
+entityPage gains `descriptionPagePath` and `descriptions` (`[{value,
+text}]`); the stock element draws the entry the page value picks, under
+the plain heading and a declared header alike, and follows the value as
+it changes. (#232)
+
+### Added: a step action's emphasis follows the table's selection (admin catalog 3.44.0)
+
+A `step_bar`'s `step_action` takes `when_selected` (`variant:`, and
+`selection:` naming a `select_row` table, else the action's own): the
+variant it takes while that table has a selected row. `variant` stays
+the one without. An action with `selection` takes `until_selected
+:hidden` to be left out of the bar while nothing is selected, rather
+than drawn disabled. With both, "Start blank" can be the primary while
+nothing is picked and step back to secondary, after the separator's
+"or", once a row is. The stepBar's actions gain `whenSelected`
+`{selection, variant}` and `untilSelected: "hidden"`. (#231)
+
 ### Added: a carried document's page takes files (admin catalog 3.43.0)
 
 `carried_document` takes `fields`: file arguments (`:file`, `{:array,

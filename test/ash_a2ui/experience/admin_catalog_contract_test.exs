@@ -341,6 +341,36 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert row_click["required"] == ~w(label action context)
   end
 
+  test "catalog 3.45 adds entityPage's descriptionPagePath and descriptions, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.45.0"] =~ "Additive: entityPage's optional descriptionPagePath"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    page = catalog["components"]["entityPage"]["properties"]
+    assert page["descriptionPagePath"]["type"] == "string"
+    assert page["descriptions"]["items"]["required"] == ~w(value text)
+
+    assert page["descriptions"]["items"]["properties"]["text"]["$ref"] ==
+             "common_types.json#/$defs/DynamicString"
+
+    assert page["description"]["$ref"] == "common_types.json#/$defs/DynamicString"
+  end
+
+  test "catalog 3.44 adds a stepBar action's whenSelected and untilSelected, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.44.0"] =~ "Additive: a stepBar action's emphasis"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    action = catalog["components"]["stepBar"]["properties"]["actions"]["items"]
+    follows = action["properties"]["whenSelected"]
+    assert follows["required"] == ~w(selection variant)
+    assert follows["properties"]["variant"]["enum"] == ~w(primary secondary)
+    assert action["properties"]["untilSelected"]["enum"] == ["hidden"]
+    assert action["required"] == ~w(name label variant)
+  end
+
   test "catalog 3.43 sends a carried document's files with its submit, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 

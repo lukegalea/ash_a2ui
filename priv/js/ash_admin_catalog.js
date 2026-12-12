@@ -970,6 +970,16 @@ export function buildSchemas(basicCatalog = null) {
       // a back link's page value itself) and the eyebrow over the title.
       topBar: RecordAny.optional(),
       eyebrow: DynamicStringSchema.nullable().optional(),
+      // 3.45: the description per host page value: the key's path (static,
+      // the element reads it itself) and one {value, text} per entry, each
+      // text shaped like description (resolved like it).
+      descriptionPagePath: Str.optional(),
+      descriptions: ArrayOf(
+        EmptyObject.extend({
+          value: Str,
+          text: DynamicStringSchema.nullable().optional(),
+        }),
+      ).optional(),
       weight: Num.optional(),
     }),
 
@@ -1257,7 +1267,8 @@ export function buildSchemas(basicCatalog = null) {
 
     // 3.37: a step's bar, pinned to the bottom of the page. previous
     // {label, href?, pagePath?, live?}; actions [{name, label, variant,
-    // href?, pagePath?, live?, selection?, hrefPath?, action?}]; static:
+    // href?, pagePath?, live?, selection?, hrefPath?, action?,
+    // whenSelected? (3.44), untilSelected? (3.44)}]; static:
     // the element reads /page and each selection path itself.
     stepBar: EmptyObject.extend({
       label: Str,
@@ -2249,7 +2260,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       watchedPaths(props) {
         const paths = [];
         if (props?.header?.path) paths.push(props.header.path);
-        if (props?.header || props?.topBar?.back?.pagePath) paths.push("/page");
+        if (props?.header || props?.topBar?.back?.pagePath || props?.descriptionPagePath) paths.push("/page");
         for (const path of Object.values(props?.leadVisible || {})) {
           if (typeof path === "string") paths.push(path);
         }
@@ -2328,7 +2339,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           ],
           title: value(header.title),
           eyebrow: str(this.controller?.props?.eyebrow),
-          description: str(this.controller?.props?.description),
+          description: this.pageDescription(this.controller?.props),
           tags: (header.tags || []).map((entry) => item(entry, "tag")).filter((entry) => entry.text !== ""),
           meta: (header.meta || []).map((entry) => item(entry, "meta")).filter((entry) => entry.text !== ""),
           actions: (header.actions || [])
@@ -2390,6 +2401,22 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       /** The eyebrow over a title ("Step 2 of 3"); nothing when empty. */
       renderEyebrow(eyebrow) {
         return eyebrow ? html`<p class="page-eyebrow" data-a2ui-eyebrow>${eyebrow}</p>` : nothing;
+      }
+
+      /**
+       * The description in force: 3.45, the `descriptions` entry the host
+       * page's value at `descriptionPagePath` picks (own entries only),
+       * else `description`.
+       */
+      pageDescription(props) {
+        const key = typeof props?.descriptionPagePath === "string" ? props.descriptionPagePath.replace(/^\/page\//, "") : "";
+        const page = key ? this.read("/page") : null;
+        const value = page && typeof page === "object" && Object.hasOwn(page, key) ? str(page[key]) : "";
+        const entry =
+          value && Array.isArray(props.descriptions)
+            ? props.descriptions.find((candidate) => candidate && typeof candidate === "object" && str(candidate.value) === value)
+            : null;
+        return entry ? str(entry.text) : str(props?.description);
       }
 
       /** The description under a title (3.34: on a declared header too); nothing when empty. */
@@ -2582,7 +2609,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             : html`<header class="page-header">
                 ${this.renderEyebrow(str(props.eyebrow))}
                 <h1 class="page-title">${str(props.title)}</h1>
-                ${this.renderDescription(str(props.description))}
+                ${this.renderDescription(this.pageDescription(props))}
               </header>`;
 
         return html`
@@ -3382,6 +3409,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const paths = ["/page"];
         for (const action of Array.isArray(props?.actions) ? props.actions : []) {
           if (typeof action?.selection === "string") paths.push(action.selection);
+          if (typeof action?.whenSelected?.selection === "string") paths.push(action.whenSelected.selection);
         }
         const key = [...new Set(paths)].join("|");
         if (this._amWatched?.key === key && this._amWatched.dataModel === dataModel) return;
@@ -3420,7 +3448,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
        * entry, enabled, busy}, with `separator` (or null) between the
        * secondary and the primary ones. A navigation's href is resolved now;
        * one with no address, and an action whose selection is empty, is not
-       * enabled.
+       * enabled. 3.44: `variant` is the `whenSelected` one while its table
+       * has a selected row, and an `untilSelected: "hidden"` action is left
+       * out while its selection is empty.
        */
       barModel() {
         const props = this.controller?.props;
@@ -3429,11 +3459,21 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const previous = props.previous && typeof props.previous === "object" ? props.previous : null;
         const previousHref = previous ? this.pageHref(previous) || str(previous.href) : "";
 
+        const picked = (path) => {
+          const row = typeof path === "string" ? this.read(path) : null;
+          return row && typeof row === "object" ? row : null;
+        };
+
         const actions = (Array.isArray(props.actions) ? props.actions : [])
           .filter((action) => action && typeof action === "object" && str(action.label) !== "")
+          // 3.44: an action hidden until its selection holds a row.
+          .filter((action) => !(action.untilSelected === "hidden" && typeof action.selection === "string" && !picked(action.selection)))
           .map((action) => {
-            const selected = typeof action.selection === "string" ? this.read(action.selection) : null;
-            const waiting = typeof action.selection === "string" && !(selected && typeof selected === "object");
+            const selected = picked(action.selection);
+            const waiting = typeof action.selection === "string" && !selected;
+            // 3.44: the variant while a row is selected in the followed table.
+            const follows = action.whenSelected && typeof action.whenSelected === "object" ? action.whenSelected : null;
+            const variant = follows && picked(follows.selection) ? follows.variant : action.variant;
             const entry = action.action && typeof action.action === "object" ? action.action : null;
             const href = entry
               ? null
@@ -3443,7 +3483,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             return {
               name: str(action.name),
               label: str(action.label),
-              variant: action.variant === "primary" ? "primary" : "secondary",
+              variant: variant === "primary" ? "primary" : "secondary",
               href,
               live: live(action),
               entry,
