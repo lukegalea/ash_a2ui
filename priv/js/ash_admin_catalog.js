@@ -1264,7 +1264,8 @@ export function buildSchemas(basicCatalog = null) {
 
     // 3.37: a step's bar, pinned to the bottom of the page. previous
     // {label, href?, pagePath?, live?}; actions [{name, label, variant,
-    // href?, pagePath?, live?, selection?, hrefPath?, action?}]; static:
+    // href?, pagePath?, live?, selection?, hrefPath?, action?,
+    // whenSelected? (3.44), untilSelected? (3.44)}]; static:
     // the element reads /page and each selection path itself.
     stepBar: EmptyObject.extend({
       label: Str,
@@ -3405,6 +3406,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const paths = ["/page"];
         for (const action of Array.isArray(props?.actions) ? props.actions : []) {
           if (typeof action?.selection === "string") paths.push(action.selection);
+          if (typeof action?.whenSelected?.selection === "string") paths.push(action.whenSelected.selection);
         }
         const key = [...new Set(paths)].join("|");
         if (this._amWatched?.key === key && this._amWatched.dataModel === dataModel) return;
@@ -3443,7 +3445,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
        * entry, enabled, busy}, with `separator` (or null) between the
        * secondary and the primary ones. A navigation's href is resolved now;
        * one with no address, and an action whose selection is empty, is not
-       * enabled.
+       * enabled. 3.44: `variant` is the `whenSelected` one while its table
+       * has a selected row, and an `untilSelected: "hidden"` action is left
+       * out while its selection is empty.
        */
       barModel() {
         const props = this.controller?.props;
@@ -3452,11 +3456,21 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const previous = props.previous && typeof props.previous === "object" ? props.previous : null;
         const previousHref = previous ? this.pageHref(previous) || str(previous.href) : "";
 
+        const picked = (path) => {
+          const row = typeof path === "string" ? this.read(path) : null;
+          return row && typeof row === "object" ? row : null;
+        };
+
         const actions = (Array.isArray(props.actions) ? props.actions : [])
           .filter((action) => action && typeof action === "object" && str(action.label) !== "")
+          // 3.44: an action hidden until its selection holds a row.
+          .filter((action) => !(action.untilSelected === "hidden" && typeof action.selection === "string" && !picked(action.selection)))
           .map((action) => {
-            const selected = typeof action.selection === "string" ? this.read(action.selection) : null;
-            const waiting = typeof action.selection === "string" && !(selected && typeof selected === "object");
+            const selected = picked(action.selection);
+            const waiting = typeof action.selection === "string" && !selected;
+            // 3.44: the variant while a row is selected in the followed table.
+            const follows = action.whenSelected && typeof action.whenSelected === "object" ? action.whenSelected : null;
+            const variant = follows && picked(follows.selection) ? follows.variant : action.variant;
             const entry = action.action && typeof action.action === "object" ? action.action : null;
             const href = entry
               ? null
@@ -3466,7 +3480,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             return {
               name: str(action.name),
               label: str(action.label),
-              variant: action.variant === "primary" ? "primary" : "secondary",
+              variant: variant === "primary" ? "primary" : "secondary",
               href,
               live: live(action),
               entry,
