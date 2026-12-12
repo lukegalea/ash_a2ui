@@ -50,6 +50,7 @@ from inside its definition-list cell, which is valid markup.
   order they appeared, so rising values could look like falling ones. The axis is a scale of numbers again, and the
   band has a line at each edge.
 - The x axis shows the declared label, and the y axis no longer shows "value". The plot uses the page's font.
+
 ### Added: fonts for labels and buttons
 
 - `--ash-admin-font-label` sets the font of column headers, field labels and badges. It inherits by default.
