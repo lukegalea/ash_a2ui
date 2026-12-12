@@ -608,15 +608,26 @@ defmodule AshA2ui.ActionHandler do
       the message's values hold under the field; an error refuses the
       submit with the field's error and runs nothing. `AshA2ui.LiveRenderer`
       passes it.
+    * `:inputs` — inputs the host supplies to an action, which the person
+      cannot edit: `%{action => %{argument_or_attribute => value}}`, atom
+      keys (`%{attach_copy: %{user_agent: ua}}`). On a `submit_form` (and a
+      stepped form's `wizard_next`, so Next checks what Submit writes) the
+      form's action gets its entry, and on a `document_submit` the
+      document's action gets its own; they are merged last, over the
+      client's values, so a client that sends the same key never sets it.
+      No other call reads them. `AshA2ui.LiveRenderer` passes its
+      `:inputs_fn`'s.
   """
   @spec handle(module | Spark.Dsl.t(), message :: map, opts :: keyword) ::
           {:ok, [map]} | {:error, [map]}
   def handle(resource_or_ui_module, message, opts \\ []) do
     {uploads, opts} = Keyword.pop(opts, :uploads, %{})
+    {inputs, opts} = Keyword.pop(opts, :inputs, %{})
+    transport = %{uploads: uploads || %{}, inputs: host_inputs!(inputs)}
 
     case message |> drop_transport_keys() |> parse() do
       {:call, call_id, name, context} ->
-        run(resource_or_ui_module, name, context, call_id, opts, uploads)
+        run(resource_or_ui_module, name, context, call_id, opts, transport)
 
       :refuse_event ->
         Logger.warning(
@@ -646,20 +657,47 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp run(resource_or_ui_module, name, context, call_id, opts, uploads) do
+  defp run(resource_or_ui_module, name, context, call_id, opts, transport) do
     view = ResolvedView.resolve(resource_or_ui_module, opts)
 
     result =
       if name in @writes and AshA2ui.AsOf.pinned?(opts) do
         {:error, [status(view, t(view, @pinned_refusal), "READ_ONLY_AS_OF")]}
       else
-        expand_and_dispatch(view, ash_opts(view, opts), name, context, uploads)
+        expand_and_dispatch(view, ash_opts(view, opts), name, context, transport)
       end
 
     settle(result, view, call_id, name)
   end
 
-  defp expand_and_dispatch(unexpanded, ash_opts, name, context, uploads) do
+  # The host's `:inputs`: action names to maps keyed by atoms. Anything else
+  # is the host's mistake, raised rather than dropped.
+  defp host_inputs!(nil), do: %{}
+
+  defp host_inputs!(inputs) when is_map(inputs) do
+    Enum.each(inputs, fn
+      {action, values} when is_atom(action) and is_map(values) ->
+        unless Enum.all?(Map.keys(values), &is_atom/1) do
+          raise ArgumentError,
+                ":inputs for #{inspect(action)} must be keyed by atoms, got: #{inspect(values)}"
+        end
+
+      other ->
+        raise ArgumentError,
+              ":inputs must map action names to maps of inputs, got: #{inspect(other)}"
+    end)
+
+    inputs
+  end
+
+  defp host_inputs!(other),
+    do: raise(ArgumentError, ":inputs must be a map, got: #{inspect(other)}")
+
+  # The inputs the host supplies to `action`, merged over the client's.
+  defp put_host_inputs(params, env, action),
+    do: Map.merge(params, env |> Map.get(:inputs, %{}) |> Map.get(action, %{}))
+
+  defp expand_and_dispatch(unexpanded, ash_opts, name, context, transport) do
     case AshA2ui.Sections.expand(unexpanded, ash_opts) do
       {:ok, view} ->
         env = %{
@@ -668,7 +706,8 @@ defmodule AshA2ui.ActionHandler do
           refresh: refresh_params(view, context),
           selected: ContextRunner.selected(view, Map.get(context, "contexts")),
           row_groups: row_group_templates(unexpanded),
-          uploads: uploads || %{}
+          uploads: transport.uploads,
+          inputs: transport.inputs
         }
 
         dispatch(name, context, env)
@@ -1891,13 +1930,14 @@ defmodule AshA2ui.ActionHandler do
     action = form_action(view, record_id)
 
     cast =
-      cast_values(
-        view.resource,
+      view.resource
+      |> cast_values(
         action,
         view
         |> form_write_values(values)
         |> AshA2ui.Upload.put_files(view.uploads, sent_files(env))
       )
+      |> put_host_inputs(env, action)
 
     case record_id do
       nil ->
@@ -4862,6 +4902,8 @@ defmodule AshA2ui.ActionHandler do
           draft = context["draft"]
           confirmed? = context["confirmed"] == true
           files = {document_uploads(document, view), sent_files(env)}
+
+          loaded = %{loaded | inputs: put_host_inputs(loaded.inputs, env, document.action)}
 
           submit_checked_document(document, view, {draft, confirmed?, files}, loaded, ash_opts)
       end

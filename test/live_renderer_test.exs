@@ -1129,6 +1129,29 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    describe "inputs the host supplies (:inputs_fn)" do
+      test "the form's action gets them on the server, over what the client sends", %{
+        conn: conn
+      } do
+        {:ok, view, _html} = live(conn, "/live-renderer/host-inputs")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+
+        title = "Receipt #{System.unique_integer([:positive])}"
+
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("submit_form", "receipt", %{
+            "values" => %{"title" => title, "channel" => "forged"}
+          })
+        )
+
+        assert_receive {:receipt_channel, "live-page"}
+        assert_push_event(view, "a2ui:messages", %{messages: messages})
+        assert Messages.feedback(messages)["kind"] == "success"
+      end
+    end
+
     describe "file uploads" do
       defp packet_submit(view, sends) do
         message =

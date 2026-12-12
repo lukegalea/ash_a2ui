@@ -297,6 +297,17 @@ Two surfaces in two LiveViews also work: the hook pushes a container's
 `"a2ui:message"` events to the LiveView that owns that container, so each
 LiveRenderer answers its own.
 
+## Inputs the host supplies
+
+- `inputs_fn: &inputs/1` (`socket -> %{action => %{input => value}}`, atom
+  keys) hands a form's action (and an editable document's) inputs the
+  person cannot edit: `%{attach_copy: %{user_agent: socket.assigns.ua}}`.
+  Called on every action call, merged on the server over the client's
+  values (a client sending the same key never wins), never sent to the
+  browser (ADR 0021). Keep what it reads in assigns.
+- Never put such a value in a hidden form field: the client can change it.
+- Another transport passes `ActionHandler.handle/3` an `:inputs` map.
+
 ## Optional host-side pieces
 
 These ship with the package but are opt-in; none of them changes the wire.

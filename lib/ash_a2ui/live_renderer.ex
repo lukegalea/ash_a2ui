@@ -96,6 +96,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         `AshA2ui.Info.build_surface/2`'s `:page`). Called on mount and on
         every `handle_params/4`; a change once the surface is built is
         pushed as an `updateDataModel` of `/page`.
+      * `:inputs_fn` (optional) — a 1-arity function `socket -> %{action =>
+        %{input => value}}`: inputs the host supplies to a form's action (and
+        a document's), which the person cannot edit, e.g. `fn socket ->
+        %{attach_copy: %{user_agent: socket.assigns.user_agent}} end`. Called
+        on every action call and passed as `AshA2ui.ActionHandler.handle/3`'s
+        `:inputs`, which merges them on the server over the client's values.
+        Never sent to the browser.
       * `:locale_fn` (optional) — a 1-arity function `socket -> locale`
         (`"fr"`), called on mount. The locale is assigned as
         `:ash_a2ui_locale` and passed to every surface, data-model and
@@ -502,6 +509,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         on_document_submit: Keyword.get(opts, :on_document_submit),
         header: Keyword.get(opts, :header, true),
         page_fn: Keyword.get(opts, :page_fn),
+        inputs_fn: Keyword.get(opts, :inputs_fn),
         surfaces: normalize_surfaces(Keyword.get(opts, :surfaces, [])),
         locale_fn: Keyword.get(opts, :locale_fn) || fn _socket -> nil end,
         l10n:
@@ -1074,7 +1082,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # follow-ups are tracked in its own state and never touch the main
     # surface's query/context state or the URL.
     defp handle_surface_message(config, surface, message, socket) do
-      {outcome, messages} = config.action_fn.(surface.ui, message, call_opts(socket))
+      {outcome, messages} =
+        config.action_fn.(surface.ui, message, call_opts(socket) ++ inputs_opts(config, socket))
 
       socket =
         socket
@@ -1102,7 +1111,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp run_main_message(config, message, socket, extra_opts) do
       {outcome, messages} =
-        config.action_fn.(config.ui, message, call_opts(socket) ++ extra_opts)
+        config.action_fn.(
+          config.ui,
+          message,
+          call_opts(socket) ++ extra_opts ++ inputs_opts(config, socket)
+        )
 
       case {outcome, message} do
         {:ok, %{"rendererFunctionResponse" => response}} ->
@@ -1862,6 +1875,12 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         end
       end)
     end
+
+    # The host's inputs for the call's actions (`:inputs_fn`), server side.
+    defp inputs_opts(%{inputs_fn: inputs_fn}, socket) when is_function(inputs_fn, 1),
+      do: [inputs: inputs_fn.(socket)]
+
+    defp inputs_opts(_config, _socket), do: []
 
     defp call_opts(socket) do
       [actor: socket.assigns.ash_a2ui_actor, tenant: socket.assigns.ash_a2ui_tenant] ++
