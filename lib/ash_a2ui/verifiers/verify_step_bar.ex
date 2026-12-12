@@ -21,6 +21,7 @@ defmodule AshA2ui.Verifiers.VerifyStepBar do
   use Spark.Dsl.Verifier
 
   alias AshA2ui.Component
+  alias AshA2ui.StepBar.Action
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -150,7 +151,7 @@ defmodule AshA2ui.Verifiers.VerifyStepBar do
 
   # when_selected follows a select_row table; until_selected waits for one.
   defp follow_problem(action, tables) do
-    followed = AshA2ui.StepBar.Action.variant_selection(action)
+    followed = Action.variant_selection(action)
 
     cond do
       action.until_selected == :hidden and is_nil(action.selection) ->

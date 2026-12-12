@@ -55,6 +55,7 @@ defmodule AshA2ui.StepBar do
   """
 
   alias AshA2ui.Label
+  alias AshA2ui.StepBar.Action
 
   defstruct [
     :previous,
@@ -163,7 +164,7 @@ defmodule AshA2ui.StepBar do
 
   defp when_selected(action) do
     %{
-      "selection" => selected_path(AshA2ui.StepBar.Action.variant_selection(action)),
+      "selection" => selected_path(Action.variant_selection(action)),
       "variant" => Atom.to_string(Keyword.fetch!(action.when_selected, :variant))
     }
   end
