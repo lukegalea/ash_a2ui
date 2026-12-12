@@ -387,3 +387,10 @@ test("a row whose actions are all hidden shows the server's reason; a visible ro
   assert.equal(tableRow(grid, "r2").querySelector(".row-actions-reason"), null);
   assert.equal(actionButtons(tableRow(grid, "r2")).length, 1, "the offered row keeps its control");
 });
+
+test("one token sets the font of column headers, card labels and field labels", () => {
+  for (const selector of ["\\.card-field dt", "\\.field-label"]) {
+    assert.match(SOURCE, new RegExp(`${selector} \\{\\s*font-family: var\\(--am-font-label\\)`));
+  }
+  assert.match(SOURCE, /font-family: var\(--am-font-label\);\s*font-size: var\(--am-grid-header-size\)/);
+});

@@ -50,6 +50,13 @@ from inside its definition-list cell, which is valid markup.
   order they appeared, so rising values could look like falling ones. The axis is a scale of numbers again, and the
   band has a line at each edge.
 - The x axis shows the declared label, and the y axis no longer shows "value". The plot uses the page's font.
+### Added: fonts for labels and buttons
+
+- `--ash-admin-font-label` sets the font of column headers, field labels and badges. It inherits by default.
+- `--a2ui-button-font-family` sets the font of the catalog's `Button`. A button now uses the page's font by
+  default. Before, it used the browser's own, so it did not match the text around it.
+- `--a2ui-button-press-transform` sets the move a `Button` makes on hover. A theme without the hard shadow can
+  set it to `none`, so the button stays still.
 
 ### Added: inputs the host supplies to an action (admin catalog 3.49.0)
 

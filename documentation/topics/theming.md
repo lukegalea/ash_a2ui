@@ -34,6 +34,12 @@ Colors in the default theme use `light-dark()` and follow the user's
 `prefers-color-scheme`; add the `a2ui-dark` or `a2ui-light` class to your
 root element to force a scheme.
 
+The catalog's own `Button` reads two more:
+
+- `--a2ui-button-font-family` (default `inherit`, so a button uses the page's font).
+- `--a2ui-button-press-transform` (default `translate(4px, 4px)`), the move a button makes on hover as it
+  covers its own shadow. A theme without that shadow sets it to `none`.
+
 ## What the extension ships
 
 ### `priv/js/ash_a2ui_theme.css` — a neutral starter theme
@@ -201,6 +207,7 @@ header and tone from tokens (each falls back to the existing
 | `--ash-admin-grid-header-transform` / `-tracking` | `none` / `normal` | e.g. `uppercase` + `0.05em` |
 | `--ash-admin-grid-row-active` | hover tint mixed with primary | row press feedback (clickable rows) |
 | `--ash-admin-font-mono` | system mono stack | identifier cells (`mono`) |
+| `--ash-admin-font-label` | `inherit` | column headers, FieldDisplay labels and badges |
 | `--ash-admin-link` / `-link-hover` | `primary` / `primary-hover` | reference links |
 | `--ash-admin-badge-radius` / `-badge-border` | pill / `transparent` | badge pills |
 | `--ash-admin-badge-<tone>-background` / `-text` | subtle/strong feedback pairs | tones `neutral info success warning danger accent pending gray` |
