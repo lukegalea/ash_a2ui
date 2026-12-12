@@ -232,8 +232,10 @@ defmodule AshA2ui.Experience do
   `carryKey` on the later page that runs its action); 3.41 the
   `fileUpload` component (a form field that takes files); 3.42 the
   alertBanner's `messageLink` (a link inside the alert's message); 3.43
-  a carried document's page that takes files; 3.47 recordPanel's `inline`
-  (a form bound to a context's record, part of the page).
+  a carried document's page that takes files; 3.44 a `stepBar` action's
+  `whenSelected` (its variant while a row is selected) and `untilSelected`
+  (hidden while it waits); 3.47 recordPanel's `inline` (a form bound to a
+  context's record, part of the page).
   """
   @spec admin_catalog_version() :: String.t()
   def admin_catalog_version, do: "3.47.0"
