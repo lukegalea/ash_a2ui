@@ -46,6 +46,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       live("/live-renderer/open-surface-callback", AshA2ui.Test.OpenSurfaceCallbackLive)
       live("/live-renderer/document-submit", AshA2ui.Test.DocumentSubmitLive)
       live("/live-renderer/packet", AshA2ui.Test.PacketLive)
+      live("/live-renderer/form-submit", AshA2ui.Test.FormSubmitLive)
       live("/live-renderer/localized", AshA2ui.Test.LocalizedLive)
       live("/live-renderer/page-values", AshA2ui.Test.PageValuesLive)
       live("/live-renderer/flow-values", AshA2ui.Test.FlowValuesLive)

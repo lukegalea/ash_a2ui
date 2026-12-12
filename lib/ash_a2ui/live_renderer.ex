@@ -116,6 +116,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         `(result, document_name, socket) -> socket` called after an
         editable document's submit succeeds, with the action's result as
         the outcome carries it. See "Editable documents".
+      * `:on_form_submit` (optional) — a 3-arity function `(result, action,
+        socket) -> socket` called after a form's submit succeeds, with the
+        record the form's action returned (`__metadata__` included) and the
+        action's name. See "Form submits".
       * `:surfaces` (optional) — more surfaces this LiveView builds, pushes,
         answers and refreshes beside the main one, as `name: [ui: module,
         context: fun]`. `:ui` is required; `:context` is an optional
@@ -302,6 +306,29 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     A refused or failed submit never calls it. The same applies to the
     documents of the `:surfaces`.
 
+    ## Form submits
+
+    When a form's `"submit_form"` succeeds, the `:on_form_submit` callback,
+    when set, is called with the record the form's action returned (its
+    `__metadata__` included, so whatever the action decided reaches the
+    host), the action's name and the socket, after the outcome is pushed.
+    Return the socket: the host can show its own outcome, assign what it
+    needs or navigate:
+
+        use AshA2ui.LiveRenderer,
+          ui: MyApp.UI.RegistrationUI,
+          on_form_submit: &__MODULE__.submitted/3
+
+        def submitted(record, :register, socket),
+          do: Phoenix.LiveView.push_navigate(socket, to: ~p"/members/\#{record.id}")
+
+        def submitted(_record, _action, socket), do: socket
+
+    A refused or failed submit never calls it. The same applies to the forms
+    of the `:surfaces`. The surface's own success words come from the form's
+    `success_from`/`success_messages` when it declares them (see
+    `AshA2ui.ActionHandler.handle/3`'s `:on_form_submit`, which this uses).
+
     ## File uploads
 
     A form field that takes files (`AshA2ui.Upload`, admin catalog 3.41)
@@ -396,6 +423,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     @messages_event "a2ui:messages"
     @refresh_message {:ash_a2ui, :refresh}
+    @form_submitted :ash_a2ui_form_submitted
     @default_debounce_ms 150
 
     defmacro __using__(opts) do
@@ -500,6 +528,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         open_surface_url: Keyword.get(opts, :open_surface_url),
         on_function_response: Keyword.get(opts, :on_function_response),
         on_document_submit: Keyword.get(opts, :on_document_submit),
+        on_form_submit: Keyword.get(opts, :on_form_submit),
         header: Keyword.get(opts, :header, true),
         page_fn: Keyword.get(opts, :page_fn),
         surfaces: normalize_surfaces(Keyword.get(opts, :surfaces, [])),
@@ -1074,13 +1103,15 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # follow-ups are tracked in its own state and never touch the main
     # surface's query/context state or the URL.
     defp handle_surface_message(config, surface, message, socket) do
-      {outcome, messages} = config.action_fn.(surface.ui, message, call_opts(socket))
+      {outcome, messages} =
+        config.action_fn.(surface.ui, message, call_opts(socket) ++ form_submit_opts(config))
 
       socket =
         socket
         |> update_surface_state(surface.name, &track_states(&1, messages))
         |> push_messages(messages)
         |> maybe_document_submitted(config, outcome, message, messages)
+        |> maybe_form_submitted(config)
 
       maybe_open_surface(config, outcome, message, socket)
     end
@@ -1102,7 +1133,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp run_main_message(config, message, socket, extra_opts) do
       {outcome, messages} =
-        config.action_fn.(config.ui, message, call_opts(socket) ++ extra_opts)
+        config.action_fn.(
+          config.ui,
+          message,
+          call_opts(socket) ++ extra_opts ++ form_submit_opts(config)
+        )
 
       case {outcome, message} do
         {:ok, %{"rendererFunctionResponse" => response}} ->
@@ -1122,10 +1157,33 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
             |> maybe_patch_query(config, previous_query)
             |> maybe_patch_document(config, outcome, message)
             |> maybe_document_submitted(config, outcome, message, messages)
+            |> maybe_form_submitted(config)
 
           maybe_open_surface(config, outcome, message, socket)
       end
     end
+
+    # A form's submit that succeeded hands its record to the host's
+    # `:on_form_submit`. The handler runs in this process and reports the
+    # record through `ActionHandler.handle/3`'s `:on_form_submit`, as a
+    # message this process reads back as soon as the call returns.
+    defp form_submit_opts(%{on_form_submit: callback}) when is_function(callback, 3) do
+      pid = self()
+      [on_form_submit: fn record, action -> send(pid, {@form_submitted, record, action}) end]
+    end
+
+    defp form_submit_opts(_config), do: []
+
+    defp maybe_form_submitted(socket, %{on_form_submit: callback})
+         when is_function(callback, 3) do
+      receive do
+        {@form_submitted, record, action} -> callback.(record, action, socket)
+      after
+        0 -> socket
+      end
+    end
+
+    defp maybe_form_submitted(socket, _config), do: socket
 
     # An editable document's submit that succeeded hands its result to the
     # host's `:on_document_submit`: the result its outcome carries.

@@ -6,6 +6,7 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
       unique — in particular, at most one `:table` and one `:detail` may
       omit their names,
     * at most one `:form` component is declared,
+    * `success_from` and `success_messages` come together, on a `:form`,
     * only `:table` and `:detail` components may carry an `as` name,
     * only `:table` components may name a `resource` (a related table), it
       must be an Ash resource, and a related table is read-only — no
@@ -41,6 +42,7 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
          :ok <- verify_related_tables(components, target_resource(dsl_state), module),
          :ok <- verify_unique_keys(components, module),
          :ok <- verify_single_form(components, module),
+         :ok <- verify_success_messages(components, module),
          :ok <- verify_unique_action_names(actions, module),
          :ok <- verify_action_references(actions, components, dsl_state, module) do
       verify_refresh_targets(actions, components, module)
@@ -165,6 +167,37 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
       :ok
     end
   end
+
+  defp verify_success_messages(components, module) do
+    Enum.reduce_while(components, :ok, fn component, :ok ->
+      case success_problem(component) do
+        nil ->
+          {:cont, :ok}
+
+        {option, message} ->
+          {:halt,
+           {:error,
+            DslError.exception(
+              module: module,
+              path: [:a2ui, :component, component.name, option],
+              message: message
+            )}}
+      end
+    end)
+  end
+
+  defp success_problem(%{success_from: nil, success_messages: []}), do: nil
+
+  defp success_problem(%{name: name}) when name != :form,
+    do: {:success_from, "success_from and success_messages are only valid on a :form component"}
+
+  defp success_problem(%{success_from: nil}),
+    do: {:success_messages, "success_messages needs success_from: the result's key they follow"}
+
+  defp success_problem(%{success_messages: []}),
+    do: {:success_from, "success_from needs success_messages: the words for each value"}
+
+  defp success_problem(_form), do: nil
 
   defp verify_unique_action_names(actions, module) do
     actions

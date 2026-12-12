@@ -113,7 +113,8 @@ defmodule AshA2ui.Gettext.Metadata do
   end
 
   # A form's submit words and a context form's heading are written to the
-  # task panel when it opens, never by a render without records.
+  # task panel when it opens, never by a render without records; its
+  # success words show only once its action's result picks one.
   defp collect_form(view) do
     case Enum.find(view.components, &(&1.name == :form)) do
       nil ->
@@ -122,6 +123,7 @@ defmodule AshA2ui.Gettext.Metadata do
       form ->
         if view.form_context, do: Experience.panel_state(:edit, view, nil)
         if form.submit_label, do: Label.translate(view.l10n, form.submit_label)
+        for {_value, text} <- form.success_messages, do: Label.translate(view.l10n, text)
         :ok
     end
   end

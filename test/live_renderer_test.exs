@@ -1129,6 +1129,37 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    describe "a form's submit result (:on_form_submit)" do
+      defp signup(view, name) do
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("submit_form", "signup", %{"values" => %{"name" => name}})
+        )
+      end
+
+      test "a successful submit hands the host the record its action returned", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/form-submit")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+
+        signup(view, "Ada")
+
+        assert_receive {:form_submitted, %AshA2ui.Test.Signup{name: "Ada"} = record, :register}
+        assert record.__metadata__[:outcome] == :existing
+
+        assert_push_event(view, "a2ui:messages", %{messages: messages})
+        assert Messages.feedback(messages)["message"] == "Already registered."
+      end
+
+      test "a refused submit never calls it", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/form-submit")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+
+        signup(view, "")
+        refute_receive {:form_submitted, _record, _action}, 100
+      end
+    end
+
     describe "file uploads" do
       defp packet_submit(view, sends) do
         message =

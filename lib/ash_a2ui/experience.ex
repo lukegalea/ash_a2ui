@@ -237,10 +237,11 @@ defmodule AshA2ui.Experience do
   entityPage's `descriptionPagePath` and `descriptions` (a description
   picked by a host page value); 3.46 the dataGrid `rowClick` `iconPath`
   (the primary action button's icon per row); 3.47 recordPanel's
-  `inline` (a form bound to a context's record, part of the page).
+  `inline` (a form bound to a context's record, part of the page); 3.48 a
+  form's success words from its result (server only).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.47.0"
+  def admin_catalog_version, do: "3.48.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders
