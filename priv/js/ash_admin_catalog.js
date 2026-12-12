@@ -6682,7 +6682,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               ? this.renderEditInput(props)
               : html`<button type="button" class="field-edit" data-a2ui-edit=${editEntry(props.edit).field}
                   aria-label=${str(props.label)} @click=${() => this.openEdit()} @focus=${() => this.openEdit()}>${shown}</button>`}</dd>
-            ${error ? html`<dd class="field-edit-error" role="alert">${error}</dd>` : nothing}
+            ${error ? html`<dd class="field-edit-error"><span role="alert">${error}</span></dd>` : nothing}
             ${renderReview(review)}${this.renderFieldAction(props)}
           </dl>
         `;

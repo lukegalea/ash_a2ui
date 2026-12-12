@@ -772,6 +772,19 @@ function defineAnatomyElements({lit, basicCatalog}) {
         .a2ui-badge em {
           font-style: normal;
         }
+        .nb-tone-emergency,
+        .nb-tone-urgent,
+        .nb-tone-soon,
+        .nb-tone-routine,
+        .nb-tone-visit,
+        .nb-tone-discharged,
+        .nb-tone-compliant,
+        .nb-tone-noncompliant {
+          color: var(--a2ui-badge-color, var(--a2ui-badge-tone-color, var(--a2ui-color-on-surface, #141414)));
+        }
+        .nb-tone-booked {
+          color: var(--a2ui-badge-color, var(--a2ui-badge-booked-color, var(--a2ui-color-on-surface, #141414)));
+        }
         .nb-tone-emergency {
           background: var(--a2ui-badge-emergency-fill, #ff5c64);
         }

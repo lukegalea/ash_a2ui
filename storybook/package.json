@@ -1,0 +1,44 @@
+{
+  "name": "ash_a2ui-storybook",
+  "private": true,
+  "type": "module",
+  "description": "The shipped catalogs in Storybook: every story sends A2UI messages to the real renderer, and runs as a browser test. Not part of the Hex package.",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "storybook dev --port 6006 --host 127.0.0.1 --no-open",
+    "build": "storybook build --output-dir dist",
+    "test": "vitest run",
+    "shots": "node scripts/shots.js"
+  },
+  "dependencies": {
+    "@a2ui/lit": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/0c3b9e1919a4d60fc6f0c3c05dff75439e169ee7/assets/vendor/a2ui/a2ui-lit-0.15.0-main.8bf644a.tgz",
+    "@a2ui/markdown-it": "0.1.1",
+    "@a2ui/web_core": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/0c3b9e1919a4d60fc6f0c3c05dff75439e169ee7/assets/vendor/a2ui/a2ui-web_core-0.15.0-main.8bf644a.tgz",
+    "@lit/context": "1.1.6",
+    "@observablehq/plot": "0.6.19",
+    "lit": "3.3.3",
+    "mermaid": "11.17.2",
+    "pdfjs-dist": "6.4.299",
+    "zod": "3.25.76"
+  },
+  "overrides": {
+    "@a2ui/web_core": "$@a2ui/web_core"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "11.0.5",
+    "@storybook/addon-docs": "11.0.5",
+    "@storybook/addon-mcp": "11.0.5",
+    "@storybook/addon-vitest": "11.0.5",
+    "@storybook/web-components-vite": "11.0.5",
+    "@vitest/browser": "5.1.2",
+    "@vitest/browser-playwright": "5.1.2",
+    "ajv": "8.20.0",
+    "playwright": "1.66.0",
+    "storybook": "11.0.5",
+    "typescript": "6.0.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

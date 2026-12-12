@@ -24,9 +24,20 @@
  * then redeclare any variable below (same `:root {}` block, later in the
  * file) to map your design system's tokens onto the surface. Colors use
  * `light-dark()` and follow the user's `prefers-color-scheme`; add the
- * `a2ui-dark` (or `a2ui-light`) class to <html> to force a scheme — the
- * upstream default stylesheet wires those classes to `color-scheme`.
+ * `a2ui-dark` (or `a2ui-light`) class to <html> to force a scheme.
  */
+
+/* The scheme, set here as well as in the upstream default stylesheet: upstream adds its own only once one of its basic
+ * components is on the page, so a surface of admin components alone would ignore the classes. */
+:where(:root) {
+  color-scheme: light dark;
+}
+:root.a2ui-light {
+  color-scheme: light;
+}
+:root.a2ui-dark {
+  color-scheme: dark;
+}
 
 :root {
   /* ---- Color tokens ------------------------------------------------ */
@@ -38,8 +49,10 @@
   --a2ui-color-on-surface: light-dark(#0f172a, #e2e8f0);
 
   /* Primary actions (submit buttons, active states). */
-  --a2ui-color-primary: light-dark(#4f46e5, #6366f1);
-  --a2ui-color-on-primary: #ffffff;
+  /* Also the ink of links and quiet buttons, so it must read on the surface as well as under its own label: in dark
+   * that takes a lighter indigo with dark ink. */
+  --a2ui-color-primary: light-dark(#4f46e5, #818cf8);
+  --a2ui-color-on-primary: light-dark(#ffffff, #0f172a);
 
   /* Secondary chrome (default buttons, active tab header). */
   --a2ui-color-secondary: light-dark(#f1f5f9, #334155);
@@ -119,6 +132,9 @@
   --a2ui-badge-padding: 0.125rem 0.625rem;
   --a2ui-badge-font-size: 0.75rem;
   --a2ui-badge-font-weight: 500;
+  /* The ink on every saturated tone. The fills do not change with the scheme, so neither does this. */
+  --a2ui-badge-tone-color: #141414;
+  --a2ui-badge-booked-color: var(--a2ui-color-on-primary);
   /* Compliance pair (green clear / red blocked), black ink on both. */
   --a2ui-badge-compliant-fill: #4fd07a;
   --a2ui-badge-noncompliant-fill: #ff5c64;
@@ -193,25 +209,29 @@
   --ash-admin-surface-sunken: var(--a2ui-color-background, #d6ebfc);
   --ash-admin-surface-raised: var(--a2ui-color-surface, #ffffff);
   --ash-admin-text: var(--a2ui-color-on-surface, #141414);
-  --ash-admin-text-muted: #3a3a3a;
-  --ash-admin-text-faint: #3a3a3a;
+  --ash-admin-text-muted: light-dark(#3a3a3a, #cbd5e1);
+  --ash-admin-text-faint: light-dark(#3a3a3a, #cbd5e1);
+  --nb-text-muted: light-dark(#3a3a3a, #cbd5e1);
 
   /* Accent + interaction: the shared accent; hover tints tint, they do
    * not grey; focus is the hard black ring, not a glow. */
   --ash-admin-primary: var(--a2ui-color-primary, #3b82f6);
   --ash-admin-on-primary: var(--a2ui-color-on-primary, #141414);
+  --ash-admin-primary-hover: light-dark(#4338ca, #a5b4fc);
   --ash-admin-primary-subtle: var(--a2ui-color-background, #d6ebfc);
   --ash-admin-hover-tint: var(--a2ui-color-background, #d6ebfc);
   --ash-admin-focus: var(--a2ui-color-border, #141414);
 
-  /* Feedback: saturated fills with black ink (chart-hue convention). */
-  --ash-admin-success: #05a05a;
-  --ash-admin-success-subtle: #d3f5e3;
-  --ash-admin-warning: #b98500;
-  --ash-admin-warning-subtle: #fff3c2;
-  --ash-admin-error: #c22c33;
-  --ash-admin-error-subtle: #ffd9db;
-  --ash-admin-error-strong: #141414;
+  /* Feedback: each ink is read on its own subtle fill and on the surface, and the surface's ink is read on the subtle
+   * fill, so every pair changes with the scheme. All are at least 5:1. */
+  --ash-admin-success: light-dark(#046a3c, #6ee7b7);
+  --ash-admin-success-subtle: light-dark(#d3f5e3, #064e3b);
+  --ash-admin-warning: light-dark(#7a5600, #fcd34d);
+  --ash-admin-warning-subtle: light-dark(#fff3c2, #451a03);
+  --ash-admin-error: light-dark(#b3262d, #fca5a5);
+  --ash-admin-error-subtle: light-dark(#ffd9db, #450a0a);
+  --ash-admin-error-strong: light-dark(#141414, #fecaca);
+  --ash-admin-on-destructive: light-dark(#ffffff, #450a0a);
 }
 
 /* ---------------------------------------------------------------------------
