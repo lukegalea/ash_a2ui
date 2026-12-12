@@ -233,10 +233,12 @@ defmodule AshA2ui.Experience do
   `fileUpload` component (a form field that takes files); 3.42 the
   alertBanner's `messageLink` (a link inside the alert's message); 3.44
   a `stepBar` action's `whenSelected` (its variant while a row is
-  selected) and `untilSelected` (hidden while it waits).
+  selected) and `untilSelected` (hidden while it waits); 3.45 the
+  entityPage's `descriptionPagePath` and `descriptions` (a description
+  picked by a host page value).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.44.0"
+  def admin_catalog_version, do: "3.45.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders
