@@ -12,6 +12,16 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a table's primary action icon per row (admin catalog 3.46.0)
+
+`primary_action` takes `icons`, the icon per `label_from` value, matched
+like `labels` and `variants`: a name from `AshA2ui.Column.icons/0`, or
+`nil` for no icon on those rows. `icon` stays the one for values without
+an entry, and `icon_position` places it on every row. Rows carry
+`_primary_icon` and the dataGrid `rowClick` gains `iconPath`; the stock
+button draws the row's icon, none for `""`. A renderer that ignores
+`iconPath` draws `icon` on every row. (#233)
+
 ### Added: a surface description picked by a host page value (admin catalog 3.45.0)
 
 `description` takes `text_page` (a key of the host page's values) and

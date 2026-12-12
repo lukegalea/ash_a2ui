@@ -608,7 +608,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.45.0";
+export const ADMIN_CATALOG_VERSION = "3.46.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1117,6 +1117,9 @@ export function buildSchemas(basicCatalog = null) {
         // name), leading or trailing.
         icon: Str.optional(),
         iconPosition: Str.optional(),
+        // 3.46: the row's own icon, read off the row (`_primary_icon`, ""
+        // for none); icon stays the default for a row without the key.
+        iconPath: Str.optional(),
       }).optional(),
       // 3.39: a secondary link in each row, before the primary action:
       // {label, hrefPath, icon?, newTab?}, the address read off the row.
@@ -5104,10 +5107,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           this._amBusyRowAction.label === label;
         // The wrapper (display: contents) carries data-a2ui-primary-action,
         // naming what the click sends, whatever draws the button.
-        // 3.35: an icon beside the label, sent only when declared.
+        // 3.35: an icon beside the label, sent only when declared. 3.46: the
+        // row's own (iconPath; "" for none on that row), else icon.
+        const rowIcon = typeof rowClick.iconPath === "string" ? getByPath(row, rowClick.iconPath) : undefined;
+        const iconName = typeof rowIcon === "string" ? rowIcon : rowClick.icon;
         const icon =
-          typeof rowClick.icon === "string" && rowClick.icon !== ""
-            ? {icon: rowClick.icon, iconPosition: rowClick.iconPosition === "trailing" ? "trailing" : "leading"}
+          typeof iconName === "string" && iconName !== ""
+            ? {icon: iconName, iconPosition: rowClick.iconPosition === "trailing" ? "trailing" : "leading"}
             : {};
         return html`<span class="primary-action" data-a2ui-primary-action=${rowClick.action}>${renderActionButton({
           label,

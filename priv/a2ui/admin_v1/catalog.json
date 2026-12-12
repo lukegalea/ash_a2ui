@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.45.0",
+        "version": "3.46.0",
         "changelog": {
+          "3.46.0": "Additive: dataGrid rowClick's optional iconPath, the inline primary action button's icon per row: the row-relative key (_primary_icon) holding the row's icon name from the column icon vocabulary, \"\" for no icon on that row. icon stays the default for a row without the key, and iconPosition (sent with icon or iconPath) places it on every row. A renderer that ignores iconPath draws icon on every row, as in 3.35. No property removed; the catalogId is unchanged.",
           "3.45.0": "Additive: entityPage's optional descriptionPagePath and descriptions, a description per host page value. descriptionPagePath is /page/<key>; descriptions is [{value, text}], each text shaped like description (translated; a literal or a formatString call). The entry whose value matches the page value is drawn in place of description, under the plain heading and a declared header alike, and follows the page value as it changes; a missing value, or one without an entry, draws description. A renderer that ignores them draws description. No property removed; the catalogId is unchanged.",
           "3.44.0": "Additive: a stepBar action's emphasis can follow a table's selection. whenSelected {selection, variant}: the action's variant while the selected-row path selection (/ui/selected/<table>) holds a row; variant stays the one without. untilSelected: \"hidden\" leaves an action with selection out of the bar while its selection is empty, instead of drawing it disabled. The separator rule is unchanged (drawn only when both kinds are there), so a secondary way on that is primary until a row is picked shows the separator only then. A renderer that ignores them draws the declared variant and the waiting action disabled, as in 3.37. No property removed; the catalogId is unchanged.",
           "3.43.0": "Additive: a carried editableDocument's page takes files. The page (a carried_document with fields) draws a fileUpload per file argument of the document's action, before the editableDocument, each bound to /form/<field> as a form's is; the document's document_submit is sent after the page's files, with _uploads {<field>: count} on the call, as a form's submit_form is, and the server hands the action the files that arrived. A file the transport refused refuses the submit at /errors/<field>; the action's errors on a file field (or its items) are written to /errors/<field>, and every outcome of such a page rewrites /errors. No component or property changes; the catalogId is unchanged.",
@@ -944,7 +945,11 @@
                 "leading",
                 "trailing"
               ],
-              "description": "Optional (3.35): where the icon sits, before the label (leading) or after it (trailing). Sent with icon."
+              "description": "Optional (3.35): where the icon sits, before the label (leading) or after it (trailing). Sent with icon (3.46: or iconPath), for every row."
+            },
+            "iconPath": {
+              "type": "string",
+              "description": "Optional (3.46): row-relative path of the row's own icon name (the _primary_icon key), from the column icon vocabulary; \"\" draws no icon on that row. icon is the default for a row without the key. A renderer that ignores iconPath draws icon on every row."
             }
           },
           "required": [

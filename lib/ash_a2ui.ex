@@ -3333,6 +3333,16 @@ defmodule AshA2ui do
         icon :chevron_right
         icon_position :trailing
       end
+      """,
+      """
+      primary_action do
+        label_from :choice
+        labels current: "Selected"
+        variants current: :primary
+        icon :chevron_right
+        icons current: :check
+        icon_position :trailing
+      end
       """
     ],
     target: AshA2ui.PrimaryAction,
@@ -3389,7 +3399,17 @@ defmodule AshA2ui do
         type: {:in, [:leading, :trailing]},
         doc: """
         Where the icon sits: `:leading` (before the label, the default) or
-        `:trailing` (after it). Needs `icon`.
+        `:trailing` (after it), on every row. Needs `icon` or `icons`.
+        """
+      ],
+      icons: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        The icon per `label_from` value (admin catalog 3.46), matched like
+        `labels`: a name from `AshA2ui.Column.icons/0`, or `nil` for no
+        icon on those rows, e.g. `icons selected: :check, locked: nil`.
+        Values without an entry get `icon`.
         """
       ]
     ]

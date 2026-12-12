@@ -1216,6 +1216,23 @@ topics for the full contracts.
   end
   ```
 
+- `icons` (catalog 3.46) picks the icon per `label_from` value, matched
+  like `labels` and `variants`: a name, or `nil` for no icon on those rows.
+  `icon` stays the one for values without an entry; `icon_position`
+  places it on every row. Rows carry `_primary_icon` (`""` for none) and
+  `rowClick` gains `iconPath`.
+
+  ```elixir
+  primary_action do
+    label_from :choice
+    labels current: "Selected"
+    variants current: :primary
+    icon :chevron_right
+    icons current: :check
+    icon_position :trailing
+  end
+  ```
+
 ## Row link (admin dataGrid)
 
 - `row_link` on a `:table` draws a quiet secondary link in each row, before

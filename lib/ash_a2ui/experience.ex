@@ -235,10 +235,11 @@ defmodule AshA2ui.Experience do
   a `stepBar` action's `whenSelected` (its variant while a row is
   selected) and `untilSelected` (hidden while it waits); 3.45 the
   entityPage's `descriptionPagePath` and `descriptions` (a description
-  picked by a host page value).
+  picked by a host page value); 3.46 the dataGrid `rowClick` `iconPath`
+  (the primary action button's icon per row).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.45.0"
+  def admin_catalog_version, do: "3.46.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders
