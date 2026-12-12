@@ -234,7 +234,7 @@ defmodule AshA2ui.Experience do
   alertBanner's `messageLink` (a link inside the alert's message).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.42.0"
+  def admin_catalog_version, do: "3.43.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

@@ -291,6 +291,19 @@ test("a submit hands the files to the upload inputs and goes after them", async 
   );
 });
 
+test("a carried document's submit (3.43) sends the page's files too", async () => {
+  const {hook, uploads} = await mount();
+  addFiles(KEY, [pdf("one.pdf")]);
+  const call = submitCall("call-1");
+  call.callAgentFunction.callFunction.args = {name: "document_submit", context: {document: "agreement", draft: {}}};
+  hook.send(call);
+  assert.deepEqual(sent(hook)[0]._uploads, {attachments: 1});
+  assert.deepEqual(
+    uploads.map(({name, files}) => [name, files.map((file) => file.name)]),
+    [["attachments", ["one.pdf"]]],
+  );
+});
+
 test("a submit without files, and any other call, goes as it is", async () => {
   const {hook, uploads} = await mount();
   hook.send(submitCall("call-1"));

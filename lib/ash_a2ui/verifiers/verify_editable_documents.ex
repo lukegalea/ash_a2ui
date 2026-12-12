@@ -33,7 +33,9 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
     * a `carried_document` (3.40) names no `editable_document` of the
       same surface, its `secondary_action` has an address, and its
       `from`, when it can be loaded, declares an `editable_document` of
-      that name with a `next_step`.
+      that name with a `next_step`, and each of its `fields` (3.43) is a
+      file argument (`Ash.Type.File`, or a list of them) of that
+      document's action.
 
   Resource and source checks are skipped when the module cannot be loaded
   at verification time (cross-module compile ordering), matching the other
@@ -98,7 +100,7 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
   end
 
   # `from` is checked only when it is loaded (cross-module compile order).
-  defp from_error(%{from: from, name: name}) do
+  defp from_error(%{from: from, name: name} = carried) do
     if Code.ensure_loaded?(from) and function_exported?(from, :spark_dsl_config, 0) do
       case Enum.find(EditableDocument.documents(from), &(&1.name == name)) do
         nil ->
@@ -108,9 +110,27 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
           "#{inspect(from)}'s editable_document #{inspect(name)} declares no next_step " <>
             "to carry its drafts"
 
-        _document ->
-          nil
+        document ->
+          file_fields_error(carried.fields || [], document, from)
       end
+    end
+  end
+
+  # 3.43: a carried page's fields are file arguments of the document's
+  # action, on the resource of `from`.
+  defp file_fields_error([], _document, _from), do: nil
+
+  defp file_fields_error(fields, document, from) do
+    action = ResourceInfo.action(AshA2ui.Info.resource!(from), document.action)
+    arguments = Map.new((action && action.arguments) || [], &{&1.name, &1.type})
+
+    case Enum.find(fields, &is_nil(AshA2ui.Upload.kind(Map.get(arguments, &1)))) do
+      nil ->
+        nil
+
+      field ->
+        "field #{inspect(field)} is no file argument (:file or {:array, :file}) of " <>
+          "#{inspect(document.action)}"
     end
   end
 

@@ -38,7 +38,8 @@ defmodule AshA2ui.Verifiers.VerifyArguments do
           :ok
 
         resource ->
-          inputs = action_arguments(resource)
+          {inputs, unseen} = carried_inputs(entities, action_arguments(resource))
+          arguments = Enum.reject(arguments, &(&1.name in unseen))
           Enum.find_value(arguments, :ok, &argument_error(&1, inputs, fields, module))
       end
     end
@@ -170,6 +171,23 @@ defmodule AshA2ui.Verifiers.VerifyArguments do
   end
 
   defp item_keys(_type), do: nil
+
+  # 3.43: a carried document's file fields are arguments of its `from`'s
+  # resource, which this surface may not share. Its inputs join the
+  # surface's when `from` is loaded; otherwise those fields are left
+  # unchecked (`unseen`), as cross-module compile order requires.
+  defp carried_inputs(entities, inputs) do
+    for %AshA2ui.EditableDocument.Carried{from: from, fields: [_ | _] = names} <- entities,
+        reduce: {inputs, []} do
+      {inputs, unseen} ->
+        if Code.ensure_loaded?(from) and function_exported?(from, :spark_dsl_config, 0) do
+          from_inputs = from |> AshA2ui.Info.resource!() |> action_arguments()
+          {Map.merge(inputs, Map.take(from_inputs, names), fn _name, a, b -> a ++ b end), unseen}
+        else
+          {inputs, unseen ++ names}
+        end
+    end
+  end
 
   # Every argument name of the resource's actions, with each type it is
   # declared with: `%{name => [{type, constraints}]}`.

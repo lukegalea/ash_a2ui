@@ -185,8 +185,14 @@ defmodule AshA2ui.EditableDocumentDslTest do
       assert document.carried == %{
                from: AshA2ui.Test.AgreementStepUI,
                resource: AshA2ui.Test.Agreement,
-               surface_id: "agreement_step"
+               surface_id: "agreement_step",
+               fields: []
              }
+
+      assert [files] =
+               ResolvedView.resolve(AshA2ui.Test.AgreementCarriedFilesUI).editable_documents
+
+      assert files.carried.fields == [:attachments]
     end
 
     test "rejects unsound carried documents" do
@@ -199,7 +205,12 @@ defmodule AshA2ui.EditableDocumentDslTest do
         {"carried_document :other do\n  from AshA2ui.Test.AgreementStepUI\nend",
          ~r/AgreementStepUI declares no editable_document :other/},
         {"carried_document :agreement do\n  from AshA2ui.Test.AgreementStepUI\n" <>
-           "  secondary_action \"Back\"\nend", ~r/secondary_action "Back" needs an address/}
+           "  secondary_action \"Back\"\nend", ~r/secondary_action "Back" needs an address/},
+        # 3.43: fields are file arguments of the document's action
+        {"carried_document :agreement do\n  from AshA2ui.Test.AgreementStepUI\n" <>
+           "  fields [:client]\nend", ~r/field :client is no file argument/},
+        {"carried_document :agreement do\n  from AshA2ui.Test.AgreementStepUI\n" <>
+           "  fields [:nothing]\nend", ~r/field :nothing is no file argument/}
       ]
 
       for {body, expected} <- cases do
@@ -218,6 +229,13 @@ defmodule AshA2ui.EditableDocumentDslTest do
       assert compile_ui(
                "carried_document :agreement do\n  from AshA2ui.Test.AgreementStepUI\n" <>
                  ~s(  secondary_action "Back", href: "/back"\nend)
+             ) == ""
+
+      # 3.43: a file field, its limits declared on this page
+      assert compile_ui(
+               "carried_document :agreement do\n  from AshA2ui.Test.AgreementStepUI\n" <>
+                 "  fields [:attachments]\nend\n" <>
+                 ~s(argument :attachments do\n  accept [".pdf"]\n  max_files 2\nend)
              ) == ""
     end
   end

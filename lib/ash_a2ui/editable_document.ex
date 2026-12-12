@@ -289,7 +289,8 @@ defmodule AshA2ui.EditableDocument do
           leave_guard: AshA2ui.EditableDocument.LeaveGuard.t() | nil,
           secondary_action: AshA2ui.EditableDocument.SecondaryAction.t() | nil,
           next_step: AshA2ui.EditableDocument.NextStep.t() | nil,
-          carried: %{from: module, resource: module, surface_id: String.t()} | nil,
+          carried:
+            %{from: module, resource: module, surface_id: String.t(), fields: [atom]} | nil,
           first_pending_label: String.t() | nil,
           filled_help: String.t() | nil,
           missing_help: String.t() | nil,
@@ -346,7 +347,8 @@ defmodule AshA2ui.EditableDocument do
             carried: %{
               from: from,
               resource: AshA2ui.Info.resource!(from),
-              surface_id: ResolvedView.surface_id(from)
+              surface_id: ResolvedView.surface_id(from),
+              fields: carried.fields || []
             }
         }
     end

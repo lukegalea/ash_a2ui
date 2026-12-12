@@ -228,6 +228,11 @@ import {
 } from "./ash_a2ui_protocol.js";
 import {forgetFiles, surfaceFiles} from "./ash_a2ui_uploads.js";
 
+// The calls that send the surface's files with them: a form's submit, and
+// (3.43) an editable document's, which a carried document's page sends
+// with the files of its upload fields.
+const FILE_CALLS = new Set(["submit_form", "document_submit"]);
+
 // A detached copy of a data-model value (path writes change the model in
 // place, so a kept value must not alias it).
 function copyJson(value) {
@@ -735,14 +740,15 @@ export const AshA2ui = {
   },
 
   /**
-   * Hands a `submit_form` call's files to the LiveView's upload inputs and
+   * Hands a `submit_form` call's files (or, admin catalog 3.43, a carried
+   * document's `document_submit`'s) to the LiveView's upload inputs and
    * returns the call with `_uploads` (how many files each field sends).
    * Any other message, or a submit with no files, is returned as it is.
    */
   withUploads(message) {
     const call = message && message.callAgentFunction;
     const args = call && call.callFunction && call.callFunction.args;
-    if (!args || args.name !== "submit_form" || typeof this.upload !== "function") return message;
+    if (!args || !FILE_CALLS.has(args.name) || typeof this.upload !== "function") return message;
 
     const fields = surfaceFiles(call.surfaceId);
     if (fields.length === 0) return message;

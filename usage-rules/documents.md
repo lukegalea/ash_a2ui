@@ -424,8 +424,35 @@ of an action's inputs edited where they sit, submitted through that action
   guard; leaving the flow from either page does, until the submit
   succeeds. `on_document_submit` (ADR 0014) gets the result on the later
   page.
+- Admin catalog 3.43: the later page can take files for the action. Name
+  the file arguments (`:file` or `{:array, :file}`) of the document's
+  action in `fields`, with their limits on the page's `argument` entity
+  (as a form field that takes files, see the layout rules):
+
+  ```elixir
+  carried_document :agreement do
+    from MyApp.AgreementReviewUi
+    fields [:attachments]
+  end
+
+  argument :attachments do
+    label "Attachments"
+    help "PDF, DOC or DOCX, up to 100 MB each"
+    accept [".pdf", ".doc", ".docx"]
+    max_file_size 100_000_000
+  end
+  ```
+
+  Each is drawn as an upload field above the bar, kept by the browser
+  while the person goes back and returns, and sent with the submit; the
+  action gets `Plug.Upload` structs beside the values. A refused file, or
+  the action's error on one (`path: [:attachments, index]`), shows under
+  the field. A page with its own `render/1` adds `upload_inputs`, as a
+  form's does.
 - ❌ Copying the document's declaration onto the later page, or running
   the action on Next and deleting the record when the flow is abandoned.
+- ❌ A `:form` on the later page for the files: its submit runs another
+  action without the document's values. Use `fields`.
 
 ## Drawing it in a design system
 

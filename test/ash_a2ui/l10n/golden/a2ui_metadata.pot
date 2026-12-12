@@ -229,6 +229,7 @@ msgstr ""
 msgid "At a glance"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:524
 #: test/support/packet.ex:92
 msgid "Attachments"
 msgstr ""
@@ -463,6 +464,10 @@ msgstr ""
 
 #: test/support/agreement_document_ui.ex:75
 msgid "Click any highlighted or underlined value to edit it."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:524
+msgid "Click to upload files"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:117
@@ -1576,6 +1581,10 @@ msgstr ""
 msgid "PDF or text, up to 1 KB each"
 msgstr ""
 
+#: test/support/agreement_document_ui.ex:524
+msgid "PDF, up to 1 KB each"
+msgstr ""
+
 #: test/support/canvas.ex:172
 msgid "Page"
 msgstr ""
@@ -2684,6 +2693,7 @@ msgid "‹ Previous"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:501
+#: test/support/agreement_document_ui.ex:524
 msgid "‹ Previous: Check details"
 msgstr ""
 

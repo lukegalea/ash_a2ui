@@ -16,6 +16,7 @@ defmodule AshA2ui.EditableDocumentTest do
   alias AshA2ui.Test.{
     Agreement,
     AgreementAidedUI,
+    AgreementCarriedFilesUI,
     AgreementCarriedUI,
     AgreementConfirmedUI,
     AgreementDocumentUI,
@@ -46,17 +47,7 @@ defmodule AshA2ui.EditableDocumentTest do
   defp handle(name, context, opts \\ []), do: handle_on(AgreementDocumentUI, name, context, opts)
 
   defp handle_on(ui, name, context, opts \\ []) do
-    surface_id =
-      case ui do
-        AgreementQuoteUI -> "agreement_quote"
-        AgreementReviewedUI -> "agreement_reviewed"
-        AgreementConfirmedUI -> "agreement_confirmed"
-        AgreementStatesUI -> "agreement_states"
-        AgreementQuietUI -> "agreement_quiet"
-        AgreementStepUI -> "agreement_step"
-        AgreementCarriedUI -> "agreement_attachments"
-        _document -> "agreement_document"
-      end
+    surface_id = AshA2ui.ResolvedView.resolve(ui).surface_id
 
     ActionHandler.handle(
       ui,
@@ -855,6 +846,116 @@ defmodule AshA2ui.EditableDocumentTest do
 
       assert write(messages, "/ui/document_check/agreement")["errors"]["notice_days"]
       refute_received {:accept_unreviewed, _confirmed}
+    end
+  end
+
+  describe "a carried document's page that takes files (catalog 3.43)" do
+    defp files_draft do
+      {_message, surface} = build(AgreementStepUI)
+      surface["dataModel"]["ui"]["document"]["agreement"]
+    end
+
+    defp file(name, bytes) do
+      path = Path.join(System.tmp_dir!(), "a2ui_carried_#{System.unique_integer([:positive])}")
+      File.write!(path, bytes)
+      on_exit(fn -> File.rm(path) end)
+      %AshA2ui.Test.UploadedFile{path: path, filename: name, content_type: "application/pdf"}
+    end
+
+    defp submit_files(uploads, context \\ %{}) do
+      handle_on(
+        AgreementCarriedFilesUI,
+        "document_submit",
+        Map.merge(
+          %{"document" => "agreement", "draft" => files_draft(), "confirmed" => true},
+          context
+        ),
+        uploads: uploads
+      )
+    end
+
+    test "the upload field is drawn above the carried bar, with this page's limits" do
+      {message, surface} = build(AgreementCarriedFilesUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      upload = Enum.find(surface["components"], &(&1["id"] == "carried_upload_attachments"))
+
+      assert %{
+               "component" => "fileUpload",
+               "label" => "Attachments",
+               "value" => %{"@path" => "/form/attachments"},
+               "field" => "attachments",
+               "multiple" => true,
+               "accept" => [".pdf"],
+               "maxFileSize" => 1000,
+               "maxFiles" => 3,
+               "hint" => "PDF, up to 1 KB each"
+             } = upload
+
+      assert upload["texts"]["choose"] == "Click to upload files"
+
+      parent =
+        Enum.find(surface["components"], fn component ->
+          "editable_document_agreement" in List.wrap(component["children"])
+        end)
+
+      assert ["carried_upload_attachments", "editable_document_agreement" | _rest] =
+               Enum.drop_while(parent["children"], &(&1 != "carried_upload_attachments"))
+
+      assert surface["dataModel"]["form"] == %{"attachments" => []}
+
+      assert %{attachments: %AshA2ui.Upload{multiple: true, max_files: 3}} =
+               AshA2ui.ResolvedView.resolve(AgreementCarriedFilesUI).uploads
+
+      # The page without fields takes none.
+      {_message, plain} = build(AgreementCarriedUI)
+      refute Enum.any?(plain["components"], &(&1["component"] == "fileUpload"))
+      assert AshA2ui.ResolvedView.resolve(AgreementCarriedUI).uploads == %{}
+    end
+
+    test "the files that arrived reach the action with the carried values, in order" do
+      uploads = %{"attachments" => {:ok, [file("a.pdf", "%PDF-a"), file("b.pdf", "%PDF-b")]}}
+
+      assert {:ok, messages} = submit_files(uploads)
+      assert_received {:attachments, [{"a.pdf", "%PDF-a"}, {"b.pdf", "%PDF-b"}]}
+      assert write(messages, "/ui/feedback")["kind"] == "success"
+      assert write(messages, "/errors") == %{}
+    end
+
+    test "no files sent runs the action with its default" do
+      assert {:ok, _messages} = submit_files(%{})
+      assert_received {:attachments, []}
+
+      # The descriptions the client holds never reach the action.
+      draft = Map.put(files_draft(), "attachments", [%{"id" => "1", "name" => "x.pdf"}])
+      assert {:ok, _messages} = submit_files(%{}, %{"draft" => draft})
+      assert_received {:attachments, []}
+    end
+
+    test "a file the transport refused refuses the submit at the field, and nothing runs" do
+      uploads = %{"attachments" => {:error, [{"big.pdf", :too_large}]}}
+
+      assert {:error, messages} = submit_files(uploads)
+
+      assert write(messages, "/errors") == %{
+               "attachments" => "big.pdf: This file is larger than 1 KB."
+             }
+
+      assert write(messages, "/ui/feedback")["code"] == "VALIDATION_FAILED"
+      refute_received {:attachments, _files}
+    end
+
+    test "the action's error on one file lands under the field, not in the general message" do
+      uploads = %{"attachments" => {:ok, [file("a.pdf", "%PDF-a"), file("refused.pdf", "x")]}}
+
+      assert {:error, messages} = submit_files(uploads)
+      assert write(messages, "/errors") == %{"attachments" => "is not a PDF"}
+      refute write(messages, "/ui/feedback")["message"] =~ "is not a PDF"
+    end
+
+    test "a carried page without files writes no /errors" do
+      assert {:ok, messages} = submit_carried(%{"confirmed" => true})
+      refute write(messages, "/errors")
     end
   end
 
