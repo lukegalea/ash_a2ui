@@ -3101,6 +3101,38 @@ defmodule AshA2ui do
         One of the `selection` table's `row_actions`, run on the selected
         row through the `"invoke"` envelope its own row button sends.
         """
+      ],
+      when_selected: [
+        type: :keyword_list,
+        keys: [
+          variant: [
+            type: {:one_of, [:primary, :secondary]},
+            required: true,
+            doc: "The button's emphasis while the table has a selected row."
+          ],
+          selection: [
+            type: :atom,
+            doc: """
+            The `select_row` table to follow (its name, or `as`). Defaults
+            to the action's own `selection`.
+            """
+          ]
+        ],
+        doc: """
+        The variant the action takes while a row is selected in a table
+        (admin catalog 3.44), e.g. `when_selected variant: :secondary,
+        selection: :table`: a way on that is primary while nothing is
+        picked steps back once a row is. `variant` stays the one without a
+        selection.
+        """
+      ],
+      until_selected: [
+        type: {:one_of, [:disabled, :hidden]},
+        default: :disabled,
+        doc: """
+        How an action with `selection` waits while nothing is selected:
+        drawn `:disabled` (the default), or `:hidden` (admin catalog 3.44).
+        """
       ]
     ]
   }

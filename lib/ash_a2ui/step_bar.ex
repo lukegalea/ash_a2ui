@@ -38,6 +38,15 @@ defmodule AshA2ui.StepBar do
         ]
       }
 
+  An action's emphasis can follow a table's selection (admin catalog
+  3.44): `when_selected` gives the variant it takes while that table has a
+  selected row, on the wire `whenSelected: {selection, variant}`; `variant`
+  stays the one without. An action waiting for its `selection` can be
+  hidden rather than disabled (`until_selected :hidden`, `untilSelected:
+  "hidden"`). Since the separator is drawn only when both kinds are there,
+  a bar whose secondary way on becomes secondary once a row is picked
+  shows "or" only then.
+
   A navigation carries `href`, `pagePath` (`/page/<key>`, replacing `href`
   when the host page gives a value) and `live`, or `hrefPath`, the key of
   the selected row holding its address: the rows of that table carry
@@ -140,6 +149,23 @@ defmodule AshA2ui.StepBar do
     |> put("selection", selection)
     |> put("hrefPath", action.href_field && row_key(action))
     |> put("action", action.run && envelope.(%{action | label: label}))
+    |> put("whenSelected", when_selected(action))
+    |> put("untilSelected", until_selected(action))
+  end
+
+  defp until_selected(%{selection: selection, until_selected: :hidden})
+       when not is_nil(selection),
+       do: "hidden"
+
+  defp until_selected(_action), do: nil
+
+  defp when_selected(%{when_selected: nil}), do: nil
+
+  defp when_selected(action) do
+    %{
+      "selection" => selected_path(AshA2ui.StepBar.Action.variant_selection(action)),
+      "variant" => Atom.to_string(Keyword.fetch!(action.when_selected, :variant))
+    }
   end
 
   defp link(link, l10n), do: put_address(%{"label" => Label.translate(l10n, link.label)}, link)
