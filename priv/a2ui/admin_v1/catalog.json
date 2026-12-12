@@ -11,6 +11,7 @@
         "version": "3.48.0",
         "changelog": {
           "3.48.0": "Additive, server only: a form's success words can follow its action's result (success_from, a key of the returned record's metadata, and success_messages, the words for each of its values), written to /ui/feedback/message as before; the host gets the returned record (AshA2ui.LiveRenderer's on_form_submit). No component or property changes; the catalogId is unchanged.",
+          "3.44.0": "Additive: a stepBar action's emphasis can follow a table's selection. whenSelected {selection, variant}: the action's variant while the selected-row path selection (/ui/selected/<table>) holds a row; variant stays the one without. untilSelected: \"hidden\" leaves an action with selection out of the bar while its selection is empty, instead of drawing it disabled. The separator rule is unchanged (drawn only when both kinds are there), so a secondary way on that is primary until a row is picked shows the separator only then. A renderer that ignores them draws the declared variant and the waiting action disabled, as in 3.37. No property removed; the catalogId is unchanged.",
           "3.43.0": "Additive: a carried editableDocument's page takes files. The page (a carried_document with fields) draws a fileUpload per file argument of the document's action, before the editableDocument, each bound to /form/<field> as a form's is; the document's document_submit is sent after the page's files, with _uploads {<field>: count} on the call, as a form's submit_form is, and the server hands the action the files that arrived. A file the transport refused refuses the submit at /errors/<field>; the action's errors on a file field (or its items) are written to /errors/<field>, and every outcome of such a page rewrites /errors. No component or property changes; the catalogId is unchanged.",
           "3.42.0": "Additive: alertBanner's optional messageLink, a link inside the alert's message: {before, label, href, newTab?, after}. before and after are the declared message's words around its %{link} placeholder, translated as one pattern and split on the server; label and href bind the link's words and address to the record (/detail/<context>/<field>); newTab opens the address in a new tab. With messageLink the alert sends no message. The stock element draws one paragraph, the link inline; a record with no address draws the words plain, and a script address (javascript:, vbscript:, data:) is never followed. message may now also be a literal (a declared text). linkHref and linkLabel are unchanged. A renderer that ignores messageLink draws the alert without its message. No property removed; the catalogId is unchanged.",
           "3.41.0": "Additive: fileUpload, a form field that takes files: a drop zone (a button opening the file picker, and a drop target) over the chosen files, each with a file-type icon, its name, its type and size, a Preview opening it in a drawer and a Remove taking it off at once. value binds /form/<field>, the chosen files described as [{id, name, type, size}]; the files themselves stay in the browser until the form's submit_form, which the renderer sends after handing them to the transport's upload (AshA2ui.LiveRenderer: LiveView's allow_upload, with _uploads {<field>: count} on the call), and the server hands the action the files that arrived, never the descriptions. Each file is checked as it is chosen, on its own, against accept (extensions and MIME types; [] takes any), maxFileSize (bytes) and, when multiple, maxFiles: a refused file is listed with its own error (texts.notAccepted, tooLarge, tooMany) and the files already chosen stay. A single-file field (multiple false) replaces its file. Every word is the server's (texts, hint); /errors/<field> shows under the zone. No existing component changes; the catalogId is unchanged.",
@@ -2056,7 +2057,18 @@
               "label": {"type": "string", "pattern": "\\S"}, "href": {"type": "string"}, "pagePath": {"type": "string"}, "live": {"type": "string", "enum": ["navigate", "patch"]},
               "selection": {"type": "string", "description": "The selected row's path, /ui/selected/<table>: the action is disabled while it holds nothing."},
               "hrefPath": {"type": "string", "description": "The key of the selected row holding the address (_step_<action>), in place of href."},
-              "action": {"type": "object", "description": "The envelope an action sends ({label, action, context}), its bindings resolved at click time."}
+              "action": {"type": "object", "description": "The envelope an action sends ({label, action, context}), its bindings resolved at click time."},
+              "whenSelected": {
+                "type": "object",
+                "description": "Optional (3.44): the variant the action takes while selection (a selected-row path, /ui/selected/<table>) holds a row; variant is the one without.",
+                "properties": {
+                  "selection": {"type": "string"},
+                  "variant": {"type": "string", "enum": ["primary", "secondary"]}
+                },
+                "required": ["selection", "variant"],
+                "additionalProperties": false
+              },
+              "untilSelected": {"type": "string", "enum": ["hidden"], "description": "Optional (3.44): with selection, the action is left out of the bar (not drawn disabled) while its selection holds nothing."}
             },
             "required": ["name", "label", "variant"],
             "additionalProperties": false

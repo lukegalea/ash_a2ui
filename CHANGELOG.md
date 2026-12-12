@@ -25,6 +25,18 @@ result: `success_from` names a key of the record's `__metadata__` and
 metadata domain; without them, or for a value with no entry, the stock
 "Created successfully." / "Updated successfully." stay. ADR 0020. (#235)
 
+### Added: a step action's emphasis follows the table's selection (admin catalog 3.44.0)
+
+A `step_bar`'s `step_action` takes `when_selected` (`variant:`, and
+`selection:` naming a `select_row` table, else the action's own): the
+variant it takes while that table has a selected row. `variant` stays
+the one without. An action with `selection` takes `until_selected
+:hidden` to be left out of the bar while nothing is selected, rather
+than drawn disabled. With both, "Start blank" can be the primary while
+nothing is picked and step back to secondary, after the separator's
+"or", once a row is. The stepBar's actions gain `whenSelected`
+`{selection, variant}` and `untilSelected: "hidden"`. (#231)
+
 ### Added: a carried document's page takes files (admin catalog 3.43.0)
 
 `carried_document` takes `fields`: file arguments (`:file`, `{:array,

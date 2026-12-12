@@ -206,3 +206,54 @@ test("no separator without both kinds; an override reads barModel()", async () =
     ],
   );
 });
+
+// 3.44: an action's emphasis follows the selection (whenSelected), and a
+// waiting action can stay out of the bar (untilSelected: "hidden").
+const following = {
+  ...bar,
+  previous: undefined,
+  actions: [
+    {
+      name: "blank",
+      label: "Start blank",
+      variant: "primary",
+      href: "/records/new/details",
+      whenSelected: {selection: SELECTED, variant: "secondary"},
+    },
+    {name: "open", label: "Proceed with selected", variant: "primary", selection: SELECTED, hrefPath: "_step_open", untilSelected: "hidden"},
+  ],
+};
+
+const drawn = (root) =>
+  [...root.querySelector(".bar-end").children].map((node) =>
+    node.hasAttribute("data-a2ui-step-separator")
+      ? "|"
+      : `${node.getAttribute("data-a2ui-step-action")}:${node.getAttribute("data-variant")}`,
+  );
+
+test("nothing selected: the following action is primary, the hidden one and the separator are out", async () => {
+  const {bar: element} = await mount({step: following});
+  assert.deepEqual(drawn(element.renderRoot), ["blank:primary"]);
+  assert.ok(action(element.renderRoot, "blank").querySelector("a.am-btn-primary"));
+
+  const model = element.barModel();
+  assert.equal(model.separator, null);
+  assert.deepEqual(model.secondary, []);
+  assert.deepEqual(model.primary.map(({name}) => name), ["blank"]);
+});
+
+test("a row selected: it steps back to secondary, then the separator and the shown action", async () => {
+  const {bar: element, grid: gridElement} = await mount({step: following});
+  gridElement.renderRoot.querySelectorAll("tbody tr")[1].click();
+  await settle();
+
+  const root = element.renderRoot;
+  assert.deepEqual(drawn(root), ["blank:secondary", "|", "open:primary"]);
+  assert.equal(action(root, "blank").querySelector("a.am-btn-primary"), null);
+  assert.equal(action(root, "open").querySelector("a").getAttribute("href"), "/files/2");
+
+  // Cleared again: back to the first shape.
+  gridElement.renderRoot.querySelectorAll("tbody tr")[1].click();
+  await settle();
+  assert.deepEqual(drawn(root), ["blank:primary"]);
+});

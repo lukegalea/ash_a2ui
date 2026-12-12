@@ -94,7 +94,7 @@ msgstr ""
 msgid "%{first}; %{rest}"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:583
+#: lib/ash_a2ui/experience.ex:585
 msgid "%{first}–%{last} of %{total}"
 msgstr ""
 
@@ -221,7 +221,7 @@ msgstr ""
 msgid "Confirm"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:312
+#: lib/ash_a2ui/experience.ex:314
 msgid "Create %{resource}"
 msgstr ""
 
@@ -260,7 +260,7 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:332
+#: lib/ash_a2ui/experience.ex:334
 msgid "Edit %{resource}"
 msgstr ""
 
@@ -337,7 +337,7 @@ msgstr ""
 msgid "Next page"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:375
+#: lib/ash_a2ui/experience.ex:377
 msgid "No %{resource} records yet."
 msgstr ""
 
@@ -447,7 +447,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:319
+#: lib/ash_a2ui/experience.ex:321
 msgid "Save changes"
 msgstr ""
 
@@ -495,7 +495,7 @@ msgstr[1] ""
 msgid "Show document"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:586
+#: lib/ash_a2ui/experience.ex:588
 msgid "Showing %{first}–%{last}"
 msgstr ""
 
@@ -557,7 +557,7 @@ msgstr ""
 msgid "This file type isn't accepted."
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:286
+#: lib/ash_a2ui/experience.ex:288
 msgid "This is taking longer than usual. Still working…"
 msgstr ""
 
@@ -614,7 +614,7 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:329
+#: lib/ash_a2ui/experience.ex:331
 msgid "View %{resource}"
 msgstr ""
 
@@ -626,7 +626,7 @@ msgstr ""
 msgid "Week"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:284
+#: lib/ash_a2ui/experience.ex:286
 msgid "Working…"
 msgstr ""
 
