@@ -2833,6 +2833,18 @@ end
 
 ```
 
+```
+primary_action do
+  label_from :choice
+  labels current: "Selected"
+  variants current: :primary
+  icon :chevron_right
+  icons current: :check
+  icon_position :trailing
+end
+
+```
+
 
 
 
@@ -2847,7 +2859,8 @@ end
 | [`variant`](#a2ui-component-primary_action-variant){: #a2ui-component-primary_action-variant } | `:default \| :primary \| :borderless` | `:default` | The variant for rows whose value has no `variants` entry. |
 | [`width`](#a2ui-component-primary_action-width){: #a2ui-component-primary_action-width } | `pos_integer` |  | A fixed width in pixels for the button column (`rowClick.width`). |
 | [`icon`](#a2ui-component-primary_action-icon){: #a2ui-component-primary_action-icon } | `atom` |  | An icon drawn in the button beside its label (admin catalog 3.35), from `AshA2ui.Column.icons/0` (`:chevron_right` for a row that moves on to a next step). Decorative: the label stays the button's name. |
-| [`icon_position`](#a2ui-component-primary_action-icon_position){: #a2ui-component-primary_action-icon_position } | `:leading \| :trailing` |  | Where the icon sits: `:leading` (before the label, the default) or `:trailing` (after it). Needs `icon`. |
+| [`icon_position`](#a2ui-component-primary_action-icon_position){: #a2ui-component-primary_action-icon_position } | `:leading \| :trailing` |  | Where the icon sits: `:leading` (before the label, the default) or `:trailing` (after it), on every row. Needs `icon` or `icons`. |
+| [`icons`](#a2ui-component-primary_action-icons){: #a2ui-component-primary_action-icons } | `keyword` | `[]` | The icon per `label_from` value (admin catalog 3.46), matched like `labels`: a name from `AshA2ui.Column.icons/0`, or `nil` for no icon on those rows, e.g. `icons selected: :check, locked: nil`. Values without an entry get `icon`. |
 
 
 

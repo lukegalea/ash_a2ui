@@ -1704,14 +1704,15 @@ defmodule AshA2ui.Encoder do
   defp put_primary_action(entry, _table), do: entry
 
   # Catalog 3.35: an icon beside the button's label, leading unless declared
-  # trailing. Sent only when declared.
-  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: nil}), do: entry
+  # trailing. Sent only when declared. 3.46: with `icons`, the row's own
+  # icon at `_primary_icon` (`iconPath`), `icon` staying the default.
+  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: nil, icons: []}), do: entry
 
-  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: icon, icon_position: position}) do
-    Map.merge(entry, %{
-      "icon" => to_string(icon),
-      "iconPosition" => to_string(position || :leading)
-    })
+  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{} = action) do
+    entry
+    |> Map.put("iconPosition", to_string(action.icon_position || :leading))
+    |> maybe_put("icon", action.icon && to_string(action.icon))
+    |> maybe_put("iconPath", if(action.icons != [], do: "_primary_icon"))
   end
 
   # Catalog 3.39: a secondary link in each row, drawn before the primary

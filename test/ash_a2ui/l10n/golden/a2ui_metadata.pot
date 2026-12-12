@@ -161,6 +161,7 @@ msgstr ""
 #: test/support/submission.ex:1
 #: test/support/submission_select_ui.ex:1
 #: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
 msgctxt "one_of:state"
 msgid "Approved"
 msgstr ""
@@ -791,6 +792,7 @@ msgstr ""
 #: test/support/submission.ex:1
 #: test/support/submission_select_ui.ex:1
 #: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
 msgctxt "one_of:state"
 msgid "Draft"
 msgstr ""
@@ -2043,6 +2045,10 @@ msgctxt "select_context"
 msgid "Select word ctx"
 msgstr ""
 
+#: test/support/submission_select_ui.ex:61
+msgid "Selected"
+msgstr ""
+
 #: test/support/dossier_flow_top_bar_ui.ex:1
 #: test/support/dossier_flow_ui.ex:1
 msgid "Send"
@@ -2186,6 +2192,7 @@ msgstr ""
 #: test/support/submission.ex:1
 #: test/support/submission_select_ui.ex:1
 #: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
 #: test/support/word_report_ui.ex:1
 #: test/support/word_report_ui.ex:100
 #: test/support/word_report_ui.ex:23
@@ -2290,12 +2297,14 @@ msgstr ""
 #: test/support/submission.ex:1
 #: test/support/submission_select_ui.ex:1
 #: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
 msgid "Submission"
 msgstr ""
 
 #: test/support/submission.ex:1
 #: test/support/submission_select_ui.ex:1
 #: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
 msgctxt "one_of:state"
 msgid "Submitted"
 msgstr ""
@@ -2467,6 +2476,7 @@ msgstr ""
 #: test/support/submission.ex:1
 #: test/support/submission_select_ui.ex:1
 #: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
 #: test/support/tabbed_presets_ui.ex:1
 #: test/support/tagged_tasks_ui.ex:1
 #: test/support/visit_document_ui.ex:1

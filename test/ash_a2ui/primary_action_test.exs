@@ -18,7 +18,15 @@ defmodule AshA2ui.PrimaryActionTest do
   alias AshA2ui.Dynamic.Importer
   alias AshA2ui.Encoder
   alias AshA2ui.ResolvedView
-  alias AshA2ui.Test.{Paginated, Submission, SubmissionLeadingIconUI, SubmissionSelectUI}
+
+  alias AshA2ui.Test.{
+    Paginated,
+    Submission,
+    SubmissionLeadingIconUI,
+    SubmissionRowIconUI,
+    SubmissionSelectUI
+  }
+
   alias AshA2ui.Test.SchemaHelper
 
   setup do
@@ -138,6 +146,58 @@ defmodule AshA2ui.PrimaryActionTest do
 
     test "chevron_right is in the icon vocabulary" do
       assert :chevron_right in AshA2ui.Column.icons()
+    end
+  end
+
+  describe "an icon per row (catalog 3.46)" do
+    test "rows carry their icon, the row click its path, and it validates" do
+      {by_id, data} = surface(SubmissionRowIconUI)
+      grid = by_id["data_grid"]
+
+      assert %{
+               "icon" => "chevron_right",
+               "iconPosition" => "trailing",
+               "iconPath" => "_primary_icon"
+             } = grid["rowClick"]
+
+      catalog = "priv/a2ui/admin_v1/catalog.json" |> File.read!() |> Jason.decode!()
+      assert SchemaHelper.validate_catalog_component(catalog, "dataGrid", grid) == :ok
+
+      rows = rows_by_title(data["records"])
+      # no entry: the default; an entry: its icon; a nil entry: none
+      assert rows["Draft one"]["_primary_icon"] == "chevron_right"
+      assert rows["Sent one"]["_primary_icon"] == "check"
+      assert rows["Done one"]["_primary_icon"] == ""
+      assert rows["Sent one"]["_primary_label"] == "Selected"
+    end
+
+    test "a string value is matched by name, like labels" do
+      action = %AshA2ui.PrimaryAction{
+        label_from: :choice,
+        icon: :chevron_right,
+        icons: [current: :check, locked: nil]
+      }
+
+      icon = &AshA2ui.PrimaryAction.row_data(action, %{choice: &1}, "Select")["_primary_icon"]
+
+      assert icon.("current") == "check"
+      assert icon.(:locked) == ""
+      assert icon.("other") == "chevron_right"
+      assert icon.(nil) == "chevron_right"
+    end
+
+    test "icons without icon: no default icon, the row's own only" do
+      action = %AshA2ui.PrimaryAction{label_from: :choice, icons: [current: :check]}
+      icon = &AshA2ui.PrimaryAction.row_data(action, %{choice: &1}, "Select")["_primary_icon"]
+
+      assert icon.(:current) == "check"
+      assert icon.(:other) == ""
+    end
+
+    test "without icons, rows carry no icon key and the row click no path" do
+      {by_id, data} = surface(SubmissionSelectUI)
+      refute Map.has_key?(by_id["data_grid"]["rowClick"], "iconPath")
+      refute Enum.any?(data["records"], &Map.has_key?(&1, "_primary_icon"))
     end
   end
 
@@ -322,7 +382,7 @@ defmodule AshA2ui.PrimaryActionTest do
           )
         )
 
-      assert result =~ ~r/declares labels or variants without label_from/
+      assert result =~ ~r/declares labels, variants or icons without label_from/
     end
 
     test "variants must be Button variants" do
@@ -387,6 +447,72 @@ defmodule AshA2ui.PrimaryActionTest do
         )
 
       assert result =~ ~r/declares icon_position without icon/
+    end
+
+    test "icons need label_from" do
+      result =
+        define(
+          resource(
+            quote do
+              component :table do
+                fields [:title]
+
+                primary_action do
+                  icons open: :check
+                end
+              end
+
+              unquote(@form)
+            end
+          )
+        )
+
+      assert result =~ ~r/declares labels, variants or icons without label_from/
+    end
+
+    test "icons must be column icons or nil" do
+      result =
+        define(
+          resource(
+            quote do
+              component :table do
+                fields [:title]
+
+                primary_action do
+                  label_from :state
+                  icons open: :rocket, done: nil
+                end
+              end
+
+              unquote(@form)
+            end
+          )
+        )
+
+      assert result =~ ~r/has an unknown icon in icons: \[open: :rocket, done: nil\]/
+    end
+
+    test "icon_position with icons alone compiles cleanly" do
+      result =
+        define(
+          resource(
+            quote do
+              component :table do
+                fields [:title]
+
+                primary_action do
+                  label_from :state
+                  icons open: :check
+                  icon_position :trailing
+                end
+              end
+
+              unquote(@form)
+            end
+          )
+        )
+
+      assert result == ""
     end
 
     test "only tables take a primary_action" do

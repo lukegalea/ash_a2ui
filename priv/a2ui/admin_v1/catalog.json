@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.43.0",
+        "version": "3.46.0",
         "changelog": {
+          "3.46.0": "Additive: dataGrid rowClick's optional iconPath, the inline primary action button's icon per row: the row-relative key (_primary_icon) holding the row's icon name from the column icon vocabulary, \"\" for no icon on that row. icon stays the default for a row without the key, and iconPosition (sent with icon or iconPath) places it on every row. A renderer that ignores iconPath draws icon on every row, as in 3.35. No property removed; the catalogId is unchanged.",
           "3.43.0": "Additive: a carried editableDocument's page takes files. The page (a carried_document with fields) draws a fileUpload per file argument of the document's action, before the editableDocument, each bound to /form/<field> as a form's is; the document's document_submit is sent after the page's files, with _uploads {<field>: count} on the call, as a form's submit_form is, and the server hands the action the files that arrived. A file the transport refused refuses the submit at /errors/<field>; the action's errors on a file field (or its items) are written to /errors/<field>, and every outcome of such a page rewrites /errors. No component or property changes; the catalogId is unchanged.",
           "3.42.0": "Additive: alertBanner's optional messageLink, a link inside the alert's message: {before, label, href, newTab?, after}. before and after are the declared message's words around its %{link} placeholder, translated as one pattern and split on the server; label and href bind the link's words and address to the record (/detail/<context>/<field>); newTab opens the address in a new tab. With messageLink the alert sends no message. The stock element draws one paragraph, the link inline; a record with no address draws the words plain, and a script address (javascript:, vbscript:, data:) is never followed. message may now also be a literal (a declared text). linkHref and linkLabel are unchanged. A renderer that ignores messageLink draws the alert without its message. No property removed; the catalogId is unchanged.",
           "3.41.0": "Additive: fileUpload, a form field that takes files: a drop zone (a button opening the file picker, and a drop target) over the chosen files, each with a file-type icon, its name, its type and size, a Preview opening it in a drawer and a Remove taking it off at once. value binds /form/<field>, the chosen files described as [{id, name, type, size}]; the files themselves stay in the browser until the form's submit_form, which the renderer sends after handing them to the transport's upload (AshA2ui.LiveRenderer: LiveView's allow_upload, with _uploads {<field>: count} on the call), and the server hands the action the files that arrived, never the descriptions. Each file is checked as it is chosen, on its own, against accept (extensions and MIME types; [] takes any), maxFileSize (bytes) and, when multiple, maxFiles: a refused file is listed with its own error (texts.notAccepted, tooLarge, tooMany) and the files already chosen stay. A single-file field (multiple false) replaces its file. Every word is the server's (texts, hint); /errors/<field> shows under the zone. No existing component changes; the catalogId is unchanged.",
@@ -925,7 +926,11 @@
                 "leading",
                 "trailing"
               ],
-              "description": "Optional (3.35): where the icon sits, before the label (leading) or after it (trailing). Sent with icon."
+              "description": "Optional (3.35): where the icon sits, before the label (leading) or after it (trailing). Sent with icon (3.46: or iconPath), for every row."
+            },
+            "iconPath": {
+              "type": "string",
+              "description": "Optional (3.46): row-relative path of the row's own icon name (the _primary_icon key), from the column icon vocabulary; \"\" draws no icon on that row. icon is the default for a row without the key. A renderer that ignores iconPath draws icon on every row."
             }
           },
           "required": [
