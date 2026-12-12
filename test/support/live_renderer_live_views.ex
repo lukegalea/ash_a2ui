@@ -252,6 +252,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    # A form's submit result, handed on by `:on_form_submit`: notified, and
+    # the host's own outcome assigned.
+    def form_submitted(record, action, socket) do
+      Fixtures.notify({:form_submitted, record, action})
+      Phoenix.Component.assign(socket, :submitted, record.__metadata__[:outcome])
+    end
+
     def open_surface(args, socket) do
       Fixtures.notify({:open_surface, args})
       {:noreply, socket}
@@ -513,6 +520,15 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       inputs_fn: &__MODULE__.inputs/1
 
     def inputs(_socket), do: %{file_receipt: %{channel: "live-page"}}
+  defmodule AshA2ui.Test.FormSubmitLive do
+    @moduledoc false
+
+    # A form whose successful submit hands the host its record.
+    alias AshA2ui.Test.LiveRendererStubs, as: Stubs
+
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.SignupUI,
+      on_form_submit: &Stubs.form_submitted/3
   end
 
   defmodule AshA2ui.Test.PacketLive do

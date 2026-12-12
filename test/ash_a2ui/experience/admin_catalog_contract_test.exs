@@ -333,6 +333,12 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
     assert changelog(catalog)["3.49.0"] =~ "Additive, server only: inputs the host supplies"
+  end
+
+  test "catalog 3.48 picks a form's success words from its result, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.48.0"] =~ "Additive, server only: a form's success words"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
   end
 

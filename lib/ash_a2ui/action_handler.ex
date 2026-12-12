@@ -623,13 +623,25 @@ defmodule AshA2ui.ActionHandler do
       client's values, so a client that sends the same key never sets it.
       No other call reads them. `AshA2ui.LiveRenderer` passes its
       `:inputs_fn`'s.
+    * `:on_form_submit` — a 2-arity function `(result, action) -> any`
+      called once a `submit_form` succeeds, before `handle/3` returns, with
+      the record the form's action returned (`__metadata__` included) and
+      the action's name. Its return is ignored. A refused or failed submit
+      never calls it. `AshA2ui.LiveRenderer` passes one when it has an
+      `:on_form_submit` of its own.
   """
   @spec handle(module | Spark.Dsl.t(), message :: map, opts :: keyword) ::
           {:ok, [map]} | {:error, [map]}
   def handle(resource_or_ui_module, message, opts \\ []) do
     {uploads, opts} = Keyword.pop(opts, :uploads, %{})
     {inputs, opts} = Keyword.pop(opts, :inputs, %{})
-    transport = %{uploads: uploads || %{}, inputs: host_inputs!(inputs)}
+    {on_form_submit, opts} = Keyword.pop(opts, :on_form_submit)
+
+    transport = %{
+      uploads: uploads || %{},
+      inputs: host_inputs!(inputs),
+      on_form_submit: on_form_submit
+    }
 
     case message |> drop_transport_keys() |> parse() do
       {:call, call_id, name, context} ->
@@ -713,7 +725,8 @@ defmodule AshA2ui.ActionHandler do
           selected: ContextRunner.selected(view, Map.get(context, "contexts")),
           row_groups: row_group_templates(unexpanded),
           uploads: transport.uploads,
-          inputs: transport.inputs
+          inputs: transport.inputs,
+          on_form_submit: transport.on_form_submit
         }
 
         dispatch(name, context, env)
@@ -1946,7 +1959,7 @@ defmodule AshA2ui.ActionHandler do
   defp create(%{view: view} = env, values) do
     env = Map.put(env, :invoked, form_action(view, nil))
     result = with {:ok, changeset} <- form_changeset(env, nil, values), do: Ash.create(changeset)
-    after_write(result, env, t(view, msg("Created successfully.")))
+    form_written(result, env, t(view, msg("Created successfully.")))
   end
 
   defp update(%{view: view} = env, record_id, values) do
@@ -1955,7 +1968,44 @@ defmodule AshA2ui.ActionHandler do
     result =
       with {:ok, changeset} <- form_changeset(env, record_id, values), do: Ash.update(changeset)
 
-    after_write(result, env, t(view, msg("Updated successfully.")))
+    form_written(result, env, t(view, msg("Updated successfully.")))
+  end
+
+  # A form's write that succeeded says what its result declares
+  # (`success_from`/`success_messages`), else `stock`, and hands the
+  # record to the transport's `:on_form_submit` (AshA2ui.LiveRenderer's).
+  defp form_written({:ok, record} = result, %{view: view} = env, stock) do
+    case after_write(result, env, form_success_text(view, record) || stock) do
+      {:ok, _messages} = outcome ->
+        notify_form_submit(env, record)
+        outcome
+
+      refresh_failed ->
+        refresh_failed
+    end
+  end
+
+  defp form_written(result, env, stock), do: after_write(result, env, stock)
+
+  defp notify_form_submit(%{on_form_submit: callback, invoked: action}, record)
+       when is_function(callback, 2),
+       do: callback.(record, action)
+
+  defp notify_form_submit(_env, _record), do: :ok
+
+  # The text a form declares for its result: the `success_messages` entry
+  # named by the value its `success_from` key holds in the record's
+  # `__metadata__`, translated in the metadata domain. nil without one.
+  defp form_success_text(view, record) do
+    with %{success_from: key, success_messages: [_ | _] = texts} when not is_nil(key) <-
+           Enum.find(view.components, &(&1.name == :form)),
+         value when not is_nil(value) <- record |> Map.get(:__metadata__, %{}) |> Map.get(key),
+         {_value, text} <-
+           Enum.find(texts, fn {name, _text} -> to_string(name) == to_string(value) end) do
+      Label.translate(view.l10n, text)
+    else
+      _none -> nil
+    end
   end
 
   # The one changeset path for a form write. submit_form (create/update)

@@ -24,6 +24,19 @@ same key never sets it. `AshA2ui.LiveRenderer` takes `inputs_fn`
 (`socket -> map`, like `page_fn`), called on every action call; nothing of
 it reaches the browser. ADR 0021. (#236)
 
+### Added: a form's submit result reaches the host (admin catalog 3.48.0)
+
+`AshA2ui.LiveRenderer` takes `on_form_submit`, a `(record, action, socket)
+-> socket` function called after a form's submit succeeds with the record
+the form's action returned, `__metadata__` included, so the host can show
+its own outcome or navigate. `AshA2ui.ActionHandler.handle/3` takes the
+matching `:on_form_submit` (`(record, action) -> any`); the record never
+crosses the wire. A `:form` may declare its success words from the
+result: `success_from` names a key of the record's `__metadata__` and
+`success_messages` gives the words for each value, translated in the
+metadata domain; without them, or for a value with no entry, the stock
+"Created successfully." / "Updated successfully." stay. ADR 0020. (#235)
+
 ### Added: a form bound to a context's record (admin catalog 3.47.0)
 
 A `:form` may name a `context` (over the surface's resource): it edits the

@@ -11,11 +11,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Domain: ash_a2ui\n"
 
-#: lib/ash_a2ui/action_handler.ex:3151
+#: lib/ash_a2ui/action_handler.ex:3197
 msgid "%{action} completed."
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:3156
+#: lib/ash_a2ui/action_handler.ex:3202
 msgid "%{action} is not available for this record."
 msgstr ""
 
@@ -29,8 +29,8 @@ msgid_plural "%{action}: %{ok} of %{selected} selected records done"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/ash_a2ui/action_handler.ex:2963
-#: lib/ash_a2ui/action_handler.ex:3148
+#: lib/ash_a2ui/action_handler.ex:3009
+#: lib/ash_a2ui/action_handler.ex:3194
 msgid "%{action}: done."
 msgstr ""
 
@@ -80,8 +80,8 @@ msgstr ""
 msgid "%{field} to"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:3728
-#: lib/ash_a2ui/action_handler.ex:5409
+#: lib/ash_a2ui/action_handler.ex:3774
+#: lib/ash_a2ui/action_handler.ex:5455
 msgid "%{field}: %{message}"
 msgstr ""
 
@@ -89,12 +89,12 @@ msgstr ""
 msgid "%{first}, %{rest}"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:3733
-#: lib/ash_a2ui/action_handler.ex:5595
+#: lib/ash_a2ui/action_handler.ex:3779
+#: lib/ash_a2ui/action_handler.ex:5641
 msgid "%{first}; %{rest}"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:616
+#: lib/ash_a2ui/experience.ex:617
 msgid "%{first}–%{last} of %{total}"
 msgstr ""
 
@@ -187,7 +187,7 @@ msgstr ""
 msgid "Changes saved."
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:4065
+#: lib/ash_a2ui/action_handler.ex:4111
 msgid "Chart complete: %{count} row."
 msgid_plural "Chart complete: %{count} rows."
 msgstr[0] ""
@@ -221,11 +221,11 @@ msgstr ""
 msgid "Confirm"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:316
+#: lib/ash_a2ui/experience.ex:317
 msgid "Create %{resource}"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:1910
+#: lib/ash_a2ui/action_handler.ex:1919
 msgid "Created successfully."
 msgstr ""
 
@@ -260,11 +260,11 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:336
+#: lib/ash_a2ui/experience.ex:337
 msgid "Edit %{resource}"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:2422
+#: lib/ash_a2ui/action_handler.ex:2468
 msgid "Editing is not available for this record."
 msgstr ""
 
@@ -276,7 +276,7 @@ msgstr ""
 msgid "Export CSV"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:4325
+#: lib/ash_a2ui/action_handler.ex:4371
 msgid "Exported %{filename} (%{count} rows)."
 msgid_plural "Exported %{filename} (%{count} rows)."
 msgstr[0] ""
@@ -337,7 +337,7 @@ msgstr ""
 msgid "Next page"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:379
+#: lib/ash_a2ui/experience.ex:380
 msgid "No %{resource} records yet."
 msgstr ""
 
@@ -367,11 +367,11 @@ msgstr ""
 msgid "Not started"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:3584
+#: lib/ash_a2ui/action_handler.ex:3630
 msgid "Nothing is left in this group."
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:2295
+#: lib/ash_a2ui/action_handler.ex:2341
 msgid "Nothing to save."
 msgstr ""
 
@@ -423,7 +423,7 @@ msgstr ""
 msgid "Remove row"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:4190
+#: lib/ash_a2ui/action_handler.ex:4236
 msgid "Report complete: %{count} row."
 msgid_plural "Report complete: %{count} rows."
 msgstr[0] ""
@@ -447,11 +447,11 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:323
+#: lib/ash_a2ui/experience.ex:324
 msgid "Save changes"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:5201
+#: lib/ash_a2ui/action_handler.ex:5247
 msgid "Saved."
 msgstr ""
 
@@ -469,7 +469,7 @@ msgstr ""
 msgid "Select"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:4247
+#: lib/ash_a2ui/action_handler.ex:4293
 msgid "Select at least one column to export."
 msgstr ""
 
@@ -495,7 +495,7 @@ msgstr[1] ""
 msgid "Show document"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:619
+#: lib/ash_a2ui/experience.ex:620
 msgid "Showing %{first}–%{last}"
 msgstr ""
 
@@ -511,16 +511,16 @@ msgstr ""
 msgid "Submit"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:708
-#: lib/ash_a2ui/action_handler.ex:744
-#: lib/ash_a2ui/action_handler.ex:5518
-#: lib/ash_a2ui/action_handler.ex:5542
+#: lib/ash_a2ui/action_handler.ex:717
+#: lib/ash_a2ui/action_handler.ex:753
+#: lib/ash_a2ui/action_handler.ex:5564
+#: lib/ash_a2ui/action_handler.ex:5588
 msgid "The action failed."
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:1467
-#: lib/ash_a2ui/action_handler.ex:1673
-#: lib/ash_a2ui/action_handler.ex:1758
+#: lib/ash_a2ui/action_handler.ex:1476
+#: lib/ash_a2ui/action_handler.ex:1682
+#: lib/ash_a2ui/action_handler.ex:1767
 msgid "The selected option was not found."
 msgstr ""
 
@@ -536,7 +536,7 @@ msgstr ""
 msgid "This document can't be shown here."
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:4965
+#: lib/ash_a2ui/action_handler.ex:5011
 #: lib/ash_a2ui/editable_document.ex:734
 msgid "This document is unavailable."
 msgstr ""
@@ -557,7 +557,7 @@ msgstr ""
 msgid "This file type isn't accepted."
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:290
+#: lib/ash_a2ui/experience.ex:291
 msgid "This is taking longer than usual. Still working…"
 msgstr ""
 
@@ -591,18 +591,18 @@ msgstr ""
 msgid "Upcoming"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:4433
+#: lib/ash_a2ui/action_handler.ex:4479
 msgid "Updated %{field}."
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:1919
+#: lib/ash_a2ui/action_handler.ex:1928
 msgid "Updated successfully."
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:5004
-#: lib/ash_a2ui/action_handler.ex:5054
-#: lib/ash_a2ui/action_handler.ex:5062
-#: lib/ash_a2ui/action_handler.ex:5521
+#: lib/ash_a2ui/action_handler.ex:5050
+#: lib/ash_a2ui/action_handler.ex:5100
+#: lib/ash_a2ui/action_handler.ex:5108
+#: lib/ash_a2ui/action_handler.ex:5567
 msgid "Validation failed. Please review the field errors."
 msgstr ""
 
@@ -614,7 +614,7 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:333
+#: lib/ash_a2ui/experience.ex:334
 msgid "View %{resource}"
 msgstr ""
 
@@ -626,11 +626,11 @@ msgstr ""
 msgid "Week"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:288
+#: lib/ash_a2ui/experience.ex:289
 msgid "Working…"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:5393
+#: lib/ash_a2ui/action_handler.ex:5439
 msgid "You are not authorized to perform this action."
 msgstr ""
 
