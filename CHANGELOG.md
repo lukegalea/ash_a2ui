@@ -25,6 +25,29 @@ result: `success_from` names a key of the record's `__metadata__` and
 metadata domain; without them, or for a value with no entry, the stock
 "Created successfully." / "Updated successfully." stay. ADR 0020. (#235)
 
+### Added: a table's primary action icon per row (admin catalog 3.46.0)
+
+`primary_action` takes `icons`, the icon per `label_from` value, matched
+like `labels` and `variants`: a name from `AshA2ui.Column.icons/0`, or
+`nil` for no icon on those rows. `icon` stays the one for values without
+an entry, and `icon_position` places it on every row. Rows carry
+`_primary_icon` and the dataGrid `rowClick` gains `iconPath`; the stock
+button draws the row's icon, none for `""`. A renderer that ignores
+`iconPath` draws `icon` on every row. (#233)
+
+### Added: a surface description picked by a host page value (admin catalog 3.45.0)
+
+`description` takes `text_page` (a key of the host page's values) and
+`texts` (a text per value of it), as an editable document's
+`secondary_action` picks its words with `label_page` and `labels`. The
+declared text stays the one for a missing value or one without an entry.
+Every text is translated in the metadata domain, collected by the
+extractor and may use the description's `bind` placeholders. The
+entityPage gains `descriptionPagePath` and `descriptions` (`[{value,
+text}]`); the stock element draws the entry the page value picks, under
+the plain heading and a declared header alike, and follows the value as
+it changes. (#232)
+
 ### Added: a step action's emphasis follows the table's selection (admin catalog 3.44.0)
 
 A `step_bar`'s `step_action` takes `when_selected` (`variant:`, and

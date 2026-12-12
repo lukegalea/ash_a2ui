@@ -970,6 +970,16 @@ export function buildSchemas(basicCatalog = null) {
       // a back link's page value itself) and the eyebrow over the title.
       topBar: RecordAny.optional(),
       eyebrow: DynamicStringSchema.nullable().optional(),
+      // 3.45: the description per host page value: the key's path (static,
+      // the element reads it itself) and one {value, text} per entry, each
+      // text shaped like description (resolved like it).
+      descriptionPagePath: Str.optional(),
+      descriptions: ArrayOf(
+        EmptyObject.extend({
+          value: Str,
+          text: DynamicStringSchema.nullable().optional(),
+        }),
+      ).optional(),
       weight: Num.optional(),
     }),
 
@@ -1107,6 +1117,9 @@ export function buildSchemas(basicCatalog = null) {
         // name), leading or trailing.
         icon: Str.optional(),
         iconPosition: Str.optional(),
+        // 3.46: the row's own icon, read off the row (`_primary_icon`, ""
+        // for none); icon stays the default for a row without the key.
+        iconPath: Str.optional(),
       }).optional(),
       // 3.39: a secondary link in each row, before the primary action:
       // {label, hrefPath, icon?, newTab?}, the address read off the row.
@@ -2247,7 +2260,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       watchedPaths(props) {
         const paths = [];
         if (props?.header?.path) paths.push(props.header.path);
-        if (props?.header || props?.topBar?.back?.pagePath) paths.push("/page");
+        if (props?.header || props?.topBar?.back?.pagePath || props?.descriptionPagePath) paths.push("/page");
         for (const path of Object.values(props?.leadVisible || {})) {
           if (typeof path === "string") paths.push(path);
         }
@@ -2326,7 +2339,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           ],
           title: value(header.title),
           eyebrow: str(this.controller?.props?.eyebrow),
-          description: str(this.controller?.props?.description),
+          description: this.pageDescription(this.controller?.props),
           tags: (header.tags || []).map((entry) => item(entry, "tag")).filter((entry) => entry.text !== ""),
           meta: (header.meta || []).map((entry) => item(entry, "meta")).filter((entry) => entry.text !== ""),
           actions: (header.actions || [])
@@ -2388,6 +2401,22 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       /** The eyebrow over a title ("Step 2 of 3"); nothing when empty. */
       renderEyebrow(eyebrow) {
         return eyebrow ? html`<p class="page-eyebrow" data-a2ui-eyebrow>${eyebrow}</p>` : nothing;
+      }
+
+      /**
+       * The description in force: 3.45, the `descriptions` entry the host
+       * page's value at `descriptionPagePath` picks (own entries only),
+       * else `description`.
+       */
+      pageDescription(props) {
+        const key = typeof props?.descriptionPagePath === "string" ? props.descriptionPagePath.replace(/^\/page\//, "") : "";
+        const page = key ? this.read("/page") : null;
+        const value = page && typeof page === "object" && Object.hasOwn(page, key) ? str(page[key]) : "";
+        const entry =
+          value && Array.isArray(props.descriptions)
+            ? props.descriptions.find((candidate) => candidate && typeof candidate === "object" && str(candidate.value) === value)
+            : null;
+        return entry ? str(entry.text) : str(props?.description);
       }
 
       /** The description under a title (3.34: on a declared header too); nothing when empty. */
@@ -2580,7 +2609,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             : html`<header class="page-header">
                 ${this.renderEyebrow(str(props.eyebrow))}
                 <h1 class="page-title">${str(props.title)}</h1>
-                ${this.renderDescription(str(props.description))}
+                ${this.renderDescription(this.pageDescription(props))}
               </header>`;
 
         return html`
@@ -5078,10 +5107,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           this._amBusyRowAction.label === label;
         // The wrapper (display: contents) carries data-a2ui-primary-action,
         // naming what the click sends, whatever draws the button.
-        // 3.35: an icon beside the label, sent only when declared.
+        // 3.35: an icon beside the label, sent only when declared. 3.46: the
+        // row's own (iconPath; "" for none on that row), else icon.
+        const rowIcon = typeof rowClick.iconPath === "string" ? getByPath(row, rowClick.iconPath) : undefined;
+        const iconName = typeof rowIcon === "string" ? rowIcon : rowClick.icon;
         const icon =
-          typeof rowClick.icon === "string" && rowClick.icon !== ""
-            ? {icon: rowClick.icon, iconPosition: rowClick.iconPosition === "trailing" ? "trailing" : "leading"}
+          typeof iconName === "string" && iconName !== ""
+            ? {icon: iconName, iconPosition: rowClick.iconPosition === "trailing" ? "trailing" : "leading"}
             : {};
         return html`<span class="primary-action" data-a2ui-primary-action=${rowClick.action}>${renderActionButton({
           label,
