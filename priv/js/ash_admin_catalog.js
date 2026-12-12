@@ -608,7 +608,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.46.0";
+export const ADMIN_CATALOG_VERSION = "3.47.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1176,6 +1176,8 @@ export function buildSchemas(basicCatalog = null) {
       title: DynamicStringSchema.nullable().optional(),
       recordId: DynamicValueSchema.nullable().optional(),
       children: ChildListSchema.optional(),
+      // 3.47: part of the page (a form bound to its record): focus stays put.
+      inline: Bool.optional(),
       weight: Num.optional(),
     }),
 
@@ -6218,7 +6220,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // closing restores the user to whatever invoked the task (the row's
         // View/Edit button, a Create button, …).
         const mode = this.resolvedMode();
-        if (mode && !this._amLastMode && !this._amRestoreFocus) {
+        if (mode && !this._amLastMode && !this._amRestoreFocus && !this.inline()) {
           this._amRestoreFocus = document.activeElement;
         }
 
@@ -6229,7 +6231,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.updated(changedProperties);
         const mode = this.resolvedMode();
 
-        if (mode && !this._amLastMode) {
+        if (this.inline()) {
+          // 3.47: an inline panel is part of the page, not a task opened
+          // from it: opening or closing it leaves focus where it is.
+        } else if (mode && !this._amLastMode) {
           // Panel opened: move focus into the panel.
           this.focusPanel();
         } else if (!mode && this._amLastMode) {
@@ -6245,6 +6250,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         }
 
         this._amLastMode = mode;
+      }
+
+      inline() {
+        return this.controller?.props?.inline === true;
       }
 
       resolvedMode() {

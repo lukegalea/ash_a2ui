@@ -12,6 +12,23 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a form bound to a context's record (admin catalog 3.47.0)
+
+A `:form` may name a `context` (over the surface's resource): it edits the
+record the context selects, the page about one record. Whenever the
+context has a record the form is open in edit mode, filled from it, with no
+table row's Edit and no Cancel; a `context_select` or `context_clear`
+fills or closes it. Its `submit_form` runs the declared `update_action` on
+the context's record, read again as the actor through the context's read,
+and ignores the `recordId` the client sends. After a success the form is
+filled again from the record and the context's `:detail` components read
+it again. Its upload fields take files as any form's do. The form's
+`label` is its heading, and any form may declare `submit_label`, the words
+of its submit. The admin `recordPanel` gains `inline` (focus stays where it
+is when the panel opens). The verifier refuses a context form without an
+`update_action`, with a `create_action` or steps, or over a context of
+another resource. ADR 0019. (#234)
+
 ### Added: a table's primary action icon per row (admin catalog 3.46.0)
 
 `primary_action` takes `icons`, the icon per `label_from` value, matched

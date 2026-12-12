@@ -31,9 +31,13 @@ defmodule AshA2ui.Verifiers.VerifyContexts do
     * a component's `section_note` comes with a `section` and one context
       (`AshA2ui.Component.note_context/1`) whose resource has it as a
       public attribute, calculation or aggregate,
+    * a `:form` that names a `context` edits that context's record: the
+      context is declared over the surface's resource, the form declares an
+      `update_action` and no `create_action` or `step`s,
     * context options stay on the components they belong to:
       `context_filter` / `require_context` / `context_record` /
-      `select_context` are table-only, `context` is detail-only.
+      `select_context` are table-only, `context` is for `:detail` and
+      `:form` components.
 
   Raises `Spark.Error.DslError` (surfaced by Spark as a compile-time
   diagnostic) on failure.
@@ -310,6 +314,29 @@ defmodule AshA2ui.Verifiers.VerifyContexts do
 
   defp verify_component_context_options(%{name: :detail}, _by_name, _target, _module), do: :ok
 
+  defp verify_component_context_options(
+         %{name: :form, context: name} = form,
+         by_name,
+         target,
+         module
+       )
+       when not is_nil(name) do
+    problem = context_form_problem(form, Map.get(by_name, name), target)
+
+    case problem do
+      nil ->
+        verify_component_context_options(%{form | context: nil}, by_name, target, module)
+
+      {option, message} ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :component, :form, option],
+           message: message
+         )}
+    end
+  end
+
   defp verify_component_context_options(component, _by_name, _target, module) do
     case Enum.find(
            [:context_filter, :require_context, :context_record, :select_context, :context],
@@ -327,10 +354,33 @@ defmodule AshA2ui.Verifiers.VerifyContexts do
              "#{option} is not supported on #{inspect(component.name)} components: " <>
                "context_filter/require_context/context_record/select_context are " <>
                "table-only, " <>
-               "context is detail-only"
+               "context is for :detail and :form components"
          )}
     end
   end
+
+  # What is wrong with a form bound to a context, as `{option, message}`,
+  # or nil.
+  defp context_form_problem(form, nil, _target),
+    do: {:context, "#{inspect(form.context)} is not a declared context"}
+
+  defp context_form_problem(form, context, target)
+       when not is_nil(target) and context.resource != target do
+    {:context,
+     "context #{inspect(form.context)} is over #{inspect(context.resource)}, but the form " <>
+       "edits #{inspect(target)}: a form's context must be over the surface's resource"}
+  end
+
+  defp context_form_problem(%{update_action: nil}, _context, _target),
+    do: {:update_action, "a form bound to a context must declare the update_action it runs"}
+
+  defp context_form_problem(%{create_action: create}, _context, _target) when not is_nil(create),
+    do: {:create_action, "a form bound to a context edits its record and creates none"}
+
+  defp context_form_problem(%{steps: [_ | _]}, _context, _target),
+    do: {:step, "a form bound to a context does not take steps"}
+
+  defp context_form_problem(_form, _context, _target), do: nil
 
   defp verify_context_filter(component, key, by_name, target, module) do
     Enum.reduce_while(component.context_filter, :ok, fn {attribute, context_name}, :ok ->
