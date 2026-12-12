@@ -4,9 +4,12 @@
 
 import {createReadStream, existsSync, mkdirSync, readFileSync, statSync} from "node:fs";
 import {createServer} from "node:http";
+import {createRequire} from "node:module";
 import {extname, join, normalize} from "node:path";
 import {parseArgs} from "node:util";
-import {chromium} from "playwright";
+
+// From the Storybook it runs in, so another package can run this script over its own build.
+const {chromium} = createRequire(join(process.cwd(), "package.json"))("playwright");
 
 const {values} = parseArgs({
   options: {

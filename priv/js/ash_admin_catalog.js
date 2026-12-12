@@ -1931,14 +1931,17 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     }
     .choice {
       display: flex;
-      align-items: center;
+      /* The box sits on the first line of a label that wraps. */
+      align-items: flex-start;
       gap: var(--am-space-xs);
       font-size: var(--am-font-size-m);
       font-weight: var(--am-font-weight-regular);
     }
     .choice input {
+      flex: none;
       width: 1rem;
       height: 1rem;
+      margin-block: calc((var(--am-line-height-body) * 1em - 1rem) / 2) 0;
       accent-color: var(--am-primary);
     }
   `;
@@ -2078,6 +2081,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       static styles = [
         shared,
         buttons,
+        content,
         css`
           :host {
             display: block;
@@ -2904,6 +2908,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     class AshAdminAlertBanner extends A2uiLitElement {
       static styles = [
         shared,
+        content,
         css`
           :host {
             display: block;
@@ -3252,6 +3257,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           .flow-step {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             gap: var(--am-space-xs);
             color: var(--am-text-muted);
@@ -3371,6 +3377,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             flex-wrap: wrap;
             align-items: center;
             gap: var(--am-space-s);
+          }
+          /* A long label wraps inside the bar instead of leaving it. */
+          .bar .am-btn {
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: anywhere;
           }
           .bar-separator {
             color: var(--am-text-muted);
@@ -6307,9 +6319,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               ${headingText}
             </h2>
             ${isView
-              ? html`<dl class="panel-fields">
+              ? html`<div class="panel-fields">
                     ${refs.map((ref) => html`${this.renderNode(ref)}`)}
-                  </dl>
+                  </div>
                   ${closeRefs.map((ref) => html`${this.renderNode(ref)}`)}`
               : html`<div class="panel-form">
                   ${refs.map((ref) => html`${this.renderNode(ref)}`)}
@@ -6674,6 +6686,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           : empty
             ? str(props.emptyText) || (review?.stateLabel ?? "")
             : renderValue(props.value, props.format);
+        // The name holds the value: a label alone would replace it for a screen reader.
+        const spoken = draft || empty ? shown : formatDisplayValue(listItems(props.value)?.join(", ") ?? props.value, props.format);
+        const name = [str(props.label), str(spoken)].filter(Boolean).join(": ");
 
         return html`
           <dl class="field" data-review=${review ? review.state : nothing} data-a2ui-region=${region} ?data-changed=${draft}>
@@ -6681,7 +6696,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             <dd class="field-value">${this._amEditing
               ? this.renderEditInput(props)
               : html`<button type="button" class="field-edit" data-a2ui-edit=${editEntry(props.edit).field}
-                  aria-label=${str(props.label)} @click=${() => this.openEdit()} @focus=${() => this.openEdit()}>${shown}</button>`}</dd>
+                  aria-label=${name} @click=${() => this.openEdit()} @focus=${() => this.openEdit()}>${shown}</button>`}</dd>
             ${error ? html`<dd class="field-edit-error"><span role="alert">${error}</span></dd>` : nothing}
             ${renderReview(review)}${this.renderFieldAction(props)}
           </dl>
@@ -6897,6 +6912,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           dialog p {
             margin: 0 0 var(--am-space-m);
+          }
+          .bar .am-badge {
+            max-width: 100%;
+            white-space: normal;
           }
           .dialog-actions {
             display: flex;
@@ -7178,8 +7197,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .fs-extra {
             margin-top: var(--am-space-l);
           }
+          /* Once per DOM mode, as in the DataGrid: the light-DOM mode
+           * prefixes the rule above with the tag, and not this one. */
           @container (max-width: 39.99rem) {
-            .fs-grid {
+            :host .fs-grid {
+              grid-template-columns: 1fr;
+            }
+            ash-admin-form-section .fs-grid {
               grid-template-columns: 1fr;
             }
           }
@@ -7340,6 +7364,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             flex-wrap: wrap;
             --a2ui-button-border: 1px solid transparent;
             --a2ui-button-background: transparent;
+            --a2ui-button-box-shadow: none;
+            --a2ui-button-press-transform: none;
             --a2ui-button-padding: 0.375rem 0.75rem;
           }
         `,
@@ -7455,7 +7481,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       stroke-linejoin="round"
       aria-hidden="true"
     >
-      ${paths.map((path) => html`<path d=${path}></path>`)}
+      <path d=${paths.join(" ")}></path>
     </svg>`;
 
     const GLYPHS = {
@@ -7640,7 +7666,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             gap: var(--am-space-s);
             transition: opacity 120ms ease;
           }
-          .cal-list[aria-busy="true"] {
+          /* Only the rows fade: the heading and its button stay readable. */
+          .cal-list[aria-busy="true"] > :not(.cal-scope) {
             opacity: 0.6;
           }
           .cal-scope {
@@ -8599,8 +8626,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           .dialog-actions {
             display: flex;
+            flex-wrap: wrap;
             justify-content: flex-end;
             gap: var(--am-space-s);
+          }
+          .dialog-actions .am-btn {
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: anywhere;
           }
         `,
       ];

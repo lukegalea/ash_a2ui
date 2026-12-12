@@ -19,13 +19,13 @@
  *
  * `render(spec)` returns a node (a `figure`-shaped div holding the SVG and,
  * for several series, the legend) for
- * `{type, points, x: {key}, series: [{key, label}], band, colors}`:
+ * `{type, points, x: {key, label}, series: [{key, label}], band, colors}`:
  *
  *   - `:line` — one line per series over x (a time scale when every x
  *     parses as a date or time, else a category scale in
  *     first-appearance order), a horizontal grid, and the optional band
  *     drawn behind the lines (`band.low`/`high` numbers, a rectangle;
- *     `band.lowKey`/`highKey`, a per-x area) with a rule at each edge.
+ *     `band.lowKey`/`highKey`, a per-x area) with a line at each edge.
  *   - `:stacked_bar` — one stacked bar per x value, series in declared
  *     order, with a legend.
  *
@@ -76,8 +76,10 @@ export function render(spec) {
 
       marks.push(
         Plot.areaY(rows, {x: "x", y1: "low", y2: "high", fill: color, fillOpacity: 0.12}),
-        Plot.ruleY([band.lowKey], {stroke: color, strokeOpacity: 0.5}),
-        Plot.ruleY([band.highKey], {stroke: color, strokeOpacity: 0.5}),
+        // The edges follow the rows. A rule at the key's name would make the
+        // whole y axis a list of words, in the order they first appear.
+        Plot.lineY(rows, {x: "x", y: "low", stroke: color, strokeOpacity: 0.5}),
+        Plot.lineY(rows, {x: "x", y: "high", stroke: color, strokeOpacity: 0.5}),
       );
     }
   }
@@ -122,10 +124,11 @@ export function render(spec) {
     marks,
     // Bars sit on a band scale (one band per x value); lines take the time
     // scale when the x parses as dates, else the point scale.
-    x: type === "stacked_bar" ? {type: "band"} : {type: dates ? "time" : "point"},
-    y: {grid: true},
+    // Without a label Plot writes the name of our own field ("x", "value").
+    x: {type: type === "stacked_bar" ? "band" : dates ? "time" : "point", label: x.label ?? null},
+    y: {grid: true, label: null},
     color: series.length > 1 ? {legend: true, domain: series.map(({label}) => label), range: colors} : undefined,
-    style: {background: "transparent"},
+    style: {background: "transparent", fontFamily: "inherit"},
   });
 
   // Plot labels its mark groups (aria-label="bar", "rule", ...) — attributes

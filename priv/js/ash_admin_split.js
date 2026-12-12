@@ -84,6 +84,7 @@ export function defineSplitElement({A2uiLitElement, A2uiController, apis, lit, s
           }
           .panes section {
             min-width: 0;
+            overflow-wrap: anywhere;
             display: flex;
             flex-direction: column;
             gap: var(--am-space-l);

@@ -56,4 +56,5 @@ export const Busy = {
 ## Using it from another package
 
 `support/` is written to be shared. A package with its own theme calls `createPreview`, `storybookProjects` and
-`shippedSources` with its own settings, and lists these story files beside its own.
+`shippedSources` with its own settings, and lists these story files beside its own. `storybookProjects` takes the two
+Vitest plugins as arguments, so they come from the other package's own `node_modules`.

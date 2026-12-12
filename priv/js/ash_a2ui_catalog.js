@@ -1591,6 +1591,26 @@ function definePromptModalElement(basicCatalog) {
       super.updated?.(changed);
       // Closed by ×, the overlay or a success: the next opening starts clean.
       if (changed.has("isOpen") && !this.isOpen && changed.get("isOpen")) this.onDialogClose();
+      // A dialog needs a name, and the Modal has no title prop: its first text is the prompt's title.
+      const name = this.firstText(this.context?.componentModel?.properties?.content);
+      if (name) this.dialogContent()?.setAttribute("aria-label", name);
+    }
+
+    // The first text below a component, in reading order, without its Markdown heading marks.
+    firstText(id) {
+      const surface = this.context?.dataContext?.surface;
+      const model = typeof id === "string" ? surface?.componentsModel?.get(id) : null;
+      if (!model) return "";
+      const {text, child, children} = model.properties ?? {};
+      if (model.type === "Text") {
+        const value = typeof text === "string" ? text : text?.path ? surface.dataModel?.get(text.path) : "";
+        return String(value ?? "").replace(/^#+\s*/, "").trim();
+      }
+      for (const next of [child, ...(Array.isArray(children) ? children : [])]) {
+        const found = this.firstText(next);
+        if (found) return found;
+      }
+      return "";
     }
 
     disconnectedCallback() {

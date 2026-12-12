@@ -93,6 +93,29 @@ jobs:
       - run: npm ci --prefix test/js
       - run: mix js.test
 
+  # Every catalog component drawn in a browser from A2UI messages, in each theme, with an accessibility check
+  # (storybook/README.md).
+  storybook:
+    name: Storybook
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: "1"
+    defaults:
+      run:
+        working-directory: storybook
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: storybook/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run build
+
   # The deterministic Iron Laws judge (`mix ash_agent.laws`, from the dev-only
   # ash_agent_tools) over lib/, at its default `likely` tier. Hits that existed
   # when the gate was added are listed in scripts/iron-laws.baseline.json; a new

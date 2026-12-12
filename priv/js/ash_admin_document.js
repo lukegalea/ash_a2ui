@@ -410,11 +410,13 @@ export function defineDocumentElements({
           }
           .controls {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             gap: var(--am-space-2xs);
           }
           .page-info,
           .zoom {
+            white-space: nowrap;
             font-size: var(--am-font-size-xs);
             color: var(--am-text-muted);
             font-variant-numeric: tabular-nums;
@@ -512,6 +514,8 @@ export function defineDocumentElements({
             border-radius: var(--am-radius-s);
             background: transparent;
             mix-blend-mode: multiply;
+            /* A page is white in every theme, so its marks take the light colours. */
+            color-scheme: light;
             pointer-events: auto;
             cursor: pointer;
           }
@@ -1005,7 +1009,7 @@ export function defineDocumentElements({
             <span class="file-name">${fileName}</span>
             ${controls}
           </div>
-          <div class="canvas" data-role="canvas">
+          <div class="canvas" data-role="canvas" tabindex="0">
             ${message ?? html`<div class="pages">${pages}</div>`}
           </div>
         </section>`;
