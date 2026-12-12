@@ -767,6 +767,7 @@ msgstr ""
 #: test/support/dossier_notes_review_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
+#: test/support/dossier_step_bar_follow_ui.ex:1
 #: test/support/dossier_step_bar_ui.ex:1
 msgid "Dossier"
 msgstr ""
@@ -1309,6 +1310,7 @@ msgstr ""
 #: test/support/dossier_notes_review_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
+#: test/support/dossier_step_bar_follow_ui.ex:1
 #: test/support/dossier_step_bar_ui.ex:1
 #: test/support/enrollment.ex:1
 #: test/support/enrollment.ex:79
@@ -1519,6 +1521,7 @@ msgstr ""
 msgid "Open tasks"
 msgstr ""
 
+#: test/support/dossier_step_bar_follow_ui.ex:1
 #: test/support/dossier_step_bar_ui.ex:1
 msgid "Open the file"
 msgstr ""
@@ -1557,6 +1560,7 @@ msgstr ""
 #: test/support/dossier_flow_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
+#: test/support/dossier_step_bar_follow_ui.ex:1
 #: test/support/dossier_step_bar_ui.ex:1
 #: test/support/grouped_visits_ui.ex:1
 #: test/support/headed_visits_ui.ex:1
@@ -2151,6 +2155,7 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
+#: test/support/dossier_step_bar_follow_ui.ex:1
 #: test/support/dossier_step_bar_ui.ex:1
 msgid "Start blank"
 msgstr ""
@@ -2267,6 +2272,7 @@ msgstr ""
 msgid "Statuses update nightly."
 msgstr ""
 
+#: test/support/dossier_step_bar_follow_ui.ex:1
 #: test/support/dossier_step_bar_ui.ex:1
 msgid "Step actions"
 msgstr ""
@@ -2680,6 +2686,7 @@ msgstr ""
 msgid "legacy user"
 msgstr ""
 
+#: test/support/dossier_step_bar_follow_ui.ex:1
 #: test/support/dossier_step_bar_ui.ex:1
 msgid "or"
 msgstr ""

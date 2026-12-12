@@ -12,12 +12,16 @@ defmodule AshA2ui.Verifiers.VerifyStepBar do
       action (`run`), not both and not neither;
     * `selection` names a `:table` declared `select_row true`, and
       `href_field` and `run` need one; `run` is one of that table's
-      `row_actions`.
+      `row_actions`;
+    * `when_selected` follows a `:table` declared `select_row true` (its
+      own `selection:`, else the action's), and `until_selected :hidden`
+      needs a `selection`.
   """
 
   use Spark.Dsl.Verifier
 
   alias AshA2ui.Component
+  alias AshA2ui.StepBar.Action
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -101,7 +105,11 @@ defmodule AshA2ui.Verifiers.VerifyStepBar do
   defp action_error(action, tables, module) do
     path = [:a2ui, :step_bar, :step_action, action.name]
 
-    case shape_problem(action) || selection_problem(action, tables) do
+    problem =
+      shape_problem(action) || selection_problem(action, tables) ||
+        follow_problem(action, tables)
+
+    case problem do
       nil -> nil
       message -> error(module, path, "step_action #{inspect(action.name)} #{message}")
     end
@@ -138,6 +146,30 @@ defmodule AshA2ui.Verifiers.VerifyStepBar do
         if action.run && action.run not in table.row_actions,
           do:
             "runs #{inspect(action.run)}, which is not one of #{inspect(selection)}'s row_actions"
+    end
+  end
+
+  # when_selected follows a select_row table; until_selected waits for one.
+  defp follow_problem(action, tables) do
+    followed = Action.variant_selection(action)
+
+    cond do
+      action.until_selected == :hidden and is_nil(action.selection) ->
+        "is hidden until a row is selected: give it `selection`, a table declared select_row true"
+
+      is_nil(action.when_selected) ->
+        nil
+
+      is_nil(followed) ->
+        "follows a selection with when_selected: name the table (`selection:`) " <>
+          "or give the action `selection`"
+
+      is_nil(tables[followed]) ->
+        "when_selected follows #{inspect(followed)}, which is not a :table declared " <>
+          "select_row true" <> known(tables)
+
+      true ->
+        nil
     end
   end
 

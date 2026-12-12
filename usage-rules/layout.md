@@ -246,6 +246,29 @@ topics for the full contracts.
   row's own `"invoke"`: the server re-reads the record as the actor). Both
   `href_field` and `run` need `selection`, a `:table` declared `select_row
   true`. All compile-verified.
+- An action's emphasis can follow the selection (3.44): `when_selected
+  variant: :secondary, selection: :table` is the variant while that table
+  has a selected row (`selection:` defaults to the action's own), and
+  `until_selected :hidden` leaves a waiting action out of the bar instead
+  of drawing it disabled. Only primary actions while nothing is picked
+  means no separator until a row is:
+
+  ```elixir
+  step_action :blank do
+    label "Start blank"
+    href "/records/new/details"
+    variant :primary
+    when_selected variant: :secondary, selection: :table
+  end
+
+  step_action :proceed do
+    label "Proceed with selected"
+    variant :primary
+    selection :table
+    href_field :continue_href
+    until_selected :hidden
+  end
+  ```
 - `select_row` draws a "Select" button per row ("Selected" on the chosen
   one) and lets the row itself select; choosing it again clears it. The
   client keeps the whole row at `/ui/selected/<table>`. Not with
