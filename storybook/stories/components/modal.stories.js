@@ -45,7 +45,7 @@ export const Closed = {
 
 const shows = (text) => async ({canvasElement}) => {
   const {surface, modal} = await open(canvasElement);
-  await expect(modal.renderRoot.querySelector("[role=dialog]")).toHaveAttribute("aria-label");
+  await expect(modal.renderRoot.querySelector("dialog, [role=dialog]")).toHaveAttribute("aria-label");
   await waitFor(() => expect(textOf(surface)).toContain(text));
 };
 

@@ -1594,8 +1594,10 @@ function definePromptModalElement(basicCatalog) {
       // Closed by ×, the overlay or a success: the next opening starts clean.
       if (changed.has("isOpen") && !this.isOpen && changed.get("isOpen")) this.onDialogClose();
       // A dialog needs a name, and the Modal has no title prop: its first text is the prompt's title.
-      const name = this.firstText(this.context?.componentModel?.properties?.content);
-      if (name) this.dialogContent()?.setAttribute("aria-label", name);
+      // Later renderers draw a native <dialog>, earlier ones an element with the role.
+      const dialog = this.isOpen ? this.renderRoot.querySelector("dialog, [role=dialog]") : null;
+      const name = dialog && this.firstText(this.context?.componentModel?.properties?.content);
+      if (name && !dialog.getAttribute("aria-label")) dialog.setAttribute("aria-label", name);
     }
 
     // The first text below a component, in reading order, without its Markdown heading marks.
