@@ -35,7 +35,7 @@ const POINTS = [
   {word: "w2", length: 2, score: 4, low: 1, high: 3},
 ];
 
-function surfaceMessages({points = [], band} = {}) {
+function surfaceMessages({points = [], band, params, paramValues} = {}) {
   return [
     {
       version: "1.0",
@@ -52,10 +52,11 @@ function surfaceMessages({points = [], band} = {}) {
             x: {key: "word", label: "Word"},
             series: SERIES,
             band: band,
+            params: params,
             points: {"@path": "/chart/curve/points"},
           },
         ],
-        dataModel: {chart: {curve: {points}}},
+        dataModel: {chart: {curve: {points, params: paramValues}}},
       },
     },
   ];
@@ -119,6 +120,22 @@ test("empty before a run: the empty text, no engine load, no skeleton", async ()
   assert.match(chart.renderRoot.textContent, /No data for this range\./);
   assert.equal(chart.renderRoot.querySelector(".skeleton"), null);
   assert.equal(loads, 0);
+});
+
+test("a declared param is an input bound to its reserved path", async () => {
+  const params = [
+    {key: "from", label: "From", path: "/chart/curve/params/from"},
+    {key: "to", label: "To", path: "/chart/curve/params/to"},
+  ];
+  const {element, chart} = await mountChart({params, paramValues: {from: "2026-01-01"}});
+  const [from, to] = chart.renderRoot.querySelectorAll(".param input");
+
+  assert.equal(from.value, "2026-01-01");
+  assert.equal(to.value, "", "a param without a value is empty");
+
+  to.value = "2026-03-31";
+  to.dispatchEvent(new window.Event("input", {bubbles: true}));
+  assert.equal(element.surface.dataModel.get("/chart/curve/params/to"), "2026-03-31");
 });
 
 test("points: the engine loads on first use, the svg renders inside the figure", async () => {

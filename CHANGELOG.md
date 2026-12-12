@@ -12,6 +12,46 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a Storybook of the admin catalog
+
+`storybook/` draws every admin catalog component from real A2UI messages,
+in light and dark, with an accessibility check, and runs in CI. It is for
+working on this package and is not in the Hex package. ADR 0022.
+
+### Fixed: the stock theme reads in dark, and its badges in light
+
+`ash_a2ui_theme.css` had inks made for a light page only. Muted text, links,
+quiet buttons, badges and review marks now change with the scheme, and every
+pair is at least 4.5:1. In dark the primary colour is a lighter indigo with
+dark ink. The theme also sets `color-scheme` for `a2ui-light` and `a2ui-dark`
+itself: a surface made only of admin components ignored the classes. New
+tokens: `--a2ui-badge-tone-color` (the ink on the saturated tones) and
+`--a2ui-badge-booked-color`. A refused inline edit's message is announced
+from inside its definition-list cell, which is valid markup.
+
+### Fixed: what the first stories showed
+
+- `statusBanner` draws its icon. Only the space for it was there.
+- `formSection` goes to one column when it is narrow.
+- The links of a page's breadcrumb and of `alertBanner` take the theme's link colour.
+- `editableDocument` takes its fills and its error colour from the theme. They were fixed light colours.
+- An editable field's button is named by its label and its value. A screen reader heard only the label.
+- The prompt `Modal` has a name: the first text inside it.
+- `recordPanel` no longer wraps its fields in an invalid definition list.
+- `documentViewer`'s pages can be scrolled with the keyboard, its marks stay readable in dark, and its controls wrap.
+- Long labels wrap in `stepBar`, `saveBar`, `confirmDialog`, `flowProgress` and `splitView`. A check box sits on the
+  first line of its label.
+- `calendarView` fades only the rows while it waits, and less. Days outside the month are muted but not faded.
+- `actionBar`'s quiet buttons have no shadow.
+
+### Fixed: charts with params, and charts with a band per point
+
+- A `chart` that declares `params` drew nothing: building the inputs raised.
+- A line chart with a band given as row keys (`lowKey`, `highKey`) turned its y axis into a list of words in the
+  order they appeared, so rising values could look like falling ones. The axis is a scale of numbers again, and the
+  band has a line at each edge.
+- The x axis shows the declared label, and the y axis no longer shows "value". The plot uses the page's font.
+
 ### Added: fonts for labels and buttons
 
 - `--ash-admin-font-label` sets the font of column headers, field labels and badges. It inherits by default.

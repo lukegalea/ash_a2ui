@@ -772,6 +772,19 @@ function defineAnatomyElements({lit, basicCatalog}) {
         .a2ui-badge em {
           font-style: normal;
         }
+        .nb-tone-emergency,
+        .nb-tone-urgent,
+        .nb-tone-soon,
+        .nb-tone-routine,
+        .nb-tone-visit,
+        .nb-tone-discharged,
+        .nb-tone-compliant,
+        .nb-tone-noncompliant {
+          color: var(--a2ui-badge-color, var(--a2ui-badge-tone-color, var(--a2ui-color-on-surface, #141414)));
+        }
+        .nb-tone-booked {
+          color: var(--a2ui-badge-color, var(--a2ui-badge-booked-color, var(--a2ui-color-on-surface, #141414)));
+        }
         .nb-tone-emergency {
           background: var(--a2ui-badge-emergency-fill, #ff5c64);
         }
@@ -1580,6 +1593,28 @@ function definePromptModalElement(basicCatalog) {
       super.updated?.(changed);
       // Closed by ×, the overlay or a success: the next opening starts clean.
       if (changed.has("isOpen") && !this.isOpen && changed.get("isOpen")) this.onDialogClose();
+      // A dialog needs a name, and the Modal has no title prop: its first text is the prompt's title.
+      // Later renderers draw a native <dialog>, earlier ones an element with the role.
+      const dialog = this.isOpen ? this.renderRoot.querySelector("dialog, [role=dialog]") : null;
+      const name = dialog && this.firstText(this.context?.componentModel?.properties?.content);
+      if (name && !dialog.getAttribute("aria-label")) dialog.setAttribute("aria-label", name);
+    }
+
+    // The first text below a component, in reading order, without its Markdown heading marks.
+    firstText(id) {
+      const surface = this.context?.dataContext?.surface;
+      const model = typeof id === "string" ? surface?.componentsModel?.get(id) : null;
+      if (!model) return "";
+      const {text, child, children} = model.properties ?? {};
+      if (model.type === "Text") {
+        const value = typeof text === "string" ? text : text?.path ? surface.dataModel?.get(text.path) : "";
+        return String(value ?? "").replace(/^#+\s*/, "").trim();
+      }
+      for (const next of [child, ...(Array.isArray(children) ? children : [])]) {
+        const found = this.firstText(next);
+        if (found) return found;
+      }
+      return "";
     }
 
     disconnectedCallback() {

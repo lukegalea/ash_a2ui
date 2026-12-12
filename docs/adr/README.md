@@ -28,3 +28,4 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0019](0019-a-form-bound-to-a-context-record.md) | A form bound to a context's record: open on it, its submit re-reads it, the client names no record | proposed |
 | [0020](0020-a-form-submit-result-reaches-the-host.md) | A form's submit result reaches the host, and its success words can follow it | proposed |
 | [0021](0021-inputs-the-host-supplies-to-an-action.md) | Inputs the host supplies to an action: passed per call on the server, merged last | proposed |
+| [0022](0022-components-are-developed-and-tested-in-storybook.md) | Components are developed and tested in Storybook, from the messages the server sends | proposed |

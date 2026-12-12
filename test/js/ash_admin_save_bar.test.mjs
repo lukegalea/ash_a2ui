@@ -516,6 +516,7 @@ test("Enter keeps a change as a draft, and the bar shows with the count", async 
   assert.deepEqual(model.get("/ui/edits"), {facts: {recordId: "s1", values: {title: "Yearly fee"}}});
   assert.equal(input(field), null, "the input closes");
   assert.equal(valueControl(field).textContent.trim(), "Yearly fee");
+  assert.match(valueControl(field).getAttribute("aria-label"), /: Yearly fee$/, "its name holds the value");
 
   await settle();
   assert.equal(saveBar.hidden, false);

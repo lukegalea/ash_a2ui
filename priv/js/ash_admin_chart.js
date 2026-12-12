@@ -270,7 +270,7 @@ export function defineChartElement({
 
         return html`<div class="params">
           ${params.map((param) => {
-            const value = model ? str(model.get(param.path)) : "";
+            const value = model?.get(param.path) ?? "";
             return html`<label class="param">
               <span>${param.label ?? param.key}</span>
               <input

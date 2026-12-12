@@ -747,7 +747,7 @@ export function defineEditableDocumentElement({
           flex-direction: column;
           gap: var(--am-space-l);
           padding: var(--am-space-l);
-          background: var(--am-surface-muted, #e5e7eb);
+          background: var(--am-surface-sunken, #e5e7eb);
         }
         .page {
           max-width: 55rem;
@@ -780,13 +780,13 @@ export function defineEditableDocumentElement({
         }
         .hole[data-state="filled"] .hole-value,
         .hole[data-state="missing"] .hole-value {
-          background: var(--am-warning-surface, #fef3c7);
+          background: var(--am-warning-subtle, #fef3c7);
         }
         .hole[data-state="missing"] .hole-value {
           color: var(--am-text-muted, #6b7280);
         }
         .hole[data-state="reviewed"] .hole-value {
-          background: var(--am-success-surface, #dcfce7);
+          background: var(--am-success-subtle, #dcfce7);
         }
         .hole[data-state="empty"] .hole-value {
           color: var(--am-text-muted, #6b7280);
@@ -825,14 +825,14 @@ export function defineEditableDocumentElement({
           cursor: pointer;
         }
         .hole-options li[aria-selected="true"] {
-          background: var(--am-surface-muted, #e5e7eb);
+          background: var(--am-surface-sunken, #e5e7eb);
         }
         .hole-options li[data-empty] {
           color: var(--am-text-muted, #6b7280);
           cursor: default;
         }
         .hole-error {
-          color: var(--am-danger, #b91c1c);
+          color: var(--am-error, #b91c1c);
           font-size: var(--am-font-size-s, 0.875rem);
           margin-inline-start: 0.25rem;
         }
