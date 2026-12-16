@@ -137,6 +137,42 @@ export const DoesNotApplyRows = doesNotApply("rows");
 export const DoesNotApplyCards = doesNotApply("cards");
 export const DoesNotApplyNarrow = doesNotApply(undefined, {width: 360});
 
+const LEFT_OUT = [
+  {id: "h1", title: "North depot", visited: "2 March 2026", note: "Gate code changed"},
+  {id: "h2", title: "East depot", visited: null, note: ""},
+  {id: "h3", title: "South depot", visited: "", note: "Closed on Sundays", _empty_visited: "Does not apply"},
+];
+const leftOut = (layout, extra = {}) => ({
+  args: {
+    ...(layout ? {layout} : {}),
+    columns: [
+      {label: "Depot", path: "title"},
+      {label: "Visited on", path: "visited", hideEmpty: true, emptyReason: {path: "_empty_visited"}},
+      {label: "Note", path: "note", hideEmpty: true, emptyText: "No note"},
+    ],
+  },
+  parameters: {data: data(LEFT_OUT), ...extra},
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const seen = (selector) => deepElements(surface).filter((element) => element.matches(selector) && element.checkVisibility());
+    const row = (id) => seen(`[data-a2ui-row-id="${id}"]`)[0];
+    const captions = (id) => deepElements(row(id)).filter((element) => element.matches("dt")).map(textOf);
+    // An empty value is left out, with its caption and its dash or its empty text.
+    await expect(textOf(row("h2"))).not.toContain("No note");
+    await expect(textOf(row("h2"))).not.toContain("—");
+    if (layout) await expect(captions("h2")).toEqual([]);
+    // A value that is there is drawn, and a reason for one that is not is still said.
+    await expect(textOf(row("h1"))).toContain("Gate code changed");
+    await expect(textOf(row("h3"))).toContain("Does not apply");
+  },
+});
+
+/** 3.87: a value that is empty is left out, with its caption, where the column says `hideEmpty`. */
+export const LeftOutWhereEmpty = leftOut();
+export const LeftOutWhereEmptyRows = leftOut("rows");
+export const LeftOutWhereEmptyCards = leftOut("cards");
+export const LeftOutWhereEmptyNarrow = leftOut(undefined, {width: 360});
+
 /** The empty state child shows while the rows list is empty. */
 export const Empty = {
   args: {children: ["empty"], heading: "Cases", description: "Everything filed this quarter"},

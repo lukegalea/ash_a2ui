@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 import {admin, mergedCatalog} from "./catalogs.mjs";
 import {mountHook} from "./harness.mjs";
-import {arrange, runs} from "../../priv/js/ash_admin_grid_layouts.js";
+import {arrange, leftOut, runs} from "../../priv/js/ash_admin_grid_layouts.js";
 
 async function settle() {
   for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -92,6 +92,45 @@ for (const [layout, row] of [["rows", ".list-row"], ["cards", ".card"]]) {
     assert.match(words(rows[0].querySelector("details")), /Sixty days/);
   });
 }
+
+test("a column that says hideEmpty is left out of a row where it is empty, unless a reason says why", () => {
+  const get = (row, path) => row[path];
+  const note = {label: "Note", path: "note", hideEmpty: true, emptyReason: {path: "_empty_note"}};
+  for (const value of [null, undefined, "", []]) assert.equal(leftOut({note: value}, note, get), true);
+  assert.equal(leftOut({note: "Signed"}, note, get), false);
+  assert.equal(leftOut({note: 0}, note, get), false);
+  assert.equal(leftOut({note: null, _empty_note: "Does not apply"}, note, get), false);
+  assert.equal(leftOut({note: null}, {label: "Note", path: "note"}, get), false);
+});
+
+// 3.87: the note's caption is not drawn on the row that has none; its empty text is no longer said there.
+const HIDDEN = COLUMNS.map((column) => (column.path === "note" || column.path === "terms" ? {...column, hideEmpty: true} : column));
+
+for (const [layout, row] of [["rows", ".list-row"], ["cards", ".card"], [undefined, ".card"]]) {
+  test(`layout ${layout ?? "table"} leaves out an empty value that hideEmpty names, with its caption`, async () => {
+    const root = await mount({layout, columns: HIDDEN, expandLabel: "Show the terms"});
+    const rows = [...root.querySelectorAll(`${row}[data-a2ui-row-id]`)];
+    assert.equal(rows.length, 2);
+    const captions = (item) => [...item.querySelectorAll("dt")].map(words);
+    assert.ok(!captions(rows[0]).includes("Note"));
+    assert.doesNotMatch(words(rows[0]), /No note/);
+    assert.ok(captions(rows[1]).includes("Note"));
+    assert.match(words(rows[1]), /Signed/);
+    // The second row has no terms, so nothing is behind a disclosure; the first still has its own.
+    if (layout) {
+      assert.equal(rows[1].querySelector("details"), null);
+      assert.match(words(rows[0].querySelector("details")), /Sixty days/);
+    }
+  });
+}
+
+test("a table's cell that hideEmpty names is blank where it is empty, with no dash", async () => {
+  const root = await mount({columns: HIDDEN});
+  const cells = [...root.querySelectorAll("table tbody td[data-a2ui-column='note']")];
+  assert.equal(cells.length, 2);
+  assert.equal(words(cells[0]), "");
+  assert.equal(words(cells[1]), "Signed");
+});
 
 test("the footer draws its note and its link, and no address that runs a script", async () => {
   const note = {"@path": "/detail/case/note"};

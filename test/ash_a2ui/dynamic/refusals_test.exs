@@ -218,7 +218,13 @@ defmodule AshA2ui.Dynamic.RefusalsTest do
     test "is refused when another kind of component draws it" do
       # What each kind took and said nothing about.
       unheard = %{
-        "form" => %{"label" => "L", "section" => "S", "query" => "q", "row_actions" => ["read"]},
+        "form" => %{
+          "label" => "L",
+          "section" => "S",
+          "query" => "q",
+          "row_actions" => ["read"],
+          "hide_empty" => ["name"]
+        },
         "detail" => %{
           "read_action" => "read",
           "create_action" => "create",
@@ -230,8 +236,7 @@ defmodule AshA2ui.Dynamic.RefusalsTest do
         "table" => %{
           "context" => "part",
           "create_action" => "create",
-          "update_action" => "create",
-          "hide_empty" => ["name"]
+          "update_action" => "create"
         },
         "tree" => %{"fields" => ["name"], "query" => "q", "limit" => 5, "type" => "line"}
       }

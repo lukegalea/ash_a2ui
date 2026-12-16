@@ -559,7 +559,10 @@ defmodule AshA2ui.Verifiers.VerifyFields do
     end
   end
 
-  # `hide_empty` belongs to :detail cards, and names fields the card shows.
+  # `hide_empty` belongs to :detail cards and to tables that draw their records as rows,
+  # cards or a grid (3.87), and names fields they show. A table's row keeps its title.
+  @hide_empty_displays [:list, :rows, :cards, :compact]
+
   defp verify_hide_empty(dsl_state, module) do
     dsl_state
     |> components()
@@ -568,27 +571,64 @@ defmodule AshA2ui.Verifiers.VerifyFields do
         nil
 
       %AshA2ui.Component{name: :detail, fields: fields, hide_empty: hidden} = component ->
-        case hidden -- (fields || []) do
-          [] ->
-            nil
+        hide_empty_error(component, module, hidden -- (fields || []), "the card's fields")
 
-          [name | _rest] ->
-            {:error,
-             DslError.exception(
-               module: module,
-               path: [:a2ui, :component, AshA2ui.Component.key(component), :hide_empty],
-               message: "hide_empty names #{inspect(name)}, which is not one of the card's fields"
-             )}
-        end
+      %AshA2ui.Component{name: :table, display: display} = component
+      when display in @hide_empty_displays ->
+        verify_table_hide_empty(component, module)
+
+      %AshA2ui.Component{name: :table} = component ->
+        hide_empty_error(
+          component,
+          module,
+          "hide_empty is not valid on a table with display #{inspect(component.display)}"
+        )
 
       component ->
-        {:error,
-         DslError.exception(
-           module: module,
-           path: [:a2ui, :component, AshA2ui.Component.key(component), :hide_empty],
-           message: "hide_empty is only valid on :detail components"
-         )}
+        hide_empty_error(
+          component,
+          module,
+          "hide_empty is only valid on :detail and :table components"
+        )
     end)
+  end
+
+  defp verify_table_hide_empty(%{hide_empty: hidden} = component, module) do
+    title = component.row_layout && component.row_layout.title
+
+    if title in hidden do
+      hide_empty_error(
+        component,
+        module,
+        "hide_empty names #{inspect(title)}, the row layout's title, which a row always shows"
+      )
+    else
+      hide_empty_error(
+        component,
+        module,
+        hidden -- (component.fields || []),
+        "the table's fields"
+      )
+    end
+  end
+
+  defp hide_empty_error(_component, _module, [], _whose), do: nil
+
+  defp hide_empty_error(component, module, [name | _rest], whose),
+    do:
+      hide_empty_error(
+        component,
+        module,
+        "hide_empty names #{inspect(name)}, which is not one of #{whose}"
+      )
+
+  defp hide_empty_error(component, module, message) do
+    {:error,
+     DslError.exception(
+       module: module,
+       path: [:a2ui, :component, AshA2ui.Component.key(component), :hide_empty],
+       message: message
+     )}
   end
 
   # `no_record_text` belongs to :detail cards that are drawn with their fields

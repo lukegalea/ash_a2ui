@@ -212,7 +212,7 @@ import {defineWorldPickerElement} from "./ash_admin_world_picker.js";
 // 3.58: the things of a `:graph` (Cytoscape loaded through deps.loadGraph).
 import {defineGraphElement} from "./ash_admin_graph.js";
 import {bulkSelection} from "./ash_admin_bulk_select.js";
-import {gridLayouts} from "./ash_admin_grid_layouts.js";
+import {gridLayouts, leftOut} from "./ash_admin_grid_layouts.js";
 // 3.57: the two sides of a `:diff`.
 import {defineDiffElement} from "./ash_admin_diff.js";
 import {defineMatrixElement} from "./ash_admin_matrix.js";
@@ -653,7 +653,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.86.0";
+export const ADMIN_CATALOG_VERSION = "3.87.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1130,6 +1130,8 @@ export function buildSchemas(basicCatalog = null) {
           emptyText: Str.optional(),
           // 3.82: what the row says of a value that it does not have, where it says something.
           emptyReason: RecordAny.optional(),
+          // 3.87: the row leaves the column out where its value is empty.
+          hideEmpty: Bool.optional(),
         }),
       ),
       // 1.12: "rows" asks for list rows instead of a grid (display :rows).
@@ -5332,7 +5334,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           >
             ${this.renderBulkBox(row, index, columns, {worded: true})}
             <dl class="card-fields">
-              ${columns.map(
+              ${columns.filter((column) => !leftOut(row, column, getByPath)).map(
                 (column) => html`
                   <div class="card-field">
                     <dt>${str(column.label)}</dt>
@@ -5759,6 +5761,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             >`;
           }
         }
+        // 3.87: a value that is left out where it is empty has no dash in a table's cell either.
+        if (leftOut(row, column, getByPath)) return nothing;
         // 3.82: a value that does not apply says so, where one that is missing has a dash.
         const reason = typeof column.emptyReason?.path === "string" ? str(getByPath(row, column.emptyReason.path)) : "";
         const held = getByPath(row, column.path);

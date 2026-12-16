@@ -2168,6 +2168,7 @@ defmodule AshA2ui.Encoder do
       |> put_column_field_action(view, table, field)
       |> put_receipt_action(view, receipts, field, "path", "")
       |> put_mark(marks, field, "path", "")
+      |> put_hide_empty(table, marks, field)
       |> put_gauge_place(layout, field)
       |> put_mark_place(layout, field)
       |> put_masked_binding(view, table.resource, field, %{"path" => "_masked/#{field}"})
@@ -3142,6 +3143,14 @@ defmodule AshA2ui.Encoder do
        },
        %{"id" => "#{base}_fields", "component" => "Column", "children" => field_ids}
      ]}
+  end
+
+  # Catalog 3.87: a table's field that is left out of a row while it has no value. A marked
+  # field has something to say without one, its mark, so it is never left out.
+  defp put_hide_empty(column, table, marks, field) do
+    if field in table.component.hide_empty and channels(marks, field) == [],
+      do: Map.put(column, "hideEmpty", true),
+      else: column
   end
 
   # A marked field with no value still has something to say: its mark.

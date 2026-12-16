@@ -12,6 +12,15 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a table leaves out a value that is empty (admin catalog 3.87.0)
+
+- `hide_empty` on a `:table` (it was `:detail` only): the fields it names are left out of a row where the record has
+  no value for them (`nil`, `""` or an empty list). A card or a list row draws neither the caption nor a dash or the
+  field's `empty_text`; a table's cell is blank. The dataGrid column carries `hideEmpty: true`. A reason the row
+  gives for an empty value (3.82) is still drawn, and a field with a mark is never left out. Refused on the row
+  layout's title, with `display :board`, `:calendar`, `:timeline` or `:matrix`, and for a field the table does not
+  show. Composed surfaces take it on a table too. Every other payload is unchanged.
+
 ### Added: how wide a heading of a matrix's column gets (admin catalog 3.86.0)
 
 - `--ash-admin-matrix-header-width`: how wide a heading of a column gets before its words wrap. A theme that sets it

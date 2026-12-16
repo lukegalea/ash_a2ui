@@ -385,7 +385,7 @@ defmodule AshA2ui.Dynamic.Parser do
            query context_filter require_context select_context display date_field end_date_field
            granularity granularities row_field column_field cell_field cell_mark cell_evidence
            cell_assurance cell_disagreement cell_receipt cell_sign row_layout columns
-           sections primary_action),
+           sections primary_action hide_empty),
     form: ~w(fields create_action update_action context groups nested_forms),
     detail: @in_section ++ ~w(fields context hide_empty),
     chart: @in_section ++ ~w(source type) ++ @row_keys.chart,

@@ -336,6 +336,14 @@ topics for the full contracts.
   byte-identical to the pre-layout encoder when undeclared, so adding one
   never breaks existing renderers.
 
+- Admin catalog 3.87: a field that most records leave empty is left out of
+  the row where it is empty, with its caption, when the table lists it in
+  `hide_empty`: `hide_empty [:cancelled_by]`. A card or a list row then has
+  no "Cancelled by: —"; a table's cell stays blank. A reason the row gives
+  (`empty_text {:calc, name}`) is still drawn, and so is a field with a
+  mark. Not the layout's `title`, and not with `display :board`,
+  `:calendar`, `:timeline` or `:matrix`.
+
 ## List rows (`display :rows`)
 
 - A record page's related lines (an order's items and prices, its

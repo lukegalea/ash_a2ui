@@ -1095,7 +1095,8 @@ defmodule AshA2ui.Dynamic do
           Map.put(
             name_list,
             "description",
-            "Details: fields left out while the record has no value for them."
+            "Details and tables: fields left out while the record has no value for them. " <>
+              "Not a table row layout's title."
           ),
         "fields" =>
           Map.put(
