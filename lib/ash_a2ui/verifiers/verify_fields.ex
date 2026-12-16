@@ -49,10 +49,13 @@ defmodule AshA2ui.Verifiers.VerifyFields do
         known = known_field_names(target)
         exempt = relationship_field_names(dsl_state)
 
-        # A field override may style a related table's column too.
+        # A field override may style a related table's column too, and a field of the record
+        # a context reads, which `:detail` cards and the page header show.
         overridable =
           dsl_state
           |> related_resources(target)
+          |> Enum.concat(context_resources(dsl_state, target))
+          |> Enum.uniq()
           |> Enum.reduce(known, &MapSet.union(&2, known_field_names(&1)))
           |> MapSet.union(report_field_names(dsl_state, target))
 
@@ -702,6 +705,14 @@ defmodule AshA2ui.Verifiers.VerifyFields do
 
   defp related_resources(dsl_state, target) do
     for %AshA2ui.Component{name: :table, resource: resource} <- components(dsl_state),
+        not is_nil(resource) and resource != target,
+        Code.ensure_loaded?(resource) and Info.resource?(resource),
+        uniq: true,
+        do: resource
+  end
+
+  defp context_resources(dsl_state, target) do
+    for %AshA2ui.Context{resource: resource} <- Verifier.get_entities(dsl_state, [:a2ui]),
         not is_nil(resource) and resource != target,
         Code.ensure_loaded?(resource) and Info.resource?(resource),
         uniq: true,

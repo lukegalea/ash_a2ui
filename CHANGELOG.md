@@ -12,6 +12,12 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a field override may label a field of a context's record
+- A `field` override may name a public attribute, calculation or aggregate of the resource a `context` reads, as it
+  already may of a related table's. A surface whose `for_resource` is the rows it acts on (so their `row_actions`
+  are dispatched against them) can then still label the `:detail` cards and page header that show the record its
+  context reads. A name that no resource of the surface has is still refused.
+
 ### Added: a page's tab names its surface
 - `AshA2ui.LiveRenderer` assigns `:page_title`, which a root layout's `live_title` shows, to the surface's heading in
   the reader's language, so a browser tab and its history name the page instead of repeating the application's name.
