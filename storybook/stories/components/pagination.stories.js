@@ -112,6 +112,28 @@ export const UnknownTotal = {
   },
 };
 
+/** In the reader's language: the payload's words (`strings`, catalog 3.88) name the turns, the pages and the size. */
+export const InFrench = {
+  args: {
+    pageSizeOptions: [10, 25, 50],
+    pageSizeAction: {name: "query", context: {component: "cases", query: at("/query")}},
+    strings: {previous: "Précédent", next: "Suivant", page: "Page %{page}", results: "Résultats", rowsPerPage: "Lignes par page"},
+  },
+  parameters: {
+    data: query({page: 2, totalCount: 90, previousVisible: true, nextVisible: true, _range_text: "11–20 sur 90"}),
+  },
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const pager = await find(surface, "nav.pager");
+    await waitFor(() => expect(textOf(pager)).toContain("Suivant"));
+    for (const english of ["Previous", "Next", "Rows per page"]) expect(textOf(pager)).not.toContain(english);
+    expect(textOf(pager)).toContain("Précédent");
+    expect(textOf(pager)).toContain("Lignes par page");
+    expect(pager.getAttribute("aria-label")).toBe("Résultats");
+    await find(surface, 'button[aria-label="Page 9"]');
+  },
+};
+
 /** The reader may pick how many rows a page shows. */
 export const PageSize = {
   args: {pageSizeOptions: [10, 25, 50], pageSizeAction: {name: "query", context: {component: "cases", query: at("/query")}}},

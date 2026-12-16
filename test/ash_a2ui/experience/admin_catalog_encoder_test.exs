@@ -36,6 +36,15 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
     Surface.components_by_id(components_message)
   end
 
+  @french %{
+    "Previous" => "Précédent",
+    "Next" => "Suivant",
+    "Results" => "Résultats",
+    "Rows per page" => "Lignes par page"
+  }
+
+  def french(msgid, _bindings, "fr"), do: Map.get(@french, msgid)
+
   describe "semantic core subtree" do
     @tag ac: "A2UI-101B/AC-2"
     test "admin surface uses semantic components" do
@@ -271,6 +280,34 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
   end
 
   describe "Pagination props" do
+    test "the pager's words are in the reader's language, %{page} left for the renderer" do
+      [%{"createSurface" => %{"components" => english}}] =
+        AshA2ui.Info.build_surface(Task, actor: nil)
+
+      assert components_by_id(english)["pagination"]["strings"] == %{
+               "previous" => "Previous",
+               "next" => "Next",
+               "page" => "Page %{page}",
+               "results" => "Results",
+               "rowsPerPage" => "Rows per page"
+             }
+
+      [%{"createSurface" => %{"components" => french}}] =
+        AshA2ui.Info.build_surface(Task,
+          actor: nil,
+          locale: "fr",
+          gettext_fn: {__MODULE__, :french}
+        )
+
+      assert components_by_id(french)["pagination"]["strings"] == %{
+               "previous" => "Précédent",
+               "next" => "Suivant",
+               "page" => "Page %{page}",
+               "results" => "Résultats",
+               "rowsPerPage" => "Lignes par page"
+             }
+    end
+
     @tag ac: "A2UI-101B/AC-4"
     test "pagination component receives boolean props" do
       for i <- 1..3, do: Ash.create!(Task, %{name: "Item #{i}"}, authorize?: false)

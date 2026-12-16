@@ -2853,10 +2853,23 @@ defmodule AshA2ui.Encoder do
         "nextVisible" => %{"@path" => "#{query_path}/nextVisible"},
         "rangeText" => %{"@path" => "#{query_path}/_range_text"},
         "previousAction" => admin_page_action(table, -1, view),
-        "nextAction" => admin_page_action(table, 1, view)
+        "nextAction" => admin_page_action(table, 1, view),
+        "strings" => pager_strings(view)
       }
       |> put_page_size_options(table, view)
     ]
+  end
+
+  # Catalog 3.88: the pager's words in the reader's language. The renderer
+  # fills in `%{page}`.
+  defp pager_strings(view) do
+    %{
+      "previous" => t(view, msg("Previous")),
+      "next" => t(view, msg("Next")),
+      "page" => t(view, msg("Page %{page}"), page: "%{page}"),
+      "results" => t(view, msg("Results")),
+      "rowsPerPage" => t(view, msg("Rows per page"))
+    }
   end
 
   # `page_size_options`: the sizes the reader may pick and the envelope the

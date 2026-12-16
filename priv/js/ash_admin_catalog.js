@@ -603,6 +603,22 @@ export function choiceSends(props, choice) {
   return choice === "then" || editCount(props?.edits) > 0;
 }
 
+/** The English a pager draws when its payload sends no words. */
+const PAGER_WORDS = {previous: "Previous", next: "Next", page: "Page %{page}", results: "Results", rowsPerPage: "Rows per page"};
+
+/** 3.88: a pager's words, each the payload's (`strings`) when it sends one, else English. */
+export function pagerWords(props) {
+  const strings = props?.strings || {};
+  return Object.fromEntries(
+    Object.entries(PAGER_WORDS).map(([key, english]) => [key, typeof strings[key] === "string" && strings[key] !== "" ? strings[key] : english]),
+  );
+}
+
+/** A page's name, "Page 3" in English, from a pager's words. */
+export function pageWords(words, page) {
+  return words.page.replaceAll("%{page}", String(page));
+}
+
 /**
  * The words of a saveBar's dialog for the fields still waiting: title,
  * message, and the buttons (`thenLabel` only while it is offered).
@@ -653,7 +669,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.87.0";
+export const ADMIN_CATALOG_VERSION = "3.88.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1274,6 +1290,9 @@ export function buildSchemas(basicCatalog = null) {
       // pageSize, page 1) when one is picked.
       pageSizeOptions: ArrayOf(Num).optional(),
       pageSizeAction: bareEvent().optional(),
+      // 3.88: the pager's words in the reader's language ({previous, next,
+      // page, results, rowsPerPage}; `page` holds %{page}). English without.
+      strings: RecordAny.optional(),
       weight: Num.optional(),
     }),
 
@@ -6874,7 +6893,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           // 1.10: with page sizes to pick, the size select stays while there
           // are more records than the smallest size shows.
           if (!this.pageSizeOffered(props)) return nothing;
-          return html`<nav class="pager" aria-label=${str(props.label) || "Results"}>
+          return html`<nav class="pager" aria-label=${str(props.label) || pagerWords(props).results}>
             ${props.rangeText
               ? html`<span class="pager-range">${str(props.rangeText)}</span>`
               : nothing}
@@ -6888,7 +6907,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           props.page === null || props.page === undefined || props.page === ""
             ? NaN
             : Number(props.page);
-        const label = str(props.label) || "Results";
+        const words = pagerWords(props);
+        const label = str(props.label) || words.results;
         const totalPages = this.totalPages(props);
 
         if (Number.isFinite(page) && totalPages > 1) {
@@ -6902,7 +6922,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               : nothing}
             <span class="pager-status">
               ${Number.isFinite(page)
-                ? html`<span class="pager-current" aria-current="page">Page ${page}</span>`
+                ? html`<span class="pager-current" aria-current="page">${pageWords(words, page)}</span>`
                 : nothing}
               ${props.rangeText
                 ? html`<span class="pager-range">${str(props.rangeText)}</span>`
@@ -6935,10 +6955,11 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       }
 
       renderTurnButton(previous, enabled, direction) {
+        const words = pagerWords(this.controller?.props);
         return renderActionButton({
           label: previous
-            ? html`<span class="pager-chevron" aria-hidden="true"><span class="am-glyph">‹</span></span> Previous`
-            : html`Next <span class="pager-chevron" aria-hidden="true"><span class="am-glyph">›</span></span>`,
+            ? html`<span class="pager-chevron" aria-hidden="true"><span class="am-glyph">‹</span></span> ${words.previous}`
+            : html`${words.next} <span class="pager-chevron" aria-hidden="true"><span class="am-glyph">›</span></span>`,
           tone: "quiet",
           size: "sm",
           disabled: !enabled,
@@ -6959,7 +6980,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                     : html`<button
                         type="button"
                         class="pager-chip"
-                        aria-label="Page ${entry}"
+                        aria-label=${pageWords(pagerWords(props), entry)}
                         @click=${() => this.turnPage(entry - page)}
                       >
                         ${entry}
@@ -7000,7 +7021,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const current = Number(props.pageSize);
         const id = `${this.context?.componentModel?.id || "pagination"}-size`;
         return html`<label class="pager-size" for=${id}>
-          <span>Rows per page</span>
+          <span>${pagerWords(props).rowsPerPage}</span>
           <select
             id=${id}
             class="am-select"

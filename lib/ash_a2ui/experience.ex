@@ -277,11 +277,12 @@ defmodule AshA2ui.Experience do
   3.84 a grid whose rows are ticked for its bulk actions (`bulk_selection :grid`);
   3.85 the `chosenRecord` component, for a detail card that says in one line
   that there is no record (`no_record_text`); 3.86 a token for how wide a
-  heading of a matrix's column gets before its words wrap; and 3.87 a table's
-  column that a row leaves out where its value is empty (`hide_empty`).
+  heading of a matrix's column gets before its words wrap; 3.87 a table's
+  column that a row leaves out where its value is empty (`hide_empty`); and
+  3.88 a pager's words in the reader's language (`strings`).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.87.0"
+  def admin_catalog_version, do: "3.88.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

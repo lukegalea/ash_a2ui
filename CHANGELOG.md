@@ -12,6 +12,13 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a pager in the reader's language (admin catalog 3.88.0)
+
+- The admin catalog's `pagination` drew "Previous", "Next", "Page 3", "Rows per page" and its screen-reader name
+  "Results" in English whatever the reader's language. It now takes `strings`, those words translated with the
+  surface's `l10n` (`page` holds `%{page}`), and the encoder sends them on every pager. A renderer that ignores
+  `strings`, or a word left out, draws the English as before.
+
 ### Fixed: a table cell wraps between words, and its row's actions take only their room
 
 - A data grid inside a split view's column split words in their letters ("Certificati" / "on"): the column lets a
