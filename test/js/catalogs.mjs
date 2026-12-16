@@ -21,7 +21,7 @@ const deps = {
   ColumnApi: basic.ColumnApi,
   A2uiLitElement,
   A2uiController,
-  lit: {html: lit.html, css: lit.css, nothing: lit.nothing},
+  lit: {html: lit.html, css: lit.css, nothing: lit.nothing, repeat: lit.repeat},
 };
 
 export const basicCatalog = basic.basicCatalog;

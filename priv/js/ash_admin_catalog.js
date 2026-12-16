@@ -1969,9 +1969,17 @@ function buildSubmitFormContext(surface) {
  * and hot reloads). All classes are created inside the factory so they close
  * over the host's single Lit instance and the freshly-built APIs.
  */
+
+// `lit/repeat.js` keyed rows when the host's Lit ships it; hosts that have
+// not added `repeat` to their `lit` object keep the positional `.map`.
+function keyed(repeat, rows, keyFn, templateFn) {
+  if (typeof repeat !== "function") return rows.map(templateFn);
+  return repeat(rows, keyFn, templateFn);
+}
+
 function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   const {basicCatalog, A2uiLitElement, A2uiController, lit} = deps;
-  const {html, css, nothing} = lit;
+  const {html, css, nothing, repeat} = lit;
   const {shared, buttons, content} = createAdminStyles(css);
 
   // --- action buttons ----------------------------------------------------------
@@ -5211,9 +5219,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                 </tr>
               </thead>
               <tbody>
-                ${rows.map(
-                  (row, index) => this.renderTableRow(row, index, columns, rowActions, hasActions),
-                )}
+                ${/* Keyed by row identity: a refresh that leaves a row where it was keeps its element (and its focus), also when other rows change. */
+                  keyed(repeat, rows, (row, index) => this.rowIdentity(row, index), (row, index) =>
+                    this.renderTableRow(row, index, columns, rowActions, hasActions),
+                  )}
               </tbody>
             </table>
           </div>
@@ -5353,7 +5362,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       renderCards(columns, rows, rowActions, label) {
         return html`
           <ul class="grid-cards" aria-label=${label || "Records"}>
-            ${rows.map((row, index) => this.renderCard(row, index, columns, rowActions))}
+            ${keyed(repeat, rows, (row, index) => this.rowIdentity(row, index), (row, index) =>
+              this.renderCard(row, index, columns, rowActions),
+            )}
           </ul>
         `;
       }
