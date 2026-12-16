@@ -8,10 +8,11 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.85.0",
+        "version": "3.86.0",
         "changelog": {
           "3.65.0": "Additive: the matrixGrid component, a matrix whose cells have something beside their text: a mark, an assurance, a disagreement or a receipt. matrix binds the whole grid at /_matrix_<table>. Without those a matrix is drawn with basic components, as before, and its payload is unchanged. The catalogId is unchanged.",
           "3.75.0": "Additive: effects on a button of entityPage's header and of pinnedActs and on a rowActions entry of a dataGrid: the button asks first, in the confirmation dialog, which shows what the act will do to the record. The dialog asks for it when it opens, with an act_effects call that carries the context of the press and its name under of, and is answered with {known: true, effects: [text]} or {known: false, why: text}. Only an empty effects list says that there is nothing more. Any other answer, a failure and no answer are drawn as not known, with unknown. A renderer that ignores it runs the act on press, as before. The catalogId is unchanged.",
+          "3.86.0": "Additive: a theme token, --ash-admin-matrix-header-width, for how wide a heading of a column of a matrixGrid gets before its words wrap. Without it a heading gets as wide as 12rem, as before. The payload is unchanged. The catalogId is unchanged.",
           "3.85.0": "Additive: the chosenRecord component, in a detail card whose context may have no record. It draws its child, the fields of the card, while there is a record, and one line in their place while there is none. The line says whether nothing is chosen or what is chosen could not be read, and is announced, as is the name of a record that is chosen. Sent only for a card that asks for it, so every other payload is unchanged. A renderer that does not know the component draws nothing in its place. The catalogId is unchanged.",
           "3.84.0": "Additive: bulkSelect on dataGrid: a checkbox on each row, in every layout, bound to a key of the row, for the bulk actions whose buttons stand over the grid. A renderer that ignores it draws the rows without one, and those buttons answer that no record is selected. Absent, as before. The catalogId is unchanged.",
           "3.83.0": "Additive: hideCorner on matrixGrid: the heading over the headings of the rows is not drawn, and is still their name for assistive technology. Absent, it is drawn as before. The catalogId is unchanged.",

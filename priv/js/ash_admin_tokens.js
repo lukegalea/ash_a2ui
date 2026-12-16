@@ -119,7 +119,9 @@
  *              headings of its rows. (3.80) matrix-line-width (border-width) ·
  *              matrix-line-color (border) · matrix-cell-height 0px ·
  *              matrix-row-width auto, of the headings of its rows ·
- *              matrix-column-width auto, of every other column.
+ *              matrix-column-width auto, of every other column. (3.86)
+ *              matrix-header-width 12rem, how wide a heading of a column gets
+ *              before its words wrap.
  * Page (3.72)  pane-<purpose>-ground transparent · pane-<purpose>-padding 0px ·
  *              pane-<purpose>-edge 0px (the width of its line) ·
  *              pane-<purpose>-edge-color (border), for a column whose purpose is

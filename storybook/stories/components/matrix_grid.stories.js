@@ -624,6 +624,42 @@ export const ThemedLines = {
   },
 };
 
+const FILES = grid(
+  ["Rule", "certificate_scanner.ex", "instrument_register.setup.ex", "case_7.ex"],
+  [
+    ["Certificate names the site", signed("yes", marked("admitted")), signed("no", marked("admitted")), signed("yes", marked("proposed"))],
+    ["Certificate valid for thirty days or more", signed("no", marked("proposed")), signed("yes", marked("admitted")), unfilled()],
+  ],
+);
+const columnHeadings = (surface) => part(surface, "thead th:not(:first-child) .words");
+/** 3.86: a theme sets how wide a heading of a column gets, and long headings wrap so that every column is in sight. */
+export const ThemedHeadingWidth = {
+  ...set(story(FILES, {args: {beside: ["mark", "sign"]}}), {"--ash-admin-matrix-header-width": "6rem", "--ash-admin-matrix-column-width": "4rem"}),
+  parameters: {...story(FILES).parameters, width: 520},
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    for (const heading of columnHeadings(surface)) expect(heading.getBoundingClientRect().width).toBeLessThanOrEqual(6 * rem + 1);
+    const lines = columnHeadings(surface).map(linesOf);
+    expect(Math.max(...lines), "a long heading wraps").toBeGreaterThan(1);
+    expect(lines[2], "a short one does not").toBe(1);
+    expect(region(surface).scrollWidth, "every column in sight").toBeLessThanOrEqual(region(surface).clientWidth);
+  },
+};
+/** Without the token a heading of a column is as wide as before, and the same matrix scrolls in the same place. */
+export const HeadingWidthDefault = {
+  ...set(story(FILES, {args: {beside: ["mark", "sign"]}}), {"--ash-admin-matrix-column-width": "4rem"}),
+  parameters: {...story(FILES).parameters, width: 520},
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const widths = columnHeadings(surface).map((heading) => heading.getBoundingClientRect().width);
+    expect(Math.max(...widths)).toBeGreaterThan(6 * rem + 1);
+    expect(Math.max(...widths)).toBeLessThanOrEqual(12 * rem + 1);
+    expect(region(surface).scrollWidth).toBeGreaterThan(region(surface).clientWidth);
+  },
+};
+
 const LONG =
   "The candidate left out the dose of the second medicine and " +
   "https://example.org/a/very/long/address/without/a/place/to/break/in/it-anywhere-at-all-1042";

@@ -12,6 +12,12 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: how wide a heading of a matrix's column gets (admin catalog 3.86.0)
+
+- `--ash-admin-matrix-header-width`: how wide a heading of a column gets before its words wrap. A theme that sets it
+  narrower lets a matrix whose columns have long headings, such as file names, fit its place without scrolling.
+- Without the token a heading gets as wide as `12rem`, as before.
+
 ### Added: the browser probes and the recorded payloads are checked in CI
 
 - `scripts/probes.sh` runs the browser probes in `priv/js/probe` in a headless Chromium, with the Playwright and
