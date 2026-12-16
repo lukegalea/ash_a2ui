@@ -246,7 +246,11 @@ import {
   outcomePath,
   pendingEntry,
   pendingPath,
+  SEARCH_ACTIONS,
+  searchKey,
   settledOutcome,
+  staleSearchCalls,
+  withoutStaleWrites,
   FEEDBACK_TEXT_PATH,
   PROTOCOL_VERSION,
   ashActionCall,
@@ -832,6 +836,10 @@ export const AshA2ui = {
     // {scope, args, surfaceId, quiet}. The scope's pending entry and outcome
     // are client-only paths the hook writes (catalog 3.86).
     this.calls = new Map();
+    // The searches whose answers can arrive out of order: each key's newest
+    // call, so a late answer to an older one can have its writes dropped
+    // (catalog 3.86).
+    this.searchSeq = new Map();
     // The `prompt` calls not yet answered, by functionCallId: the values
     // their dialog showed when each went out (see "Prompt pre-fill").
     this.pendingPrompts = new Map();
@@ -965,17 +973,23 @@ export const AshA2ui = {
       const dataModel = this.surfaceDataModel(id);
       return dataModel ? copyJson(dataModel.get(path)) : null;
     };
+    // A search the person has superseded never writes its rows back: its
+    // answer keeps its response (the call settles) and drops its writes.
+    const stale = staleSearchCalls(messages, this.searchSeq, this.calls);
     const batch = this.keepCells(
-      keepPromptEdits(
-        keepDocumentDrafts(
-          keepUnsavedEdits(
-            replaceExistingSurfaces(messages, (id) => this.surfaceExists(id)),
-            kept(EDITS_PATH),
-            kept(PREVIEW_PATH),
+      withoutStaleWrites(
+        keepPromptEdits(
+          keepDocumentDrafts(
+            keepUnsavedEdits(
+              replaceExistingSurfaces(messages, (id) => this.surfaceExists(id)),
+              kept(EDITS_PATH),
+              kept(PREVIEW_PATH),
+            ),
+            kept(DOCUMENT_DRAFTS_PATH),
           ),
-          kept(DOCUMENT_DRAFTS_PATH),
+          this.promptEdits(),
         ),
-        this.promptEdits(),
+        stale,
       ),
     );
     const focused = this.focusedRow();
@@ -1074,6 +1088,9 @@ export const AshA2ui = {
     this.markPending(functionCallId, true);
     const scope = actionScope(args && args.name, (args && args.context) || {});
     this.calls.set(functionCallId, {scope, args, surfaceId, quiet});
+    if (args && SEARCH_ACTIONS.includes(args.name)) {
+      this.searchSeq.set(searchKey(args), functionCallId);
+    }
     if (!quiet && this.processor && this.surfaceExists(surfaceId)) {
       const surface = this.processor.getSurface(surfaceId);
       const existing = surface.dataModel.get(pendingPath(scope));

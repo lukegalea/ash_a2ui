@@ -135,6 +135,59 @@ export function quietAction(args) {
   return Boolean(args) && QUIET_ACTIONS.includes(args.name);
 }
 
+/** The searches whose answers can arrive out of order. */
+export const SEARCH_ACTIONS = ["query", "option_search", "context_search"];
+
+/**
+ * What identifies a search, so two searches of one picker can be told
+ * apart: the action, what it searches, and the words typed so far.
+ */
+export function searchKey(args) {
+  const context = (args && args.context) || {};
+  return [args && args.name, context.component ?? context.field ?? context.context ?? "", context.prompt ?? ""].join("|");
+}
+
+/**
+ * The call ids in `batch` whose search a newer call of the same key has
+ * superseded: their writes would put stale rows back. `callById` is the
+ * caller's record of the calls it sent (call id → `{args}`); `latestByKey`
+ * maps each search key to the newest call's id. One push carries exactly
+ * one call's follow-ups, ending in its `agentFunctionResponse` — so every
+ * `updateDataModel` here belongs to the call it answers, and dropping a
+ * call's writes cannot drop another call's.
+ */
+export function staleSearchCalls(batch, latestByKey, callById) {
+  const stale = new Set();
+  for (const message of batch || []) {
+    const response = message && message.agentFunctionResponse;
+    const callId = response && response.functionCallId;
+    if (callId === undefined) continue;
+    const record = callById && callById.get(callId);
+    if (!record || !record.args) continue;
+    const latest = latestByKey.get(searchKey(record.args));
+    if (latest !== undefined && latest !== callId) stale.add(callId);
+  }
+  return stale;
+}
+
+/**
+ * `batch` without the stale calls' `updateDataModel` writes. Their
+ * `agentFunctionResponse` stays, so every call still settles.
+ */
+export function withoutStaleWrites(batch, staleCallIds) {
+  if (!staleCallIds || staleCallIds.size === 0) return batch;
+  // One push carries one call's follow-ups: the batch's response names the
+  // call whose writes these are. A stale batch keeps its response, so the
+  // call still settles, and drops its data-model writes.
+  let stale = false;
+  for (const message of batch) {
+    const response = message && message.agentFunctionResponse;
+    if (response && staleCallIds.has(response.functionCallId)) stale = true;
+  }
+  if (!stale) return batch;
+  return batch.filter((message) => !(message && message.updateDataModel));
+}
+
 /**
  * The ash_a2ui catalog document, kept equal to
  * `priv/a2ui/v1_0/catalogs/ash_a2ui/catalog.json` by the node tests. It
