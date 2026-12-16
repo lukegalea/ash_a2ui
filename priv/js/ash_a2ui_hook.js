@@ -181,6 +181,20 @@
  * admin catalog's `recordPanel` manages its own focus; the reveal stays out
  * of the way when focus has already moved inside the panel.
  *
+ * ## Back returns to where the person was
+ *
+ * LiveView keeps each history entry's scroll position in
+ * `history.state.scroll` and puts it back when the person returns to the
+ * entry (Back, Forward, a reload), right after the page is swapped in. An
+ * A2UI surface draws its rows later, when its first messages land, so the
+ * page is still short at that moment and the browser clamps the position to
+ * the top. The hook that renders the page's main surface (an unscoped
+ * container, or one marked `data-a2ui-primary`) puts the position back once
+ * its first render is on screen, trying for up to three seconds while the
+ * page grows, and stops as soon as the person scrolls, clicks or types.
+ * Following a link to a new page restores nothing: its entry has no position
+ * yet (`scrollToRestore`).
+ *
  * ## More than one surface on a page
  *
  * LiveView delivers every `push_event` to every hook on the page (nested
@@ -555,6 +569,57 @@ function caretOf(input) {
 
 const PANEL_IDS = ["record_panel", "form_slot", "form"];
 
+// --- Back returns to where the person was -----------------------------------
+
+// The address LiveView last arrived at by Back or Forward (its `phx:navigate`
+// with `pop: true`), until a hook mounted there has read it.
+let traversedTo = null;
+// Whether a hook has mounted since the document loaded: the first one is on the
+// page the browser loaded, whose navigation type says how the person got there.
+let documentMounted = false;
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("phx:navigate", (event) => {
+    const detail = (event && event.detail) || {};
+    traversedTo = detail.pop ? detail.href : null;
+  });
+}
+
+// What stops a restore: the person has moved the page themselves.
+const SCROLL_TAKEN_BY = ["wheel", "touchstart", "keydown", "pointerdown"];
+const SCROLL_RESTORE_MS = 3000;
+
+/**
+ * The scroll position to put back on a page, or `null`. `state` is the
+ * history entry's state (LiveView keeps `scroll` there), `href` the page's
+ * address. The person returned to the entry when LiveView arrived at `href`
+ * by Back or Forward (`traversedTo`), or, for the page the browser itself
+ * loaded, when its `navigationType` is `back_forward` or `reload`. A position
+ * of 0, or none, needs nothing.
+ */
+export function scrollToRestore({state, href, traversedTo, navigationType}) {
+  const scroll = state && state.scroll;
+  if (typeof scroll !== "number" || !(scroll > 0)) return null;
+
+  const returned =
+    (traversedTo != null && traversedTo === href) ||
+    navigationType === "back_forward" ||
+    navigationType === "reload";
+
+  return returned ? scroll : null;
+}
+
+// How the browser loaded this document, for the first hook mounted on it.
+function documentNavigationType() {
+  if (documentMounted) return null;
+  documentMounted = true;
+  const entries =
+    typeof performance !== "undefined" && typeof performance.getEntriesByType === "function"
+      ? performance.getEntriesByType("navigation")
+      : [];
+  return (entries[0] && entries[0].type) || null;
+}
+
 // --- more than one surface: message routing ----------------------------------
 
 // Every mounted AshA2ui hook on the page. LiveView sends a push_event to all
@@ -646,6 +711,15 @@ export const AshA2ui = {
     this.scopedSurface = this.el.dataset.a2uiSurface || null;
     this.primary = this.el.dataset.a2uiPrimary !== undefined;
 
+    // Back, Forward or a reload: the position to put back once the first
+    // render is on screen ("Back returns to where the person was").
+    if (!this.scopedSurface || this.primary) {
+      const href = window.location.href;
+      const navigationType = documentNavigationType();
+      this.scrollTarget = scrollToRestore({state: history.state, href, traversedTo, navigationType});
+      if (traversedTo === href) traversedTo = null;
+    }
+
     // Zero-jank state: the bootstrap skeleton, and whether the record-task
     // panel is currently open (reveal fires on the hidden -> visible flip
     // only; background refreshes must not yank scroll/focus).
@@ -701,6 +775,7 @@ export const AshA2ui = {
 
   destroyed() {
     mountedHooks.delete(this);
+    if (this.stopScrollRestore) this.stopScrollRestore();
     if (this.onOpenSurface) window.removeEventListener(OPEN_SURFACE_EVENT, this.onOpenSurface);
     if (this.onLiveLinkClick) this.el.removeEventListener("click", this.onLiveLinkClick);
     if (this.onFieldLeft) this.el.removeEventListener("focusout", this.onFieldLeft);
@@ -1090,6 +1165,7 @@ export const AshA2ui = {
 
     const remove = () => {
       if (skeleton.parentNode) skeleton.parentNode.removeChild(skeleton);
+      this.restoreScroll();
     };
 
     const host = this.surfaceEl;
@@ -1098,6 +1174,38 @@ export const AshA2ui = {
     } else {
       requestAnimationFrame(remove);
     }
+  },
+
+  /**
+   * Puts the page back at `scrollTarget` once (see "Back returns to where the
+   * person was" in the header): again on each frame while the page is still
+   * too short to reach it, for up to `SCROLL_RESTORE_MS`, and never after the
+   * person has moved the page themselves.
+   */
+  restoreScroll() {
+    const target = this.scrollTarget;
+    this.scrollTarget = null;
+    if (typeof target !== "number") return;
+
+    const deadline = Date.now() + SCROLL_RESTORE_MS;
+    let taken = false;
+    const take = () => {
+      taken = true;
+    };
+    const stop = () => {
+      for (const kind of SCROLL_TAKEN_BY) window.removeEventListener(kind, take, true);
+      this.stopScrollRestore = null;
+    };
+    for (const kind of SCROLL_TAKEN_BY) window.addEventListener(kind, take, {capture: true, passive: true});
+    this.stopScrollRestore = stop;
+
+    const attempt = () => {
+      if (taken || !this.stopScrollRestore) return stop();
+      window.scrollTo(0, target);
+      if (Math.abs(window.scrollY - target) <= 1 || Date.now() > deadline) return stop();
+      requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
   },
 
   /** Renders the bootstrap skeleton (see "Zero jank" in the header). */
