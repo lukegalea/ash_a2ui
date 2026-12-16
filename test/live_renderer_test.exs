@@ -151,6 +151,42 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    describe "the tab's title" do
+      test "is the surface's heading", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/stubbed")
+
+        title = :sys.get_state(view.pid).socket.assigns.page_title
+        assert title == AshA2ui.Experience.surface_title(MinimalUI, [])
+        assert title =~ "Minimal"
+      end
+
+      test "is in the reader's language", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/localized")
+
+        title = :sys.get_state(view.pid).socket.assigns.page_title
+
+        assert title ==
+                 AshA2ui.Experience.surface_title(MinimalUI,
+                   locale: "pseudo",
+                   gettext_fn: {AshA2ui.Test.PseudoLocale, :translate}
+                 )
+
+        refute title == AshA2ui.Experience.surface_title(MinimalUI, [])
+      end
+
+      test "is the host's own when it gave one", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/titled")
+
+        assert :sys.get_state(view.pid).socket.assigns.page_title == "The host's own title"
+      end
+
+      test "is left alone for a :ui that is no module of the DSL", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/static")
+
+        refute Map.has_key?(:sys.get_state(view.pid).socket.assigns, :page_title)
+      end
+    end
+
     describe "the host page's values (page_fn)" do
       test "reach the build, and a change once built is pushed to /page", %{conn: conn} do
         {:ok, view, _html} = live(conn, "/live-renderer/page-values")

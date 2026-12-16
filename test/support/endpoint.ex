@@ -74,6 +74,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       live("/live-renderer/host-inputs", AshA2ui.Test.HostInputsLive)
       live("/live-renderer/form-submit", AshA2ui.Test.FormSubmitLive)
       live("/live-renderer/localized", AshA2ui.Test.LocalizedLive)
+      live("/live-renderer/titled", AshA2ui.Test.TitledLive)
       live("/live-renderer/page-values", AshA2ui.Test.PageValuesLive)
       live("/live-renderer/flow-values", AshA2ui.Test.FlowValuesLive)
       live("/live-renderer/surfaces", AshA2ui.Test.SurfacesLive)

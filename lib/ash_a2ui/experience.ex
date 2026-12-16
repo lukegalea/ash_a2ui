@@ -394,6 +394,29 @@ defmodule AshA2ui.Experience do
   def surface_title(view), do: resource_label(view)
 
   @doc """
+  `surface_title/1` of a resource or UI module's surface, translated with the
+  translator `opts` give (`:locale`, `:gettext_fn`, `:gettext_backend`,
+  `:metadata_domain`), without resolving the whole view. A page that hosts the
+  surface uses it for its tab's title.
+  """
+  @spec surface_title(module(), keyword()) :: String.t()
+  def surface_title(resource_or_ui_module, opts) do
+    label = fn fun ->
+      case apply(AshA2ui.Info, fun, [resource_or_ui_module]) do
+        {:ok, value} when is_binary(value) -> value
+        _ -> nil
+      end
+    end
+
+    surface_title(%{
+      title: label.(:a2ui_title),
+      record_label: label.(:a2ui_record_label),
+      resource: AshA2ui.Info.resource!(resource_or_ui_module),
+      l10n: L10n.new(opts)
+    })
+  end
+
+  @doc """
   The singular noun for one record, used by the derived task labels.
 
   The view's declared `record_label` when it has one, else the humanized

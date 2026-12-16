@@ -476,6 +476,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     (`push_navigate`) to the `:open_surface_url` template; pass
     `:open_surface` to do anything else.
 
+    ## The tab's title
+
+    `mount/3` assigns `:page_title`, which a root layout's `live_title` shows,
+    to the surface's heading in the reader's language
+    (`AshA2ui.Experience.surface_title/2`), so the browser's tab and its history
+    name the page. A title the host assigned before calling `mount/4` is kept.
+
     ## Introspection assigns
 
     `mount/3` assigns `:ash_a2ui_ui`, `:ash_a2ui_actor`,
@@ -782,6 +789,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           ash_a2ui_page_sent: nil
         )
         |> sync_document_shown()
+        |> put_page_title(config)
         |> allow_uploads(config)
         |> follow_world_uri(config)
         |> attach_hook(:ash_a2ui_preview, :handle_async, &preview_read/3)
@@ -988,6 +996,23 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     # The host page's values (`:page_fn`), `nil` without one.
+    # The tab's title, which a host's root layout shows through `page_title`:
+    # the surface's heading, in the reader's language, unless the host has
+    # given the page a title of its own. A `:ui` that is no module of the DSL
+    # has no heading to give.
+    defp put_page_title(%{assigns: %{page_title: _}} = socket, _config), do: socket
+
+    defp put_page_title(socket, %{ui: ui}) do
+      if is_atom(ui) and Code.ensure_loaded?(ui) and function_exported?(ui, :spark_dsl_config, 0),
+        do:
+          assign(
+            socket,
+            :page_title,
+            AshA2ui.Experience.surface_title(ui, socket.assigns.ash_a2ui_l10n)
+          ),
+        else: socket
+    end
+
     defp page_values(%{page_fn: nil}, _socket), do: nil
 
     defp page_values(%{page_fn: page_fn}, socket),

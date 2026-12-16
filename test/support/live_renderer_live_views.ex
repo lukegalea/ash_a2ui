@@ -614,6 +614,23 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       action_fn: &Stubs.action/3
   end
 
+  defmodule AshA2ui.Test.TitledLive do
+    @moduledoc false
+
+    alias AshA2ui.Test.LiveRendererStubs, as: Stubs
+
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.MinimalUI,
+      surface_fn: &Stubs.surface/2,
+      action_fn: &Stubs.action/3
+
+    # A host that names the page itself.
+    def mount(params, session, socket) do
+      socket = Phoenix.Component.assign(socket, :page_title, "The host's own title")
+      AshA2ui.LiveRenderer.mount(__ash_a2ui_config__(), params, session, socket)
+    end
+  end
+
   defmodule AshA2ui.Test.FlowValuesLive do
     @moduledoc false
 
