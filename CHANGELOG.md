@@ -12,6 +12,13 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Fixed: a value that is not known has one question mark
+
+- A field with a `mark` and a `sign {:calc, name}` drew two question marks where its value was not known: the mark's
+  ("Unknown") and the sign's ("Not known"). Where the mark is unknown and the sign is too, the sign is not drawn, since
+  the mark says it already. A yes or a no is still drawn beside an unknown mark, and a sign that is not known is still
+  drawn beside any other mark. The payload is unchanged.
+
 ### Added: how wide a heading of a matrix's column gets (admin catalog 3.86.0)
 
 - `--ash-admin-matrix-header-width`: how wide a heading of a column gets before its words wrap. A theme that sets it
