@@ -203,7 +203,10 @@ A `page_header` is the heading of a page over one record, drawn as the DSL's:
 ```
 
 Its breadcrumb and its buttons that are links are the host's, since they go to
-pages of the host. Its buttons run actions, so a spec has them only where the
+pages of the host. The host gives the breadcrumb when it resolves the spec, as
+`crumbs:` (a list of what the DSL's `crumb` takes: `label`, `href`, `page`,
+`live`); a link to the host's own page of the record can be its last step. The
+crumbs are not part of the spec, so a promoted surface declares its own. Its buttons run actions, so a spec has them only where the
 host names the surface that has the word on them (`actions_from:`, below);
 without it a `page_header` with `actions` is refused.
 

@@ -151,7 +151,15 @@ defmodule AshA2ui.Dynamic do
   alias AshA2ui.Transformers.InferFields
   alias Spark.Dsl.Extension
 
-  @resolve_opts [:allowlist, :surface_id, :sources, :via_allowlist, :actions_from, :imported?]
+  @resolve_opts [
+    :allowlist,
+    :surface_id,
+    :sources,
+    :via_allowlist,
+    :actions_from,
+    :crumbs,
+    :imported?
+  ]
 
   # The cell cap of a composed board; see max_composed_cells/0.
   @max_composed_cells 12
@@ -185,6 +193,13 @@ defmodule AshA2ui.Dynamic do
       `AshA2ui.Dynamic.HostActions`. Without it (the default) an action has
       what its spec says, which has no word for these, and a `page_header`
       has no buttons: one with `actions` is refused.
+    * `:crumbs` — the breadcrumb of the spec's `page_header`, which are the host's
+      addresses and so never the spec's: a list of maps (or keyword lists) with a
+      `:label` and any of `:href`, `:page` and `:live`, as the DSL's `crumb` takes them.
+      The label is the host's word, translated in the metadata domain as a declared
+      surface's is. A spec without a `page_header` takes none. They are not part of the
+      spec: `to_dsl_source/2` leaves them out, and a promoted surface declares its own.
+      A crumb of another shape raises an `ArgumentError`.
     * `:imported?` — `true` for a spec produced by
       `AshA2ui.Dynamic.Importer.import/1`. Its labels are the declared
       surface's own, which the host's catalog translates, so none is shown
@@ -222,6 +237,7 @@ defmodule AshA2ui.Dynamic do
          :ok <- require_component(entities),
          :ok <- header_actions_need_host(entities, opts[:actions_from]),
          {:ok, entities} <- HostActions.apply(entities, resource, opts[:actions_from]),
+         entities = with_crumbs(entities, opts[:crumbs]),
          surface_id =
            Keyword.get_lazy(opts, :surface_id, fn -> generate_surface_id(resource) end),
          {:ok, dsl_state} <-
@@ -2001,6 +2017,37 @@ defmodule AshA2ui.Dynamic do
   end
 
   defp header_actions_need_host(_entities, _from), do: :ok
+
+  # The host's breadcrumb for the spec's page header (`:crumbs` of resolve/2).
+  defp with_crumbs(entities, nil), do: entities
+
+  defp with_crumbs(entities, crumbs) when is_list(crumbs) do
+    crumbs = Enum.map(crumbs, &crumb!/1)
+
+    Enum.map(entities, fn
+      %AshA2ui.PageHeader{} = header -> %{header | crumbs: crumbs}
+      entity -> entity
+    end)
+  end
+
+  defp with_crumbs(_entities, crumbs),
+    do: raise(ArgumentError, "`:crumbs` must be a list, got: #{inspect(crumbs)}")
+
+  defp crumb!(crumb) do
+    with true <- is_list(crumb) or is_map(crumb),
+         [] <- Enum.map(crumb, &elem(&1, 0)) -- [:label, :href, :page, :live],
+         %{label: label, href: href, page: page, live: live}
+         when is_binary(label) and label != "" and (is_nil(href) or is_binary(href)) and
+                is_atom(page) and live in [nil, :navigate, :patch] <-
+           Map.merge(%{label: nil, href: nil, page: nil, live: nil}, Map.new(crumb)) do
+      %AshA2ui.PageHeader.Crumb{label: label, href: href, page: page, live: live}
+    else
+      _other ->
+        raise ArgumentError,
+              "a crumb takes a :label (a string) and any of :href (a string), :page (an atom) " <>
+                "and :live (:navigate or :patch), got: #{inspect(crumb)}"
+    end
+  end
 
   # The synthetic standalone-style DSL state the shared transformers,
   # verifiers, ResolvedView, Info, and ActionHandler all consume — the same
