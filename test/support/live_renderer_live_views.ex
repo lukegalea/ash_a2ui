@@ -141,7 +141,14 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     def data_model(ui, opts) do
       Fixtures.notify({:data_model_fn, ui, opts})
-      Fixtures.update_data_model()
+
+      # The refresh-granularity tests set this to the fixture table's rows
+      # (read back in the test process — Minimal's ETS table is private)
+      # so a refresh reflects an `Ash.update!/2` one row changed.
+      case Application.get_env(:ash_a2ui, :live_renderer_test_records) do
+        rows when is_list(rows) -> Fixtures.write("/records", rows)
+        nil -> Fixtures.update_data_model()
+      end
     end
 
     # A document pane's surface (VisitDocumentUI): the visit's record at
