@@ -48,7 +48,7 @@ defmodule AshA2ui.PageHeader do
         [item.field, item.tone, item.icon_field, item.help_field]
       end)
 
-    actions = Enum.flat_map(header.actions, &actions_fields/1)
+    actions = Enum.flat_map(header.actions, &action_fields/1)
 
     Enum.uniq(Enum.reject([header.title | items ++ actions], &is_nil/1))
   end
@@ -59,14 +59,17 @@ defmodule AshA2ui.PageHeader do
 
   def stored_fields(%__MODULE__{} = header) do
     items = Enum.flat_map(header.tags ++ header.meta, &[&1.tone, &1.icon_field])
-    actions = Enum.flat_map(header.actions, &actions_fields/1)
+    actions = Enum.flat_map(header.actions, &action_fields/1)
     Enum.uniq(Enum.reject(items ++ actions, &is_nil/1))
   end
 
-  # What a button reads of the record: its address, its gate and the fields of the
-  # conditions that its action shows under.
-  defp actions_fields(action),
-    do: [action.href, action.visible | Keyword.keys(action.visible_when)]
+  @doc """
+  What a button reads of its record: its address, its `visible` field and the fields of
+  the `visible_when` conditions that its action shows under.
+  """
+  @spec action_fields(Action.t()) :: [atom]
+  def action_fields(action),
+    do: Enum.reject([action.href, action.visible | Keyword.keys(action.visible_when)], &is_nil/1)
 
   @doc """
   The header's computed data for `record`: `_header_action_<name>`, for

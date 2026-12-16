@@ -28,7 +28,8 @@ defmodule AshA2ui.PinnedActs do
 
   An `act` is a `header_action` in another place (`AshA2ui.PageHeader.Action`):
   a link (`href`) or an update action of the record (`run`), offered while its
-  `visible` field holds and `Ash.can?/3` lets the person run it, and checked
+  `visible` field holds, the `visible_when` of its `action` holds on the record and
+  `Ash.can?/3` lets the person run it, and checked
   again on the server when it is pressed. A surface may have both, and a page
   that is all about one record names it in its header: give that one
   `pinned_acts` only where the page is long.
@@ -64,9 +65,7 @@ defmodule AshA2ui.PinnedActs do
   def fields(nil), do: []
 
   def fields(%__MODULE__{} = bar) do
-    Enum.uniq([
-      bar.label | Enum.reject(Enum.flat_map(bar.actions, &[&1.href, &1.visible]), &is_nil/1)
-    ])
+    Enum.uniq([bar.label | Enum.flat_map(bar.actions, &PageHeader.action_fields/1)])
   end
 
   @doc """

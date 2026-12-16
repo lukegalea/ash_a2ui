@@ -104,6 +104,41 @@ defmodule AshA2ui.PinnedActsTest.HiddenUI do
   end
 end
 
+defmodule AshA2ui.PinnedActsTest.ReopenUI do
+  @moduledoc "An act that its action's `visible_when` offers on a closed dossier only."
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Dossier
+    surface_id "dossier_acts_reopen"
+
+    context :dossier do
+      resource AshA2ui.Test.Dossier
+      option_label :name
+      picker false
+    end
+
+    pinned_acts do
+      context :dossier
+      label :name
+
+      act :reopen do
+        run :reopen
+      end
+    end
+
+    component :detail, :facts do
+      context :dossier
+      fields [:owner]
+    end
+
+    action :reopen do
+      visible_when state: :closed
+    end
+  end
+end
+
 defmodule AshA2ui.PinnedActsTest do
   @moduledoc """
   The acts of a page that stay in view (`pinned_acts`, admin catalog 3.73):
@@ -120,7 +155,7 @@ defmodule AshA2ui.PinnedActsTest do
   alias Ash.DataLayer.Ets
   alias AshA2ui.{ActionHandler, Info, Manifest}
   alias AshA2ui.Gettext.Metadata
-  alias AshA2ui.PinnedActsTest.{DossierUI, HiddenUI, PlainUI}
+  alias AshA2ui.PinnedActsTest.{DossierUI, HiddenUI, PlainUI, ReopenUI}
   alias AshA2ui.Test.{Dossier, Messages, SchemaHelper, SecureLease}
 
   @manager %{id: "m1", role: :manager}
@@ -238,6 +273,16 @@ defmodule AshA2ui.PinnedActsTest do
       closed = Ash.update!(dossier, %{state: :closed}, authorize?: false)
       {_components, model} = surface(DossierUI, closed)
       assert model["detail"]["dossier"]["_pinned_act_finish"] == false
+    end
+
+    test "offers an act while its action's visible_when holds on the record",
+         %{dossier: dossier} do
+      {_components, model} = surface(ReopenUI, dossier)
+      assert model["detail"]["dossier"]["_pinned_act_reopen"] == false
+
+      closed = Ash.update!(dossier, %{state: :closed}, authorize?: false)
+      {_components, model} = surface(ReopenUI, closed)
+      assert model["detail"]["dossier"]["_pinned_act_reopen"] == true
     end
 
     test "knows that a name is hidden, and does not send it" do
