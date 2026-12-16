@@ -4430,8 +4430,9 @@ defmodule AshA2ui.Encoder do
   end
 
   # Prepends the row's `_calendar_when` (calendars) or `_timeline_when`
-  # (timelines) Text to the row (the card header under a row_layout, the
-  # content Row otherwise).
+  # (timelines) Text to the row: the content Row without a row_layout; under
+  # one, a calendar's card header, and a timeline's card body, above the
+  # header, so that its title keeps the width of the card.
   defp with_calendar_when(components, view, table, sfx) do
     when_path =
       cond do
@@ -4444,9 +4445,11 @@ defmodule AshA2ui.Encoder do
       when_id = "record_row#{sfx}_when"
 
       host_id =
-        if table.component.row_layout,
-          do: "record_row#{sfx}_header",
-          else: "record_row#{sfx}_content"
+        cond do
+          is_nil(table.component.row_layout) -> "record_row#{sfx}_content"
+          when_path == "_timeline_when" -> "record_row#{sfx}_body"
+          true -> "record_row#{sfx}_header"
+        end
 
       text =
         timeline_moment(

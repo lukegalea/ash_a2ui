@@ -305,3 +305,27 @@ export const TimelineNarrow = {
   ...Timeline,
   render: ({onAction}, {loaded}) => renderMessages(loaded.messages, {onAction, width: 360}),
 };
+
+// With a row layout each record is a card, its moment above its title, so that the title keeps the card's width on a
+// narrow screen too.
+export const TimelineCards = {
+  loaders: [() => load("timeline_cards_admin")],
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    await waitFor(() => expect(textOf(surface)).toMatch(/Mar \d{1,2}, 2026/));
+    await expect(textOf(surface)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    const moments = deepElements(surface).filter(
+      (element) => element.matches(".a2ui-text-caption") && /Mar \d{1,2}, 2026/.test(textOf(element)),
+    );
+    const titles = deepElements(surface).filter((element) => element.localName === "h4");
+    await expect(moments).toHaveLength(3);
+    // Oldest first: each moment is above the title of its own card.
+    const [intake] = titles.filter((element) => textOf(element) === "Intake");
+    await expect(moments[0].getBoundingClientRect().bottom).toBeLessThanOrEqual(intake.getBoundingClientRect().top + 1);
+    await expect(moments[0].getBoundingClientRect().left).toBeCloseTo(intake.getBoundingClientRect().left, -1);
+  },
+};
+export const TimelineCardsNarrow = {
+  ...TimelineCards,
+  render: ({onAction}, {loaded}) => renderMessages(loaded.messages, {onAction, width: 360}),
+};

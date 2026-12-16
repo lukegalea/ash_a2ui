@@ -36,7 +36,7 @@ end
   `config :ash_a2ui, :calendar_time_zone`, as calendars write it). Both are
   `""` when the record has no value, so a missing moment never reads as a
   date. Each basic row starts with a `caption` Text bound to
-  `_timeline_when`. On an admin surface that caption is bound to
+  `_timeline_when`; with a `row_layout` it heads the card, above its title. On an admin surface that caption is bound to
   `_timeline_at` instead, and it and the row's date and datetime fields
   carry `format: "datetime"` in their `ash_a2ui` metadata: the stock
   renderer writes them as the page's other datetime fields are, in the
