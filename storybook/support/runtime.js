@@ -9,7 +9,8 @@ import {renderMarkdown} from "@a2ui/markdown-it";
 import {Catalog, MessageProcessor} from "@a2ui/web_core";
 import {basicCatalog, ChoicePickerApi, ColumnApi, Context} from "@a2ui/web_core/catalogs/basic/v1";
 import {ContextProvider} from "@lit/context";
-import {css, html, nothing, repeat} from "lit";
+import {css, html, nothing} from "lit";
+import {repeat} from "lit/directives/repeat.js";
 
 import {createAshA2uiCatalog} from "../../priv/js/ash_a2ui_catalog.js";
 import {AshA2ui, configureAshA2ui} from "../../priv/js/ash_a2ui_hook.js";

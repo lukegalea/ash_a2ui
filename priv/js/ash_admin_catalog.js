@@ -153,7 +153,17 @@ import {
 } from "./ash_a2ui_catalog.js";
 
 // The ash_a2ui catalog's id: the admin envelopes are sent as its ashAction.
-import {ASH_A2UI_CATALOG_ID, EDITS_PATH, PREVIEW_PATH, LIVE_LINK_ATTRIBUTE, LIVE_LINK_KINDS} from "./ash_a2ui_protocol.js";
+import {
+  ASH_A2UI_CATALOG_ID,
+  EDITS_PATH,
+  PREVIEW_PATH,
+  LIVE_LINK_ATTRIBUTE,
+  LIVE_LINK_KINDS,
+  OUTCOME_ROOT,
+  PENDING_ROOT,
+  actionScope,
+  pendingPath,
+} from "./ash_a2ui_protocol.js";
 
 /**
  * The attribute a drawn link carries when the surface declared it live
@@ -2176,26 +2186,93 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   // refresh (a PubSub push or URL-state change writing "/") are not
   // outcomes and do not settle. No styling round trip, no phx-*-loading:
   // these components own their shadow DOM.
-  function markActionBusy(component) {
-    if (component._amSettleUnsubscribes) return;
+  function markActionBusy(component, scope) {
     const surface = component.surface;
     if (!surface || !surface.dataModel || typeof surface.dataModel.subscribe !== "function") {
       return;
     }
-    component._amSettleUnsubscribes = subscribeActionOutcomes(surface.dataModel, () =>
-      settleActionBusy(component),
+    if (!component._amSettleUnsubscribes) component._amSettleUnsubscribes = new Map();
+    // Catalog 3.86: with a scope, the button is busy while its call's entry
+    // sits at /ui/pending/<scope> — another row's action can never settle
+    // it. Without one, the legacy surface-wide outcome subscription.
+    if (typeof scope !== "string") {
+      if (component._amSettleUnsubscribes.has("")) return;
+      component._amSettleUnsubscribes.set(
+        "",
+        subscribeActionOutcomes(surface.dataModel, () => settleActionBusy(component)),
+      );
+      return;
+    }
+    if (component._amSettleUnsubscribes.has(scope)) return;
+    const path = pendingPath(scope);
+    component._amSettleUnsubscribes.set(
+      scope,
+      surface.dataModel.subscribe(path, () => {
+        const entry = surface.dataModel.get(path);
+        if (entry === null || entry === undefined) settleActionBusy(component, scope);
+      }),
     );
   }
 
-  function settleActionBusy(component) {
-    dropActionBusySubscriptions(component);
+  /** The error an outcome carries for one row, or null. */
+  function rowOutcome(surface, rowIdentity) {
+    const outcomes = surface && surface.dataModel && surface.dataModel.get(OUTCOME_ROOT);
+    if (!outcomes || typeof outcomes !== "object") return null;
+    for (const [scope, outcome] of Object.entries(outcomes)) {
+      if (outcome && (outcome.recordId === rowIdentity || String(outcome.recordId) === rowIdentity)) {
+        return {...outcome, scope};
+      }
+    }
+    return null;
+  }
+
+  /** The call's scope for a component-level spec: its context resolved now. */
+  function componentCallScope(component, spec) {
+    const dataModel = component.surface && component.surface.dataModel;
+    if (!dataModel) return undefined;
+    return actionScope(spec.name, resolveEventContext(spec.context || {}, dataModel, "/"));
+  }
+
+  function settleActionBusy(component, scope) {
+    // Catalog 3.86: a scoped settle ends only its own watch — another
+    // row's call may still be in flight. The legacy settle drops every
+    // subscription, as it did.
+    if (typeof scope === "string" && component._amSettleUnsubscribes) {
+      const subscription = component._amSettleUnsubscribes.get(scope);
+      if (subscription) {
+        unsubscribeActionOutcomes(subscription);
+        component._amSettleUnsubscribes.delete(scope);
+      }
+    } else {
+      dropActionBusySubscriptions(component);
+    }
+    // The settled scope's row stops being busy; a scoped settle never
+    // touches another row's entry.
+    if (typeof scope === "string" && component._amBusyCalls) {
+      const entry = component._amBusyCalls.get(scope);
+      component._amBusyCalls.delete(scope);
+      // Another scoped call of this grid may still be in flight: the slot
+      // follows it, so the busy flags keep a row to name.
+      if (component._amBusyCalls.size > 0) {
+        const nextScope = component._amBusyCalls.keys().next().value;
+        const next = component._amBusyCalls.get(nextScope);
+        component._amBusyRowAction = {row: next.row, label: next.label, scope: nextScope};
+      } else if (component._amBusyRowAction && component._amBusyRowAction.scope === scope) {
+        component._amBusyRowAction = null;
+      }
+      if (typeof component.onScopedActionSettled === "function") {
+        component.onScopedActionSettled(scope, entry);
+      }
+    }
     if (typeof component.onActionSettled === "function") component.onActionSettled();
     component.requestUpdate();
   }
 
   function dropActionBusySubscriptions(component) {
     if (!component._amSettleUnsubscribes) return;
-    unsubscribeActionOutcomes(component._amSettleUnsubscribes);
+    for (const subscription of component._amSettleUnsubscribes.values()) {
+      unsubscribeActionOutcomes(subscription);
+    }
     component._amSettleUnsubscribes = null;
   }
 
@@ -2326,7 +2403,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   const runAct = (component, act, spec) => {
     const run = (update) => {
       component._amBusyAction = act.name;
-      markActionBusy(component);
+      markActionBusy(component, componentCallScope(component, spec));
       component.requestUpdate();
       dispatchActionSpec(component.context, spec, {update});
     };
@@ -4060,7 +4137,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const spec = adminActionSpec(action?.entry);
         if (!spec || !action.enabled || this._amBusyAction || !this.context?.componentModel) return;
         this._amBusyAction = action.name;
-        markActionBusy(this);
+        markActionBusy(this, componentCallScope(this, spec));
         this.requestUpdate();
         dispatchActionSpec(this.context, spec);
       }
@@ -4132,6 +4209,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // Zero jank: the row action whose envelope is in flight —
         // {row, label} — disabled + spinner from click to outcome write.
         this._amBusyRowAction = null;
+        // Catalog 3.86: every scoped call in flight, by scope —
+        // {row, label} — so two rows' actions can be busy at once.
+        this._amBusyCalls = new Map();
         this._amSettleUnsubscribes = null;
         // The open prompt dialog of a prompt_fields row action:
         // {entry, rowIdentity, busy, error, restoreFocus, focused}.
@@ -4769,12 +4849,29 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this._amColumns = null;
         this._amResize = new ResizeObserver(() => this.refit());
         this._amResize.observe(this);
+        // Catalog 3.86: scoped pending entries and outcomes live in the data
+        // model; a write to either redraws the busy flags and the row alerts.
+        const dataModel = this.surface?.dataModel;
+        if (dataModel && typeof dataModel.subscribe === "function") {
+          this._amScopedUnwatch = [
+            dataModel.subscribe(PENDING_ROOT, () => this.requestUpdate()),
+            dataModel.subscribe(OUTCOME_ROOT, () => this.requestUpdate()),
+          ];
+        }
       }
 
       disconnectedCallback() {
         super.disconnectedCallback();
         keyHolders.remove(this);
         dropActionBusySubscriptions(this);
+        for (const subscription of this._amScopedUnwatch || []) {
+          try {
+            subscription?.unsubscribe();
+          } catch {
+            // The surface may be torn down already.
+          }
+        }
+        this._amScopedUnwatch = null;
         this.unwatchSort();
         this.unwatchCurrent();
         this.unwatchSelected();
@@ -5036,7 +5133,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       }
 
       onActionSettled() {
-        this._amBusyRowAction = null;
+        // Catalog 3.86: a scoped settle leaves the slot to another call
+        // still in flight; it is cleared with the last one.
+        if (this._amBusyCalls.size === 0) this._amBusyRowAction = null;
         const handoff = this._amHandoffFrom;
         this._amHandoffFrom = null;
         const prompt = this._amPrompt;
@@ -5458,10 +5557,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const index = rows.indexOf(row);
         const rowIdentity = this.rowIdentity(row, index);
         const label = str(entry.label);
-        const busy =
-          this._amBusyRowAction !== null &&
-          this._amBusyRowAction.row === rowIdentity &&
-          this._amBusyRowAction.label === label;
+        const busy = this.busyRowAction(rowIdentity, label);
         return html`<span class="am-cell-action" data-a2ui-action="field_action">${renderActionButton({
           label,
           icon: typeof entry.icon === "string" && entry.icon !== "" ? entry.icon : undefined,
@@ -5479,7 +5575,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       /** 3.9: sends a row's field action, the row's bindings resolved now. */
       onCellAction(entry, index) {
         const spec = adminActionSpec(entry);
-        if (!spec || index < 0 || this._amBusyRowAction) return;
+        if (!spec || index < 0 || this.rowActionInFlight()) return;
         this.markRowActionBusy(entry, index);
         this.dispatchRowAction(spec, this.rowBasePath(index));
       }
@@ -5538,9 +5634,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const label = str(entry.label);
         const identity = `${this.rowIdentity(row, index)}#${item.key}`;
         const busy =
-          this._amBusyRowAction !== null &&
-          this._amBusyRowAction?.row === identity &&
-          this._amBusyRowAction?.label === label;
+          this.busyRowAction(identity, label);
         return html`<span class="am-cell-action" data-a2ui-action="field_action" data-a2ui-item=${item.key}
           >${renderActionButton({
             label,
@@ -5559,7 +5653,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       /** 3.10: sends a pairs column's action for one item. */
       onPairAction(column, item, index) {
-        if (!pairActionOffered(column, item) || index < 0 || this._amBusyRowAction) return;
+        if (!pairActionOffered(column, item) || index < 0 || this.rowActionInFlight()) return;
         const entry = pairActionEntry(column, item);
         const spec = adminActionSpec(entry);
         if (!spec) return;
@@ -5918,9 +6012,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             : primaryVariantTone(null);
         const action = {...rowClick, label};
         const busy =
-          this._amBusyRowAction !== null &&
-          this._amBusyRowAction.row === this.rowIdentity(row, index) &&
-          this._amBusyRowAction.label === label;
+          this.busyRowAction(this.rowIdentity(row, index), label);
         // The wrapper (display: contents) carries data-a2ui-primary-action,
         // naming what the click sends, whatever draws the button.
         // 3.35: an icon beside the label, sent only when declared. 3.46: the
@@ -6249,6 +6341,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const overflow = offered.slice(keep);
         const menuOpen = this._amMenuRow === rowIdentity;
         return html`<div class="row-actions">
+          ${this.renderRowOutcome(rowIdentity)}
           <span class="row-buttons">${inline.map((action) => this.renderRowAction(action, row, index, {place}))}</span>
           ${overflow.length > 0
             ? html`
@@ -6290,10 +6383,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const rowIdentity = this.rowIdentity(row, index);
         const label = str(action?.label);
         const destructive = action?.destructive === true || isDanger(action);
-        const busy =
-          this._amBusyRowAction !== null &&
-          this._amBusyRowAction.row === rowIdentity &&
-          this._amBusyRowAction.label === label;
+        const busy = this.busyRowAction(rowIdentity, label);
         return html`<span
           role=${menuItem ? "none" : nothing}
           class="row-action"
@@ -6370,7 +6460,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (!envelope) return;
         prompt.busy = true;
         prompt.error = "";
-        this.markRowActionBusyByIdentity(prompt.entry, prompt.rowIdentity);
+        const scope = this.rowActionScope(envelope, index === -1 ? 0 : index);
+        this.markRowActionBusyByIdentity(prompt.entry, prompt.rowIdentity, scope);
         this.dispatchRowAction(envelope, index === -1 ? "/" : this.rowBasePath(index), prompt.recordId);
       }
 
@@ -6486,11 +6577,34 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return this.rowsBasePath ? `${this.rowsBasePath}/${index}` : "/";
       }
 
+      /** Catalog 3.86: the call's scope — the envelope's context, resolved
+       * for this row now — so its pending entry and outcome belong to this
+       * row alone. */
+      rowActionScope(envelope, index) {
+        const spec = adminActionSpec(envelope);
+        const dataModel = this.surface && this.surface.dataModel;
+        if (!spec || !dataModel) return undefined;
+        return actionScope(spec.name, resolveEventContext(spec.context || {}, dataModel, this.rowBasePath(index)));
+      }
+
+      /** The outcome an answer left beside this row, or null. */
+      outcomeFor(rowIdentity) {
+        return rowOutcome(this.surface, rowIdentity);
+      }
+
+      /** The error a row's settled action carries, drawn beside its actions. */
+      renderRowOutcome(rowIdentity) {
+        const outcome = this.outcomeFor(rowIdentity);
+        if (!outcome || !outcome.message) return nothing;
+        return html`<span role="alert" class="am-row-outcome" data-a2ui-outcome=${outcome.scope}>${outcome.message}</span>`;
+      }
+
       onRowAction(action, index) {
         if (!action) return;
         if (this._amMenuRow !== null) this.closeRowMenu();
         const envelope = adminActionSpec(action);
         if (!envelope) return;
+        const scope = this.rowActionScope(envelope, index);
 
         if (action.prompt && typeof action.prompt.content === "string") {
           this.openPrompt(action, index);
@@ -6510,7 +6624,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             spec: envelope,
             basePath,
             run: (update) => {
-              this.markRowActionBusyByIdentity(action, rowIdentity);
+              this.markRowActionBusyByIdentity(action, rowIdentity, scope);
               if (this.surface && this.context?.componentModel) dispatchActionSpec(this.context, envelope, {basePath, update});
             },
           });
@@ -6530,23 +6644,24 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             body: str(action.confirmBody),
             cancelLabel: str(action.confirmCancelLabel),
             rowIdentity: this.rowIdentity(row, index),
+            scope,
           };
           this.requestUpdate();
           return;
         }
 
-        this.markRowActionBusy(action, index);
+        this.markRowActionBusy(action, index, scope);
         this.dispatchRowAction(envelope, this.rowBasePath(index));
       }
 
       /** Zero jank: the clicked button acknowledges at 0 RTT; the data
        * model's next outcome write (subscribeActionOutcomes) re-enables it. */
-      markRowActionBusy(action, index) {
+      markRowActionBusy(action, index, scope) {
         const rows = this.controller?.props?.rows || [];
-        this.markRowActionBusyByIdentity(action, this.rowIdentity(rows[index], index));
+        this.markRowActionBusyByIdentity(action, this.rowIdentity(rows[index], index), scope);
       }
 
-      markRowActionBusyByIdentity(action, rowIdentity) {
+      markRowActionBusyByIdentity(action, rowIdentity, scope) {
         // Table contract: remember where the action ran from — when the
         // outcome's refresh drops the row, focus hands to its neighbour
         // (handoffFocus, from the action's settle).
@@ -6555,9 +6670,33 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           (row, rowIndex) => this.rowIdentity(row, rowIndex) === rowIdentity,
         );
         this._amHandoffFrom = {identity: rowIdentity, index, pressed: focusedIn(this)};
-        this._amBusyRowAction = {row: rowIdentity, label: str(action?.label)};
-        markActionBusy(this);
+        this._amBusyRowAction = {row: rowIdentity, label: str(action?.label), scope};
+        if (typeof scope === "string") {
+          this._amBusyCalls.set(scope, {row: rowIdentity, label: str(action?.label)});
+        }
+        markActionBusy(this, scope);
         this.requestUpdate();
+      }
+
+      /** Catalog 3.86: whether this row and label have a call in flight —
+       * the legacy single slot, or any scoped call of theirs. */
+      busyRowAction(rowIdentity, label) {
+        if (
+          this._amBusyRowAction !== null &&
+          this._amBusyRowAction.row === rowIdentity &&
+          this._amBusyRowAction.label === label
+        ) {
+          return true;
+        }
+        for (const entry of this._amBusyCalls.values()) {
+          if (entry.row === rowIdentity && entry.label === label) return true;
+        }
+        return false;
+      }
+
+      /** Catalog 3.86: whether any row action is in flight. */
+      rowActionInFlight() {
+        return this._amBusyRowAction !== null || this._amBusyCalls.size > 0;
       }
 
       /** `recordId` is the record that a dialog was opened on: another row may be at `basePath` since. */
@@ -6590,7 +6729,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             this.pendingConfirm = null;
             this.requestUpdate();
             if (current) {
-              this.markRowActionBusyByIdentity({label: current.label}, current.rowIdentity);
+              this.markRowActionBusyByIdentity({label: current.label}, current.rowIdentity, current.scope);
               this.dispatchRowAction(current.envelope, current.basePath, current.recordId);
             }
           });
@@ -7540,7 +7679,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const spec = adminActionSpec(entry);
         if (!spec || this._amFieldActionBusy || !this.context?.componentModel) return;
         this._amFieldActionBusy = true;
-        markActionBusy(this);
+        markActionBusy(this, componentCallScope(this, spec));
         this.requestUpdate();
         dispatchActionSpec(this.context, spec);
       }
@@ -8019,7 +8158,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this.closeConfirm();
         if (!spec || this._amSaveBusy || !this.context?.componentModel) return;
         this._amSaveBusy = true;
-        markActionBusy(this);
+        markActionBusy(this, componentCallScope(this, spec));
         this.requestUpdate();
         dispatchActionSpec(this.context, spec);
       }
@@ -8478,6 +8617,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           return;
         }
 
+        // The encoder-driven call site has no envelope here; its hook write
+        // settles by the legacy outcome subscription.
+
         const context = this.context;
         const surface = context?.dataContext?.surface;
         if (!surface || !context.componentModel) return;
@@ -8491,7 +8633,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // the browser — disabled + spinner now, settled by the outcome
         // write (or the encoder-driven `busy` prop) later.
         this._amOptimisticBusy = true;
-        markActionBusy(this);
+        markActionBusy(this, componentCallScope(this, spec));
         this.requestUpdate();
 
         dispatchActionSpec(context, spec);

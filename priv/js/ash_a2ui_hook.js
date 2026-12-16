@@ -242,6 +242,11 @@ import {
   LATEST_PATH,
   PREVIEW_PATH,
   FEEDBACK_PATH,
+  actionScope,
+  outcomePath,
+  pendingEntry,
+  pendingPath,
+  settledOutcome,
   FEEDBACK_TEXT_PATH,
   PROTOCOL_VERSION,
   ashActionCall,
@@ -823,6 +828,10 @@ export const AshA2ui = {
     // The calls behind `data-a2ui-pending`: sent and not yet settled, whether
     // answered or failed (pendingCalls keeps a timed-out call for routing).
     this.inFlight = new Set();
+    // Every ashAction call in flight, by functionCallId:
+    // {scope, args, surfaceId, quiet}. The scope's pending entry and outcome
+    // are client-only paths the hook writes (catalog 3.86).
+    this.calls = new Map();
     // The `prompt` calls not yet answered, by functionCallId: the values
     // their dialog showed when each went out (see "Prompt pre-fill").
     this.pendingPrompts = new Map();
@@ -971,6 +980,7 @@ export const AshA2ui = {
     );
     const focused = this.focusedRow();
     const errors = this.apply(batch);
+    this.settleScopedCalls(batch);
     this.followForms(batch);
     if (focused) this.followRow(focused);
     this.showErrors(batch, errors);
@@ -1062,6 +1072,24 @@ export const AshA2ui = {
 
     this.pendingCalls.add(functionCallId);
     this.markPending(functionCallId, true);
+    const scope = actionScope(args && args.name, (args && args.context) || {});
+    this.calls.set(functionCallId, {scope, args, surfaceId, quiet});
+    if (!quiet && this.processor && this.surfaceExists(surfaceId)) {
+      const surface = this.processor.getSurface(surfaceId);
+      const existing = surface.dataModel.get(pendingPath(scope));
+      this.apply([
+        {
+          version: PROTOCOL_VERSION,
+          updateDataModel: {
+            surfaceId,
+            path: pendingPath(scope),
+            // A merge: an overlay the catalog wrote before dispatching
+            // (an optimistic row move, catalog 3.86) survives.
+            value: {...(existing || {}), ...pendingEntry(functionCallId, args, args && args.context)},
+          },
+        },
+      ]);
+    }
     if (args && args.name === "prompt") this.watchPrompt(surfaceId, args.context, functionCallId);
 
     let response;
@@ -1087,6 +1115,12 @@ export const AshA2ui = {
     if (fetches) this.trackFetch(surfaceId, functionCallId, false);
     this.markPending(functionCallId, false);
 
+    // A call that ends without a response (TIMEOUT with no answer,
+    // CANCELLED, a transport failure) has no batch to clear its pending
+    // entry: clear it here. A call the agent answered stays, until its
+    // batch's agentFunctionResponse settles it in processMessages.
+    if (response.error) this.closeScopedCall(functionCallId, surfaceId);
+
     if (this.el && typeof this.el.dispatchEvent === "function") {
       this.el.dispatchEvent(
         new CustomEvent(ACTION_RESPONSE_EVENT, {
@@ -1097,6 +1131,63 @@ export const AshA2ui = {
     }
 
     return response.value;
+  },
+
+  /**
+   * Settles every call whose `agentFunctionResponse` is in `batch`: drops
+   * its pending entry and, when the batch's feedback says the call failed,
+   * writes the error under the call's outcome path (catalog 3.86).
+   */
+  settleScopedCalls(batch) {
+    if (!this.processor) return;
+    for (const message of batch || []) {
+      const callId = respondedCallId(message);
+      if (callId === undefined) continue;
+      const record = this.calls.get(callId);
+      if (!record) continue;
+      this.calls.delete(callId);
+      if (record.quiet) continue;
+
+      const outcome = settledOutcome(batch, callId);
+      const writes = [
+        {
+          version: PROTOCOL_VERSION,
+          updateDataModel: {
+            surfaceId: record.surfaceId,
+            path: pendingPath(record.scope),
+            value: null,
+          },
+        },
+      ];
+      if (outcome && this.surfaceExists(record.surfaceId)) {
+        writes.push({
+          version: PROTOCOL_VERSION,
+          updateDataModel: {
+            surfaceId: record.surfaceId,
+            path: outcomePath(record.scope),
+            value: outcome,
+          },
+        });
+      }
+      this.apply(writes);
+    }
+  },
+
+  /** Clears one call's pending entry when it ends without a response. */
+  closeScopedCall(functionCallId, surfaceId) {
+    const record = this.calls.get(functionCallId);
+    if (!record || record.quiet) {
+      this.calls.delete(functionCallId);
+      return;
+    }
+    this.calls.delete(functionCallId);
+    if (!this.processor || !this.surfaceExists(surfaceId)) return;
+    this.apply([
+      {
+        version: PROTOCOL_VERSION,
+        updateDataModel: {surfaceId, path: pendingPath(record.scope), value: null},
+      },
+    ]);
   },
 
   /**

@@ -25,6 +25,75 @@ export const ASH_A2UI_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalo
 /** The data-model path of the one feedback map every surface carries. */
 export const FEEDBACK_PATH = "/ui/feedback";
 
+/** What a call of this scope is waiting for, and what it came to: client-only
+ * paths the hook writes (catalog 3.86). The server learns nothing of them. */
+export const PENDING_ROOT = "/ui/pending";
+export const OUTCOME_ROOT = "/ui/outcomes";
+
+export function pendingPath(scope) {
+  return `${PENDING_ROOT}/${encodeURIComponent(scope)}`;
+}
+
+export function outcomePath(scope) {
+  return `${OUTCOME_ROOT}/${encodeURIComponent(scope)}`;
+}
+
+/**
+ * The path segment that identifies a call's target: the action's name, what
+ * it acts on, and the record it names. Two calls of the same action on the
+ * same record share a scope — the latest wins — and a call on another record
+ * has its own.
+ */
+export function actionScope(name, context = {}) {
+  const target =
+    name === "invoke" || name === "submit_form"
+      ? (context && context.action) ?? ""
+      : name === "context_select" || name === "context_clear"
+        ? (context && context.context) ?? ""
+        : "";
+  const record = (context && (context.recordId ?? context.value)) ?? "";
+  return [name, target, record].join("|");
+}
+
+/** What the hook remembers under a call's pending path while it waits. */
+export function pendingEntry(call, args, context = {}) {
+  return {
+    call,
+    action: args && args.name,
+    recordId: (context && (context.recordId ?? context.value)) ?? null,
+    startedAt: Date.now(),
+  };
+}
+
+/**
+ * The error a settled call wrote, from the batch that answers it: the last
+ * `/ui/feedback` write of `callId`, and only when it says `error`. One push
+ * carries exactly one call's follow-ups, ending in its
+ * `agentFunctionResponse` — so a batch cannot mix two calls' feedback.
+ * `recordId` comes from the caller's record of the call.
+ */
+export function settledOutcome(batch, callId, recordId = null) {
+  let feedback = null;
+  for (const message of batch || []) {
+    const update = message && message.updateDataModel;
+    if (
+      update &&
+      update.path === FEEDBACK_PATH &&
+      update.value &&
+      update.value.functionCallId === callId
+    ) {
+      feedback = update.value;
+    }
+  }
+  if (!feedback || feedback.kind !== "error") return null;
+  return {
+    kind: "error",
+    code: feedback.code,
+    message: feedback.message,
+    recordId: feedback.recordId ?? recordId,
+  };
+}
+
 /**
  * Where a surface keeps the words the renderer writes into the feedback map
  * itself, in the surface's language: `pending` and `slow`

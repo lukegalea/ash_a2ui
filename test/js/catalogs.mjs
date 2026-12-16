@@ -8,6 +8,7 @@ import "./dom.mjs";
 register("./resolve_hooks.mjs", import.meta.url);
 
 const lit = await import("lit");
+const litRepeat = await import("lit/directives/repeat.js");
 const {A2uiLitElement, A2uiController} = await import("@a2ui/lit");
 const basic = await import("@a2ui/web_core/catalogs/basic/v1");
 export const webCore = await import("@a2ui/web_core");
@@ -21,7 +22,7 @@ const deps = {
   ColumnApi: basic.ColumnApi,
   A2uiLitElement,
   A2uiController,
-  lit: {html: lit.html, css: lit.css, nothing: lit.nothing, repeat: lit.repeat},
+  lit: {html: lit.html, css: lit.css, nothing: lit.nothing, repeat: litRepeat.repeat},
 };
 
 export const basicCatalog = basic.basicCatalog;
