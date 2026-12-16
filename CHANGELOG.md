@@ -12,6 +12,12 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Fixed: Back returns to where the person was on the page
+- LiveView puts back a history entry's scroll position right after the page is swapped in, before an A2UI surface has
+  drawn its rows, so the page was still short and Back, Forward or a reload left the person at the top. The hook of
+  the page's main surface puts the position back once its first render is on screen, trying for up to three seconds
+  while the page grows, and stops as soon as the person scrolls, clicks or types. Following a link restores nothing.
+
 ### Added: a pager in the reader's language (admin catalog 3.88.0)
 
 - The admin catalog's `pagination` drew "Previous", "Next", "Page 3", "Rows per page" and its screen-reader name
