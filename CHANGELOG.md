@@ -12,6 +12,14 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Fixed: a table cell wraps between words, and its row's actions take only their room
+
+- A data grid inside a split view's column split words in their letters ("Certificati" / "on"): the column lets a
+  long token break anywhere, and the table read that as leave to narrow a column below its longest word. A cell now
+  wraps between words, and breaks inside a word only when the word alone is wider than the column.
+- The row's actions column is as wide as its buttons on one line, and no wider; "More actions" goes under them when
+  the table is short of room. The data columns share the rest. The buttons, their order and the menu are unchanged.
+
 ### Added: a header button shows by its action's `visible_when`
 
 - A `header_action` (and an `act` of `pinned_acts`) whose `action` entity declares `visible_when` is offered only

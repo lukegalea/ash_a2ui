@@ -1,7 +1,7 @@
 import {expect, userEvent, waitFor} from "storybook/test";
 
 import {contrastOf} from "../../support/states.js";
-import {at, componentMeta, drawn, deepElements, find, textOf} from "../../support/surface.js";
+import {at, basic, componentMeta, drawn, deepElements, find, textOf} from "../../support/surface.js";
 
 const ASH = "https://github.com/lukegalea/ash_a2ui/catalogs/ash_a2ui/v1";
 
@@ -593,3 +593,105 @@ export const Narrow = {
   args: {rowClick: VIEW, rowActions: [EDIT, VIEW, DESTROY]},
   parameters: {width: 360},
 };
+
+// A list beside the record it opens, as a split view lays a page out. The split view's column lets a long
+// token break anywhere, which a table cell must not take as leave to split a word in its letters.
+const CREDENTIALS = [
+  ["cred-1", "Hale", "DEMO-RN-PROVENANCE", "Licence", "2027-12-14"],
+  ["cred-2", "Ruiz", "DEMO-DT-0005", "Certification", "2028-12-13"],
+  ["cred-3", "Larsson", "DEMO-OT-0003", "Certification", "2028-12-13"],
+].map(([id, clinician, number, kind, expires]) => ({
+  id,
+  clinician,
+  number,
+  kind,
+  expires_on: expires,
+  registry_reference: null,
+  status: "pending",
+  _badge_status: "Pending",
+  _badge_tone_status: "info",
+}));
+
+const SELECT = rowEnvelope("Select credential", "context_select");
+
+const BESIDE_ITS_RECORD = [
+  {
+    component: "splitView",
+    columns: [
+      {id: "layout_list", name: "list", label: "Credentials", weight: 3, min: 0, childIds: ["subject"], expanded: true},
+      {id: "layout_detail", name: "detail", label: "Credential detail", weight: 1, min: 240, childIds: ["chosen"]},
+    ],
+    listColumn: "list",
+    activateOn: at("/context/credential/value"),
+    children: ["subject", "chosen"],
+  },
+];
+
+const besideItsRecord = (width) => ({
+  args: {
+    label: "Credentials",
+    rowClick: VIEW,
+    rowActions: [VIEW, SELECT, EDIT],
+    actionsLabel: "Actions",
+    columns: [
+      {label: "Clinician", path: "clinician"},
+      {label: "Status", path: "status", badge: {path: "_badge_status", tonePath: "_badge_tone_status"}},
+      {label: "Number", path: "number"},
+      {label: "Kind", path: "kind"},
+      {label: "Expires", path: "expires_on", format: "datetime"},
+      {label: "Registry reference", path: "registry_reference"},
+    ],
+  },
+  parameters: {
+    width,
+    wrap: BESIDE_ITS_RECORD,
+    children: [basic("chosen", "Text", {text: "Choose a credential to see it here."})],
+    data: {...data(CREDENTIALS), context: {credential: {value: ""}}},
+  },
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const grid = await find(surface, "ash-admin-data-grid");
+    const {checked, split} = splitWords(grid);
+    await expect(checked).toBeGreaterThan(0);
+    await expect(split).toEqual([]);
+    // The buttons in a row stay on one line, and their column is no wider than they are.
+    for (const buttons of deepElements(grid).filter((element) => element.matches(".grid-table .row-buttons"))) {
+      const cell = buttons.closest("td");
+      const tops = new Set([...buttons.querySelectorAll("button")].map((button) => Math.round(button.offsetTop)));
+      await expect(tops.size).toBe(1);
+      await expect(cell.getBoundingClientRect().width).toBeLessThanOrEqual(buttons.getBoundingClientRect().width + 32);
+    }
+  },
+});
+
+// Each word of the grid's shown cells drawn on more than one line, with the line count, and how many cells were looked
+// at. A token breaks only between its parts.
+function splitWords(grid) {
+  const split = [];
+  const cells = deepElements(grid).filter(
+    (element) => element.matches("td, th[scope='row'], .card-field dd") && element.getClientRects().length > 0,
+  );
+  for (const cell of cells) {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of node.data.matchAll(/[^\s\-–—/]+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+        const lines = new Set(rects.map((rect) => Math.round(rect.top)));
+        if (lines.size > 1) split.push(`${match[0]} (${lines.size} lines)`);
+      }
+    }
+  }
+  return {checked: cells.length, split};
+}
+
+/**
+ * A list beside its record in a 1440 window, whose page is 1240 wide: each word stays whole, and the row's actions
+ * leave the data its room.
+ */
+export const BesideItsRecord = besideItsRecord(1240);
+
+/** The same list on a phone, where each row is a card. */
+export const BesideItsRecordOnAPhone = besideItsRecord(390);

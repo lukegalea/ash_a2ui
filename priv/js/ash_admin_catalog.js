@@ -4265,6 +4265,11 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             border-bottom: var(--am-border-width) solid var(--am-border);
             text-align: left;
             vertical-align: top;
+            /* A cell wraps between words. A page's column may break anywhere (a split view's
+             * does), which a table would read as leave to narrow a column below its longest
+             * word and split "Certification" in its letters. Only a word longer than the
+             * column it was given breaks. */
+            overflow-wrap: break-word;
           }
           .grid-table th[scope="row"] {
             font-weight: var(--am-font-weight-medium);
@@ -4304,6 +4309,17 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           .cell-actions {
             text-align: right;
+          }
+          /* The row's actions take the room their buttons need and no more, so the data columns share the rest.
+           * The buttons in the row stay on one line; "More actions" goes under them when the table is short of
+           * room. */
+          .grid-table td.cell-actions {
+            width: 1%;
+          }
+          .row-buttons {
+            display: inline-flex;
+            flex-wrap: nowrap;
+            gap: var(--am-space-2xs);
           }
           /* Table contract: the row's actions cell is the anchor of the
            * "More actions" menu; the cell positions the open menu. */
@@ -6203,7 +6219,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const overflow = offered.slice(keep);
         const menuOpen = this._amMenuRow === rowIdentity;
         return html`<div class="row-actions">
-          ${inline.map((action) => this.renderRowAction(action, row, index, {place}))}
+          <span class="row-buttons">${inline.map((action) => this.renderRowAction(action, row, index, {place}))}</span>
           ${overflow.length > 0
             ? html`
                 ${renderActionButton({
