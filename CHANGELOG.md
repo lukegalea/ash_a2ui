@@ -12,6 +12,14 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: a composed page header takes the host's breadcrumb
+
+- `AshA2ui.Dynamic.resolve/2` takes `crumbs:`, the breadcrumb of the spec's `page_header`: a list of what the DSL's
+  `crumb` takes (`label`, and any of `href`, `page` and `live`). A spec has no key for it, since its addresses are the
+  host's, so a composed page over one record had no breadcrumb and no way back to the host's own page of the record.
+  The crumbs are drawn as a declared surface's are, and are not part of the spec: `to_dsl_source/2` leaves them out.
+  A crumb of another shape raises an `ArgumentError`. Without the option nothing changes.
+
 ### Fixed: a timeline's card has its moment above its title
 
 - With a `row_layout`, a `display :timeline` table put each row's moment in the card's header, beside the title and
