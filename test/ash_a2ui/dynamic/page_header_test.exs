@@ -11,7 +11,7 @@ defmodule AshA2ui.Dynamic.PageHeaderTest do
   alias Ash.DataLayer.Ets
   alias AshA2ui.{Dynamic, Info}
   alias AshA2ui.Dynamic.Importer
-  alias AshA2ui.Test.{Dossier, DossierPageUI, HostWord, Messages, Surface}
+  alias AshA2ui.Test.{Dossier, DossierActsUI, DossierPageUI, HostWord, Messages, Surface}
   alias AshA2ui.Test.HostWord.{Account, AccountUI}
 
   @manager %{id: "m1", role: :manager}
@@ -99,6 +99,26 @@ defmodule AshA2ui.Dynamic.PageHeaderTest do
           assert(
             composed_record["detail"]["dossier"][field] == record["detail"]["dossier"][field]
           )
+  end
+
+  test "a button whose action shows by a rule is offered as declared", %{dossier: dossier} do
+    acts = [%{"name" => "close", "run" => "close"}, %{"name" => "reopen", "run" => "reopen"}]
+    assert {:ok, surface} = resolve(spec(%{"actions" => acts}), actions_from: DossierActsUI)
+
+    for record <- [dossier, Ash.update!(dossier, %{state: :closed}, authorize?: false)] do
+      opts = [actor: @manager, context_state: selected("dossier", record)]
+      {composed, composed_record} = build(surface, opts)
+      {declared, declared_record} = build(DossierActsUI, opts)
+
+      assert composed["header"]["actions"] == declared["header"]["actions"]
+
+      for field <- ~w(_header_action_close _header_action_reopen),
+          do:
+            assert(
+              composed_record["detail"]["dossier"][field] ==
+                declared_record["detail"]["dossier"][field]
+            )
+    end
   end
 
   test "says what kind of record it is over the title", %{dossier: dossier} do

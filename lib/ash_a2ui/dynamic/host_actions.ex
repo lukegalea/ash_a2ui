@@ -55,7 +55,7 @@ defmodule AshA2ui.Dynamic.HostActions do
   @type t :: module | [module]
 
   # What the host can say of an action that its buttons in a place do not carry. A button of
-  # a page header says when it is shown with its own `visible`, as in the DSL.
+  # a page header is shown by its own `visible` and by the action's `visible_when`, as in the DSL.
   @not_carried %{
     row: [],
     header: [:confirm, :prompt_fields, :via],

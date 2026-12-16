@@ -4163,7 +4163,8 @@ defmodule AshA2ui do
     A button in the page header. With `href` it is a link to the address a
     field of the record holds (no address, no button). With `run` it runs
     an update action of the record as the person: offered only while
-    `visible` holds and `Ash.can?/3` says the person may run it, re-checked
+    `visible` holds, the `visible_when` of its `action` entity holds on the
+    record and `Ash.can?/3` says the person may run it, re-checked
     on the server when chosen (the `page_action` handler action).
     """,
     examples: [

@@ -3568,7 +3568,7 @@ defmodule AshA2ui.ActionHandler do
          loads \\ []
        ) do
     context = view.contexts[header.context]
-    loads = if action.visible, do: [action.visible | loads], else: loads
+    loads = Enum.reject([action.visible | Keyword.keys(action.visible_when)], &is_nil/1) ++ loads
     loads = Enum.filter(loads, &ResolvedView.calculation_or_aggregate?(context.resource, &1))
 
     case ContextRunner.fetch_selected(view, context, record_id, env.selected, ash_opts, loads) do

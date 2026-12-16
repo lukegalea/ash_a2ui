@@ -3,7 +3,8 @@ defmodule AshA2ui.Test.Dossier do
   Fixture resource for record pages (admin catalog 3.5): a dossier whose
   page header names it and its state, links to its file, and offers
   "Close" to a manager while it is open. `:close` is the header action;
-  only an actor with `role: :manager` may run it.
+  only an actor with `role: :manager` may run it. `:reopen` is offered by its
+  `action` entity's `visible_when` (`AshA2ui.Test.DossierActsUI`).
   """
 
   use Ash.Resource,
@@ -41,6 +42,11 @@ defmodule AshA2ui.Test.Dossier do
     update :close do
       accept []
       change set_attribute(:state, :closed)
+    end
+
+    update :reopen do
+      accept []
+      change set_attribute(:state, :open)
     end
   end
 

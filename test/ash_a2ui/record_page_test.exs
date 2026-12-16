@@ -17,8 +17,9 @@ defmodule AshA2ui.RecordPageTest do
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
   alias AshA2ui.Gettext.Metadata
-  alias AshA2ui.Test.{Dossier, DossierAiAlertUI, DossierPageUI, Messages, SchemaHelper}
+  alias AshA2ui.Test.{Dossier, DossierActsUI, DossierAiAlertUI, DossierPageUI, Messages}
   alias AshA2ui.Test.HostWord.AccountUI
+  alias AshA2ui.Test.SchemaHelper
 
   @manager %{id: "m1", role: :manager}
   @clerk %{id: "c1", role: :clerk}
@@ -47,7 +48,7 @@ defmodule AshA2ui.RecordPageTest do
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(
-        DossierPageUI,
+        Keyword.get(opts, :ui, DossierPageUI),
         [actor: Keyword.get(opts, :actor, @manager), context_state: selection(dossier)] ++
           Keyword.take(opts, [:page, :as_of])
       )
@@ -68,7 +69,7 @@ defmodule AshA2ui.RecordPageTest do
     }
 
     ActionHandler.handle(
-      DossierPageUI,
+      Keyword.get(opts, :ui, DossierPageUI),
       Messages.call("page_action", "dossier_page", context),
       [actor: Keyword.get(opts, :actor, @manager)] ++ Keyword.take(opts, [:as_of])
     )
@@ -323,6 +324,35 @@ defmodule AshA2ui.RecordPageTest do
 
     test "a surface pinned to an earlier moment refuses it", %{dossier: dossier} do
       assert {:error, _messages} = page_action(dossier, "close", as_of: DateTime.utc_now())
+      assert state(dossier) == :open
+    end
+  end
+
+  describe "a header button of an action that shows by a rule" do
+    test "is offered while the rule holds on the record", %{dossier: dossier} do
+      {_components, model} = surface(:admin_v1, dossier, ui: DossierActsUI)
+
+      assert %{"_header_action_close" => true, "_header_action_reopen" => false} =
+               model["detail"]["dossier"]
+
+      closed = Ash.update!(dossier, %{state: :closed}, authorize?: false)
+      {_components, model} = surface(:admin_v1, closed, ui: DossierActsUI)
+
+      assert %{"_header_action_close" => false, "_header_action_reopen" => true} =
+               model["detail"]["dossier"]
+
+      # The rule does not stand in for the policy.
+      {_components, model} = surface(:admin_v1, dossier, ui: DossierActsUI, actor: @clerk)
+      assert model["detail"]["dossier"]["_header_action_close"] == false
+    end
+
+    test "is refused while the rule does not hold", %{dossier: dossier} do
+      assert {:error, _messages} = page_action(dossier, "reopen", ui: DossierActsUI)
+      assert state(dossier) == :open
+
+      closed = Ash.update!(dossier, %{state: :closed}, authorize?: false)
+      assert {:error, _messages} = page_action(closed, "close", ui: DossierActsUI)
+      assert {:ok, _messages} = page_action(closed, "reopen", ui: DossierActsUI)
       assert state(dossier) == :open
     end
   end
