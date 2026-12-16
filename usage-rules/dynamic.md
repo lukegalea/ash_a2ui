@@ -120,7 +120,8 @@ AshA2ui.Dynamic.resolve(spec, allowlist: allowlist, actions_from: MyApp.Customer
 }
 ```
 
-The keys are the DSL's. `actions` run an update action without input. Breadcrumbs
+The keys are the DSL's. `actions` run an update action, or a generic action that takes the record's id as
+`record_id`, without input. Breadcrumbs
 and buttons that are links are the host's, so a spec has no key for them.
 
 ## Sources

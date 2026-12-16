@@ -28,6 +28,13 @@ Requires Elixir 1.20 or later.
   required.
 - The prompt is the act's confirmation: an action with `prompt_fields` has no `confirm` and no `effects`. Only an act on
   a context of the surface's resource asks.
+
+### Added: an act runs a generic action of its record
+
+- A `header_action` or an `act` of `pinned_acts` may `run` a generic action of its context's resource that takes the
+  record's id as `record_id`, as a row action's generic action does, with or without `prompt_fields`. Its policies are
+  asked with that id when the act is offered and when it runs, and the id is always that of the act's record. A
+  generic action that takes no `record_id` does not compile there. The wire is unchanged.
 - A button of a composed surface's `page_header` (`AshA2ui.Dynamic`, `actions_from:`) asks the same way for the host's
   `prompt_fields`, which it refused before. On a context of another resource than the spec's it is still refused.
 - The basic catalog draws neither the header nor the bar.

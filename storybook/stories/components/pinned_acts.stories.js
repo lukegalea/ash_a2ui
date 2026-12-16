@@ -1,4 +1,4 @@
-import {expect, fn, waitFor} from "storybook/test";
+import {expect, fn, userEvent, waitFor} from "storybook/test";
 
 import {at, basic, componentMeta, deepElements, drawn, find, textOf} from "../../support/surface.js";
 
@@ -257,5 +257,72 @@ export const AsksForValues = {
     const [asked] = onAction.mock.calls[0];
     await expect(asked).toEqual({name: "prompt", context: expect.objectContaining({action: "send_back", place: "pinned_acts", recordId: "i7"})});
     await expect(onAction).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** An act of `run` that asks for a reason: its prompt opens on the record of the bar, and Confirm sends the values. */
+const asking = (name, label, title, more = {}) =>
+  run(name, label, {
+    prompt: {
+      content: `pinned_acts_${name}_prompt`,
+      title,
+      confirmLabel: "Confirm",
+      cancelLabel: "Cancel",
+      open: {
+        action: "prompt",
+        context: {action: name, place: "pinned_acts", prompt: name, recordId: at("/detail/invoice/id"), contexts: at("/context")},
+      },
+      confirm: {
+        label,
+        action: "page_action",
+        context: {
+          action: name,
+          place: "pinned_acts",
+          recordId: at("/detail/invoice/id"),
+          contexts: at("/context"),
+          values: at(`/prompt/values/${name}`),
+        },
+      },
+    },
+    ...more,
+  });
+const reasonFor = (name) => [
+  basic(`pinned_acts_${name}_prompt`, "Column", {children: [`pinned_acts_${name}_reason`]}),
+  {id: `pinned_acts_${name}_reason`, component: "TextField", label: "Reason", value: at(`/prompt/values/${name}/reason`)},
+];
+
+/**
+ * Three verdicts on the record, each asking for its reason (an update or a generic action of the record alike: the
+ * wire does not say which). The one in red confirms in red, and Confirm sends the reason typed, on the bar's record.
+ */
+export const EachAsksForAReason = {
+  args: {
+    ...args,
+    actions: [
+      asking("approve", "Approve", "Approve the invoice", {variant: "primary"}),
+      asking("send_back", "Send back", "Send the invoice back", {tone: "danger"}),
+      asking("hold", "Not sure", "Hold the invoice"),
+    ],
+  },
+  parameters: {
+    ...holding(record({_pinned_act_hold: true})),
+    children: [...reasonFor("approve"), ...reasonFor("send_back"), ...reasonFor("hold")],
+  },
+  play: async ({canvasElement, args: {onAction}}) => {
+    const surface = await says(canvasElement, "Acts on INV-2041", ["approve", "send_back", "hold"]);
+    (await find(surface, '[data-a2ui-action="send_back"] button')).click();
+    const dialog = await find(surface, ".prompt-dialog");
+    await expect(textOf(dialog.querySelector("[data-prompt-heading]"))).toBe("Send the invoice back");
+    const confirm = deepElements(dialog).find((element) => element.matches("button") && textOf(element) === "Confirm");
+    await expect(confirm).toHaveClass("am-btn-destructive");
+    await userEvent.type(await find(dialog, "input"), "Billed twice");
+    await userEvent.click(confirm);
+    // The first call was the button's own `prompt`, which asks the server to fill the values.
+    await waitFor(() => expect(onAction).toHaveBeenCalledTimes(2));
+    const [sent] = onAction.mock.calls[1];
+    await expect(sent.name).toBe("page_action");
+    await expect(sent.context).toEqual(
+      expect.objectContaining({action: "send_back", place: "pinned_acts", recordId: "i7", values: expect.objectContaining({reason: "Billed twice"})}),
+    );
   },
 };

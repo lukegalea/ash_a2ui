@@ -728,7 +728,8 @@ header_action name
 
 A button in the page header. With `href` it is a link to the address a
 field of the record holds (no address, no button). With `run` it runs
-an update action of the record as the person: offered only while
+an update action of the record as the person, or a generic action of its
+resource that takes the record's id as `record_id`: offered only while
 `visible` holds and `Ash.can?/3` says the person may run it, re-checked
 on the server when chosen (the `page_action` handler action). When that
 action's `action` entity declares `prompt_fields`, the button asks for
@@ -767,7 +768,7 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-page_header-header_action-label){: #a2ui-page_header-header_action-label } | `String.t` |  | The button's words, translated in the metadata domain. Defaults to the `run` action's label (its `action` entity's, else its humanized name), else the humanized name. |
-| [`run`](#a2ui-page_header-header_action-run){: #a2ui-page_header-header_action-run } | `atom` |  | An update action of the header's context record, run with no input, or with the values of its prompt when its `action` entity declares `prompt_fields`. |
+| [`run`](#a2ui-page_header-header_action-run){: #a2ui-page_header-header_action-run } | `atom` |  | An update action of the header's context record, or a generic action of its resource that takes the record's id as `record_id` (as a row action's generic action does), run with no input, or with the values of its prompt when its `action` entity declares `prompt_fields`. |
 | [`href`](#a2ui-page_header-header_action-href){: #a2ui-page_header-header_action-href } | `atom` |  | A field of the record holding the link's address. |
 | [`visible`](#a2ui-page_header-header_action-visible){: #a2ui-page_header-header_action-visible } | `atom` |  | A boolean field of the record: the button is offered only while it is `true`. Without it, a link shows while it has an address and an action while the person may run it. |
 | [`variant`](#a2ui-page_header-header_action-variant){: #a2ui-page_header-header_action-variant } | `:primary \| :secondary \| :quiet` | `:secondary` | The button's emphasis. |
@@ -837,7 +838,8 @@ act name
 
 A button of `pinned_acts`, as a `header_action` is one of the page
 header: a link to the address that a field of the record holds (`href`),
-or an update action of the record (`run`), offered only while `visible`
+or an update action of the record (`run`, or a generic action given its
+id as `record_id`), offered only while `visible`
 holds and the person may run it, and checked again on the server. An
 action whose `action` entity declares `prompt_fields` is asked for first.
 
@@ -867,7 +869,7 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-pinned_acts-act-label){: #a2ui-pinned_acts-act-label } | `String.t` |  | The button's words, translated in the metadata domain. Defaults to the `run` action's label (its `action` entity's, else its humanized name), else the humanized name. |
-| [`run`](#a2ui-pinned_acts-act-run){: #a2ui-pinned_acts-act-run } | `atom` |  | An update action of the header's context record, run with no input, or with the values of its prompt when its `action` entity declares `prompt_fields`. |
+| [`run`](#a2ui-pinned_acts-act-run){: #a2ui-pinned_acts-act-run } | `atom` |  | An update action of the header's context record, or a generic action of its resource that takes the record's id as `record_id` (as a row action's generic action does), run with no input, or with the values of its prompt when its `action` entity declares `prompt_fields`. |
 | [`href`](#a2ui-pinned_acts-act-href){: #a2ui-pinned_acts-act-href } | `atom` |  | A field of the record holding the link's address. |
 | [`visible`](#a2ui-pinned_acts-act-visible){: #a2ui-pinned_acts-act-visible } | `atom` |  | A boolean field of the record: the button is offered only while it is `true`. Without it, a link shows while it has an address and an action while the person may run it. |
 | [`variant`](#a2ui-pinned_acts-act-variant){: #a2ui-pinned_acts-act-variant } | `:primary \| :secondary \| :quiet` | `:secondary` | The button's emphasis. |
