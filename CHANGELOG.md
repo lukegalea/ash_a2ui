@@ -21,6 +21,15 @@ Requires Elixir 1.20 or later.
   layout's title, with `display :board`, `:calendar`, `:timeline` or `:matrix`, and for a field the table does not
   show. Composed surfaces take it on a table too. Every other payload is unchanged.
 
+### Fixed: a timeline writes its moments as the page's datetime fields are
+
+- On an admin surface, a `display :timeline` table led each row with `_timeline_when`, the calendar's ISO text
+  (`2026-03-02 09:30`), and drew its datetime fields as they are sent, while the page's other datetime fields are
+  written in the reader's language and time zone. The leading caption is now bound to `_timeline_at` and, with the
+  row's date and datetime fields, says `format: "datetime"` in its `ash_a2ui` metadata, as a list with bulk actions
+  does. The stock renderer writes them alike, and keeps the caption a caption. `_timeline_when` is still sent, and the
+  basic catalog's surface is unchanged.
+
 ### Fixed: a value that is not known has one question mark
 
 - A field with a `mark` and a `sign {:calc, name}` drew two question marks where its value was not known: the mark's
