@@ -1679,7 +1679,10 @@ end
   `date_field` (a public date or datetime attribute). Without a declared or
   requested sort it reads oldest first. Rows carry `_timeline_at` and
   `_timeline_when` (both `""` with no value) and each basic row leads with a
-  caption bound to `_timeline_when`. No `sections`.
+  caption bound to `_timeline_when`. On an admin surface the caption is
+  bound to `_timeline_at` and, like the row's datetime fields, says
+  `format: "datetime"` in its `ash_a2ui` metadata, so the renderer writes
+  it in the reader's language and time zone. No `sections`.
 - A matrix is a `:table` laid out as a grid: `display :matrix` with
   distinct `row_field`, `column_field` and `cell_field` attributes. The
   server serves the grid at `/_matrix_<table>`; a cell with no value is

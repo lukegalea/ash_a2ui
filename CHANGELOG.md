@@ -12,6 +12,15 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Fixed: a timeline writes its moments as the page's datetime fields are
+
+- On an admin surface, a `display :timeline` table led each row with `_timeline_when`, the calendar's ISO text
+  (`2026-03-02 09:30`), and drew its datetime fields as they are sent, while the page's other datetime fields are
+  written in the reader's language and time zone. The leading caption is now bound to `_timeline_at` and, with the
+  row's date and datetime fields, says `format: "datetime"` in its `ash_a2ui` metadata, as a list with bulk actions
+  does. The stock renderer writes them alike, and keeps the caption a caption. `_timeline_when` is still sent, and the
+  basic catalog's surface is unchanged.
+
 ### Added: how wide a heading of a matrix's column gets (admin catalog 3.86.0)
 
 - `--ash-admin-matrix-header-width`: how wide a heading of a column gets before its words wrap. A theme that sets it

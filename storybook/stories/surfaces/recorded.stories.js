@@ -287,3 +287,21 @@ export const DetailWithoutARecordNarrow = {
   render: ({onAction}, {loaded}) => renderMessages(loaded.messages, {onAction, width: 360}),
 };
 export const DetailWithARecord = {loaders: [() => load("detail_chosen_admin")], play: cards([], 9)};
+
+// A timeline's moments are written as the page's datetime fields are, in the reader's language, each leading its row
+// as a caption. A record with no moment has an empty caption.
+export const Timeline = {
+  loaders: [() => load("timeline_admin")],
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    await waitFor(() => expect(textOf(surface)).toMatch(/Mar \d{1,2}, 2026/));
+    await expect(textOf(surface)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    const captions = deepElements(surface).filter((element) => element.matches(".a2ui-text-caption") && /2026/.test(textOf(element)));
+    // Each of the three moments leads its row as a caption.
+    await expect(captions.length).toBeGreaterThanOrEqual(3);
+  },
+};
+export const TimelineNarrow = {
+  ...Timeline,
+  render: ({onAction}, {loaded}) => renderMessages(loaded.messages, {onAction, width: 360}),
+};

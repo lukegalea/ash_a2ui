@@ -4423,7 +4423,7 @@ defmodule AshA2ui.Encoder do
   # Prepends the row's `_calendar_when` (calendars) or `_timeline_when`
   # (timelines) Text to the row (the card header under a row_layout, the
   # content Row otherwise).
-  defp with_calendar_when(components, table, sfx) do
+  defp with_calendar_when(components, view, table, sfx) do
     when_path =
       cond do
         AshA2ui.Calendar.calendar?(table) -> "_calendar_when"
@@ -4439,12 +4439,17 @@ defmodule AshA2ui.Encoder do
           do: "record_row#{sfx}_header",
           else: "record_row#{sfx}_content"
 
-      text = %{
-        "id" => when_id,
-        "component" => "Text",
-        "text" => %{"@path" => when_path},
-        "variant" => "caption"
-      }
+      text =
+        timeline_moment(
+          %{
+            "id" => when_id,
+            "component" => "Text",
+            "text" => %{"@path" => when_path},
+            "variant" => "caption"
+          },
+          view,
+          table
+        )
 
       Enum.map(components, fn
         %{"id" => ^host_id, "children" => children} = host ->
@@ -5313,7 +5318,7 @@ defmodule AshA2ui.Encoder do
     row_components =
       row_components
       |> AshA2ui.Bulk.with_row_checkbox(table, sfx, view.l10n)
-      |> with_calendar_when(table, sfx)
+      |> with_calendar_when(view, table, sfx)
 
     row_components ++
       List.flatten(action_components) ++ context_select_components ++ control_components
@@ -5811,12 +5816,26 @@ defmodule AshA2ui.Encoder do
 
   defp cell_text(field), do: %{"@path" => to_string(field.name)}
 
-  # A moment or a day in a list with bulk actions on an admin surface is written as the
-  # dataGrid writes it. The basic Text has no word for that, so it is said where the
-  # specification lets a vendor add to a component, as a button's tone is: a renderer
-  # that does not read it draws the value as it is sent.
+  # A timeline's moment on an admin surface is written as the page's datetime fields are: the
+  # ISO value, with the format a renderer writes in the reader's language and time zone
+  # (`put_cell_format/4`). Elsewhere it is the calendar's text, which reads as it is sent.
+  defp timeline_moment(text, view, table) do
+    if Experience.admin?(view) and AshA2ui.Timeline.timeline?(table) do
+      text
+      |> Map.put("text", %{"@path" => "_timeline_at"})
+      |> Map.put("@metadata", %{"extensions" => %{"ash_a2ui" => %{"format" => "datetime"}}})
+    else
+      text
+    end
+  end
+
+  # A moment or a day in a list with bulk actions, or on a timeline, on an admin surface is
+  # written as the dataGrid writes it. The basic Text has no word for that, so it is said
+  # where the specification lets a vendor add to a component, as a button's tone is: a
+  # renderer that does not read it draws the value as it is sent.
   defp put_cell_format(text, view, table, field) do
-    if Experience.admin?(view) and AshA2ui.Bulk.enabled?(table) and
+    if Experience.admin?(view) and
+         (AshA2ui.Bulk.enabled?(table) or AshA2ui.Timeline.timeline?(table)) and
          view.fields[field].format != :date and
          display_format(view, table.resource, field) == "datetime" do
       Map.put(text, "@metadata", %{"extensions" => %{"ash_a2ui" => %{"format" => "datetime"}}})

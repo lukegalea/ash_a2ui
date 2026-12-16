@@ -1043,6 +1043,9 @@ function defineAnatomyElements({lit, basicCatalog}) {
       const moment = momentIn(this, props);
       if (moment) {
         const flexStyle = typeof props.weight === "number" ? `flex: ${props.weight};` : nothing;
+        // A timeline's moment leads its row as a caption, as the basic Text draws one.
+        if (props.variant === "caption")
+          return html`<span class="a2ui-text a2ui-text-caption" style=${flexStyle}><em>${moment.words}</em></span>`;
         return html`<span class="a2ui-text a2ui-text-body" style=${flexStyle}
           >${moment.heading ? html`<h4>${moment.words}</h4>` : html`<p>${moment.words}</p>`}</span
         >`;
