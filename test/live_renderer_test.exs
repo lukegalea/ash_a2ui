@@ -701,13 +701,26 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           %Ash.Notifier.Notification{resource: AshA2ui.Test.Paginated}
         )
 
+        Phoenix.PubSub.broadcast(
+          AshA2ui.Test.PubSub,
+          "ash_a2ui_test:paginated",
+          %Ash.Notifier.Notification{resource: AshA2ui.Test.Paginated}
+        )
+
         assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
 
-        # Without query-state tracking the refresh would rebuild with the
-        # declared defaults, and find every record again.
-        written = Surface.written(messages)
-        assert [%{"name" => "needle"}] = written["records"]
+        # The rows are what the last query found, so the refresh writes none
+        # of them again. Without query-state tracking it would rebuild with
+        # the declared defaults, find every record, and write the whole array.
+        records_writes =
+          for %{"updateDataModel" => %{"path" => path}} <- messages,
+              String.starts_with?(path, "/records"),
+              do: path
+
+        assert records_writes == []
+
         # What the person typed is not the refresh's to write.
+        written = Surface.written(messages)
         refute is_map_key(written["query"] || %{}, "search")
       end
 
@@ -766,12 +779,20 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         Enum.each(messages, &SchemaHelper.assert_valid_agent_message/1)
 
         for surface <- ["desk", "desk_steps"] do
+          assert [
+                   %{"path" => "/records/0", "value" => %{"title" => "Omega"}}
+                 ] =
+                   for(
+                     %{"updateDataModel" => %{"path" => path} = update} <- messages,
+                     update["surfaceId"] == surface and String.starts_with?(path, "/records"),
+                     do: update
+                   )
+
           written =
             messages
             |> Enum.filter(&(&1["updateDataModel"]["surfaceId"] == surface))
             |> Surface.written()
 
-          assert [%{"title" => "Omega"}] = written["records"]
           refute is_map_key(written, "form")
 
           assert written["ui"] == %{
@@ -863,9 +884,16 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                  )
       end
 
-      test "a PubSub refresh on a multi-table surface rebuilds every table", %{conn: conn} do
+      test "a PubSub refresh on a multi-table surface writes only the table whose rows changed",
+           %{
+             conn: conn
+           } do
+        item = Ash.create!(AshA2ui.Test.ReviewItem, %{name: "Solo"}, authorize?: false)
+
         {:ok, view, _html} = live(conn, "/live-renderer/multi-table")
         assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        Ash.update!(item, %{name: "Solo II"}, authorize?: false)
 
         Phoenix.PubSub.broadcast(
           AshA2ui.Test.PubSub,
@@ -875,7 +903,12 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
         assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
         Enum.each(messages, &SchemaHelper.assert_valid_agent_message/1)
-        assert %{"new_items" => _, "done_items" => _} = Surface.written(messages)["records"]
+
+        tables =
+          for %{"updateDataModel" => %{"path" => "/records/" <> rest}} <- messages,
+              do: rest |> String.split("/") |> hd()
+
+        assert tables == ["new_items"]
       end
     end
 

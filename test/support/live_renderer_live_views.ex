@@ -120,7 +120,17 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     def surface(ui, opts) do
       Fixtures.notify({:surface_fn, ui, opts})
-      Fixtures.surface_messages()
+
+      # The refresh-granularity tests set the fixture table's rows (see
+      # `data_model/2`); the surface starts with them, so a later refresh can
+      # find them and write only what changed.
+      case Application.get_env(:ash_a2ui, :live_renderer_test_records) do
+        rows when is_list(rows) ->
+          [put_in(Fixtures.create_surface(), ["createSurface", "dataModel", "records"], rows)]
+
+        nil ->
+          Fixtures.surface_messages()
+      end
     end
 
     # A surface carrying the host page's values it was built with, at /page.
@@ -146,7 +156,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       # (read back in the test process — Minimal's ETS table is private)
       # so a refresh reflects an `Ash.update!/2` one row changed.
       case Application.get_env(:ash_a2ui, :live_renderer_test_records) do
-        rows when is_list(rows) -> Fixtures.write("/records", rows)
+        rows when is_list(rows) -> Fixtures.write("/", %{"records" => rows})
         nil -> Fixtures.update_data_model()
       end
     end

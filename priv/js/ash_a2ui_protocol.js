@@ -554,9 +554,11 @@ export function fieldsToTake(opened, form, latest, held = () => false) {
 }
 
 const RECORDS = /^\/records(\/[^/]+)?$/;
+const RECORDS_ROW = /^\/records(\/[^/]+)?\/\d+$/;
 
-/** The lists of rows in what is at `path`, `/records` or `/records/<table>`: `[[path, rows], ...]`. */
+/** The lists of rows in what is at `path`, `/records` or `/records/<table>`: `[[path, rows], ...]`. A per-row write (`/records/3`, `/records/<table>/3`) is one row. */
 export function recordLists(path, value) {
+  if (RECORDS_ROW.test(path)) return [[path, value]];
   if (!RECORDS.test(path)) return [];
   if (Array.isArray(value)) return [[path, value]];
   if (path !== "/records" || !plainObject(value)) return [];

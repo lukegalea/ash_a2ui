@@ -71,6 +71,7 @@ defmodule AshA2ui.Refresh do
             context: %{},
             unread: [],
             panes: %{},
+            records: %{},
             keys: []
 
   @typedoc """
@@ -156,7 +157,46 @@ defmodule AshA2ui.Refresh do
   defp noted(held, ["document", name], value, _write),
     do: %{held | unread: unread(%{name => value}) ++ (held.unread -- [name])}
 
+  defp noted(held, ["records" | rest], value, _write),
+    do: noted_records(held, rest, value)
+
   defp noted(held, _segments, _value, _write), do: held
+
+  defp noted_records(held, [], value), do: %{held | records: rows_index(value)}
+
+  defp noted_records(held, [key], value),
+    do: %{held | records: noted_rows(held.records, key, value)}
+
+  defp noted_records(held, [table, index], value) do
+    if row_index?(index) do
+      %{
+        held
+        | records: Map.put(held.records, table, replace_row(held.records[table], index, value))
+      }
+    else
+      held
+    end
+  end
+
+  # Every character a digit.
+  defp row_index?(key) when is_binary(key) and key != "",
+    do: key |> String.to_charlist() |> Enum.all?(&(&1 in ?0..?9))
+
+  defp row_index?(_), do: false
+
+  # A whole-array write stores the list; a per-row write replaces that index.
+  defp noted_rows(records, key, value) do
+    if row_index?(key) do
+      Map.put(records, nil, replace_row(records[nil], key, value))
+    else
+      Map.put(records, key, value)
+    end
+  end
+
+  defp replace_row(rows, index, value) when is_list(rows),
+    do: List.replace_at(rows, String.to_integer(index), value)
+
+  defp replace_row(_rows, _index, _value), do: nil
 
   # The whole surface: everything in it starts again.
   defp started(model) do
@@ -167,11 +207,19 @@ defmodule AshA2ui.Refresh do
         context: model["context"] || %{},
         unread: unread(model["document"]),
         panes: get_in(model, ["ui", "documents"]) || %{},
+        records: rows_index(model["records"]),
         keys: Map.keys(model)
       },
       model["form"]
     )
   end
+
+  # What the server last wrote at `/records`: the rows by table (`nil` for a
+  # single-table data model), so a refresh that finds them unchanged can leave
+  # them out and one that finds a row changed writes only that row.
+  defp rows_index(rows) when is_list(rows), do: %{nil => rows}
+  defp rows_index(%{} = tables), do: tables
+  defp rows_index(_), do: %{}
 
   defp filled(held, form),
     do: %{held | form: form || %{}, latest: %{}, withdrawn: [], searches: %{}}
@@ -232,8 +280,68 @@ defmodule AshA2ui.Refresh do
 
   defp root({"context", %{} = value}, surface_id, held), do: context(value, surface_id, held)
 
+  defp root({"records", value}, surface_id, held) do
+    {messages, records} = record_writes(value, held.records, surface_id)
+    {messages, %{held | records: records}}
+  end
+
   defp root({key, value}, surface_id, held),
     do: {[Encoder.update_data_model(surface_id, "/" <> key, value)], held}
+
+  # A refresh that finds the same rows, in the same order, writes only the rows
+  # that changed (`/records/<index>`, `/records/<table>/<index>`); anything else
+  # — ids moved, a row gone or added, a value that is not such a list (a table
+  # that could not be read, see `AshA2ui.ReadErrors`) — keeps the
+  # whole-array write.
+  defp record_writes(value, before, surface_id) when is_list(value) do
+    if same_rows?(before[nil], value) do
+      {Enum.map(row_diffs(value, before[nil], "/records"), fn {path, row} ->
+         Encoder.update_data_model(surface_id, path, row)
+       end), value}
+    else
+      {[Encoder.update_data_model(surface_id, "/records", value)], %{nil => value}}
+    end
+  end
+
+  defp record_writes(value, before, surface_id) when is_map(value) do
+    whole? =
+      Enum.any?(value, fn {table, rows} ->
+        not (is_list(rows) and same_rows?(before[table], rows))
+      end)
+
+    if whole? do
+      {[Encoder.update_data_model(surface_id, "/records", value)], value}
+    else
+      {messages, _} =
+        Enum.flat_map_reduce(Enum.sort(value), nil, fn {table, rows}, _ ->
+          {Enum.map(row_diffs(rows, before[table], "/records/#{table}"), fn {path, row} ->
+             Encoder.update_data_model(surface_id, path, row)
+           end), nil}
+        end)
+
+      {messages, value}
+    end
+  end
+
+  defp record_writes(value, _before, surface_id),
+    do: {[Encoder.update_data_model(surface_id, "/records", value)], %{}}
+
+  # Rows are comparable when both sides are lists of maps with equal `id`
+  # sequences. Two empty lists are comparable and write nothing.
+  defp same_rows?(value, before) when is_list(value) and is_list(before),
+    do:
+      list_of_maps?(value) and list_of_maps?(before) and
+        Enum.map(value, & &1["id"]) == Enum.map(before, & &1["id"])
+
+  defp same_rows?(_, _), do: false
+
+  defp list_of_maps?(rows), do: Enum.all?(rows, &is_map/1)
+
+  defp row_diffs(value, before, base) do
+    for {row, index} <- Enum.with_index(value),
+        row != Enum.at(before, index),
+        do: {"#{base}/#{index}", row}
+  end
 
   # The form of a page about one record (`AshA2ui.ContextForm`) whose record
   # can be read again. No other data model has an open panel.

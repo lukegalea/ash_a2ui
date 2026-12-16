@@ -516,6 +516,7 @@ function containsAcrossRoots(ancestor, node) {
 
 // The place of a row in a list of records, and what is under it.
 const ROW_PATH = /^(\/records(?:\/[^/]+)?)\/(\d+)(\/.*)?$/;
+const RECORDS_ROW = /^\/records(\/[^/]+)?\/\d+$/;
 
 const wholeModel = ({path}) => path === "/" || path === "" || path === undefined;
 
@@ -1386,6 +1387,20 @@ export const AshA2ui = {
       if (lists.length === 0) return message;
 
       const dataModel = this.surfaceDataModel(update.surfaceId);
+
+      // A refresh's per-row write: merge the row into the list a person's
+      // typed cells live beside, and remember it there.
+      if (!whole && RECORDS_ROW.test(update.path)) {
+        const base = update.path.replace(/\/\d+$/, "");
+        const index = Number(update.path.match(/(\d+)$/)[1]);
+        const current = dataModel ? dataModel.get(base) : undefined;
+        const row = lists[0][1];
+        const kept = answer || !dataModel ? row : keepCellEdits([row], sent.get(base), current)[0];
+        const list = Array.isArray(current) ? current.slice() : [];
+        list[Math.min(index, list.length)] = kept;
+        sent.set(base, copyJson(list));
+        return message;
+      }
       const rows = lists.map(([path, value]) => {
         const kept = answer || whole || !dataModel ? value : keepCellEdits(value, sent.get(path), dataModel.get(path));
         sent.set(path, copyJson(value));
