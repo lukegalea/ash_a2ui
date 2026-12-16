@@ -164,6 +164,33 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
       refute Map.has_key?(by_id["table_cell_summary_value"], "@metadata")
     end
 
+    test "under a row layout, the moment heads the card, above its title" do
+      seed()
+
+      for catalog <- [:basic, :admin_v1] do
+        Application.put_env(:ash_a2ui, :catalog, catalog)
+
+        spec =
+          spec(%{
+            "fields" => ["summary", "note"],
+            "row_layout" => %{"title" => "summary", "meta" => ["note"]}
+          })
+
+        assert {:ok, surface} = Dynamic.resolve(spec, allowlist: @allowlist)
+
+        by_id =
+          surface
+          |> Dynamic.build_surface(authorize?: false)
+          |> Surface.components()
+          |> components_by_id()
+
+        assert ["record_row_when", "record_row_header" | _meta] =
+                 by_id["record_row_body"]["children"]
+
+        refute "record_row_when" in by_id["record_row_header"]["children"]
+      end
+    end
+
     test "under the admin catalog, a surface written as data writes its moments alike" do
       seed()
       Application.put_env(:ash_a2ui, :catalog, :admin_v1)

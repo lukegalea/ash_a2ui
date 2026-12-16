@@ -12,6 +12,12 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Fixed: a timeline's card has its moment above its title
+
+- With a `row_layout`, a `display :timeline` table put each row's moment in the card's header, beside the title and
+  the badge, so on a narrow screen the title was squeezed to a word a line. The moment now heads the card's body,
+  above the header, and the title keeps the card's width. A calendar's card is unchanged.
+
 ### Added: a table leaves out a value that is empty (admin catalog 3.87.0)
 
 - `hide_empty` on a `:table` (it was `:detail` only): the fields it names are left out of a row where the record has
