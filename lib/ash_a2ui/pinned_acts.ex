@@ -27,7 +27,8 @@ defmodule AshA2ui.PinnedActs do
   not to be known: the bar never leaves out which record it is about.
 
   An `act` is a `header_action` in another place (`AshA2ui.PageHeader.Action`):
-  a link (`href`) or an update action of the record (`run`), offered while its
+  a link (`href`) or an action of the record (`run`: an update action, or a generic
+  action given its id as `record_id`), offered while its
   `visible` field holds and `Ash.can?/3` lets the person run it, and checked
   again on the server when it is pressed. A surface may have both, and a page
   that is all about one record names it in its header: give that one

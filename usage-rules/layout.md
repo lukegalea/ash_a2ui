@@ -1219,7 +1219,8 @@ end
   ```
 
 - A header field, a nav entry that does not start a section, a `run` that is
-  not an update action, a button with both or neither of `run` and `href`,
+  neither an update action nor a generic action that takes `record_id`, a
+  button with both or neither of `run` and `href`,
   a lead component with a `section`, or a `message_link` without a message
   text naming `%{link}` exactly once (or such a text without one) does not
   compile.
@@ -1861,7 +1862,8 @@ cell_receipt {:calc, :outcome_receipt}    # needs a :receipt component
   end
   ```
 
-  An `act` takes what a `header_action` takes: `run` (an update action) or `href` (a field), with `visible`, `label`,
+  An `act` takes what a `header_action` takes: `run` (an update action, or a generic action that takes the record's id
+  as `record_id`) or `href` (a field), with `visible`, `label`,
   `variant` and `title`. Put an act in the header or in the bar, not in both. Do not build a bar of your own over the
   page: this one covers neither the last row nor the control that has the focus.
 
@@ -1869,6 +1871,10 @@ cell_receipt {:calc, :outcome_receipt}    # needs a :receipt component
   prompt opens, filled from the record of its context (admin catalog 3.86). Confirm runs it on that record with the
   values; a record chosen while the dialog is open does not change which one. The prompt is the act's confirmation, so
   its action has no `effects`. Only an act on a context of the surface's resource asks. The basic catalog draws no bar.
+
+  An act may run a generic action of the record's resource that takes the record's id as `record_id`, as a row action's
+  generic action does: a verdict that is not an update of the record. Its policies are asked with that id, to offer the
+  act and to run it, and the id is always the record the act is on, whatever the prompt's values say.
 
   ```elixir
   pinned_acts do

@@ -193,15 +193,28 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
 
   defp header_action_error(%{run: nil}, _kind, _resource, _error), do: nil
 
+  # An update action of the record, or a generic action that takes the record's id as
+  # `record_id`, as a row action's generic action does: either way the act is about its record.
   defp header_action_error(%{run: run} = action, kind, resource, error) do
     case Info.action(resource, run) do
       %{type: :update} ->
         nil
 
+      %{type: :action} = generic ->
+        if AshA2ui.PageHeader.takes_record_id?(generic),
+          do: nil,
+          else:
+            error.(
+              [kind, action.name, :run],
+              "#{inspect(run)} is a generic action of #{inspect(resource)} that takes no " <>
+                "`record_id` argument, so it cannot be run on the act's record"
+            )
+
       _other ->
         error.(
           [kind, action.name, :run],
-          "#{inspect(run)} is not an update action of #{inspect(resource)}"
+          "#{inspect(run)} is not an update action of #{inspect(resource)}, nor a generic " <>
+            "action of it that takes the record's id as `record_id`"
         )
     end
   end

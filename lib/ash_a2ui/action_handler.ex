@@ -3542,11 +3542,30 @@ defmodule AshA2ui.ActionHandler do
         |> Map.put(:shown_fields, (prompt && prompt.prompt_fields) || [])
 
       params = prompt_params(view, prompt, action.run, values)
-      result = update_record(record, action.run, params, env.ash_opts)
+      result = run_act(record, action.run, record_id, params, env.ash_opts)
       text = page_action_done(view, action)
 
       with {:ok, messages} <- after_write(result, env, text),
            do: followed_by(env, text, messages, card)
+    end
+  end
+
+  # An act runs an update action on its record, or a generic action of the record's
+  # resource with the record's id as `record_id` (the verifier holds it to that), as a row
+  # action's generic action is run. The record was read and checked through the context first.
+  defp run_act(%resource{} = record, action_name, record_id, params, ash_opts) do
+    case ResourceInfo.action(resource, action_name) do
+      %{type: :action} ->
+        resource
+        |> Ash.ActionInput.for_action(
+          action_name,
+          Map.put(params, :record_id, record_id),
+          World.action_opts(ash_opts, resource, action_name)
+        )
+        |> Ash.run_action()
+
+      _update ->
+        update_record(record, action_name, params, ash_opts)
     end
   end
 
