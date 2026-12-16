@@ -21,6 +21,13 @@ Requires Elixir 1.20 or later.
   does. The stock renderer writes them alike, and keeps the caption a caption. `_timeline_when` is still sent, and the
   basic catalog's surface is unchanged.
 
+### Fixed: a value that is not known has one question mark
+
+- A field with a `mark` and a `sign {:calc, name}` drew two question marks where its value was not known: the mark's
+  ("Unknown") and the sign's ("Not known"). Where the mark is unknown and the sign is too, the sign is not drawn, since
+  the mark says it already. A yes or a no is still drawn beside an unknown mark, and a sign that is not known is still
+  drawn beside any other mark. The payload is unchanged.
+
 ### Added: how wide a heading of a matrix's column gets (admin catalog 3.86.0)
 
 - `--ash-admin-matrix-header-width`: how wide a heading of a column gets before its words wrap. A theme that sets it

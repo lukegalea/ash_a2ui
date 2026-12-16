@@ -186,7 +186,7 @@ import {defineTapeElement} from "./ash_admin_tape.js";
 import {createReceiptButton, defineReceiptElement, receiptAddress} from "./ash_admin_receipt.js";
 
 // 3.62: the mark of a value. 3.64: how far it was tested, and how far its sources disagree.
-import {GAUGE_KINDS, gaugeEntry, markEntry, signEntry, valueMarks} from "./ash_admin_marks.js";
+import {GAUGE_KINDS, gaugeEntry, markEntry, signEntry, signSaidByMark, valueMarks} from "./ash_admin_marks.js";
 import {meterEntry, valueMeter} from "./ash_admin_meter.js";
 // 3.71: what each source says of a value that they disagree about.
 import {claimsEntry, valueClaims} from "./ash_admin_claims.js";
@@ -5726,7 +5726,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // 3.76: a yes or a no, in the words of the mark where it has words for it.
         const mark = column.mark ? markEntry(at(column.mark)) : null;
         const sign = column.sign ? signEntry(at(column.sign)) : null;
-        const said = renderSigned(sign, value, {said: Boolean(mark?.sign)});
+        const said = renderSigned(sign, value, {said: signSaidByMark(mark, sign)});
         const how = {...form, signed: Boolean(sign), answer: sign?.sign};
         const marked = !mark ? said : column.markPlace === "beside" ? renderMarkBeside(mark, said, how) : renderMark(mark, said, how);
         return renderGauged(
@@ -7656,7 +7656,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // 3.76: its sign, which is that of the value that is stored.
         const mark = drawn("mark") ? markEntry(said("mark", {mark: "unknown"})) : null;
         const sign = declared("sign") && !unsaved && props.sign != null ? signEntry(props.sign) : null;
-        const signed = renderSigned(sign, value, {said: Boolean(mark?.sign)});
+        const signed = renderSigned(sign, value, {said: signSaidByMark(mark, sign)});
         const marked = mark ? renderMark(mark, signed, {signed: Boolean(sign), answer: sign?.sign}) : signed;
         return renderGauged(
           GAUGE_KINDS.filter(drawn).map((kind) => [kind, gaugeEntry(kind, said(kind, {value: null}))]),

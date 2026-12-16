@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import {markEntry, signEntry} from "../../priv/js/ash_admin_marks.js";
+import {markEntry, signEntry, signSaidByMark} from "../../priv/js/ash_admin_marks.js";
 
 const UNKNOWN = {sign: "unknown", label: "Not known", own: false};
 
@@ -27,4 +27,17 @@ test("a mark keeps the sign that its words say, and a mark that cannot be read h
   // Without its words there is nothing that the sign is of.
   assert.deepEqual(markEntry({mark: "admitted", label: "", sign: "yes"}), {mark: "admitted", label: "Admitted"});
   assert.deepEqual(markEntry({mark: "admitted", label: "Confirmed", sign: "maybe"}), {mark: "admitted", label: "Confirmed"});
+});
+
+test("a mark that says the value is not known says it for its sign too, so one question mark is drawn", () => {
+  const unknownMark = markEntry({mark: "unknown", label: "Unknown"});
+  assert.equal(signSaidByMark(unknownMark, signEntry({sign: "unknown", label: "Not known"})), true);
+  // A yes or a no is drawn beside an unknown mark: the sign tells what the mark does not.
+  assert.equal(signSaidByMark(unknownMark, signEntry({sign: "yes", label: "Yes"})), false);
+  assert.equal(signSaidByMark(unknownMark, signEntry({sign: "no", label: "No"})), false);
+  // Beside any other mark a sign that is not known is drawn, since the mark says how the value is known, not that it is not.
+  assert.equal(signSaidByMark(markEntry({mark: "admitted", label: "Admitted"}), signEntry({sign: "unknown"})), false);
+  // The words of a mark that say the yes or the no say the sign, as before.
+  assert.equal(signSaidByMark(markEntry({mark: "admitted", label: "Confirmed", sign: "yes"}), signEntry({sign: "yes"})), true);
+  assert.equal(signSaidByMark(null, signEntry({sign: "unknown"})), false);
 });
