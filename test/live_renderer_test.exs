@@ -472,6 +472,84 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    describe "query_in_url: the address and the surface agree" do
+      test "a patch to a different page runs the table, and the address stays", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        # A query runs first, so the tracked state has a page to differ from.
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("query", "paginated", %{"query" => %{"page" => 1}},
+            source: "query_apply_button"
+          )
+        )
+
+        assert_push_event(view, "a2ui:messages", %{messages: _messages}, 1_000)
+
+        render_patch(view, "/live-renderer/query-url?q[page]=2")
+
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        Enum.each(messages, &SchemaHelper.assert_valid_agent_message/1)
+
+        assert %{"agentFunctionResponse" => %{}} = List.last(messages)
+
+        assert %{"updateDataModel" => %{"path" => "/query", "value" => query}} =
+                 Enum.find(
+                   messages,
+                   &(is_map_key(&1["updateDataModel"] || %{}, "path") &&
+                       match?(%{"updateDataModel" => %{"path" => "/query"}}, &1))
+                 )
+
+        assert query["page"] == 2
+      end
+
+      test "a patch whose address already matches runs nothing", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        # The tracked state holds what the person chose: page 1.
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("query", "paginated", %{"query" => %{"page" => 1}},
+            source: "query_apply_button"
+          )
+        )
+
+        assert_push_event(view, "a2ui:messages", %{messages: _messages}, 1_000)
+
+        render_patch(view, "/live-renderer/query-url?q[page]=1")
+        refute_push_event(view, "a2ui:messages", %{messages: _}, 200)
+      end
+
+      test "a patch during the bootstrap is applied when it lands", %{conn: conn} do
+        conn = Plug.Test.init_test_session(build_conn(), %{})
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+
+        # Patched before the bootstrap lands, the patch is remembered and run
+        # when it does (or at once, when the bootstrap already beat it here):
+        # either way the table ends at the address's page.
+        render_patch(view, "/live-renderer/query-url?q[page]=3")
+
+        found =
+          [1, 2, 3, 4, 5]
+          |> Enum.map(fn _ ->
+            assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+            messages
+          end)
+          |> Enum.find(fn messages ->
+            Enum.any?(messages, fn
+              %{"updateDataModel" => %{"path" => "/query", "value" => %{"page" => 3}}} -> true
+              _other -> false
+            end)
+          end)
+
+        assert found, "no push ran the table at the patched page"
+      end
+    end
+
     describe "integration with real defaults" do
       test "mount with default surface_fn pushes schema-valid messages", %{conn: conn} do
         {:ok, view, _html} = live(conn, "/live-renderer/defaults")

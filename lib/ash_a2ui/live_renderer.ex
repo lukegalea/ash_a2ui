@@ -524,6 +524,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     @messages_event "a2ui:messages"
     @refresh_message {:ash_a2ui, :refresh}
+
+    # The query controls an address carries, and with the page size the
+    # whole state of a query the URL and the surface keep in step.
+    @url_query_keys ~w(preset filters ranges search sort page)
+    @url_state_keys @url_query_keys ++ ~w(pageSize)
     @log_message {:ash_a2ui, :logs}
     @form_submitted :ash_a2ui_form_submitted
     @default_debounce_ms 150
@@ -1159,11 +1164,95 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           {:noreply, push_navigate(socket, to: request_path(uri), replace: true)}
 
         true ->
-          socket
-          |> restart_changed_surfaces(config, params)
-          |> apply_url_documents(config, documents)
-          |> apply_url_context(config, ctx)
+          {:noreply, socket} =
+            socket
+            |> restart_changed_surfaces(config, params)
+            |> apply_url_documents(config, documents)
+            |> apply_url_context(config, ctx)
+
+          apply_url_query(config, params, socket)
       end
+    end
+
+    # --- query_in_url: the address and the surface agree ----------------------
+
+    # Back/forward (or a link) to an address whose `q` names a different
+    # table state: the surface runs that state, the same way a search the
+    # person typed would. One `query` call per table that differs.
+    defp apply_url_query(config, params, socket) do
+      cond do
+        not config.query_in_url ->
+          {:noreply, socket}
+
+        # The bootstrap is still reading: it was built with the mount-time
+        # params, and this patch is re-applied when it lands.
+        not is_map(socket.assigns[:ash_a2ui_query_state]) ->
+          {:noreply, assign(socket, :ash_a2ui_url_query_pending, params)}
+
+        true ->
+          {:noreply, run_url_queries(socket, config, params)}
+      end
+    end
+
+    @doc """
+    The `query` calls that bring a surface with `query_in_url: true` to the
+    state its address names: one per table whose address state differs from
+    what the surface tracks, each a `callAgentFunction` message that
+    `handle_event("a2ui:message", ...)` accepts. `[]` when the address
+    already agrees with the tracked state. `tracked_state` is the renderer's
+    `/query` state — one table's state directly when the surface has a
+    single table; `params` are the decoded address params.
+    """
+    def url_query_calls(ui, tracked_state, params)
+        when is_map(tracked_state) and is_map(params) do
+      url_q = query_params(params["q"]) || %{}
+
+      cond do
+        Map.has_key?(tracked_state, "page") ->
+          # A single-table surface: the address's `q` is the query's state.
+          if url_table_diff?(tracked_state, url_q),
+            do: [
+              AshA2ui.ActionHandler.ash_action_call(ui, "query", %{
+                "query" => url_table_state(url_q)
+              })
+            ],
+            else: []
+
+        true ->
+          # A multi-table surface: `q[<table>]` per table.
+          for {table, url_table} <- url_q,
+              is_map(url_table),
+              table_state = tracked_state[table],
+              is_map(table_state),
+              url_table_diff?(table_state, url_table),
+              do:
+                AshA2ui.ActionHandler.ash_action_call(ui, "query", %{
+                  "component" => table,
+                  "query" => url_table_state(url_table)
+                })
+      end
+    end
+
+    def url_query_calls(_ui, _tracked_state, _params), do: []
+
+    # The page and page size are strings in the address and integers in the
+    # tracked state: the same coercion the mount's URL loader applies.
+    defp url_table_state(url_table), do: url_table
+
+    # The address constrains only what it names: a key absent from it means
+    # "as the surface has it now" (including a query's declared defaults,
+    # which the tracked state echoes). So the two agree when every key the
+    # address names agrees — a bare address always does.
+    defp url_table_diff?(state, url_table) do
+      Enum.any?(url_table, fn {key, value} -> state[key] != value end)
+    end
+
+    defp run_url_queries(socket, config, params) do
+      calls = url_query_calls(config.ui, socket.assigns.ash_a2ui_query_state, params)
+
+      Enum.reduce(calls, {:noreply, socket}, fn call, {:noreply, socket} ->
+        handle_message(config, call, socket)
+      end)
     end
 
     # Back/forward to an address that holds a document pane open or closed
@@ -1949,8 +2038,6 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp maybe_patch_query(socket, _config, _previous), do: socket
 
-    @url_query_keys ~w(preset filters ranges search sort page)
-
     # The part of a /query state the URL carries: what a person chose, not
     # what the query derived. A single table's state has a "page"; a
     # multi-table surface's is keyed by table.
@@ -2142,7 +2229,20 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         |> run_url_reports(config, messages)
         |> follow_logs(config, nil, messages)
 
-      {:noreply, push_page(socket, config)}
+      # A patch that arrived while the bootstrap was reading is applied now,
+      # against the state this bootstrap just pushed.
+      case socket.assigns[:ash_a2ui_url_query_pending] do
+        params when is_map(params) ->
+          {:noreply, pending_socket} =
+            socket
+            |> assign(:ash_a2ui_url_query_pending, nil)
+            |> run_url_queries(config, params)
+
+          {:noreply, push_page(pending_socket, config)}
+
+        _none ->
+          {:noreply, push_page(socket, config)}
+      end
     end
 
     def handle_async(_config, :ash_a2ui_surface, {:exit, reason}, _socket) do
