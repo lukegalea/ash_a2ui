@@ -663,7 +663,18 @@ export function addressedSurfaceId(message) {
   return undefined;
 }
 
-// The functionCallId an agentFunctionResponse answers, else undefined.
+// The surface id a batch names, from its first message that carries one.
+function surfaceIdOfBatch(batch) {
+  for (const message of batch || []) {
+    const id =
+      message?.createSurface?.surfaceId ??
+      message?.updateDataModel?.surfaceId ??
+      message?.agentFunctionResponse?.surfaceId;
+    if (id !== undefined) return id;
+  }
+  return null;
+}
+
 function respondedCallId(message) {
   const response = message && message.agentFunctionResponse;
   return response && response.functionCallId !== undefined ? response.functionCallId : undefined;
@@ -992,6 +1003,24 @@ export const AshA2ui = {
         stale,
       ),
     );
+    // Catalog 3.86: a createSurface for a surface the processor already
+    // held is the only remount there is — replaceExistingSurfaces marked it
+    // by dropping a deleteSurface in front.
+    const hadDelete = batch.some((message) => message && message.deleteSurface);
+    this.recordMetrics("push", {
+      surfaceId: surfaceIdOfBatch(batch),
+      bytes: JSON.stringify(batch).length,
+    });
+
+    if (hadDelete) {
+      for (const message of batch) {
+        if (message && message.createSurface) {
+          this.recordMetrics("remount", {surfaceId: message.createSurface.surfaceId});
+          break;
+        }
+      }
+    }
+
     const focused = this.focusedRow();
     const errors = this.apply(batch);
     this.settleScopedCalls(batch);
@@ -1084,6 +1113,7 @@ export const AshA2ui = {
       );
     }
 
+    const startedAt = Date.now();
     this.pendingCalls.add(functionCallId);
     this.markPending(functionCallId, true);
     const scope = actionScope(args && args.name, (args && args.context) || {});
@@ -1131,6 +1161,12 @@ export const AshA2ui = {
 
     if (fetches) this.trackFetch(surfaceId, functionCallId, false);
     this.markPending(functionCallId, false);
+    this.recordMetrics("action", {
+      surfaceId,
+      name: args && args.name,
+      durationMs: Date.now() - startedAt,
+      outcome: response.error ? "error" : "ok",
+    });
 
     // A call that ends without a response (TIMEOUT with no answer,
     // CANCELLED, a transport failure) has no batch to clear its pending
@@ -1191,6 +1227,34 @@ export const AshA2ui = {
         });
       }
       this.apply(writes);
+    }
+  },
+
+  /**
+   * Instrumentation (catalog 3.86): a ring of the last 200 records and a
+   * bubbling `ash-a2ui:metrics` event per record, exposed as
+   * `el._ashA2uiMetrics` — `push` bytes per applied batch, `action`
+   * duration and outcome per settled call, and `remount` whenever a
+   * createSurface is applied for a surface the processor already held.
+   */
+  recordMetrics(kind, fields) {
+    if (!this.metrics) this.metrics = [];
+    if (kind === "push") this._lastPush = fields.surfaceId;
+    if (kind === "remount") this._lastRemount = fields.surfaceId;
+    const record = {kind, at: Date.now(), ...fields};
+    this.metrics.push(record);
+    if (this.metrics.length > 200) this.metrics.shift();
+
+    if (this.el) {
+      if (typeof this.el.dispatchEvent === "function") {
+        this.el.dispatchEvent(new CustomEvent("ash-a2ui:metrics", {bubbles: true, detail: record}));
+      }
+
+      try {
+        this.el._ashA2uiMetrics = this.metrics;
+      } catch {
+        // A container that accepts no expando carries the ring anyway.
+      }
     }
   },
 
