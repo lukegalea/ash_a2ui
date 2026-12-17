@@ -8,6 +8,10 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Fixed: a board's lanes that do not fit can be scrolled with the keyboard
+
+When a board's lanes are wider than their frame, the frame that scrolls them is a tab stop (`tabindex="0"`, a group named "Lanes", with a focus ring), so a keyboard user can scroll to the lanes out of view. The frame is measured as the data grid's is: lanes that fit are no tab stop. Before, axe reported `scrollable-region-focusable` on a board whose cards hold nothing that takes focus.
+
 Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159, EEF-CVE-2026-140867) and EEF-CVE-2026-126334, EEF-CVE-2026-128361, EEF-CVE-2026-129344 and EEF-CVE-2026-140436.
 
 Requires Elixir 1.20 or later.
