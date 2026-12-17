@@ -77,6 +77,12 @@
         }
       }
     </script>
+    <!-- A host under a CSP without 'unsafe-eval' tells zod not to compile its parsers (z.config), before anything
+         builds a schema: zod 4 otherwise tests `new Function` once, which the browser reports as a CSP violation. -->
+    <script type="module">
+      import {z} from "zod";
+      z.config({jitless: true});
+    </script>
     <script type="module">
       import {html, css, nothing} from "lit";
       import "@a2ui/lit";

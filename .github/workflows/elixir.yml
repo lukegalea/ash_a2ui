@@ -86,7 +86,7 @@ jobs:
           elixir-version: "1.20.4"
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: test/js/package-lock.json
       - run: mix deps.get
@@ -108,7 +108,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: storybook/package-lock.json
       - run: npm ci
@@ -152,7 +152,7 @@ jobs:
           elixir-version: "1.20.4"
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: storybook/package-lock.json
       - run: mix deps.get

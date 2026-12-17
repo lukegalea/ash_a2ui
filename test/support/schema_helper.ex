@@ -155,15 +155,21 @@ defmodule AshA2ui.Test.SchemaHelper do
   basic and ash_a2ui catalogs. A payload that mixes catalogs (`@catalogId`,
   `FunctionCall.catalogId`) validates against the list of every catalog it
   uses, the surface's own first: what names no catalog resolves there (see
-  `AshA2ui.Test.SchemaHelper.Resolver`). Built schemas are cached.
+  `AshA2ui.Test.SchemaHelper.Resolver`). By default (`compose: false` turns it off) it validates as the
+  upstream runner does: `Component` and
+  `FunctionCall` must also match the catalog (see the resolver). Built schemas
+  are cached.
   """
   def spec_schema(file, opts \\ []) do
     catalogs = Keyword.get(opts, :catalogs)
-    key = {__MODULE__, file, catalogs}
+    compose = Keyword.get(opts, :compose, true)
+    key = {__MODULE__, file, catalogs, compose}
 
     case :persistent_term.get(key, nil) do
       nil ->
-        root = build_schema(%{"$ref" => Resolver.base() <> file}, catalogs: catalogs)
+        root =
+          build_schema(%{"$ref" => Resolver.base() <> file}, catalogs: catalogs, compose: compose)
+
         :persistent_term.put(key, root)
         root
 
@@ -178,7 +184,11 @@ defmodule AshA2ui.Test.SchemaHelper do
   """
   def build_schema(raw, opts \\ []) do
     JSV.build!(raw,
-      resolver: [{Resolver, catalogs: Keyword.get(opts, :catalogs)}, JSV.Resolver.Embedded],
+      resolver: [
+        {Resolver,
+         catalogs: Keyword.get(opts, :catalogs), compose: Keyword.get(opts, :compose, true)},
+        JSV.Resolver.Embedded
+      ],
       formats: true
     )
   end

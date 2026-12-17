@@ -85,7 +85,7 @@ defmodule AshA2ui.Test.SchemaHelper.Resolver do
         path = Path.join("json", basename)
 
         if File.exists?(Path.join(dir(), path)),
-          do: {:normal, path |> read!() |> translate_patterns()},
+          do: {:normal, path |> read!() |> compose(basename, opts) |> translate_patterns()},
           else: {:error, {:not_vendored, uri}}
     end
   end
@@ -106,6 +106,50 @@ defmodule AshA2ui.Test.SchemaHelper.Resolver do
       file when is_binary(file) -> [file]
     end
   end
+
+  # The upstream runner validates against wire schemas
+  # that name the catalog (`run_tests.py`, `setup_catalog_alias`): the published
+  # ones are catalog-agnostic. Unless `compose: false`, `Component` must also match
+  # the catalog's `anyComponent` and carry no other property, and `FunctionCall`
+  # must be an index system function or the catalog's `anyFunction`.
+  defp compose(
+         %{"$defs" => %{"Component" => component} = defs} = schema,
+         "agent_to_renderer.json",
+         opts
+       ) do
+    if Keyword.get(opts, :compose, true) do
+      composed = %{
+        "allOf" => [component, %{"$ref" => "catalog.json#/$defs/anyComponent"}],
+        "unevaluatedProperties" => false
+      }
+
+      %{schema | "$defs" => %{defs | "Component" => composed}}
+    else
+      schema
+    end
+  end
+
+  defp compose(%{"$defs" => %{"FunctionCall" => call} = defs} = schema, "common_types.json", opts) do
+    if Keyword.get(opts, :compose, true) do
+      composed = %{
+        "allOf" => [
+          call,
+          %{
+            "oneOf" => [
+              %{"$ref" => "#/$defs/IndexSystemFunction"},
+              %{"$ref" => "catalog.json#/$defs/anyFunction"}
+            ]
+          }
+        ]
+      }
+
+      %{schema | "$defs" => %{defs | "FunctionCall" => composed}}
+    else
+      schema
+    end
+  end
+
+  defp compose(schema, _basename, _opts), do: schema
 
   defp serve(file, uri),
     do: {:normal, file |> read!() |> Map.put("$id", uri) |> translate_patterns()}

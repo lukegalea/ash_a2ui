@@ -22,7 +22,7 @@ in
 
   languages.javascript = {
     enable = true;
-    package = pkgs.nodejs_22;
+    package = pkgs.nodejs_24;
   };
 
   # Postgres has no service here: scripts/live-tests.sh makes one of its own and removes it.

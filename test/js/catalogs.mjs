@@ -16,6 +16,17 @@ export const webCore = await import("@a2ui/web_core");
 export const ashCatalog = await import("../../priv/js/ash_a2ui_catalog.js");
 export const adminCatalog = await import("../../priv/js/ash_admin_catalog.js");
 
+// Upstream's A2uiLitElement renders into light DOM (createRenderRoot() returns
+// `this`, a2ui-project/a2ui#3801). The admin elements here keep a shadow root, as
+// they had over the pinned class before, so these tests keep covering the
+// shadow DOM a host can still choose; the basic composition stays in light
+// DOM. light_dom_catalogs.mjs builds everything over the upstream default.
+// The class is patched in place, not subclassed: the admin ConfirmDialog calls
+// past A2uiLitElement to LitElement's update, through its prototype.
+A2uiLitElement.prototype.createRenderRoot = function createRenderRoot() {
+  return this.localName.startsWith("ash-admin-") ? lit.LitElement.prototype.createRenderRoot.call(this) : this;
+};
+
 const deps = {
   basicCatalog: basic.basicCatalog,
   ChoicePickerApi: basic.ChoicePickerApi,
