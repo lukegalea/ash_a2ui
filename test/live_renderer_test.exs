@@ -764,8 +764,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         conn: conn
       } do
         # Shared ETS (the refresh reads in a task): the table starts empty.
-        Ets.stop(AshA2ui.Test.Paginated)
-        on_exit(fn -> Ets.stop(AshA2ui.Test.Paginated) end)
+        Ets.stop(AshA2ui.Test.PageItem)
+        on_exit(fn -> Ets.stop(AshA2ui.Test.PageItem) end)
 
         {:ok, view, _html} = live(conn, "/live-renderer/query-pubsub")
         assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
@@ -790,13 +790,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         Phoenix.PubSub.broadcast(
           AshA2ui.Test.PubSub,
           "ash_a2ui_test:paginated",
-          %Ash.Notifier.Notification{resource: AshA2ui.Test.Paginated}
+          %Ash.Notifier.Notification{resource: AshA2ui.Test.PageItem}
         )
 
         Phoenix.PubSub.broadcast(
           AshA2ui.Test.PubSub,
           "ash_a2ui_test:paginated",
-          %Ash.Notifier.Notification{resource: AshA2ui.Test.Paginated}
+          %Ash.Notifier.Notification{resource: AshA2ui.Test.PageItem}
         )
 
         assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
@@ -981,10 +981,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
              conn: conn
            } do
         # Shared ETS (the refresh reads in a task): the table starts empty.
-        Ets.stop(AshA2ui.Test.ReviewItem)
-        on_exit(fn -> Ets.stop(AshA2ui.Test.ReviewItem) end)
+        Ets.stop(AshA2ui.Test.PageReviewItem)
+        on_exit(fn -> Ets.stop(AshA2ui.Test.PageReviewItem) end)
 
-        item = Ash.create!(AshA2ui.Test.ReviewItem, %{name: "Solo"}, authorize?: false)
+        item = Ash.create!(AshA2ui.Test.PageReviewItem, %{name: "Solo"}, authorize?: false)
 
         {:ok, view, _html} = live(conn, "/live-renderer/multi-table")
         assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
@@ -994,7 +994,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         Phoenix.PubSub.broadcast(
           AshA2ui.Test.PubSub,
           "ash_a2ui_test:review",
-          %Ash.Notifier.Notification{resource: AshA2ui.Test.ReviewItem}
+          %Ash.Notifier.Notification{resource: AshA2ui.Test.PageReviewItem}
         )
 
         assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)

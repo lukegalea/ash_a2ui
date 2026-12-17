@@ -12,7 +12,7 @@ defmodule AshA2ui.Test.ReviewItem do
     extensions: [AshA2ui]
 
   ets do
-    private? false
+    private? true
   end
 
   attributes do

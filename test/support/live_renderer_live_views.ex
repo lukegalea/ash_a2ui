@@ -407,7 +407,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # Real defaults against the query-enabled fixture, proving the "query"
     # action needs no LiveRenderer changes: it flows through the same
     # "a2ui:message" event into AshA2ui.ActionHandler.handle/3.
-    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.Paginated
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.PageItem
   end
 
   defmodule AshA2ui.Test.QueryUrlLive do
@@ -415,7 +415,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     # Real defaults against the query-enabled fixture, keeping the URL's q
     # params in step with the /query state.
-    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.Paginated, query_in_url: true
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.PageItem, query_in_url: true
   end
 
   defmodule AshA2ui.Test.QueryPubsubLive do
@@ -425,7 +425,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # PubSub-driven refresh re-runs the client's last query state instead of
     # resetting the surface to the query defaults.
     use AshA2ui.LiveRenderer,
-      ui: AshA2ui.Test.Paginated,
+      ui: AshA2ui.Test.PageItem,
       pubsub: [module: AshA2ui.Test.PubSub, topics: ["ash_a2ui_test:paginated"]]
   end
 
@@ -463,7 +463,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # Real defaults against the multi-table fixture: PubSub refreshes must
     # rebuild the data model for every table.
     use AshA2ui.LiveRenderer,
-      ui: AshA2ui.Test.ReviewItem,
+      ui: AshA2ui.Test.PageReviewItem,
       pubsub: [module: AshA2ui.Test.PubSub, topics: ["ash_a2ui_test:review"]]
   end
 

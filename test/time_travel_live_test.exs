@@ -132,13 +132,19 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         {view, render_hook(view, "a2ui:message", Messages.call("tape", "tape_plans", context))}
       end
 
+      # The tape's reply rides the work scheduler (ADR 0058): the navigation
+      # lands after the render_hook has returned, so the tests wait for it.
+      defp await_replace(view, path) do
+        assert_redirect(view, path)
+      end
+
       test "a move goes to the address, which rebuilds the page at that moment" do
-        {_view, moved} =
+        {view, _moved} =
           move("/live-renderer/tape?x=1", %{"at" => "2026-03-01T00:00:00.000123Z"})
 
         path = "/live-renderer/tape?as_of=2026-03-01T00%3A00%3A00.000123Z&x=1"
         # In place of the patch's entry: Back leaves the moment in one step.
-        assert {:error, {:live_redirect, %{kind: :replace, to: ^path}}} = moved
+        await_replace(view, path)
 
         conn = Plug.Test.init_test_session(build_conn(), %{})
         {:ok, view, _html} = live(conn, path)
@@ -148,8 +154,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
 
       test "now takes the moment out of the address" do
-        {_view, moved} = move("/live-renderer/tape?as_of=2026-03-01&x=1", %{"now" => true})
-        assert {:error, {:live_redirect, %{to: "/live-renderer/tape?x=1"}}} = moved
+        {view, _moved} = move("/live-renderer/tape?as_of=2026-03-01&x=1", %{"now" => true})
+        assert_redirect(view, "/live-renderer/tape?x=1")
       end
 
       test "a moment that cannot be read moves nothing" do
@@ -168,8 +174,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         context = %{"component" => "history", "at" => "2026-03-01"}
         call = Messages.call("tape", "tape_plans", context)
 
-        assert {:error, {:live_redirect, %{to: to}}} = render_hook(view, "a2ui:message", call)
-        assert to == "/live-renderer/tape-beside?as_of=2026-03-01T00%3A00%3A00Z"
+        render_hook(view, "a2ui:message", call)
+        assert_redirect(view, "/live-renderer/tape-beside?as_of=2026-03-01T00%3A00%3A00Z")
       end
     end
   end
