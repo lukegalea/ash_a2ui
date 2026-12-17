@@ -287,6 +287,7 @@ defmodule AshA2ui.Test.Live.ScribbleUI do
 
     layout :main do
       column :queue, weight: 1, components: [:table]
+
       column :inspector,
         weight: 1,
         expanded: true,

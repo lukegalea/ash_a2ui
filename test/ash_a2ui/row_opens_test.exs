@@ -11,8 +11,8 @@ defmodule AshA2ui.RowOpensTest do
   import ExUnit.CaptureIO
 
   alias Ash.DataLayer.Ets
-  alias AshA2ui.Test.Links.Note
   alias AshA2ui.Test.{Links, SchemaHelper}
+  alias AshA2ui.Test.Links.Note
 
   setup do
     Application.put_env(:ash_a2ui, :catalog, :admin_v1)

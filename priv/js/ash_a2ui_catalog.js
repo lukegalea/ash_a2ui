@@ -281,13 +281,6 @@ function defineChoicePickerElement({A2uiLitElement, A2uiController, ChoicePicker
 
   const {html, css, nothing, repeat} = lit;
 
-  // `lit/repeat.js` keyed options when the host's Lit ships it; hosts that
-  // have not added `repeat` to their `lit` object keep the positional `.map`.
-  function keyed(rows, keyFn, templateFn) {
-    if (typeof repeat !== "function") return rows.map(templateFn);
-    return repeat(rows, keyFn, templateFn);
-  }
-
   class AshA2uiChoicePickerElement extends A2uiLitElement {
     /**
      * Styling knobs (all optional, themed by the same tokens as the rest
@@ -2166,6 +2159,13 @@ function detectPicker(surface, id) {
     clearEvent,
     clearButtonId: `${base}_clear_button`,
   };
+}
+
+// `lit/repeat.js` keyed options when the host's Lit ships it; hosts that
+// have not added `repeat` to their `lit` object keep the positional `.map`.
+function keyed(repeat, rows, keyFn, templateFn) {
+  if (typeof repeat !== "function") return rows.map(templateFn);
+  return repeat(rows, keyFn, templateFn);
 }
 
 // A child reference's component id: static children are plain id strings,

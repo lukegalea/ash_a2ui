@@ -19,14 +19,20 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
             write_seq: 0
 
   @typedoc """
+  What a job is known by: the caller's own term (the LiveView uses tuples such
+  as `{:ash_a2ui, :model, {:surface, name}, n}`). Only equality matters here.
+  """
+  @type key :: term()
+
+  @typedoc """
   What runs, and what is waiting. A read entry stays in `reads` from push to
   done (started or waiting), so `superseded?/2` sees queued ones too.
   """
   @opaque t :: %__MODULE__{
             next_seq: non_neg_integer(),
-            reads: %{reference() => read_entry()},
+            reads: %{key() => read_entry()},
             serial_waiting: :queue.queue(),
-            serial_running: %{key: reference(), kind: :write | :model, fun: (map -> term)} | nil,
+            serial_running: %{key: key(), kind: :write | :model, fun: (map -> term)} | nil,
             write_seq: non_neg_integer()
           }
 
@@ -38,7 +44,7 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
           required(:started?) => boolean
         }
 
-  @type start :: {:start, reference(), :read | :write | :model, (map -> term)}
+  @type start :: {:start, key(), :read | :write | :model, (map -> term)}
 
   @doc "Nothing has been pushed yet."
   @spec new() :: t
@@ -63,7 +69,7 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
   rebuild, when the serial lane is free. Jobs never wait for a lane of the
   other kind.
   """
-  @spec push(t, :read | :write | :model, reference(), term, (map -> term)) :: {t, [start]}
+  @spec push(t, :read | :write | :model, key(), term, (map -> term)) :: {t, [start]}
   def push(%__MODULE__{} = t, kind, key, scope, fun) when kind in [:read, :write, :model] do
     seq = t.next_seq
     entry = %{seq: seq, scope: scope, fun: fun, write_seq: t.write_seq, started?: false}
@@ -92,7 +98,7 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
   @doc """
   A read delivered. Starts as many queued reads as the lane has room for.
   """
-  @spec done(t, :read, reference()) :: {t, [start]}
+  @spec done(t, :read, key()) :: {t, [start]}
   def done(%__MODULE__{} = t, :read, key) do
     t = %{t | reads: Map.delete(t.reads, key)}
     admit_reads(t)
@@ -101,7 +107,7 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
   # The serial job delivered. `write?` says whether it was a `:write` — the
   # scheduler bumps write_seq on one, so reads that started before it are
   # stale? and get re-run. A finished serial job starts the next one.
-  @spec done(t, :serial, reference()) :: {t, [start], boolean}
+  @spec done(t, :serial, key()) :: {t, [start], boolean}
   def done(%__MODULE__{} = t, :serial, key) do
     running = t.serial_running
     write? = running != nil and running.key == key and running.kind == :write
@@ -167,7 +173,7 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
   Whether a newer read of the same scope is in flight or waiting: this one's
   writes are already out of date, and only its response should be pushed.
   """
-  @spec superseded?(t, reference()) :: boolean
+  @spec superseded?(t, key()) :: boolean
   def superseded?(%__MODULE__{} = t, key) do
     case t.reads[key] do
       %{scope: scope, seq: seq} ->
@@ -184,7 +190,7 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
   Whether a write landed while this read was in flight: it must be re-run —
   pushed again — rather than applied.
   """
-  @spec stale?(t, reference()) :: boolean
+  @spec stale?(t, key()) :: boolean
   def stale?(%__MODULE__{} = t, key) do
     case t.reads[key] do
       %{write_seq: write_seq} -> write_seq != t.write_seq

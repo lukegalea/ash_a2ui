@@ -122,6 +122,9 @@ defmodule AshA2ui.Layout do
   @typedoc "What a column is for."
   @type purpose :: :act | :evidence | :watch
 
+  @typedoc "A behavior a column carries beyond its components (`presets/0`)."
+  @type preset :: :retained_inspector
+
   @doc "The values of a surface's `page_flow`."
   @spec page_flows() :: [page_flow]
   def page_flows, do: [:page, :fit]

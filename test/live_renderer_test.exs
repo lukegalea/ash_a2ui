@@ -587,12 +587,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
 
       defp try_push(view) do
-        try do
-          assert_push_event(view, "a2ui:messages", %{messages: messages}, 500)
-          messages
-        rescue
-          _exited -> nil
-        end
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 500)
+        messages
+      rescue
+        _exited -> nil
       end
     end
 
@@ -1208,7 +1206,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         # Closed by the switch: both follow the person.
         hide = %{"pane" => "referral", "shown" => false}
         render_hook(view, "a2ui:message", Messages.call("document_pane", "visit_document", hide))
-        assert document_assigns(view) == {%{}, %{}}
+        # The action runs on the scheduler's serial lane (ADR 0058).
+        assert eventually(fn -> document_assigns(view) == {%{}, %{}} end)
 
         # Without one (an old or shared link to a record with no document):
         # the address holds the pane open, but nothing is drawn.

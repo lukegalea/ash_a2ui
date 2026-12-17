@@ -72,18 +72,14 @@ if System.get_env("ASH_A2UI_LIVE_SOCKET_DIR") do
       press_on("A1", "Scribble")
 
       # the call is out: the surface says so
-      Browser.run(
-        ~s|await page.locator("[data-a2ui-pending='true']").first().waitFor();|
-      )
+      Browser.run(~s|await page.locator("[data-a2ui-pending='true']").first().waitFor();|)
 
       # a second, independent call goes out while the first waits
       press_on("B2", "Recall")
 
       answer_scribbles()
 
-      Browser.run(
-        ~s|await page.locator("[data-phx-main]:not([data-a2ui-pending])").waitFor();|
-      )
+      Browser.run(~s|await page.locator("[data-phx-main]:not([data-a2ui-pending])").waitFor();|)
 
       drop_register()
     end
@@ -148,9 +144,8 @@ if System.get_env("ASH_A2UI_LIVE_SOCKET_DIR") do
       Browser.run(~s|await page.waitForURL(/\\/orders\\//, {timeout: 10_000});|)
 
       # and the click drew no View control: the row's actions are the link
-      assert Browser.run(
-               ~s|return #{row("A1")}.getByRole("button", {name: "View"}).count();|
-             ) == 0
+      assert Browser.run(~s|return #{row("A1")}.getByRole("button", {name: "View"}).count();|) ==
+               0
     end
   end
 end

@@ -119,3 +119,18 @@ test("a refresh that inserts a row moves the rows, and none are recreated", asyn
   }
   assert.ok(row(grid, "r0"), "the new row renders");
 });
+
+test("a refresh's per-row write shows in the grid, and a batch of them lands in order", async () => {
+  const {hook, grid} = await mountGrid();
+  const write = (index, value) => ({version: "1.0", updateDataModel: {surfaceId: "s1", path: `/records/${index}`, value}});
+  const before = row(grid, "r2");
+
+  hook.processMessages([write(1, {id: "r2", name: "Beta II"}), write(0, {id: "r1", name: "Alpha II"})]);
+  await settle();
+
+  // The catalogs bind the list as a whole: a write to one row of it must reach them.
+  assert.ok(row(grid, "r1").textContent.includes("Alpha II"), "row 1 shows its new name");
+  assert.ok(row(grid, "r2").textContent.includes("Beta II"), "row 2 shows its new name");
+  assert.ok(row(grid, "r3").textContent.includes("Gamma"), "the row nobody wrote is as it was");
+  assert.equal(row(grid, "r2"), before, "the written row keeps its element");
+});

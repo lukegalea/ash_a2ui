@@ -16,6 +16,7 @@ defmodule AshA2ui.Verifiers.VerifyActionFeedback do
 
   use Spark.Dsl.Verifier
 
+  alias Ash.Resource.Info, as: ResourceInfo
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -53,20 +54,18 @@ defmodule AshA2ui.Verifiers.VerifyActionFeedback do
   end
 
   defp verify_action(module, %{optimistic: optimistic} = action, fields) do
-    cond do
-      # A remove-overlay needs no answer from a dialog or the host; a
-      # confirmed, dangerous or host-delegated action is answered elsewhere.
-      (action.confirm != nil or action.tone != nil or action.via != nil) and
-          optimistic != nil ->
-        {:error,
-         error(
-           module,
-           action,
-           "a confirmed, dangerous or host-delegated action is never optimistic"
-         )}
-
-      true ->
-        field_issue(module, action, optimistic, fields) || :ok
+    # A remove-overlay needs no answer from a dialog or the host; a
+    # confirmed, dangerous or host-delegated action is answered elsewhere.
+    if (action.confirm != nil or action.tone != nil or action.via != nil) and
+         optimistic != nil do
+      {:error,
+       error(
+         module,
+         action,
+         "a confirmed, dangerous or host-delegated action is never optimistic"
+       )}
+    else
+      field_issue(module, action, optimistic, fields) || :ok
     end
   end
 
@@ -100,9 +99,9 @@ defmodule AshA2ui.Verifiers.VerifyActionFeedback do
   # the resource module itself; a composed surface (a Dynamic module) has
   # none, and its optimistic fields are checked when the host compiles.
   defp public_fields(module) when is_atom(module) do
-    if Code.ensure_loaded?(module) and Ash.Resource.Info.resource?(module) do
-      Enum.map(Ash.Resource.Info.attributes(module), & &1.name) ++
-        for calc <- Ash.Resource.Info.calculations(module), calc.public?, do: calc.name
+    if Code.ensure_loaded?(module) and ResourceInfo.resource?(module) do
+      Enum.map(ResourceInfo.attributes(module), & &1.name) ++
+        for calc <- ResourceInfo.calculations(module), calc.public?, do: calc.name
     else
       []
     end

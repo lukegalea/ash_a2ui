@@ -514,6 +514,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     use Phoenix.Component
 
+    alias AshA2ui.LiveRenderer.Scheduler
+
     import Phoenix.LiveView,
       only: [
         attach_hook: 4,
@@ -793,7 +795,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           ash_a2ui_preview: nil,
           ash_a2ui_page: nil,
           ash_a2ui_page_sent: nil,
-          ash_a2ui_scheduler: AshA2ui.LiveRenderer.Scheduler.new(),
+          ash_a2ui_scheduler: Scheduler.new(),
           ash_a2ui_job: 0,
           ash_a2ui_form_submitted: []
         )
@@ -902,37 +904,35 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
             socket
 
           %{^name => %{built?: true} = state} ->
-            # A surface that is built keeps its element: its selection is
-            # re-read in a task and pushed as one root write, so the browser
-            # never remounts it (no createSurface).
-            n = socket.assigns.ash_a2ui_job + 1
-            key = {:ash_a2ui, :model, {:surface, name}, n}
-            surface_ui = surface.ui
-            data_model_fn = config.data_model_fn
-            opts = state_opts(call_opts(socket), state) ++ [scope: :full]
-
-            fun = fn _inputs ->
-              {:retained_surface, name, data_model_fn.(surface_ui, opts)}
-            end
-
-            {scheduler, starts} =
-              AshA2ui.LiveRenderer.Scheduler.push(
-                socket.assigns.ash_a2ui_scheduler,
-                :model,
-                key,
-                name,
-                fun
-              )
-
-            socket
-            |> assign(ash_a2ui_scheduler: scheduler, ash_a2ui_job: n)
-            |> update_surface_state(name, &%{&1 | selection: selection})
-            |> start_model_jobs(starts, %{})
+            reread_built_surface(socket, config, surface, state, selection)
 
           _changed ->
             start_surface(socket, config, surface, selection)
         end
       end)
+    end
+
+    # A surface that is built keeps its element: its selection is re-read in
+    # a task and pushed as one root write, so the browser never remounts it
+    # (no createSurface).
+    defp reread_built_surface(socket, config, surface, state, selection) do
+      name = surface.name
+      n = socket.assigns.ash_a2ui_job + 1
+      key = {:ash_a2ui, :model, {:surface, name}, n}
+      opts = state_opts(call_opts(socket), state) ++ [scope: :full]
+      fun = retained_surface_fun(name, surface.ui, config.data_model_fn, opts)
+
+      {scheduler, starts} =
+        Scheduler.push(socket.assigns.ash_a2ui_scheduler, :model, key, name, fun)
+
+      socket
+      |> assign(ash_a2ui_scheduler: scheduler, ash_a2ui_job: n)
+      |> update_surface_state(name, &%{&1 | selection: selection})
+      |> start_model_jobs(starts, %{})
+    end
+
+    defp retained_surface_fun(name, surface_ui, data_model_fn, opts) do
+      fn _inputs -> {:retained_surface, name, data_model_fn.(surface_ui, opts)} end
     end
 
     defp put_surface_state(socket, name, state) do
@@ -1262,29 +1262,27 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         when is_map(tracked_state) and is_map(params) do
       url_q = query_params(params["q"]) || %{}
 
-      cond do
-        Map.has_key?(tracked_state, "page") ->
-          # A single-table surface: the address's `q` is the query's state.
-          if url_table_diff?(tracked_state, url_q),
-            do: [
+      if Map.has_key?(tracked_state, "page") do
+        # A single-table surface: the address's `q` is the query's state.
+        if url_table_diff?(tracked_state, url_q),
+          do: [
+            AshA2ui.ActionHandler.ash_action_call(ui, "query", %{
+              "query" => url_table_state(url_q)
+            })
+          ],
+          else: []
+      else
+        # A multi-table surface: `q[<table>]` per table.
+        for {table, url_table} <- url_q,
+            is_map(url_table),
+            table_state = tracked_state[table],
+            is_map(table_state),
+            url_table_diff?(table_state, url_table),
+            do:
               AshA2ui.ActionHandler.ash_action_call(ui, "query", %{
-                "query" => url_table_state(url_q)
+                "component" => table,
+                "query" => url_table_state(url_table)
               })
-            ],
-            else: []
-
-        true ->
-          # A multi-table surface: `q[<table>]` per table.
-          for {table, url_table} <- url_q,
-              is_map(url_table),
-              table_state = tracked_state[table],
-              is_map(table_state),
-              url_table_diff?(table_state, url_table),
-              do:
-                AshA2ui.ActionHandler.ash_action_call(ui, "query", %{
-                  "component" => table,
-                  "query" => url_table_state(url_table)
-                })
       end
     end
 
@@ -1361,7 +1359,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           fun = fn _inputs -> {:url_ctx, data_model_fn.(ui, opts)} end
 
           {scheduler, starts} =
-            AshA2ui.LiveRenderer.Scheduler.push(
+            Scheduler.push(
               socket.assigns.ash_a2ui_scheduler,
               :model,
               key,
@@ -1566,11 +1564,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       read? = lane == :read
 
       cond do
-        read? and AshA2ui.LiveRenderer.Scheduler.stale?(scheduler, key) ->
+        read? and Scheduler.stale?(scheduler, key) ->
           # The write landed first: read again, with the same inputs.
           {scheduler, starts} =
-            AshA2ui.LiveRenderer.Scheduler.push(
-              AshA2ui.LiveRenderer.Scheduler.done(scheduler, :read, key) |> elem(0),
+            Scheduler.push(
+              Scheduler.done(scheduler, :read, key) |> elem(0),
               :read,
               rekey(key, socket),
               surface_name,
@@ -1582,11 +1580,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
            |> assign(ash_a2ui_scheduler: scheduler)
            |> start_jobs(starts, inputs)}
 
-        read? and AshA2ui.LiveRenderer.Scheduler.superseded?(scheduler, key) ->
+        read? and Scheduler.superseded?(scheduler, key) ->
           # A newer search of this picker answered: keep this call's answer
           # (it settles), drop its writes.
           {_outcome, messages} = action_result
-          {scheduler, _} = AshA2ui.LiveRenderer.Scheduler.done(scheduler, :read, key)
+          {scheduler, _} = Scheduler.done(scheduler, :read, key)
           responses = Enum.filter(messages, &is_map_key(&1, "agentFunctionResponse"))
 
           {:halt,
@@ -1598,10 +1596,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         true ->
           {scheduler, starts, _write?} =
             if read? do
-              {t, starts} = AshA2ui.LiveRenderer.Scheduler.done(scheduler, :read, key)
+              {t, starts} = Scheduler.done(scheduler, :read, key)
               {t, starts, false}
             else
-              AshA2ui.LiveRenderer.Scheduler.done(scheduler, :serial, key)
+              Scheduler.done(scheduler, :serial, key)
             end
 
           socket =
@@ -1636,7 +1634,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
            socket
          ) do
       {scheduler, starts, _write?} =
-        AshA2ui.LiveRenderer.Scheduler.done(socket.assigns.ash_a2ui_scheduler, :serial, key)
+        Scheduler.done(socket.assigns.ash_a2ui_scheduler, :serial, key)
 
       socket =
         socket
@@ -1913,7 +1911,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # (`AshA2ui.LiveRenderer.Scheduler`).
     defp schedule_action(config, surface, message, socket, extra_opts) do
       {name, _context} = action_name(message) || {"", %{}}
-      lane = AshA2ui.LiveRenderer.Scheduler.lane(name)
+      lane = Scheduler.lane(name)
       n = socket.assigns.ash_a2ui_job + 1
       surface_name = if surface, do: surface.name, else: :main
       key = {:ash_a2ui, lane, surface_name, n}
@@ -1924,7 +1922,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       pushed = System.monotonic_time()
 
       {scheduler, starts} =
-        AshA2ui.LiveRenderer.Scheduler.push(
+        Scheduler.push(
           socket.assigns.ash_a2ui_scheduler,
           lane,
           key,
@@ -2349,7 +2347,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       fun = fn inputs -> {:refresh, build_refresh(config, cells, inputs)} end
 
       {scheduler, starts} =
-        AshA2ui.LiveRenderer.Scheduler.push(
+        Scheduler.push(
           socket.assigns.ash_a2ui_scheduler,
           :model,
           key,
@@ -2472,12 +2470,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     # The named cells, read as the last pushed /query and /context say.
     defp refreshed(config, [_ | _] = cells, opts) do
-      try do
-        AshA2ui.ActionHandler.refresh_tables!(config.ui, cells, opts)
-      rescue
-        # The world can no longer be read: the whole page says so.
-        AshA2ui.World.Refused -> [config.data_model_fn.(config.ui, opts)]
-      end
+      AshA2ui.ActionHandler.refresh_tables!(config.ui, cells, opts)
+    rescue
+      # The world can no longer be read: the whole page says so.
+      AshA2ui.World.Refused -> [config.data_model_fn.(config.ui, opts)]
     end
 
     defp refreshed(config, _all, opts),

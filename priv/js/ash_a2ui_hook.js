@@ -1555,7 +1555,7 @@ export const AshA2ui = {
    */
   keepCells(batch) {
     const answer = batch.some((message) => respondedCallId(message) !== undefined);
-    return batch.map((message) => {
+    return this.rowsAsLists(batch).map((message) => {
       const created = message && message.createSurface;
       if (created) {
         // Only a list with cells to type into has anything to keep.
@@ -1575,19 +1575,6 @@ export const AshA2ui = {
 
       const dataModel = this.surfaceDataModel(update.surfaceId);
 
-      // A refresh's per-row write: merge the row into the list a person's
-      // typed cells live beside, and remember it there.
-      if (!whole && RECORDS_ROW.test(update.path)) {
-        const base = update.path.replace(/\/\d+$/, "");
-        const index = Number(update.path.match(/(\d+)$/)[1]);
-        const current = dataModel ? dataModel.get(base) : undefined;
-        const row = lists[0][1];
-        const kept = answer || !dataModel ? row : keepCellEdits([row], sent.get(base), current)[0];
-        const list = Array.isArray(current) ? current.slice() : [];
-        list[Math.min(index, list.length)] = kept;
-        sent.set(base, copyJson(list));
-        return message;
-      }
       const rows = lists.map(([path, value]) => {
         const kept = answer || whole || !dataModel ? value : keepCellEdits(value, sent.get(path), dataModel.get(path));
         sent.set(path, copyJson(value));
@@ -1598,6 +1585,33 @@ export const AshA2ui = {
         ? rows[0][1]
         : {...update.value, ...Object.fromEntries(rows.map(([path, each]) => [path.split("/")[2], each]))};
       return {...message, updateDataModel: {...update, value}};
+    });
+  },
+
+  /**
+   * A refresh's per-row write (`/records/<i>`) as the write the catalogs read:
+   * the catalogs bind a list as a whole (`/records`), and a write to one of
+   * its rows does not reach that binding. The server keeps its payload small;
+   * here the row is put into the list that is there, and the whole list is
+   * written, in the order the batch gives them. Where there is no surface yet
+   * to take the row, it stays as it is.
+   */
+  rowsAsLists(batch) {
+    const lists = new Map();
+    return batch.map((message) => {
+      const update = message && message.updateDataModel;
+      if (!update || wholeModel(update) || !RECORDS_ROW.test(update.path)) return message;
+      const base = update.path.replace(/\/\d+$/, "");
+      const key = `${update.surfaceId}${base}`;
+      if (!lists.has(key)) {
+        const dataModel = this.surfaceDataModel(update.surfaceId);
+        const current = dataModel ? dataModel.get(base) : undefined;
+        if (!Array.isArray(current)) return message;
+        lists.set(key, current.slice());
+      }
+      const list = lists.get(key);
+      list[Math.min(Number(update.path.match(/(\d+)$/)[1]), list.length)] = copyJson(update.value);
+      return {...message, updateDataModel: {...update, path: base, value: list.slice()}};
     });
   },
 

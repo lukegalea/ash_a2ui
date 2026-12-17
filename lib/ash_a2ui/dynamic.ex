@@ -1907,7 +1907,7 @@ defmodule AshA2ui.Dynamic do
         "optimistic" => %{
           "description" =>
             "What the browser shows the moment the row action dispatches (3.86), before the " <>
-              "server answers: \"remove\" takes the row out of its list; {\"set\": <field>, " <>
+              ~s|server answers: "remove" takes the row out of its list; {"set": <field>, | <>
               "\"from\": <prompt field>} moves it to the lane whose section value is the typed " <>
               "prompt field's value. The answer replaces the overlay; a failure restores the " <>
               "row and shows why beside it (\"on_failure\").",

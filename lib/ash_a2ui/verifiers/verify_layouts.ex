@@ -53,13 +53,14 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
     with :ok <- verify_placement(components, module),
          :ok <- verify_hide_when_empty(dsl_state, components, module) do
       Enum.reduce_while(components, :ok, fn component, :ok ->
-        with :ok <- verify_component(component, module),
-             :ok <- verify_row_opens(fields, component, module) do
-          {:cont, :ok}
-        else
-          {:error, error} -> {:halt, {:error, error}}
-        end
+        halt_on_error(verify_one(component, fields, module))
       end)
+    end
+  end
+
+  defp verify_one(component, fields, module) do
+    with :ok <- verify_component(component, module) do
+      verify_row_opens(fields, component, module)
     end
   end
 
@@ -204,7 +205,7 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
     cond do
       component.select_context ->
         {:error,
-         Spark.Error.DslError.exception(
+         DslError.exception(
            module: module,
            path: [:a2ui, :component, component.name],
            message:
@@ -216,7 +217,7 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
           do: :ok,
           else:
             {:error,
-             Spark.Error.DslError.exception(
+             DslError.exception(
                module: module,
                path: [:a2ui, :component, component.name],
                message:
@@ -225,7 +226,7 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
 
       true ->
         {:error,
-         Spark.Error.DslError.exception(
+         DslError.exception(
            module: module,
            path: [:a2ui, :component, component.name],
            message: "row_opens #{inspect(field)} names a field the table does not declare"
