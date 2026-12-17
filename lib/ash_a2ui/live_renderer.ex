@@ -2449,10 +2449,6 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
       {messages, held} = AshA2ui.Refresh.messages(config.ui, model, inputs[:held], opts)
 
-      IO.puts(
-        "DBG refresh paths=#{inspect(Enum.map(messages, & &1["updateDataModel"]["path"]))} held_records=#{inspect(inputs[:held].records)}"
-      )
-
       {surface_models, surface_messages, surface_helds} =
         Enum.reduce(config.surfaces, {[], [], %{}}, fn surface, {models, msgs, helds} ->
           name = surface.name

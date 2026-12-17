@@ -1241,7 +1241,19 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
         send(view.pid, :anything_changed)
         assert_receive {:data_model_fn, AshA2ui.Test.VisitDocumentUI, _opts}, 1_000
-        assert document_assigns(view) == {%{"referral" => true}, %{"referral" => true}}
+
+        # The refresh runs in a task (ADR 0058): its delivery lands after the read.
+        assert eventually(fn ->
+                 document_assigns(view) == {%{"referral" => true}, %{"referral" => true}}
+               end)
+      end
+
+      defp eventually(fun, tries \\ 100) do
+        cond do
+          fun.() -> true
+          tries == 0 -> false
+          true -> Process.sleep(20) && eventually(fun, tries - 1)
+        end
       end
 
       # What the address holds open, and what is drawn.
@@ -1448,8 +1460,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         {:ok, view, _html} = live(conn, "/live-renderer/document-submit")
         assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
 
-        assert {:error, {:live_redirect, %{to: "/agreements/" <> id}}} =
-                 submit(view, agreement_draft())
+        # The submit runs in a task (ADR 0058): the redirect lands after the hook returns.
+        submit(view, agreement_draft())
+        {"/agreements/" <> id, _flash} = assert_redirect(view)
 
         assert_receive {:document_submitted, %{"id" => ^id}, "agreement"}
       end
