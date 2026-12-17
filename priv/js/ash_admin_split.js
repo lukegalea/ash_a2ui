@@ -300,9 +300,18 @@ export function defineSplitElement({A2uiLitElement, A2uiController, apis, lit, s
         this.requestUpdate();
       };
 
+      // The renderer gives the element its context after it is connected (the
+      // upstream renderer after 0.15.0 does), so the watchers are put up
+      // again from the first update that has one.
+      willUpdate(changedProperties) {
+        super.willUpdate?.(changedProperties);
+        if (!this._slotUnwatch) this.watchSlots();
+      }
+
       // Redraw the slot states on writes to the pending entries and to each
       // preset column's context value.
       watchSlots() {
+        if (this._slotUnwatch) return;
         const dataModel = this.surface?.dataModel;
         if (!dataModel || typeof dataModel.subscribe !== "function") return;
         this._slotUnwatch = [
