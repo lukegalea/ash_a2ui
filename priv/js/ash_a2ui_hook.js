@@ -1159,6 +1159,17 @@ export const AshA2ui = {
       }
     }
 
+    // A row that opens its own page (catalog 3.89): the dispatch was the
+    // server's validation of the link; on acceptance the transport
+    // navigates, as it would for the linked cell's anchor (ADR 0059).
+    if (!response.error && args && args.name === "open_surface" && args.context) {
+      this.openSurface({
+        surface: args.context.surface,
+        recordId: args.context.recordId,
+        query: args.context.query,
+      });
+    }
+
     if (fetches) this.trackFetch(surfaceId, functionCallId, false);
     this.markPending(functionCallId, false);
     this.recordMetrics("action", {

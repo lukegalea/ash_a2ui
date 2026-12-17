@@ -6060,7 +6060,26 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           this.toggleRow((this.controller?.props?.rows || [])[index]);
           return;
         }
+        if (this.followRowOpensHref(rowClick, index)) return;
         this.onRowAction(rowClick, index);
+      }
+
+      /** A row that opens its own page through a plain link (`link_url`,
+       * catalog 3.89): the row's `_links[field]` carries the server-built
+       * `href` and no `surface`, so the click follows the address the way
+       * the cell's anchor would — no dispatch, no read (ADR 0059). Returns
+       * whether it followed. A link with a `surface` keeps dispatching, so
+       * the transport navigates after the server has validated it. */
+      followRowOpensHref(rowClick, index) {
+        if (!rowClick || rowClick.action !== "open_surface") return false;
+        const field = rowClick.context?.field;
+        const row = (this.controller?.props?.rows || [])[index];
+        const link = field && row && row._links ? row._links[field] : null;
+        if (!link || typeof link.href !== "string" || link.href === "" || link.surface) {
+          return false;
+        }
+        globalThis.location.assign(link.href);
+        return true;
       }
 
       onRowKey(event, index) {

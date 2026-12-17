@@ -2080,7 +2080,16 @@ defmodule AshA2ui.Encoder do
   def row_click(view, %{component: %{row_opens: field}} = table) do
     linked = Enum.find(view.tables, &(&1.component == table.component))
 
-    if linked && MapSet.member?(Map.get(linked, :openable_links, MapSet.new()), field) do
+    # A `link_url` field has no surface to veto: `row_opens` is the
+    # declaration, and the click follows the server-built href (ADR 0059).
+    url_linked =
+      case Map.get(view.fields, field) do
+        %{link_url: name} when not is_nil(name) -> true
+        _other -> false
+      end
+
+    if url_linked ||
+         (linked && MapSet.member?(Map.get(linked, :openable_links, MapSet.new()), field)) do
       %{
         "label" => t(view, msg("Open")),
         "action" => "open_surface",
