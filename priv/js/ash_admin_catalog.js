@@ -109,14 +109,15 @@
  * ## Schema provenance
  *
  * `@a2ui/web_core`'s GenericBinder classifies binding-capable props by
- * introspecting zod 3 internals. The component schemas are therefore
+ * introspecting the schemas' zod internals. The binding props are therefore
  * composed from web_core's own exported builders (`DynamicStringSchema`,
  * `DynamicValueSchema`, `ActionSchema`, `ChildListSchema`, ... imported
  * from `@a2ui/web_core/v1_0`, the SAME module instance the binder uses),
- * and static props take their primitives from web_core's exported schemas
- * too, so the whole tree is binder-visible whatever zod the host bundles.
- * The envelope keys (`@accessibility`, `@checks`) are the renderer's, not
- * the components'.
+ * and static props are plain primitives of the host's `zod`. The host's zod
+ * must be the same major as web_core's: `buildSchemas` throws at catalog
+ * creation otherwise, where a mismatch used to degrade every prop to STATIC
+ * silently (issue #5). The envelope keys (`@accessibility`, `@checks`) are
+ * the renderer's, not the components'.
  */
 
 import {
@@ -647,22 +648,18 @@ export function saveSpec(props, choice) {
   };
 }
 
-// Schema builders from web_core's OWN zod (3.x), the instance the
-// GenericBinder introspects. Importing the module directly (rather than
-// receiving builders through `deps`) guarantees instance identity: the
-// host bundle resolves the same specifier the renderer uses, so there is
-// no dual-zod hazard regardless of which zod the host itself bundles.
+// Binding schemas from `@a2ui/web_core`'s own exported builders: they carry
+// the `REF:` stamps the GenericBinder keys on, and are imported from the same
+// module the renderer uses. Static props are built with the host's `zod`,
+// which must be the same major as web_core's (see `buildSchemas`).
+import {z} from "zod";
 import {
   ActionSchema,
   ChildListSchema,
-  ComponentIdSchema,
-  CreateSurfaceMessageSchema,
   DynamicBooleanSchema,
   DynamicNumberSchema,
   DynamicStringSchema,
   DynamicValueSchema,
-  TextApi,
-  WeightSchema,
 } from "@a2ui/web_core/v1_0";
 
 /** The admin catalog id a surface must declare to resolve here. */
@@ -948,15 +945,14 @@ export function createAshAdminCatalog(deps) {
  * Every BEHAVIOR-BEARING (binding-capable) prop is composed from
  * `@a2ui/web_core`'s own exported builders — `DynamicStringSchema`,
  * `DynamicNumberSchema`, `DynamicBooleanSchema`, `DynamicValueSchema`,
- * `ChildListSchema`, `ActionSchema` — which are built on web_core's zod 3
- * and stamped with the `REF:common_types.json#/$defs/...` descriptions the
- * GenericBinder's `scrapeSchemaBehavior` keys on first. (The hand-built
- * host-z unions this file used before classified only via the binder's
- * zod-3 union-shape fallback, so they silently degraded to STATIC under a
- * host zod 4 — the issue #5 root cause.) Static props (plain strings,
- * numbers, booleans, enums, records) derive their primitives from
- * web_core's exported schemas too, via public zod-3 accessors, so the
- * whole schema tree is binder-visible regardless of the host zod.
+ * `ChildListSchema`, `ActionSchema` — which are stamped with the
+ * `REF:common_types.json#/$defs/...` descriptions the GenericBinder's
+ * `scrapeSchemaBehavior` keys on first. (Hand-built host-z unions classify
+ * only via the binder's union-shape fallback and degraded to STATIC under a
+ * mismatched zod — the issue #5 root cause.) Static props (plain strings,
+ * numbers, booleans, enums, records) are plain primitives of the host's
+ * `zod`, which must be the same major as web_core's; the first statement
+ * of this function throws if it is not.
  *
  * Exported for host-side verification (the binder classification repro).
  *
@@ -965,25 +961,27 @@ export function createAshAdminCatalog(deps) {
  * component validation.
  */
 export function buildSchemas(basicCatalog = null) {
-  // --- static primitives on web_core's own zod ------------------------------
-  // Taken from web_core's exported schemas through public zod-3 API
-  // (`.unwrap()`, `.removeDefault()`, `.array()`, static `.create()`), so
-  // static props need no host `z`. Each primitive classifies STATIC in the
-  // binder (plain ZodString/Number/Boolean/Any/Record; `ComponentIdSchema`
-  // is a plain ZodString whose `component-id` child-ref stamp only matters
-  // inside ChildList classification, which these positions never reach).
-  const createSurface = CreateSurfaceMessageSchema.shape.createSurface.shape;
+  // --- static primitives on the host's zod ---------------------------------
+  // Binding-capable props come from web_core's builders (the binder's
+  // definitions); static props are plain host-zod primitives, which classify
+  // STATIC. They compose with web_core's schemas only when both are the same
+  // zod major, so a mismatch fails loudly here (issue #5 failed silently:
+  // every prop degraded to STATIC and rendered as `[object Object]`).
+  if (("_zod" in z.string()) !== ("_zod" in DynamicStringSchema)) {
+    throw new Error(
+      "ash_a2ui admin catalog: the host's zod and @a2ui/web_core's zod are different major versions; install the zod major @a2ui/web_core depends on",
+    );
+  }
   // An empty object with no description (a REF description, like
   // Checkable's, would classify every admin component as that def).
-  const EmptyObject = CreateSurfaceMessageSchema.pick({}).strip();
-  const Str = ComponentIdSchema;
-  const Num = WeightSchema;
-  const Bool = createSurface.sendDataModel.unwrap();
-  const RecordAny = createSurface.dataModel.unwrap();
-  const Any = RecordAny.valueSchema;
-  const ArrayOf = (element) => element.array();
-  const ZodEnum = TextApi.schema.shape.variant.unwrap().removeDefault().constructor;
-  const EnumOf = (values) => ZodEnum.create(values);
+  const EmptyObject = z.object({});
+  const Str = z.string();
+  const Num = z.number();
+  const Bool = z.boolean();
+  const Any = z.any();
+  const RecordAny = z.record(z.string(), Any);
+  const ArrayOf = (element) => z.array(element);
+  const EnumOf = (values) => z.enum(values);
 
   const formatEnum = () => EnumOf(["text", "datetime", "boolean", "number"]).optional();
 
