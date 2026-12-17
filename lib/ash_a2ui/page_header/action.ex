@@ -21,6 +21,7 @@ defmodule AshA2ui.PageHeader.Action do
     variant: :secondary,
     refusals: [],
     visible_when: [],
+    inputs: [],
     __spark_metadata__: nil
   ]
 
@@ -35,6 +36,7 @@ defmodule AshA2ui.PageHeader.Action do
           tone: :danger | nil,
           refusals: [AshA2ui.Refusal.rule()],
           visible_when: [{atom, term}],
+          inputs: [{atom, atom}],
           effects: atom | nil,
           key: String.t() | nil
         }

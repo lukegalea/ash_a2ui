@@ -4196,7 +4196,22 @@ defmodule AshA2ui do
       ],
       run: [
         type: :atom,
-        doc: "An update action of the header's context record, run with no input."
+        doc: """
+        An update action of the header's context record, run with no input
+        other than its `inputs`.
+        """
+      ],
+      inputs: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        Arguments of the `run` action, each from a public field of the record
+        as the page shows it: `inputs digest: :shown_digest`. The value is the
+        one the person saw when they pressed the button, not the record's
+        value when the action runs, so an action can refuse a record that has
+        changed since it was shown. A value the client does not send is not
+        sent to the action. With `run` only.
+        """
       ],
       href: [
         type: :atom,

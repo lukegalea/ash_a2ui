@@ -1846,9 +1846,10 @@ defmodule AshA2ui.ActionHandler do
     with {:ok, action} <- page_action_target(view, header, context),
          {:ok, record_id} <- page_action_record_id(view, context) do
       resource = view.contexts[header.context].resource
+      inputs = page_action_inputs(action, context)
 
       previewed(view, resource, action.run, action.effects, fn loads ->
-        page_action_record(view, header, action, record_id, env, loads)
+        page_action_record(view, header, action, record_id, inputs, env, loads)
       end)
     end
   end
@@ -3503,22 +3504,23 @@ defmodule AshA2ui.ActionHandler do
     with {:ok, action} <- page_action_target(view, header, context),
          {:ok, record_id} <- page_action_record_id(view, context) do
       card = fn -> page_action_detail(view, header, record_id, env) end
+      inputs = page_action_inputs(action, context)
 
       header
-      |> run_page_action(action, record_id, card, env)
+      |> run_page_action(action, record_id, inputs, card, env)
       |> read_again(view.contexts[header.context].resource, action.run, env, card)
     end
   end
 
-  defp run_page_action(header, action, record_id, card, %{view: view} = env) do
-    with {:ok, record} <- page_action_record(view, header, action, record_id, env) do
+  defp run_page_action(header, action, record_id, inputs, card, %{view: view} = env) do
+    with {:ok, record} <- page_action_record(view, header, action, record_id, inputs, env) do
       env =
         env
         |> Map.put(:invoked, action.run)
         |> Map.put(:setting, Map.get(view.actions, action.run))
         |> Map.put(:shown_fields, [])
 
-      result = update_record(record, action.run, %{}, env.ash_opts)
+      result = update_record(record, action.run, inputs, env.ash_opts)
       text = page_action_done(view, action)
 
       with {:ok, messages} <- after_write(result, env, text),
@@ -3559,11 +3561,21 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
+  # What the button sends of its record as it was shown (`inputs`): only the arguments it
+  # declares, whatever else the client sends.
+  defp page_action_inputs(action, context) do
+    case Map.get(context, "inputs") do
+      %{} = shown -> AshA2ui.PageHeader.inputs(action, shown)
+      _none -> %{}
+    end
+  end
+
   defp page_action_record(
          view,
          header,
          action,
          record_id,
+         inputs,
          %{ash_opts: ash_opts} = env,
          loads \\ []
        ) do
@@ -3573,7 +3585,7 @@ defmodule AshA2ui.ActionHandler do
 
     case ContextRunner.fetch_selected(view, context, record_id, env.selected, ash_opts, loads) do
       {:ok, record} ->
-        if AshA2ui.PageHeader.offered?(action, record, ash_opts),
+        if AshA2ui.PageHeader.offered?(action, record, ash_opts, inputs),
           do: {:ok, record},
           else: {:error, [status(view, unavailable_text(view, action.run))]}
 

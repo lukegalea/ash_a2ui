@@ -1717,6 +1717,7 @@ defmodule AshA2ui.Encoder do
   defp header_action(action, path, view) do
     context =
       %{"action" => to_string(action.name), "recordId" => %{"@path" => "#{path}/id"}}
+      |> maybe_put("inputs", shown_inputs(action, path))
       |> put_contexts_binding(view)
 
     %{
@@ -1731,6 +1732,16 @@ defmodule AshA2ui.Encoder do
     |> put_tone(action.tone)
     |> maybe_put("title", action.title)
     |> maybe_put("key", action.key)
+  end
+
+  # What a button sends of its record as the page shows it (`inputs`): each field is
+  # bound to the record's place in the data model, and read when the button is pressed.
+  defp shown_inputs(%{inputs: []}, _path), do: nil
+
+  defp shown_inputs(%{inputs: inputs}, path) do
+    Map.new(inputs, fn {argument, field} ->
+      {to_string(argument), %{"@path" => "#{path}/#{field}"}}
+    end)
   end
 
   # Catalog 3.5: the `lead true` components, drawn full width under the

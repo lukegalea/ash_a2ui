@@ -12,6 +12,14 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Added: an act sends what the page showed of its record
+- `inputs argument: :field` on a `header_action` or an `act` of `pinned_acts` sends arguments of its `run` action, each
+  from a public field of the record as the page shows it. An action that binds what the person saw, such as an
+  approval over a digest, can then refuse a record that changed since it was shown, in its own words. The button is
+  offered by `Ash.can?/3` with those arguments read from the record. Only declared arguments are sent, a value the
+  client leaves out is not sent, and `inputs` on a link, an argument the action does not take and a field the
+  record does not have do not compile.
+
 ### Added: a field override may label a field of a context's record
 - A `field` override may name a public attribute, calculation or aggregate of the resource a `context` reads, as it
   already may of a related table's. A surface whose `for_resource` is the rows it acts on (so their `row_actions`
