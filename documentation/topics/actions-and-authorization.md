@@ -464,3 +464,30 @@ Workarounds today: define separate surfaces per audience in standalone UI
 modules (`use AshA2ui.Standalone`, one module per audience) and choose which
 to render in plain Elixir. First-class support arrives with the roadmap
 context struct (`audience`-conditional surfaces) and field-visibility rules.
+
+## What the browser shows while the act runs (`optimistic`)
+
+```elixir
+action :move_ticket do
+  prompt_fields [:status]
+  optimistic {:set, :status, from: :status}
+  on_failure :restore
+end
+```
+
+Catalog 3.86. The moment the row action dispatches, the browser writes an overlay into the call's
+pending entry (`/ui/pending/<scope>`, a client-only path): `:remove` takes the row out of its list;
+`{:set, field, from: prompt_field}` moves a copy of the row — carrying `field = value` — into the lane
+whose section value is the typed value. The overlay is keyed by the call, so two rows' actions never
+interfere. When the answer lands it replaces the overlay; when the call fails, `on_failure :restore`
+drops it, the row returns, and the error is drawn beside the row.
+
+The rules, verified at compile time:
+
+* row actions only, and never on `confirm :destructive`, `tone :danger`, `prompt_fields` with
+  `optimistic :remove`, or `via` actions — those are answered through a dialog or the host;
+* `on_failure :restore` is required with `optimistic`;
+* the `field` of a `{:set, ...}` is a public attribute or public calculation of the resource, and
+  the `from:` field is one of the action's `prompt_fields`.
+
+A renderer that ignores the overlay draws rows as the server last wrote them, as before.

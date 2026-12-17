@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.88.0",
+        "version": "3.89.0",
         "changelog": {
+          "3.89.0": "Additive: the client-only /ui/pending and /ui/outcomes paths (a call's pending entry and its settled error — the server learns nothing of them); splitView columns carry preset (retained_inspector) with its context; a rowActions entry may carry optimistic (remove, or set with field and from). A renderer that ignores them draws rows positionally, draws no slot states and no optimistic overlays, as before. The catalogId is unchanged.",
           "3.65.0": "Additive: the matrixGrid component, a matrix whose cells have something beside their text: a mark, an assurance, a disagreement or a receipt. matrix binds the whole grid at /_matrix_<table>. Without those a matrix is drawn with basic components, as before, and its payload is unchanged. The catalogId is unchanged.",
           "3.75.0": "Additive: effects on a button of entityPage's header and of pinnedActs and on a rowActions entry of a dataGrid: the button asks first, in the confirmation dialog, which shows what the act will do to the record. The dialog asks for it when it opens, with an act_effects call that carries the context of the press and its name under of, and is answered with {known: true, effects: [text]} or {known: false, why: text}. Only an empty effects list says that there is nothing more. Any other answer, a failure and no answer are drawn as not known, with unknown. A renderer that ignores it runs the act on press, as before. The catalogId is unchanged.",
           "3.88.0": "Additive: strings on pagination, the pager's words in the reader's language: previous, next, page (with %{page} for the number), results (the pager's name for a screen reader when it has no label) and rowsPerPage. A renderer that ignores it draws its English words as before. The catalogId is unchanged.",

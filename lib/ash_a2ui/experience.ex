@@ -282,7 +282,7 @@ defmodule AshA2ui.Experience do
   3.88 a pager's words in the reader's language (`strings`).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.88.0"
+  def admin_catalog_version, do: "3.89.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

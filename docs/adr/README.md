@@ -61,3 +61,8 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0052](0052-a-chosen-record-is-said-by-a-name.md) | A chosen record is said by a name, never by its id | proposed |
 | [0053](0053-a-refresh-does-not-write-what-a-person-holds.md) | A refresh does not write what a person holds | proposed |
 | [0054](0054-the-host-has-the-word-on-an-action-of-a-composed-surface.md) | The host has the word on an action of a composed surface | proposed |
+| [0055](0055-feedback-belongs-to-the-call-that-asked-for-it.md) | Feedback belongs to the call that asked for it | proposed |
+| [0056](0056-optimism-is-an-overlay-the-answer-replaces.md) | Optimism is an overlay the answer replaces | proposed |
+| [0057](0057-a-column-may-be-a-retained-inspector.md) | A column may be a retained inspector | proposed |
+| [0058](0058-the-liveview-hands-its-work-to-tasks-and-keeps-the-order.md) | The LiveView hands its work to tasks and keeps the order | proposed |
+| [0059](0059-a-row-may-open-its-own-page-through-a-link-with-no-read.md) | A row may open its own page through a link, with no read | proposed |

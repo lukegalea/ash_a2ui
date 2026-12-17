@@ -8,6 +8,30 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: the responsiveness contract (admin catalog 3.89.0)
+
+- **Scoped pending and outcomes** (ADR 0055): each call's pending entry at
+  `/ui/pending/<scope>`, its settled error at `/ui/outcomes/<scope>`;
+  busy buttons settle on their own call; an error is shown beside its
+  row; searches answer out of order and a superseded search never writes
+  its rows. Client-only paths — the server learns nothing.
+- **The LiveView hands its work to tasks** (ADR 0058): writes in send
+  order, reads beside them and re-run after a write, superseded searches
+  dropped; `handle_async` hook delivery; refreshes and URL-context reads
+  off-process; `defer_surface`/`start_surface/3`; `on_settled`; per-call
+  telemetry.
+- **Optimistic overlays** (ADR 0056): `optimistic :remove` or
+  `{:set, field, from: prompt_field}` with `on_failure :restore` on row
+  actions; the grid overlays and restores at dispatch, verified at
+  compile time.
+- **A retained inspector column** (ADR 0057): `preset
+  :retained_inspector` keeps its pane mounted and reserved through
+  empty/loading/ready, fed by the grid's `ash-a2ui:slot-open`.
+- **Keyed rows and picker options** through lit/repeat; a superseded
+  search settles but never writes; a built extra surface whose selection
+  changed is pushed as one root write; the document pane prefetches its
+  PDF module; instrumentation (`ash-a2ui:metrics`, `el._ashA2uiMetrics`).
+
 Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159, EEF-CVE-2026-140867) and EEF-CVE-2026-126334, EEF-CVE-2026-128361, EEF-CVE-2026-129344 and EEF-CVE-2026-140436.
 
 Requires Elixir 1.20 or later.

@@ -301,3 +301,28 @@ A `select_context` table marks the row whose record is open: the row
 carries `aria-current="true"` and the row-active background while its
 selection context holds it, in the grid and in the cards. Never mark a
 row yourself; the renderer follows the selection.
+
+## A column that keeps its pane (`preset`)
+
+Catalog 3.86. A layout column may declare `preset :retained_inspector` — exactly one `context`, no
+`collapse`, one per layout:
+
+```elixir
+layout :inspect do
+  column :queue, weight: 1, expanded: true, components: [:table], contexts: [:ticket]
+  column :inspector,
+    weight: 2,
+    preset: :retained_inspector,
+    components: [:detail],
+    contexts: [:ticket]
+end
+```
+
+The wire carries `preset` and `context` on the column. The admin catalog draws the column as a
+slot whose box is reserved and whose children stay mounted through three states — `empty`
+(nothing selected), `loading` (a row opened its own record: the grid raises
+`ash-a2ui:slot-open` with the row's title before the `context_select` dispatches, and the slot
+heads the skeleton bars with it), and `ready` (the context value is in). Opening a record never
+remounts the pane.
+
+Verified at compile time: one context, no collapse, one retained inspector per layout.
