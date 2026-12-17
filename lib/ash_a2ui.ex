@@ -5345,6 +5345,17 @@ defmodule AshA2ui do
         sectioned tables do not take `select_context`.
         """
       ],
+      row_opens: [
+        type: :atom,
+        doc: """
+        The row click and its primary button follow the row's link for this
+        field (the record's own page) instead of selecting a context or
+        opening View (admin catalog 3.89): the click dispatches the
+        `open_surface` envelope the linked cell already builds, and the
+        transport navigates — no read, no selection. The field must declare a
+        `link`; not with `select_context`.
+        """
+      ],
       hide_when_empty: [
         type: :boolean,
         default: false,
