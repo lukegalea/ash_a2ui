@@ -78,7 +78,8 @@ defmodule AshA2ui.Dynamic.Promoter do
     expanded: :raw,
     collapse: :raw,
     components: :name_list,
-    contexts: :name_list
+    contexts: :name_list,
+    preset: :preset
   ]
 
   @document_pane_options [
@@ -219,7 +220,9 @@ defmodule AshA2ui.Dynamic.Promoter do
     prompt_fields: :name_list,
     prompt_title: :raw,
     visible_when: :raw_keyword,
-    via: :via
+    via: :via,
+    optimistic: :optimistic,
+    on_failure: :on_failure
   ]
 
   @context_options [
@@ -599,6 +602,18 @@ defmodule AshA2ui.Dynamic.Promoter do
   defp render(:band, band), do: render(:name_list, band)
 
   defp render(:window, %{"unit" => unit, "count" => count}), do: "{:#{unit}, #{count}}"
+
+  # Catalog 3.86: `optimistic`/`on_failure` read back as the DSL's atoms —
+  # identifier-shaped spec words, written as atom literals, never created
+  # beyond the two the schema declares.
+  defp render(:preset, name), do: ":" <> name
+
+  defp render(:optimistic, "remove"), do: ":remove"
+
+  defp render(:optimistic, %{"set" => field, "from" => prompt}),
+    do: "{:set, :#{field}, from: :#{prompt}}"
+
+  defp render(:on_failure, "restore"), do: ":restore"
 
   defp render(:receipt, true), do: "true"
   defp render(:receipt, %{"calc" => name}), do: "{:calc, :#{name}}"

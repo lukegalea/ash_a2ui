@@ -827,7 +827,19 @@ defmodule AshA2ui.Dynamic do
                     "Any but a form; each in at most one column."
                 ),
               "contexts" =>
-                Map.put(name_list, "description", "Contexts whose picker is in this column.")
+                Map.put(name_list, "description", "Contexts whose picker is in this column."),
+              "preset" => %{
+                "type" => "string",
+                "enum" => ["retained_inspector"],
+                "description" =>
+                  "What the column keeps (3.86): retained_inspector keeps its children " <>
+                    "mounted and its box reserved while the record it will show is read. " <>
+                    "It names exactly one context (\"context\") and cannot collapse."
+              },
+              "context" => %{
+                "type" => "string",
+                "description" => "The context a preset column shows."
+              }
             },
             "required" => ["name"],
             "additionalProperties" => false
@@ -1892,6 +1904,33 @@ defmodule AshA2ui.Dynamic do
             "Action arguments/accepts collected in a modal prompt before invoking (row actions only)."
           ),
         "prompt_title" => %{"type" => "string", "maxLength" => 120},
+        "optimistic" => %{
+          "description" =>
+            "What the browser shows the moment the row action dispatches (3.86), before the " <>
+              "server answers: \"remove\" takes the row out of its list; {\"set\": <field>, " <>
+              "\"from\": <prompt field>} moves it to the lane whose section value is the typed " <>
+              "prompt field's value. The answer replaces the overlay; a failure restores the " <>
+              "row and shows why beside it (\"on_failure\").",
+          oneOf: [
+            %{"type" => "string", "enum" => ["remove"]},
+            %{
+              "type" => "object",
+              "properties" => %{
+                "set" => %{"type" => "string", "maxLength" => 120},
+                "from" => %{"type" => "string", "maxLength" => 120}
+              },
+              "required" => ["set", "from"],
+              "additionalProperties" => false
+            }
+          ]
+        },
+        "on_failure" => %{
+          "type" => "string",
+          "enum" => ["restore"],
+          "description" =>
+            "Required with \"optimistic\": restore drops the overlay when the call fails — " <>
+              "the row returns — and the error is shown next to the row."
+        },
         "visible_when" => %{
           "type" => "object",
           "description" =>

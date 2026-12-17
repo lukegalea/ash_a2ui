@@ -1089,6 +1089,26 @@
                 "pattern": "^[a-z]$",
                 "description": "Optional (3.78): the letter that presses this button while it is shown and can be pressed. On the row that the focus is in."
               },
+              "optimistic": {
+                "type": "object",
+                "description": "Optional (3.86): what the browser shows the moment the entry dispatches, before the server answers — the overlay the answer replaces. kind remove takes the row out of its list; kind set moves a copy of the row, carrying field = the value typed into the prompt field from, into the lane whose section value is that value. A failure restores the row and shows why beside it.",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["remove", "set"]
+                  },
+                  "field": {
+                    "type": "string",
+                    "description": "kind set: the field the moved row's copy carries."
+                  },
+                  "from": {
+                    "type": "string",
+                    "description": "kind set: the prompt field the value was typed into."
+                  }
+                },
+                "required": ["kind"],
+                "additionalProperties": false
+              },
               "effects": {
                 "type": "object",
                 "description": "Optional (3.75): the button asks first, in the confirmation dialog, which shows what the act will do. The words of that dialog: its title and Cancel, label over the effects, reading while they are asked for (act_effects), none for an empty list, and unknown for anything else. The act cannot be confirmed while they are read, and is run on the record that they were read for.",

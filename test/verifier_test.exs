@@ -616,6 +616,180 @@ defmodule AshA2ui.VerifierTest do
     end
   end
 
+  describe "VerifyActionFeedback" do
+    test "optimistic without on_failure does not compile cleanly" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule OptimisticWithoutRestore do
+            @moduledoc false
+            use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+            attributes do
+              uuid_primary_key :id
+              attribute :name, :string, public?: true
+            end
+
+            actions do
+              defaults [:read, :destroy, create: :*, update: :*]
+            end
+
+            a2ui do
+              component :table do
+                fields [:name]
+                row_actions [:destroy]
+              end
+
+              action :destroy do
+                optimistic(:remove)
+              end
+            end
+          end
+        end)
+
+      assert result =~ "an optimistic action must say what happens when it fails"
+    end
+
+    test "on_failure without optimistic does not compile cleanly" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule RestoreWithoutOptimistic do
+            @moduledoc false
+            use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+            attributes do
+              uuid_primary_key :id
+              attribute :name, :string, public?: true
+            end
+
+            actions do
+              defaults [:read, :destroy, create: :*, update: :*]
+            end
+
+            a2ui do
+              component :table do
+                fields [:name]
+                row_actions [:destroy]
+              end
+
+              action :destroy do
+                on_failure(:restore)
+              end
+            end
+          end
+        end)
+
+      assert result =~ "on_failure without optimistic does nothing"
+    end
+
+    test "a confirmed action is never optimistic" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule ConfirmedOptimistic do
+            @moduledoc false
+            use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+            attributes do
+              uuid_primary_key :id
+              attribute :name, :string, public?: true
+            end
+
+            actions do
+              defaults [:read, :destroy, create: :*, update: :*]
+            end
+
+            a2ui do
+              component :table do
+                fields [:name]
+                row_actions [:destroy]
+              end
+
+              action :destroy do
+                confirm :destructive
+                optimistic(:remove)
+                on_failure(:restore)
+              end
+            end
+          end
+        end)
+
+      assert result =~ "never optimistic"
+    end
+
+    test "optimistic set names a public field and a declared prompt field" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule OptimisticUnknownField do
+            @moduledoc false
+            use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+            attributes do
+              uuid_primary_key :id
+              attribute :name, :string, public?: true
+            end
+
+            actions do
+              defaults [:read, :destroy, create: :*, update: :*]
+
+              update :move do
+                argument :lane, :string, allow_nil?: false
+              end
+            end
+
+            a2ui do
+              component :table do
+                fields [:name]
+                row_actions [:move]
+              end
+
+              action :move do
+                prompt_fields [:lane]
+                optimistic({:set, :lane, from: :lane})
+                on_failure(:restore)
+              end
+            end
+          end
+        end)
+
+      assert result =~ "names a field the resource does not have"
+
+      result =
+        capture_io(:stderr, fn ->
+          defmodule OptimisticUnknownPrompt do
+            @moduledoc false
+            use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+            attributes do
+              uuid_primary_key :id
+              attribute :lane, :string, public?: true
+            end
+
+            actions do
+              defaults [:read, :destroy, create: :*, update: :*]
+
+              update :move do
+                argument :lane, :string, allow_nil?: false
+              end
+            end
+
+            a2ui do
+              component :table do
+                fields [:lane]
+                row_actions [:move]
+              end
+
+              action :move do
+                prompt_fields [:lane]
+                optimistic({:set, :lane, from: :other})
+                on_failure(:restore)
+              end
+            end
+          end
+        end)
+
+      assert result =~ "is not one of the action's prompt_fields"
+    end
+  end
+
   describe "VerifyActions" do
     test "missing read_action does not compile cleanly" do
       result =

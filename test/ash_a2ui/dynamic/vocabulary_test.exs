@@ -296,6 +296,7 @@ defmodule AshA2ui.Dynamic.VocabularyTest do
         query: ~w(presets),
         context: ~w(resource),
         layout: ~w(columns),
+        layout_column: ~w(context),
         spec: ~w(resource title components queries fields actions contexts layout document_pane
                   page_header),
         page_header: ~w(tags meta actions),

@@ -176,7 +176,9 @@ defmodule AshA2ui.Dynamic.Parser do
     "expanded" => :expanded,
     "collapse" => :collapse,
     "components" => {:components, :name_list},
-    "contexts" => {:contexts, :name_list}
+    "contexts" => {:contexts, :name_list},
+    "preset" => {:preset, :existing_name},
+    "context" => {:context, :existing_name}
   }
 
   # How many columns, which is expanded and what stands in them is for the shared
@@ -191,8 +193,34 @@ defmodule AshA2ui.Dynamic.Parser do
     [column_def] = entity_def(:layout).entities[:columns]
 
     with {:ok, opts} <- convert_options(entry, @layout_column_keys, [], path),
+         {:ok, opts} <-
+           preset_opts(Map.get(entry, "preset"), Map.get(entry, "context"), opts, path),
          do: build_entity(:column, column_def, opts, [], path)
   end
+
+  # `preset` + the context it shows, cast to the DSL's atoms. The entity
+  # schema carries no `context` (it is the preset's, on the wire), so it is
+  # folded into `contexts` for the column to carry one context exactly.
+  defp preset_opts(nil, nil, opts, _path), do: {:ok, opts}
+  defp preset_opts(nil, _context, opts, _path), do: {:ok, opts}
+
+  defp preset_opts(preset, context, opts, path) when is_binary(preset) and is_binary(context) do
+    preset = String.to_atom(preset)
+    ctx = String.to_atom(context)
+
+    contexts =
+      Keyword.get(opts, :contexts, []) |> List.wrap() |> Enum.uniq() |> Enum.reject(&is_nil/1)
+
+    contexts = if ctx in contexts, do: contexts, else: contexts ++ [ctx]
+
+    {:ok,
+     opts
+     |> Keyword.delete(:context)
+     |> Keyword.merge(preset: preset, contexts: contexts)}
+  end
+
+  defp preset_opts(_preset, _context, _opts, path),
+    do: {:error, [Error.new(path, "preset must name its context")]}
 
   # The address parameter that opens the pane is the host's, so it is no key.
   @document_pane_keys %{
@@ -1140,20 +1168,59 @@ defmodule AshA2ui.Dynamic.Parser do
   }
 
   # `icon` is an icon name (text), not a field: it skips the name
-  # conversion other `icon` options take.
-  @action_nested ~w(via icon)
+  # conversion other `icon` options take. `optimistic` is cast separately.
+  @action_nested ~w(via icon optimistic on_failure)
 
   defp parse_action(entry, path, via_allowlist) when is_map(entry) do
+    optimistic_path = if is_list(path), do: path ++ ["optimistic"], else: "#{path}.optimistic"
+
+    # `on_failure` is a spec-schema word cast here; `optimistic` too.
     with {:ok, opts} <- convert_options(entry, @action_keys, @action_nested, path),
-         {:ok, via} <- via_spec(Map.get(entry, "via"), path, via_allowlist) do
+         {:ok, via} <- via_spec(Map.get(entry, "via"), path, via_allowlist),
+         {:ok, optimistic} <- optimistic_opts(Map.get(entry, "optimistic"), optimistic_path) do
       opts = if via, do: opts ++ [{:via, via}], else: opts
       opts = if Map.has_key?(entry, "icon"), do: opts ++ [{:icon, entry["icon"]}], else: opts
+      opts = Keyword.merge(opts, optimistic ++ on_failure_opts(entry))
+
       build_entity(:action, entity_def(:action), opts, [], path)
     end
   end
 
   defp parse_action(_entry, path, _via_allowlist),
     do: {:error, [Error.new(path, "each action must be a JSON object")]}
+
+  # "optimistic": "remove" or {"set": <field>, "from": <prompt field>} —
+  # the shape the spec schema declares, cast to the DSL's tuple.
+  defp optimistic_opts(nil, _path), do: {:ok, []}
+
+  defp on_failure_opts(entry) do
+    case Map.get(entry, "on_failure") do
+      nil -> []
+      "restore" -> [on_failure: :restore]
+    end
+  end
+
+  defp optimistic_opts("remove", _path), do: {:ok, [optimistic: :remove]}
+
+  defp optimistic_opts(%{"set" => field, "from" => prompt}, _path)
+       when is_binary(field) and is_binary(prompt),
+       do: {:ok, [optimistic: {:set, safe_atom(field), from: safe_atom(prompt)}]}
+
+  defp optimistic_opts(other, path),
+    do:
+      {:error,
+       [
+         Error.new(
+           path,
+           "expected \"remove\" or {\"set\": <field>, \"from\": <prompt field>}, got: #{inspect(other)}"
+         )
+       ]}
+
+  defp safe_atom(string) do
+    String.to_existing_atom(string)
+  rescue
+    _ -> String.to_atom(string)
+  end
 
   @via_regex ~r|\A(?<module>[A-Z][A-Za-z0-9_.]*)\.(?<function>[a-zA-Z_][a-zA-Z0-9_?!]*)/(?<arity>\d{1,3})\z|
 

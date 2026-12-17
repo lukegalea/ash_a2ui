@@ -191,6 +191,19 @@ defmodule AshA2ui.Verifiers.VerifySurfaceLayout do
     end
   end
 
+  # The shared context is fine when a retained inspector is one of the two
+  # columns that name it: the slot shows the context the list selects.
+  defp slot_sharing?(column, columns) do
+    column.preset == :retained_inspector or
+      Enum.any?(columns, fn
+        %AshA2ui.Layout.Column{preset: :retained_inspector, contexts: contexts} ->
+          Enum.any?(contexts, &(&1 in column.contexts))
+
+        _other ->
+          false
+      end)
+  end
+
   defp preset_taken?(column, columns) do
     column.preset != nil and
       Enum.any?(columns, &(&1 != column and &1.preset == column.preset))
@@ -201,11 +214,13 @@ defmodule AshA2ui.Verifiers.VerifySurfaceLayout do
       unknown_context = Enum.find(column.contexts, &(not context?(entities, &1))) ->
         error(module, column, "context #{inspect(unknown_context)} is not a declared context")
 
-      shared_context = shared_context(column, columns) ->
+      # A retained inspector names the context whose value it shows; the
+      # picker of that context lives in the list column beside it.
+      shared = shared_context(column, columns) |> then(&(&1 && !slot_sharing?(column, columns))) ->
         error(
           module,
           column,
-          "context #{inspect(shared_context)} is already placed in another column"
+          "context #{inspect(shared)} is already placed in another column"
         )
 
       true ->

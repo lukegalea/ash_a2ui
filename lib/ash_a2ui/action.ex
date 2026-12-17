@@ -50,6 +50,8 @@ defmodule AshA2ui.Action do
     :tone,
     :effects,
     :key,
+    :optimistic,
+    :on_failure,
     prompt_fields: [],
     prompt_options: [],
     visible_when: [],
@@ -69,6 +71,21 @@ defmodule AshA2ui.Action do
           confirm: :destructive | nil,
           tone: :danger | nil,
           effects: atom | nil,
-          key: String.t() | nil
+          key: String.t() | nil,
+          optimistic: :remove | {:set, atom, [{:from, atom}]} | nil,
+          on_failure: :restore | nil
         }
+
+  # The Spark type cast for `optimistic`: `:remove`, or `{:set, field,
+  # from: prompt_field}` — the field is an atom, the prompt field an atom.
+  def cast_optimistic(:remove), do: {:ok, :remove}
+
+  def cast_optimistic({:set, field, from: prompt_field})
+      when is_atom(field) and is_atom(prompt_field),
+      do: {:ok, {:set, field, from: prompt_field}}
+
+  def cast_optimistic(other),
+    do:
+      {:error,
+       "expected :remove or {:set, <field>, from: <prompt_field>}, got: #{inspect(other)}"}
 end

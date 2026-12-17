@@ -70,7 +70,16 @@ defmodule AshA2ui.Dynamic.HostActions do
   }
 
   # What a spec's entry for an action could say, and the host does.
-  @said [:label, :icon, :prompt_fields, :prompt_title, :visible_when, :via]
+  @said [
+    :label,
+    :icon,
+    :prompt_fields,
+    :prompt_title,
+    :visible_when,
+    :via,
+    :optimistic,
+    :on_failure
+  ]
 
   # What a prompt reads of the `field` of an input.
   @input_options [:label, :widget, :format, :relationship, :option_label, :option_value] ++

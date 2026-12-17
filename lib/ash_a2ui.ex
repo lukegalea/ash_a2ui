@@ -5587,6 +5587,27 @@ defmodule AshA2ui do
         doc:
           "The Ash action this metadata applies to (a row action, or the form's create/update action; `:fork_world` is the button that makes a new world, see `AshA2ui.World`)."
       ],
+      optimistic: [
+        type: {:custom, AshA2ui.Action, :cast_optimistic, []},
+        doc: """
+        What the browser shows the moment a row action dispatches (catalog
+        3.86), before the server answers: `:remove` takes the row out of its
+        list; `{:set, field, from: prompt_field}` moves it to the lane whose
+        section value is the typed prompt field's value (a board move), the
+        row carrying `field = value`. Optimism is an overlay keyed by the
+        call: the answer replaces it, and a failure restores the row and
+        shows why beside it (`on_failure`). Row actions only; `confirm
+        :destructive`, `tone :danger`, `prompt_fields` and `via` actions are
+        never optimistic.
+        """
+      ],
+      on_failure: [
+        type: {:in, [:restore]},
+        doc: """
+        Required with `optimistic`: `:restore` drops the overlay when the
+        call fails — the row returns — and the error is shown next to the row.
+        """
+      ],
       label: [
         type: :string,
         doc: """
@@ -5876,6 +5897,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyFields,
     AshA2ui.Verifiers.VerifyArguments,
     AshA2ui.Verifiers.VerifyActions,
+    AshA2ui.Verifiers.VerifyActionFeedback,
     AshA2ui.Verifiers.VerifyQueries,
     AshA2ui.Verifiers.VerifySections,
     AshA2ui.Verifiers.VerifyCalendar,

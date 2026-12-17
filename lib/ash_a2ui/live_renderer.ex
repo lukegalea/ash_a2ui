@@ -525,10 +525,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     @messages_event "a2ui:messages"
     @refresh_message {:ash_a2ui, :refresh}
 
-    # The query controls an address carries, and with the page size the
-    # whole state of a query the URL and the surface keep in step.
+    # The query controls an address carries: what a person chose, not what
+    # the query derived.
     @url_query_keys ~w(preset filters ranges search sort page)
-    @url_state_keys @url_query_keys ++ ~w(pageSize)
     @log_message {:ash_a2ui, :logs}
     @form_submitted :ash_a2ui_form_submitted
     @default_debounce_ms 150
@@ -2424,7 +2423,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       model = refreshed(config, cells, opts)
 
       {messages, held} = AshA2ui.Refresh.messages(config.ui, model, inputs[:held], opts)
-      IO.puts("DBG refresh paths=#{inspect(Enum.map(messages, &(&1["updateDataModel"]["path"])))} held_records=#{inspect(inputs[:held].records)}")
+
+      IO.puts(
+        "DBG refresh paths=#{inspect(Enum.map(messages, & &1["updateDataModel"]["path"]))} held_records=#{inspect(inputs[:held].records)}"
+      )
 
       {surface_models, surface_messages, surface_helds} =
         Enum.reduce(config.surfaces, {[], [], %{}}, fn surface, {models, msgs, helds} ->

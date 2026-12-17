@@ -1165,7 +1165,11 @@ export const AshA2ui = {
       this.calls.delete(callId);
       if (record.quiet) continue;
 
-      const outcome = settledOutcome(batch, callId);
+      const outcome = settledOutcome(
+        batch,
+        callId,
+        record.args && record.args.context && record.args.context.recordId,
+      );
       const writes = [
         {
           version: PROTOCOL_VERSION,

@@ -5210,7 +5210,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (!props) return nothing;
 
         const columns = Array.isArray(props.columns) ? props.columns : [];
-        const rows = Array.isArray(props.rows) ? props.rows : [];
+        const rows = this.displayedRows(Array.isArray(props.rows) ? props.rows : []);
         const rowActions = Array.isArray(props.rowActions) ? props.rowActions : [];
         const label = str(props.label);
         const {empty, pagination, prompts, rest} = this.partitionChildren();
@@ -6577,6 +6577,79 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return this.rowsBasePath ? `${this.rowsBasePath}/${index}` : "/";
       }
 
+      /** Catalog 3.86: the rows as they show while an optimistic action is
+       * in flight. The overlays live in the call's pending entry: a `remove`
+       * hides its row; a `set` moves a copy of the row into the lane whose
+       * section value is the overlay's value, marked on the wire. The answer
+       * replaces the entry, so the rows return to what the server says. */
+      displayedRows(rows) {
+        const dataModel = this.surface?.dataModel;
+        const pending = dataModel?.get?.(PENDING_ROOT);
+
+        if (!pending || typeof pending !== "object") return rows;
+
+        const overlays = Object.values(pending)
+          .map((entry) => entry && entry.overlay)
+          .filter(Boolean);
+
+        if (overlays.length === 0) return rows;
+
+        const removed = new Set(
+          overlays.filter((o) => o.kind === "remove").map((o) => String(o.recordId)),
+        );
+
+        const moved = overlays.filter((o) => o.kind === "set");
+
+        const shown = rows.filter((row) => !removed.has(String(row?.id)));
+
+        for (const overlay of moved) {
+          if (!shown.some((row) => String(row?.id) === String(overlay.recordId))) {
+            shown.push({...overlay.row, "data-a2ui-overlay": true, _a2ui_overlay: true});
+          }
+        }
+
+        return shown;
+      }
+
+      /** Catalog 3.86: an optimistic action writes what the browser shows
+       * the moment it dispatches, into the call's pending entry — the
+       * hook's pending write merges over it, and the answer replaces both. */
+      writeOverlay(action, envelope, index) {
+        const spec = adminActionSpec(envelope);
+        const overlay = action?.optimistic;
+        const dataModel = this.surface?.dataModel;
+
+        if (!spec || !overlay || !dataModel || typeof dataModel.set !== "function") return;
+
+        const rows = this.controller?.props?.rows || [];
+        const row = rows[index];
+
+        if (!row) return;
+
+        const recordId = recordIdOf(spec, row);
+        const scope = this.rowActionScope(envelope, index);
+        const path = pendingPath(scope);
+        const existing = dataModel.get(path) || {};
+
+        const value =
+          overlay.kind === "set"
+            ? dataModel.get(`/prompt/values/${rowActionKey(action)}/${overlay.from}`)
+            : undefined;
+
+        const entryOverlay =
+          overlay.kind === "remove"
+            ? {kind: "remove", recordId}
+            : {
+                kind: "set",
+                field: overlay.field,
+                value,
+                recordId,
+                row: {...row, [overlay.field]: value},
+              };
+
+        dataModel.set(path, {...existing, overlay: entryOverlay});
+      }
+
       /** Catalog 3.86: before the row's `context_select` dispatches, tell the
        * page a row opened its own record: the retained inspector's slot
        * shows its title while the read is in flight. */
@@ -6631,6 +6704,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (!envelope) return;
         const scope = this.rowActionScope(envelope, index);
         this.raiseSlotOpen(envelope, index);
+        this.writeOverlay(action, envelope, index);
 
         if (action.prompt && typeof action.prompt.content === "string") {
           this.openPrompt(action, index);

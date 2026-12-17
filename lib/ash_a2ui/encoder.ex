@@ -2649,11 +2649,27 @@ defmodule AshA2ui.Encoder do
         |> put_refusal(action, refusals(table, action), view)
         |> put_effects(setting && setting.effects, view)
         |> maybe_put("key", setting && setting.key)
+        |> put_optimistic(setting)
         |> put_admin_prompt(view, table, action, setting, sfx)
       end)
 
     view_entries ++ select_context_entries(view, table) ++ edit_entries ++ declared_entries
   end
+
+  # Catalog 3.86: an optimistic row action carries what the browser shows
+  # the moment it dispatches — the overlay the answer replaces.
+  defp put_optimistic(entry, %AshA2ui.Action{optimistic: :remove}),
+    do: Map.put(entry, "optimistic", %{"kind" => "remove"})
+
+  defp put_optimistic(entry, %AshA2ui.Action{optimistic: {:set, field, from: prompt}}),
+    do:
+      Map.put(entry, "optimistic", %{
+        "kind" => "set",
+        "field" => to_string(field),
+        "from" => to_string(prompt)
+      })
+
+  defp put_optimistic(entry, _setting), do: entry
 
   defp refusals(table, action) do
     case List.keyfind(Map.get(table, :refusals, []), action, 0) do
