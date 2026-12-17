@@ -205,22 +205,40 @@ defmodule AshA2ui.Dynamic.Parser do
   defp preset_opts(nil, _context, opts, _path), do: {:ok, opts}
 
   defp preset_opts(preset, context, opts, path) when is_binary(preset) and is_binary(context) do
-    preset = String.to_atom(preset)
-    ctx = String.to_atom(context)
+    # Presets are a fixed set; the context is a declared one. Neither creates
+    # an atom: an unknown name is refused, never minted.
+    with {:ok, preset} <- known_atom(preset, [:retained_inspector], path, "preset"),
+         {:ok, ctx} <- existing_atom(context, path, "context") do
+      contexts =
+        Keyword.get(opts, :contexts, []) |> List.wrap() |> Enum.uniq() |> Enum.reject(&is_nil/1)
 
-    contexts =
-      Keyword.get(opts, :contexts, []) |> List.wrap() |> Enum.uniq() |> Enum.reject(&is_nil/1)
+      contexts = if ctx in contexts, do: contexts, else: contexts ++ [ctx]
 
-    contexts = if ctx in contexts, do: contexts, else: contexts ++ [ctx]
-
-    {:ok,
-     opts
-     |> Keyword.delete(:context)
-     |> Keyword.merge(preset: preset, contexts: contexts)}
+      {:ok,
+       opts
+       |> Keyword.delete(:context)
+       |> Keyword.merge(preset: preset, contexts: contexts)}
+    end
   end
 
   defp preset_opts(_preset, _context, _opts, path),
     do: {:error, [Error.new(path, "preset must name its context")]}
+
+  defp known_atom(string, allowed, path, what) do
+    atom = String.to_existing_atom(string)
+
+    if atom in allowed,
+      do: {:ok, atom},
+      else: {:error, [Error.new(path, "unknown #{what} #{inspect(string)}")]}
+  rescue
+    _ -> {:error, [Error.new(path, "unknown #{what} #{inspect(string)}")]}
+  end
+
+  defp existing_atom(string, path, what) do
+    {:ok, String.to_existing_atom(string)}
+  rescue
+    _ -> {:error, [Error.new(path, "unknown #{what} #{inspect(string)}")]}
+  end
 
   # The address parameter that opens the pane is the host's, so it is no key.
   @document_pane_keys %{
@@ -1189,10 +1207,7 @@ defmodule AshA2ui.Dynamic.Parser do
   defp parse_action(_entry, path, _via_allowlist),
     do: {:error, [Error.new(path, "each action must be a JSON object")]}
 
-  # "optimistic": "remove" or {"set": <field>, "from": <prompt field>} —
-  # the shape the spec schema declares, cast to the DSL's tuple.
-  defp optimistic_opts(nil, _path), do: {:ok, []}
-
+  # `on_failure`: "restore", the only story an overlay tells.
   defp on_failure_opts(entry) do
     case Map.get(entry, "on_failure") do
       nil -> []
@@ -1200,11 +1215,19 @@ defmodule AshA2ui.Dynamic.Parser do
     end
   end
 
+  # "optimistic": "remove" or {"set": <field>, "from": <prompt field>} —
+  # the shape the spec schema declares, cast to the DSL's tuple.
+  defp optimistic_opts(nil, _path), do: {:ok, []}
+
   defp optimistic_opts("remove", _path), do: {:ok, [optimistic: :remove]}
 
-  defp optimistic_opts(%{"set" => field, "from" => prompt}, _path)
-       when is_binary(field) and is_binary(prompt),
-       do: {:ok, [optimistic: {:set, safe_atom(field), from: safe_atom(prompt)}]}
+  defp optimistic_opts(%{"set" => field, "from" => prompt}, optimistic_path)
+       when is_binary(field) and is_binary(prompt) do
+    with {:ok, field} <- existing_atom(field, optimistic_path, "field"),
+         {:ok, prompt} <- existing_atom(prompt, optimistic_path, "prompt field") do
+      {:ok, [optimistic: {:set, field, from: prompt}]}
+    end
+  end
 
   defp optimistic_opts(other, path),
     do:
@@ -1215,12 +1238,6 @@ defmodule AshA2ui.Dynamic.Parser do
            "expected \"remove\" or {\"set\": <field>, \"from\": <prompt field>}, got: #{inspect(other)}"
          )
        ]}
-
-  defp safe_atom(string) do
-    String.to_existing_atom(string)
-  rescue
-    _ -> String.to_atom(string)
-  end
 
   @via_regex ~r|\A(?<module>[A-Z][A-Za-z0-9_.]*)\.(?<function>[a-zA-Z_][a-zA-Z0-9_?!]*)/(?<arity>\d{1,3})\z|
 
