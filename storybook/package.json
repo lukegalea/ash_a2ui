@@ -13,9 +13,9 @@
     "shots": "node scripts/shots.js"
   },
   "dependencies": {
-    "@a2ui/lit": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/2e0da7584148a73185c2365afc23927d5a21575d/assets/vendor/a2ui/a2ui-lit-0.17.1-zod4.6823f1c.tgz",
-    "@a2ui/markdown-it": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/2e0da7584148a73185c2365afc23927d5a21575d/assets/vendor/a2ui/a2ui-markdown-it-0.2.6-zod4.6823f1c.tgz",
-    "@a2ui/web_core": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/2e0da7584148a73185c2365afc23927d5a21575d/assets/vendor/a2ui/a2ui-web_core-0.18.0-zod4.6823f1c.tgz",
+    "@a2ui/lit": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/db3e55656ef04fa99b52c8bfd8722994c595fea1/assets/vendor/a2ui/a2ui-lit-0.17.1-zod4.6823f1c.tgz",
+    "@a2ui/markdown-it": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/db3e55656ef04fa99b52c8bfd8722994c595fea1/assets/vendor/a2ui/a2ui-markdown-it-0.2.6-zod4.6823f1c.tgz",
+    "@a2ui/web_core": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/db3e55656ef04fa99b52c8bfd8722994c595fea1/assets/vendor/a2ui/a2ui-web_core-0.18.0-zod4.6823f1c.tgz",
     "@dagrejs/dagre": "3.1.5",
     "@lit/context": "1.1.6",
     "@observablehq/plot": "0.6.19",
