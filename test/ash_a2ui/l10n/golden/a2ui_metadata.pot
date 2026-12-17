@@ -402,11 +402,13 @@ msgstr ""
 
 #: test/support/editable_words_ui.ex:1
 #: test/support/editable_words_ui.ex:26
+#: test/support/inspect_surface_ui.ex:1
 #: test/support/word_report_ui.ex:48
 #: test/support/work_surface_ui.ex:1
 msgid "Bucket word"
 msgstr ""
 
+#: test/support/inspect_surface_ui.ex:1
 #: test/support/work_surface_ui.ex:1
 msgctxt "one_of:state"
 msgid "Bucketed"
@@ -1899,6 +1901,7 @@ msgstr ""
 msgid "Name (standalone)"
 msgstr ""
 
+#: test/support/inspect_surface_ui.ex:1
 #: test/support/review_item.ex:1
 #: test/support/work_surface_ui.ex:1
 msgctxt "one_of:state"
@@ -2220,6 +2223,7 @@ msgstr ""
 msgid "Paginated"
 msgstr ""
 
+#: test/support/inspect_surface_ui.ex:1
 #: test/support/work_surface_ui.ex:1
 msgid "Pair"
 msgstr ""
@@ -2918,6 +2922,7 @@ msgctxt "select_context"
 msgid "Select visit"
 msgstr ""
 
+#: test/support/inspect_surface_ui.ex:1
 #: test/support/work_surface_ui.ex:1
 msgctxt "select_context"
 msgid "Select word ctx"
@@ -3130,6 +3135,7 @@ msgstr ""
 #: test/support/dossier_acts_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
 #: test/support/host_word.ex:143
+#: test/support/inspect_surface_ui.ex:1
 #: test/support/labelled_report_ui.ex:1
 #: test/support/leave_desk_ui.ex:1
 #: test/support/leave_request_page_ui.ex:1
@@ -3781,6 +3787,7 @@ msgstr ""
 #: test/support/bucket_words_ui.ex:60
 #: test/support/editable_words_ui.ex:1
 #: test/support/editable_words_ui.ex:26
+#: test/support/inspect_surface_ui.ex:1
 #: test/support/labelled_report_ui.ex:1
 #: test/support/word_report_ui.ex:1
 #: test/support/word_report_ui.ex:100
@@ -3791,6 +3798,7 @@ msgstr ""
 msgid "Word"
 msgstr ""
 
+#: test/support/inspect_surface_ui.ex:1
 #: test/support/work_surface_ui.ex:1
 msgid "Word ctx"
 msgstr ""
