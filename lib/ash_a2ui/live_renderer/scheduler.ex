@@ -1,4 +1,6 @@
 defmodule AshA2ui.LiveRenderer.Scheduler do
+  @max_reads 4
+
   @moduledoc """
   The LiveView's work, off its process: writes on one surface apply in send
   order (one serial lane), reads run beside them (up to `#{@max_reads}`) and
@@ -8,8 +10,6 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
   Pure: no Phoenix, no process. The LiveRenderer pushes jobs and, in its
   `handle_async` hook, marks them done.
   """
-
-  @max_reads 4
 
   @enforce_keys []
   defstruct next_seq: 0,
@@ -50,7 +50,11 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
   order.
   """
   @spec lane(atom | String.t()) :: :read | :write
-  def lane(name) when name in ~w(query option_search context_search)a, do: :read
+  def lane(name)
+      when name in [:query, :option_search, :context_search] or
+             name in ~w(query option_search context_search),
+      do: :read
+
   def lane(_name), do: :write
 
   @doc """
@@ -94,11 +98,9 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
     admit_reads(t)
   end
 
-  @doc """
-  The serial job delivered. `write?` says whether it was a `:write` — the
-  scheduler bumps `write_seq` on one, so reads that started before it are
-  `stale?/2` and get re-run. A finished serial job starts the next one.
-  """
+  # The serial job delivered. `write?` says whether it was a `:write` — the
+  # scheduler bumps write_seq on one, so reads that started before it are
+  # stale? and get re-run. A finished serial job starts the next one.
   @spec done(t, :serial, reference()) :: {t, [start], boolean}
   def done(%__MODULE__{} = t, :serial, key) do
     running = t.serial_running
@@ -142,7 +144,7 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
         |> Enum.reject(fn {_key, entry} -> entry.started? end)
         |> Enum.sort_by(fn {_key, entry} -> entry.seq end)
         |> Enum.split(room)
-        |> then(fn {to_start, rest} ->
+        |> then(fn {to_start, _rest} ->
           keys = MapSet.new(Enum.map(to_start, &elem(&1, 0)))
 
           {to_start,
