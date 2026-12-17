@@ -82,6 +82,32 @@ export function outcomePath(scope) {
 }
 
 /**
+ * The batch, with what the calls that are out hold put into any write of the
+ * whole model (`/`): a refresh that rewrites it (a PubSub push, a change of
+ * the address) is not an answer and must not end them. Their pending entries
+ * and the errors they settled with live only on the client, so the server
+ * cannot send them. `dataModelOf(surfaceId)` is the surface's data model, or
+ * nothing.
+ */
+export function keepCallState(batch, dataModelOf) {
+  const present = (entries) => entries && typeof entries === "object" && Object.keys(entries).length > 0;
+  return batch.map((message) => {
+    const update = message && message.updateDataModel;
+    const whole = update && (update.path === "/" || update.path === "" || update.path === undefined);
+    if (!whole || !update.value || typeof update.value !== "object") return message;
+    const dataModel = dataModelOf(update.surfaceId);
+    if (!dataModel) return message;
+    const pending = dataModel.get(PENDING_ROOT);
+    const outcomes = dataModel.get(OUTCOME_ROOT);
+    if (!present(pending) && !present(outcomes)) return message;
+    const ui = {...(update.value.ui || {})};
+    if (present(pending)) ui.pending = {...structuredClone(pending), ...(ui.pending || {})};
+    if (present(outcomes)) ui.outcomes = {...structuredClone(outcomes), ...(ui.outcomes || {})};
+    return {...message, updateDataModel: {...update, value: {...update.value, ui}}};
+  });
+}
+
+/**
  * The path segment that identifies a call's target: the action's name, what
  * it acts on, and the record it names. Two calls of the same action on the
  * same record share a scope — the latest wins — and a call on another record

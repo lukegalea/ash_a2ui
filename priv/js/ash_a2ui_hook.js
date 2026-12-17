@@ -243,6 +243,7 @@ import {
   PREVIEW_PATH,
   FEEDBACK_PATH,
   actionScope,
+  keepCallState,
   outcomePath,
   pendingEntry,
   pendingPath,
@@ -1124,7 +1125,12 @@ export const AshA2ui = {
     if (!quiet && this.processor && this.surfaceExists(surfaceId)) {
       const surface = this.processor.getSurface(surfaceId);
       const existing = surface.dataModel.get(pendingPath(scope));
+      // A new call of the scope is a new attempt: what the last one ended with is no longer said.
+      const stale = surface.dataModel.get(outcomePath(scope));
       this.apply([
+        ...(stale === undefined || stale === null
+          ? []
+          : [{version: PROTOCOL_VERSION, updateDataModel: {surfaceId, path: outcomePath(scope), value: null}}]),
         {
           version: PROTOCOL_VERSION,
           updateDataModel: {
@@ -1555,7 +1561,7 @@ export const AshA2ui = {
    */
   keepCells(batch) {
     const answer = batch.some((message) => respondedCallId(message) !== undefined);
-    return this.rowsAsLists(batch).map((message) => {
+    return this.keepCallState(this.rowsAsLists(batch)).map((message) => {
       const created = message && message.createSurface;
       if (created) {
         // Only a list with cells to type into has anything to keep.
@@ -1613,6 +1619,17 @@ export const AshA2ui = {
       list[Math.min(Number(update.path.match(/(\d+)$/)[1]), list.length)] = copyJson(update.value);
       return {...message, updateDataModel: {...update, path: base, value: list.slice()}};
     });
+  },
+
+  /**
+   * A write of the whole model (a refresh that rewrites `/`: a PubSub push, a
+   * change of the address) is not an answer, and must not end the calls that
+   * are out. Their pending entries and the errors they settled with live only
+   * here (catalog 3.86): the server cannot send them, so the write carries
+   * what is there.
+   */
+  keepCallState(batch) {
+    return keepCallState(batch, (surfaceId) => this.surfaceDataModel(surfaceId));
   },
 
   /** The control of a list's row that has the focus, and the record it is on, or null. */

@@ -159,3 +159,59 @@ test("a failed call writes its outcome under its own scope only", async () => {
   await settle();
   assert.ok(dataModel.get(outcomePath(scopes[1])) == null, "success writes no outcome");
 });
+
+test("a retried call starts without the error the last attempt ended with", async () => {
+  const {hook, element} = await mountTwoRows();
+  const dataModel = hook.processor.getSurface("s1").dataModel;
+  const scope = actionScope("invoke", {action: "close", recordId: "r1"});
+
+  deepAll(element, "[data-a2ui-action='close'] button")[0].click();
+  await settle();
+  hook.processMessages(
+    answer(sent(hook)[0].callAgentFunction.functionCallId, "error", "That lane is closed.", {
+      code: "VALIDATION_FAILED",
+      recordId: "r1",
+    }),
+  );
+  await settle();
+  assert.ok(dataModel.get(outcomePath(scope)), "the first attempt's error is said");
+
+  // Retried: the old error must not outlive the new attempt, or a success would still show it.
+  deepAll(element, "[data-a2ui-action='close'] button")[0].click();
+  await settle();
+  assert.ok(dataModel.get(pendingPath(scope)), "the retry is out");
+  assert.ok(dataModel.get(outcomePath(scope)) == null, "the old error is gone while it is");
+
+  hook.processMessages(answer(sent(hook)[1].callAgentFunction.functionCallId, "success", "Closed"));
+  await settle();
+  assert.ok(dataModel.get(outcomePath(scope)) == null, "a success leaves nothing said");
+  assert.ok(dataModel.get(pendingPath(scope)) == null, "and nothing pending");
+});
+
+test("a refresh that rewrites the whole model does not end the calls that are out", async () => {
+  const {hook, element} = await mountTwoRows();
+  const dataModel = hook.processor.getSurface("s1").dataModel;
+  const scope = actionScope("invoke", {action: "close", recordId: "r1"});
+
+  deepAll(element, "[data-a2ui-action='close'] button")[0].click();
+  await settle();
+  assert.ok(dataModel.get(pendingPath(scope)), "the call is out");
+
+  // A PubSub push or a change of the address: the server's whole model has no /ui/pending.
+  hook.processMessages([
+    {
+      version: "1.0",
+      updateDataModel: {
+        surfaceId: "s1",
+        path: "/",
+        value: {records: [{id: "r1", title: "One II"}, {id: "r2", title: "Two"}], ui: {feedback: feedback()}},
+      },
+    },
+  ]);
+  await settle();
+
+  assert.equal(dataModel.get("/records")[0].title, "One II", "the refresh landed");
+  assert.ok(dataModel.get(pendingPath(scope)), "the call that is out is still out");
+  const button = deepAll(element, "[data-a2ui-action='close'] button")[0];
+  assert.ok(button.disabled || button.getAttribute("aria-busy") === "true", "its button is still busy");
+});

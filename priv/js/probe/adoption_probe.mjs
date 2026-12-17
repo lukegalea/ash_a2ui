@@ -392,7 +392,7 @@ async function main() {
       });
       truthy(state.grid, "the clicked grid is busy");
       expect(state.dispatched, ["invoke"], "the row action dispatched");
-      expect(state.busy, state.baseline + 1, "busy subscribes to the outcome path, /ui/feedback");
+      expect(state.busy, state.baseline + 1, "busy subscribes to the call's own pending entry");
 
       // A PubSub refresh queued ahead of the reply rewrites the whole data
       // model (resetting /ui/feedback): not the outcome, so still busy.
@@ -403,7 +403,22 @@ async function main() {
       }));
       expect(refreshed, {settled: 0, busy: true}, "a whole-model refresh does not settle");
 
-      await writeFeedback(`Locked ${Date.now()}`);
+      // Feedback is not the outcome (catalog 3.86): the call's own pending entry going is.
+      await writeFeedback(`Working ${Date.now()}`);
+      await page.waitForTimeout(100);
+      const early = await page.evaluate(() => window.__settled);
+      expect(early, 0, "a feedback write does not settle it");
+
+      // The answer: the hook removes the call's pending entry.
+      await page.evaluate(() => {
+        const pending = window.__surface.dataModel.get("/ui/pending") || {};
+        window.__feed(
+          Object.keys(pending).map((segment) => ({
+            version: "1.0",
+            updateDataModel: {surfaceId: "adoption_jobs", path: `/ui/pending/${segment}`, value: null},
+          })),
+        );
+      });
       await page.waitForTimeout(100);
       await writeFeedback(`Later feedback ${Date.now()}`);
       await page.waitForTimeout(100);
@@ -411,7 +426,7 @@ async function main() {
         size: window.__surface.dataModel.subscriptions.size,
         settled: window.__settled,
       }));
-      expect(after.settled, 1, "the action settles once, not on every later feedback write");
+      expect(after.settled, 1, "the action settles once, on its answer, not on every later feedback write");
       expect(after.size, state.baseline, "the outcome subscriptions are released");
     });
 
