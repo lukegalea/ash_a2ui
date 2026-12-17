@@ -178,6 +178,7 @@ spark_locals_without_parens = [
   icon_tones: 1,
   icons: 1,
   id: 1,
+  inputs: 1,
   keep_label: 1,
   key: 1,
   kinds: 1,

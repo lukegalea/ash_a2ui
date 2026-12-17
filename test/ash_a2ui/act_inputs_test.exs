@@ -49,8 +49,8 @@ defmodule AshA2ui.ActInputsTest do
   import ExUnit.CaptureIO
 
   alias Ash.DataLayer.Ets
-  alias AshA2ui.{ActionHandler, Info}
   alias AshA2ui.ActInputsTest.SignUI
+  alias AshA2ui.{ActionHandler, Info}
   alias AshA2ui.Test.{Dossier, Messages, SchemaHelper}
 
   @person %{id: "p1", role: :clerk}
