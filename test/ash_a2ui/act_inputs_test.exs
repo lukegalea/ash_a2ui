@@ -152,6 +152,17 @@ defmodule AshA2ui.ActInputsTest do
       assert state(dossier) == :open
     end
 
+    test "says a refusal of what it sent without a field label: the page shows no such field",
+         %{dossier: dossier} do
+      {_components, model} = surface(dossier)
+      shown = model["detail"]["dossier"]["shown_as"]
+      Ash.update!(dossier, %{owner: "Ben"}, authorize?: false)
+
+      assert {:error, messages} = pinned(dossier, %{"inputs" => %{"shown_as" => shown}})
+      assert words(messages) =~ ~s("the dossier changed since it was shown")
+      refute words(messages) =~ "Shown as:"
+    end
+
     test "sends nothing the client did not send, and the action decides", %{dossier: dossier} do
       assert {:error, _messages} = pinned(dossier, %{})
       assert {:error, _messages} = pinned(dossier, %{"inputs" => "Harbour lease / Ana"})

@@ -12,6 +12,12 @@ Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF
 
 Requires Elixir 1.20 or later.
 
+### Changed: a refusal of what an act sent has no field label
+- When an act's action refuses a value the act sent of its record (`inputs`), the page
+  says the refusal in the action's words alone, without "<Label>: " before it. The
+  person typed nothing there, and the label named no field of the page. Errors on other
+  fields that the action shows no input for keep their label.
+
 ### Added: an act sends what the page showed of its record
 - `inputs argument: :field` on a `header_action` or an `act` of `pinned_acts` sends arguments of its `run` action, each
   from a public field of the record as the page shows it. An action that binds what the person saw, such as an
