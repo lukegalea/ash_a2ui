@@ -208,3 +208,33 @@ export const AsksFirst = {
     await expect(onAction).toHaveBeenCalledTimes(1);
   },
 };
+
+/** An act sends what the page shows of its record (`inputs`), read when it is pressed, so the action can refuse a record that changed since. */
+export const SendsWhatWasShown = {
+  args: {
+    ...args,
+    actions: [
+      run("approve", "Approve", {
+        variant: "primary",
+        action: {
+          label: "Approve",
+          action: "page_action",
+          context: {
+            action: "approve",
+            place: "pinned_acts",
+            recordId: at("/detail/invoice/id"),
+            inputs: {digest: at("/detail/invoice/shown_digest")},
+            contexts: at("/context"),
+          },
+        },
+      }),
+    ],
+  },
+  parameters: holding(record({shown_digest: "9f2c41"})),
+  play: async ({canvasElement, args: {onAction}}) => {
+    const surface = await says(canvasElement, "Acts on INV-2041", ["approve"]);
+    (await find(surface, '[data-a2ui-action="approve"] button')).click();
+    await expect(onAction).toHaveBeenCalledTimes(1);
+    await expect(JSON.stringify(onAction.mock.calls[0])).toContain('"inputs":{"digest":"9f2c41"}');
+  },
+};

@@ -49,9 +49,8 @@ defmodule AshA2ui.Verifiers.VerifyFields do
         known = known_field_names(target)
         exempt = relationship_field_names(dsl_state)
 
-        # A field override may style a related table's column too, and a
-        # field of the record a context reads, which `:detail` cards and
-        # the page header show.
+        # A field override may style a related table's column too, and a field of the record
+        # a context reads, which `:detail` cards and the page header show.
         overridable =
           dsl_state
           |> related_resources(target)

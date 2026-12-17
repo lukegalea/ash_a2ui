@@ -100,6 +100,75 @@ defmodule AshA2ui.VerifierTest do
       assert result =~ ~r/public attribute, calculation, or aggregate/
     end
 
+    test "field override naming a field of a context's record compiles cleanly and labels it" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule ContextFieldOverride do
+            @moduledoc false
+            use AshA2ui.Standalone
+
+            a2ui do
+              for_resource AshA2ui.Test.Links.Note
+
+              context :person do
+                resource AshA2ui.Test.Links.Person
+                picker false
+              end
+
+              component :detail do
+                context :person
+                fields [:name]
+              end
+
+              component :table do
+                fields [:title]
+              end
+
+              field :name do
+                label "Whose notes"
+              end
+            end
+          end
+        end)
+
+      refute result =~ ~r/does not exist/
+      refute result =~ ~r/unknown field/
+
+      [%{"createSurface" => %{"components" => components}}] =
+        AshA2ui.Info.build_surface(__MODULE__.ContextFieldOverride)
+
+      assert inspect(components) =~ "Whose notes"
+    end
+
+    test "field override naming a field of no resource the surface reads still fails" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule ContextFieldOverrideUnknown do
+            @moduledoc false
+            use AshA2ui.Standalone
+
+            a2ui do
+              for_resource AshA2ui.Test.Links.Note
+
+              context :person do
+                resource AshA2ui.Test.Links.Person
+                picker false
+              end
+
+              component :table do
+                fields [:title]
+              end
+
+              field :nobody_has_this do
+                label "Ghost"
+              end
+            end
+          end
+        end)
+
+      assert result =~ ~r/field :nobody_has_this does not exist/
+    end
+
     @tag ac: "A2UI-NEW/AC-5"
     test "field override naming a report param compiles cleanly" do
       result =

@@ -4,11 +4,12 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
 
     * a `page_header` reads a declared context; its `title`, its items'
       fields (`field`, `tone`, `icon_field`, `help_field`) and its buttons'
-      `href` and `visible` are public attributes, calculations or aggregates
-      of that context's resource; its `eyebrow` is not beside the one of a
-      `flow_progress`; each `header_action` has exactly one of
-      `run` (an update action of that resource) and `href`, under a name
-      unique in the header;
+      `href`, `visible` and `inputs` fields are public attributes,
+      calculations or aggregates of that context's resource; its `eyebrow`
+      is not beside the one of a `flow_progress`; each `header_action` has
+      exactly one of `run` (an update action of that resource) and `href`,
+      under a name unique in the header, and `inputs` only with `run`, each
+      named once and an argument of that action or an attribute it accepts;
     * `pinned_acts` (3.73) is declared once, reads a declared context, has an
       `act`, and its `label` and its acts follow the same rules;
     * a `section_nav` entry names a component that starts a `section` (the
@@ -122,7 +123,9 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
 
   defp action_refs(actions, kind) do
     for action <- actions,
-        {option, name} <- [href: action.href, visible: action.visible],
+        {option, name} <-
+          [href: action.href, visible: action.visible] ++
+            Enum.map(action.inputs, fn {_argument, field} -> {:inputs, field} end),
         not is_nil(name),
         do: {[kind, action.name, option], name}
   end
@@ -191,18 +194,46 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
     )
   end
 
+  defp header_action_error(%{run: nil, inputs: [_ | _]} = action, kind, _resource, error) do
+    error.(
+      [kind, action.name, :inputs],
+      "#{kind} #{inspect(action.name)} declares `inputs` without `run`: a link sends nothing"
+    )
+  end
+
   defp header_action_error(%{run: nil}, _kind, _resource, _error), do: nil
 
   defp header_action_error(%{run: run} = action, kind, resource, error) do
     case Info.action(resource, run) do
-      %{type: :update} ->
-        nil
+      %{type: :update} = update ->
+        inputs_error(action, update, kind, resource, error)
 
       _other ->
         error.(
           [kind, action.name, :run],
           "#{inspect(run)} is not an update action of #{inspect(resource)}"
         )
+    end
+  end
+
+  # Each of `inputs` is an argument of the action, or an attribute it accepts, and is
+  # named once.
+  defp inputs_error(%{inputs: inputs} = action, update, kind, resource, error) do
+    takes = MapSet.new(Enum.map(update.arguments, & &1.name) ++ List.wrap(update.accept))
+
+    cond do
+      name = Enum.find(Keyword.keys(inputs), &(not MapSet.member?(takes, &1))) ->
+        error.(
+          [kind, action.name, :inputs],
+          "#{inspect(name)} is neither an argument of #{inspect(update.name)} nor an " <>
+            "attribute it accepts, on #{inspect(resource)}"
+        )
+
+      length(Keyword.keys(inputs)) != length(Enum.uniq(Keyword.keys(inputs))) ->
+        error.([kind, action.name, :inputs], "an argument of `inputs` is named twice")
+
+      true ->
+        nil
     end
   end
 

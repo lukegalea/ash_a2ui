@@ -64,12 +64,40 @@ defmodule AshA2ui.PageHeader do
   end
 
   @doc """
-  What a button reads of its record: its address, its `visible` field and the fields of
-  the `visible_when` conditions that its action shows under.
+  What a button reads of its record: its address, its `visible` field, the fields of
+  the `visible_when` conditions that its action shows under and the fields its
+  `inputs` send.
   """
   @spec action_fields(Action.t()) :: [atom]
-  def action_fields(action),
-    do: Enum.reject([action.href, action.visible | Keyword.keys(action.visible_when)], &is_nil/1)
+  def action_fields(action) do
+    Enum.reject(
+      [action.href, action.visible | Keyword.keys(action.visible_when)] ++
+        Keyword.values(action.inputs),
+      &is_nil/1
+    )
+  end
+
+  @doc """
+  The arguments a button that runs an action sends with it: each of its `inputs`, from
+  `values` (the record as it was shown, by field name as a string or an atom). A value
+  that is not there is left out, so the action decides what its absence means.
+  """
+  @spec inputs(Action.t(), map) :: %{atom => term}
+  def inputs(%Action{inputs: inputs}, values) when is_map(values) do
+    for {argument, field} <- inputs,
+        {:ok, value} <- [fetch_shown(values, field)],
+        into: %{},
+        do: {argument, value}
+  end
+
+  def inputs(%Action{}, _values), do: %{}
+
+  defp fetch_shown(values, field) do
+    case Map.fetch(values, Atom.to_string(field)) do
+      {:ok, value} -> {:ok, value}
+      :error -> Map.fetch(values, field)
+    end
+  end
 
   @doc """
   The header's computed data for `record`: `_header_action_<name>`, for
@@ -89,15 +117,20 @@ defmodule AshA2ui.PageHeader do
   Whether a header action that runs an Ash action is offered on `record`:
   its `visible` field (when declared) is `true`, the `visible_when`
   conditions of its `action` entity hold on the record, and `Ash.can?/3`
-  says the actor may run it on that record (`maybe_is: false`: a check that
-  cannot decide is a no).
+  says the actor may run it on that record with `inputs`, by default its
+  `inputs` read from the record (`maybe_is: false`: a check that cannot
+  decide is a no).
   """
-  @spec offered?(Action.t(), struct(), keyword) :: boolean
-  def offered?(%Action{run: run} = action, %resource{} = record, opts) do
+  @spec offered?(Action.t(), struct(), keyword, map | nil) :: boolean
+  def offered?(action, record, opts, inputs \\ nil)
+
+  def offered?(%Action{run: run} = action, %resource{} = record, opts, inputs) do
+    inputs = inputs || inputs(action, Map.from_struct(record))
+
     visible?(action, record) and
       AshA2ui.Conditions.visible?(resource, action.visible_when, record) and
       Ash.can?(
-        {record, run},
+        {record, run, inputs},
         opts[:actor],
         Keyword.merge([tenant: opts[:tenant], maybe_is: false], in_world(opts, resource, run))
       ) == true

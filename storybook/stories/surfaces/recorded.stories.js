@@ -242,6 +242,25 @@ export const SwimlanesNarrow = {
     await expect(cards.length).toBeGreaterThan(3);
     const over = () => cards.filter((row) => row.scrollWidth > row.clientWidth + 1).map((row) => row.context.componentModel.id);
     await waitFor(() => expect(over()).toEqual([]));
+    // The lanes do not fit, so their frame is a tab stop: the keyboard scrolls to the lanes out of view.
+    const frame = () => deepElements(surface).find((element) => element.matches(".board-lanes"));
+    await waitFor(() => expect(frame()).toHaveAttribute("tabindex", "0"));
+    await expect(frame()).toHaveAttribute("role", "group");
+    await expect(frame()).toHaveAttribute("aria-label", "Lanes");
+  },
+};
+
+// Lanes that fit their frame are no tab stop.
+export const SwimlanesWide = {
+  loaders: Swimlanes.loaders,
+  render: ({onAction}, {loaded}) => renderMessages(loaded.messages, {onAction, width: 2400}),
+  tags: ["!dev", "!autodocs"],
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const frame = () => deepElements(surface).find((element) => element.matches(".board-lanes"));
+    await waitFor(() => expect(frame()).toBeTruthy());
+    await waitFor(() => expect(frame().tabIndex).toBe(-1));
+    await expect(frame()).not.toHaveAttribute("role");
   },
 };
 

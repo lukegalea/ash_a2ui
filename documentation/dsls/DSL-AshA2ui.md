@@ -766,7 +766,8 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-page_header-header_action-label){: #a2ui-page_header-header_action-label } | `String.t` |  | The button's words, translated in the metadata domain. Defaults to the `run` action's label (its `action` entity's, else its humanized name), else the humanized name. |
-| [`run`](#a2ui-page_header-header_action-run){: #a2ui-page_header-header_action-run } | `atom` |  | An update action of the header's context record, run with no input. |
+| [`run`](#a2ui-page_header-header_action-run){: #a2ui-page_header-header_action-run } | `atom` |  | An update action of the header's context record, run with no input other than its `inputs`. |
+| [`inputs`](#a2ui-page_header-header_action-inputs){: #a2ui-page_header-header_action-inputs } | `keyword` | `[]` | Arguments of the `run` action, each from a public field of the record as the page shows it: `inputs digest: :shown_digest`. The value is the one the person saw when they pressed the button, not the record's value when the action runs, so an action can refuse a record that has changed since it was shown. A value the client does not send is not sent to the action. With `run` only. |
 | [`href`](#a2ui-page_header-header_action-href){: #a2ui-page_header-header_action-href } | `atom` |  | A field of the record holding the link's address. |
 | [`visible`](#a2ui-page_header-header_action-visible){: #a2ui-page_header-header_action-visible } | `atom` |  | A boolean field of the record: the button is offered only while it is `true`. Without it, a link shows while it has an address and an action while the person may run it. |
 | [`variant`](#a2ui-page_header-header_action-variant){: #a2ui-page_header-header_action-variant } | `:primary \| :secondary \| :quiet` | `:secondary` | The button's emphasis. |
@@ -865,7 +866,8 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-pinned_acts-act-label){: #a2ui-pinned_acts-act-label } | `String.t` |  | The button's words, translated in the metadata domain. Defaults to the `run` action's label (its `action` entity's, else its humanized name), else the humanized name. |
-| [`run`](#a2ui-pinned_acts-act-run){: #a2ui-pinned_acts-act-run } | `atom` |  | An update action of the header's context record, run with no input. |
+| [`run`](#a2ui-pinned_acts-act-run){: #a2ui-pinned_acts-act-run } | `atom` |  | An update action of the header's context record, run with no input other than its `inputs`. |
+| [`inputs`](#a2ui-pinned_acts-act-inputs){: #a2ui-pinned_acts-act-inputs } | `keyword` | `[]` | Arguments of the `run` action, each from a public field of the record as the page shows it: `inputs digest: :shown_digest`. The value is the one the person saw when they pressed the button, not the record's value when the action runs, so an action can refuse a record that has changed since it was shown. A value the client does not send is not sent to the action. With `run` only. |
 | [`href`](#a2ui-pinned_acts-act-href){: #a2ui-pinned_acts-act-href } | `atom` |  | A field of the record holding the link's address. |
 | [`visible`](#a2ui-pinned_acts-act-visible){: #a2ui-pinned_acts-act-visible } | `atom` |  | A boolean field of the record: the button is offered only while it is `true`. Without it, a link shows while it has an address and an action while the person may run it. |
 | [`variant`](#a2ui-pinned_acts-act-variant){: #a2ui-pinned_acts-act-variant } | `:primary \| :secondary \| :quiet` | `:secondary` | The button's emphasis. |

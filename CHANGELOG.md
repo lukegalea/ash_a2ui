@@ -32,9 +32,39 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
   changed is pushed as one root write; the document pane prefetches its
   PDF module; instrumentation (`ash-a2ui:metrics`, `el._ashA2uiMetrics`).
 
+### Fixed: a board's lanes that do not fit can be scrolled with the keyboard
+
+When a board's lanes are wider than their frame, the frame that scrolls them is a tab stop (`tabindex="0"`, a group named "Lanes", with a focus ring), so a keyboard user can scroll to the lanes out of view. The frame is measured as the data grid's is: lanes that fit are no tab stop. Before, axe reported `scrollable-region-focusable` on a board whose cards hold nothing that takes focus.
+
 Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159, EEF-CVE-2026-140867) and EEF-CVE-2026-126334, EEF-CVE-2026-128361, EEF-CVE-2026-129344 and EEF-CVE-2026-140436.
 
 Requires Elixir 1.20 or later.
+
+### Changed: a refusal of what an act sent has no field label
+- When an act's action refuses a value the act sent of its record (`inputs`), the page
+  says the refusal in the action's words alone, without "<Label>: " before it. The
+  person typed nothing there, and the label named no field of the page. Errors on other
+  fields that the action shows no input for keep their label.
+
+### Added: an act sends what the page showed of its record
+- `inputs argument: :field` on a `header_action` or an `act` of `pinned_acts` sends arguments of its `run` action, each
+  from a public field of the record as the page shows it. An action that binds what the person saw, such as an
+  approval over a digest, can then refuse a record that changed since it was shown, in its own words. The button is
+  offered by `Ash.can?/3` with those arguments read from the record. Only declared arguments are sent, a value the
+  client leaves out is not sent, and `inputs` on a link, an argument the action does not take and a field the
+  record does not have do not compile.
+
+### Added: a field override may label a field of a context's record
+- A `field` override may name a public attribute, calculation or aggregate of the resource a `context` reads, as it
+  already may of a related table's. A surface whose `for_resource` is the rows it acts on (so their `row_actions`
+  are dispatched against them) can then still label the `:detail` cards and page header that show the record its
+  context reads. A name that no resource of the surface has is still refused.
+
+### Added: a page's tab names its surface
+- `AshA2ui.LiveRenderer` assigns `:page_title`, which a root layout's `live_title` shows, to the surface's heading in
+  the reader's language, so a browser tab and its history name the page instead of repeating the application's name.
+  A title the host assigned before `mount/4` is kept, and a `:ui` that is no module of the DSL gets none.
+- `AshA2ui.Experience.surface_title/2` gives that heading for a resource or UI module without resolving the view.
 
 ### Fixed: Back returns to where the person was on the page
 - LiveView puts back a history entry's scroll position right after the page is swapped in, before an A2UI surface has
