@@ -12,7 +12,7 @@ defmodule AshA2ui.Test.Paginated do
     extensions: [AshA2ui]
 
   ets do
-    private? true
+    private? false
   end
 
   attributes do

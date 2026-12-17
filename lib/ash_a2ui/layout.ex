@@ -130,6 +130,11 @@ defmodule AshA2ui.Layout do
   @spec purposes() :: [purpose]
   def purposes, do: [:act, :evidence, :watch]
 
+  # What a layout column keeps (admin catalog 3.86): a `retained_inspector`
+  # keeps its children mounted and its box reserved while the record it will
+  # show is read.
+  def presets, do: [:retained_inspector]
+
   @doc """
   The `layout` entity of `resource_or_ui_module`, or `nil` when it declares
   none.

@@ -891,8 +891,39 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         selection = surface_selection(surface, params, socket)
 
         case socket.assigns.ash_a2ui_surfaces do
-          %{^name => %{selection: ^selection}} -> socket
-          _changed -> start_surface(socket, config, surface, selection)
+          %{^name => %{selection: ^selection}} ->
+            socket
+
+          %{^name => %{built?: true} = state} ->
+            # A surface that is built keeps its element: its selection is
+            # re-read in a task and pushed as one root write, so the browser
+            # never remounts it (no createSurface).
+            n = socket.assigns.ash_a2ui_job + 1
+            key = {:ash_a2ui, :model, {:surface, name}, n}
+            surface_ui = surface.ui
+            data_model_fn = config.data_model_fn
+            opts = state_opts(call_opts(socket), state) ++ [scope: :full]
+
+            fun = fn _inputs ->
+              {:retained_surface, name, data_model_fn.(surface_ui, opts)}
+            end
+
+            {scheduler, starts} =
+              AshA2ui.LiveRenderer.Scheduler.push(
+                socket.assigns.ash_a2ui_scheduler,
+                :model,
+                key,
+                name,
+                fun
+              )
+
+            socket
+            |> assign(ash_a2ui_scheduler: scheduler, ash_a2ui_job: n)
+            |> update_surface_state(name, &%{&1 | selection: selection})
+            |> start_model_jobs(starts, %{})
+
+          _changed ->
+            start_surface(socket, config, surface, selection)
         end
       end)
     end
@@ -1190,7 +1221,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           {:noreply, assign(socket, :ash_a2ui_url_query_pending, params)}
 
         true ->
-          {:noreply, run_url_queries(socket, config, params)}
+          run_url_queries(socket, config, params)
       end
     end
 
@@ -1714,6 +1745,22 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         |> push_messages([data_model])
         |> follow_logs(config, nil, [data_model])
       end
+    end
+
+    # A built extra surface whose selection changed: the re-read delivered —
+    # one root write, the element never remounts.
+    defp apply_model(socket, config, {:surface, name}, {:retained_surface, name, model}) do
+      surface = Enum.find(config.surfaces, &(&1.name == name))
+      state = socket.assigns.ash_a2ui_surfaces[name] || %{}
+      opts = state_opts(call_opts(socket), state)
+
+      {_, held} =
+        AshA2ui.Refresh.messages(surface.ui, [model], state[:held] || AshA2ui.Refresh.new(), opts)
+
+      socket
+      |> update_surface_state(name, &%{&1 | held: held})
+      |> push_messages([model])
+      |> follow_logs(config, name, [model])
     end
 
     defp apply_model(socket, _config, _kind, _payload), do: socket
@@ -2377,6 +2424,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       model = refreshed(config, cells, opts)
 
       {messages, held} = AshA2ui.Refresh.messages(config.ui, model, inputs[:held], opts)
+      IO.puts("DBG refresh paths=#{inspect(Enum.map(messages, &(&1["updateDataModel"]["path"])))} held_records=#{inspect(inputs[:held].records)}")
 
       {surface_models, surface_messages, surface_helds} =
         Enum.reduce(config.surfaces, {[], [], %{}}, fn surface, {models, msgs, helds} ->

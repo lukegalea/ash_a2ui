@@ -353,6 +353,127 @@ defmodule AshA2ui.LayoutTest do
     assert result =~ "already placed in another column"
   end
 
+  test "a retained inspector names exactly one context" do
+    result =
+      capture_io(:stderr, fn ->
+        defmodule LayoutInspectorNoContext do
+          @moduledoc false
+          use AshA2ui.Standalone
+
+          a2ui do
+            for_resource AshA2ui.Test.BucketWord
+
+            context :word_ctx do
+              resource AshA2ui.Test.BucketWord
+              option_label :word
+            end
+
+            component :table do
+              fields [:word]
+            end
+
+            component :detail, :pair do
+              context :word_ctx
+              fields [:word]
+            end
+
+            layout :review do
+              column :queue, weight: 1, expanded: true, components: [:table]
+              column :record, weight: 2, preset: :retained_inspector, components: [:pair]
+            end
+          end
+        end
+      end)
+
+    assert result =~ "a preset :retained_inspector column names exactly one context"
+  end
+
+  test "a retained inspector cannot collapse" do
+    result =
+      capture_io(:stderr, fn ->
+        defmodule LayoutInspectorCollapse do
+          @moduledoc false
+          use AshA2ui.Standalone
+
+          a2ui do
+            for_resource AshA2ui.Test.BucketWord
+
+            context :word_ctx do
+              resource AshA2ui.Test.BucketWord
+              option_label :word
+            end
+
+            component :table do
+              fields [:word]
+            end
+
+            component :detail, :pair do
+              context :word_ctx
+              fields [:word]
+            end
+
+            layout :review do
+              column :queue, weight: 1, expanded: true, components: [:table]
+
+              column :record,
+                weight: 2,
+                collapse: true,
+                preset: :retained_inspector,
+                components: [:pair],
+                contexts: [:word_ctx]
+            end
+          end
+        end
+      end)
+
+    assert result =~ "a preset :retained_inspector column cannot collapse"
+  end
+
+  test "a layout has one retained inspector at most" do
+    result =
+      capture_io(:stderr, fn ->
+        defmodule LayoutTwoInspectors do
+          @moduledoc false
+          use AshA2ui.Standalone
+
+          a2ui do
+            for_resource AshA2ui.Test.BucketWord
+
+            context :word_ctx do
+              resource AshA2ui.Test.BucketWord
+              option_label :word
+            end
+
+            component :table do
+              fields [:word]
+            end
+
+            component :detail, :pair do
+              context :word_ctx
+              fields [:word]
+            end
+
+            layout :review do
+              column :queue,
+                weight: 1,
+                expanded: true,
+                preset: :retained_inspector,
+                components: [:table],
+                contexts: [:word_ctx]
+
+              column :record,
+                weight: 2,
+                preset: :retained_inspector,
+                components: [:pair],
+                contexts: [:word_ctx]
+            end
+          end
+        end
+      end)
+
+    assert result =~ "the layout already has a preset :retained_inspector column"
+  end
+
   test "an expanded collapsing column does not compile" do
     result =
       capture_io(:stderr, fn ->

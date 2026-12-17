@@ -939,7 +939,17 @@ defmodule AshA2ui do
         decides, `:evidence`, what they decide it by, or `:watch`, what they
         keep an eye on. It sets the emphasis, through tokens whose defaults
         draw the column as one without a purpose. See "The shape of a page" in
-        `AshA2ui.Layout`.
+          `AshA2ui.Layout`.
+        """
+      ],
+      preset: [
+        type: {:one_of, AshA2ui.Layout.presets()},
+        doc: """
+        What the column keeps (admin catalog 3.86): `:retained_inspector` —
+        the column keeps its children mounted and its box reserved while the
+        record it will show is read, drawing a `loading` slot instead of a
+        blank, so opening a record from the list never remounts the pane.
+        It names exactly one `context` and cannot `collapse`.
         """
       ]
     ]

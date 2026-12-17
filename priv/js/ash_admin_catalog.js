@@ -6577,6 +6577,31 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return this.rowsBasePath ? `${this.rowsBasePath}/${index}` : "/";
       }
 
+      /** Catalog 3.86: before the row's `context_select` dispatches, tell the
+       * page a row opened its own record: the retained inspector's slot
+       * shows its title while the read is in flight. */
+      raiseSlotOpen(envelope, index) {
+        const spec = adminActionSpec(envelope);
+        if (!spec || spec.name !== "context_select") return;
+        const name = typeof spec.context?.context === "string" ? spec.context.context : undefined;
+        const rows = this.controller?.props?.rows || [];
+        const row = rows[index];
+        if (!name || !row) return;
+        const recordId = recordIdOf(spec, row);
+        const columns = this.controller?.props?.columns || [];
+        const first = columns[0];
+        const value = first ? getByPath(row, first.path) : undefined;
+        const title = value === undefined || value === null ? "" : formatDisplayValue(value, first?.format);
+
+        this.dispatchEvent(
+          new CustomEvent("ash-a2ui:slot-open", {
+            bubbles: true,
+            composed: true,
+            detail: {context: name, recordId, title},
+          }),
+        );
+      }
+
       /** Catalog 3.86: the call's scope — the envelope's context, resolved
        * for this row now — so its pending entry and outcome belong to this
        * row alone. */
@@ -6605,6 +6630,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const envelope = adminActionSpec(action);
         if (!envelope) return;
         const scope = this.rowActionScope(envelope, index);
+        this.raiseSlotOpen(envelope, index);
 
         if (action.prompt && typeof action.prompt.content === "string") {
           this.openPrompt(action, index);

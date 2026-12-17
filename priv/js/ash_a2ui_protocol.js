@@ -25,6 +25,49 @@ export const ASH_A2UI_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalo
 /** The data-model path of the one feedback map every surface carries. */
 export const FEEDBACK_PATH = "/ui/feedback";
 
+/**
+ * The loading placeholder's markup (the boot skeleton, and a retained
+ * inspector's slot header): bars whose colors, radii, spacing and shadows
+ * come only from the `--a2ui-*` custom properties, so hosts theme it with
+ * their surfaces; the fallbacks keep it legible before any theme loads.
+ */
+export const SLOT_SKELETON_MARKUP = `
+<style>
+  .ash-a2ui-slot-skeleton {
+    box-sizing: border-box;
+    max-width: 42rem;
+    padding: var(--a2ui-card-padding, 1rem);
+    background: var(--a2ui-color-surface, transparent);
+    border: 1px solid var(--a2ui-color-border, transparent);
+    border-radius: var(--a2ui-card-border-radius, 0.75rem);
+    box-shadow: var(--a2ui-card-box-shadow, none);
+    display: flex;
+    flex-direction: column;
+    gap: var(--a2ui-list-gap, 0.75rem);
+  }
+  .ash-a2ui-slot-skeleton__bar {
+    height: 0.875rem;
+    border-radius: var(--a2ui-border-radius, 0.5rem);
+    background-color: var(--a2ui-color-secondary, rgba(148, 163, 184, 0.25));
+    background-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--a2ui-color-surface, #ffffff) 65%, transparent) 50%, transparent 100%);
+    background-size: 200% 100%;
+    animation: ash-a2ui-slot-skeleton 1.4s ease infinite;
+  }
+  .ash-a2ui-slot-skeleton__bar + .ash-a2ui-slot-skeleton__bar {
+    width: 62%;
+  }
+  @keyframes ash-a2ui-slot-skeleton {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+</style>
+<div class="ash-a2ui-slot-skeleton" role="status" aria-live="polite">
+  <div class="ash-a2ui-slot-skeleton__bar"></div>
+  <div class="ash-a2ui-slot-skeleton__bar"></div>
+  <div class="ash-a2ui-slot-skeleton__bar"></div>
+</div>
+`;
+
 /** What a call of this scope is waiting for, and what it came to: client-only
  * paths the hook writes (catalog 3.86). The server learns nothing of them. */
 export const PENDING_ROOT = "/ui/pending";

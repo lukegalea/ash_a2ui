@@ -14,6 +14,7 @@ defmodule AshA2ui.Layout.Column do
     :components,
     :contexts,
     :purpose,
+    :preset,
     world: :current,
     __spark_metadata__: nil
   ]
@@ -29,6 +30,7 @@ defmodule AshA2ui.Layout.Column do
           components: [atom()],
           contexts: [atom()],
           purpose: AshA2ui.Layout.purpose() | nil,
+          preset: AshA2ui.Layout.preset() | nil,
           world: :current | :live
         }
 end

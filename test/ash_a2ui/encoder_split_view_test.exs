@@ -10,19 +10,28 @@ defmodule AshA2ui.EncoderSplitViewTest do
 
   alias AshA2ui.Test.WorkSurfaceUI
 
-  defp payload(catalog) do
+  defp payload(catalog, ui \\ WorkSurfaceUI) do
     Application.put_env(:ash_a2ui, :catalog, catalog)
     on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
 
-    WorkSurfaceUI
+    ui
     |> AshA2ui.Info.build_surface(authorize?: false)
     |> Enum.find_value(& &1["createSurface"])
   end
 
-  defp components(catalog) do
-    payload(catalog)
+  defp components(catalog, ui \\ WorkSurfaceUI) do
+    payload(catalog, ui)
     |> Map.fetch!("components")
     |> Map.new(&{&1["id"], &1})
+  end
+
+  test "a retained inspector column carries its preset and context" do
+    split = components(:admin_v1, AshA2ui.Test.InspectSurfaceUI)["layout_inspect"]
+    record = Enum.find(split["columns"], &(&1["name"] == "record"))
+
+    assert record["preset"] == "retained_inspector"
+    assert record["context"] == "word_ctx"
+    assert Enum.find(split["columns"], &(&1["name"] == "queue"))["preset"] == nil
   end
 
   test "the admin payload carries one splitView with the declared columns" do

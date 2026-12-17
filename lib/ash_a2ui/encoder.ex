@@ -1526,6 +1526,11 @@ defmodule AshA2ui.Encoder do
     }
     |> maybe_put("row", split_row(layout, column))
     |> maybe_put("purpose", column.purpose && to_string(column.purpose))
+    |> maybe_put("preset", column.preset && to_string(column.preset))
+    |> maybe_put(
+      "context",
+      column.preset && length(column.contexts) == 1 && to_string(hd(column.contexts))
+    )
   end
 
   # 3.50: the column's row, on the wire only when the layout has two.

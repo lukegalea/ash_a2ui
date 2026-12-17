@@ -164,6 +164,15 @@ defmodule AshA2ui.Verifiers.VerifySurfaceLayout do
       column.expanded and column.collapse ->
         error(module, column, "the expanded column cannot collapse")
 
+      column.preset == :retained_inspector and length(column.contexts) != 1 ->
+        error(module, column, "a preset :retained_inspector column names exactly one context")
+
+      column.preset == :retained_inspector and column.collapse ->
+        error(module, column, "a preset :retained_inspector column cannot collapse")
+
+      preset_taken?(column, columns) ->
+        error(module, column, "the layout already has a preset :retained_inspector column")
+
       Enum.uniq(column.components) != column.components ->
         error(module, column, "a component appears twice in one column")
 
@@ -180,6 +189,11 @@ defmodule AshA2ui.Verifiers.VerifySurfaceLayout do
       true ->
         context_error(column, columns, entities, module)
     end
+  end
+
+  defp preset_taken?(column, columns) do
+    column.preset != nil and
+      Enum.any?(columns, &(&1 != column and &1.preset == column.preset))
   end
 
   defp context_error(column, columns, entities, module) do

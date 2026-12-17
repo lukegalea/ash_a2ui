@@ -533,20 +533,30 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         # either way the table ends at the address's page.
         render_patch(view, "/live-renderer/query-url?q[page]=3")
 
-        found =
-          [1, 2, 3, 4, 5]
-          |> Enum.map(fn _ ->
-            assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
-            messages
-          end)
-          |> Enum.find(fn messages ->
-            Enum.any?(messages, fn
-              %{"updateDataModel" => %{"path" => "/query", "value" => %{"page" => 3}}} -> true
-              _other -> false
-            end)
-          end)
+        pushes =
+          [1, 2, 3, 4, 5, 6]
+          |> Enum.map(fn _ -> try_push(view) end)
+          |> Enum.reject(&is_nil/1)
 
-        assert found, "no push ran the table at the patched page"
+        assert Enum.any?(pushes, fn messages ->
+                 Enum.any?(messages, fn
+                   %{"updateDataModel" => %{"path" => "/query", "value" => %{"page" => 3}}} ->
+                     true
+
+                   _other ->
+                     false
+                 end)
+               end),
+               "no push ran the table at the patched page"
+      end
+
+      defp try_push(view) do
+        try do
+          assert_push_event(view, "a2ui:messages", %{messages: messages}, 500)
+          messages
+        rescue
+          _exited -> nil
+        end
       end
     end
 
@@ -753,6 +763,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       test "a PubSub refresh re-runs the client's last query state, not the defaults", %{
         conn: conn
       } do
+        # Shared ETS (the refresh reads in a task): the table starts empty.
+        Ets.stop(AshA2ui.Test.Paginated)
+        on_exit(fn -> Ets.stop(AshA2ui.Test.Paginated) end)
+
         {:ok, view, _html} = live(conn, "/live-renderer/query-pubsub")
         assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
 
@@ -966,6 +980,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
            %{
              conn: conn
            } do
+        # Shared ETS (the refresh reads in a task): the table starts empty.
+        Ets.stop(AshA2ui.Test.ReviewItem)
+        on_exit(fn -> Ets.stop(AshA2ui.Test.ReviewItem) end)
+
         item = Ash.create!(AshA2ui.Test.ReviewItem, %{name: "Solo"}, authorize?: false)
 
         {:ok, view, _html} = live(conn, "/live-renderer/multi-table")
@@ -1734,7 +1752,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         assert surface_id_of(notes) == "notes"
       end
 
-      test "a params change that changes the selection rebuilds the extra surface", %{
+      test "a params change that changes the selection retains a built extra surface", %{
         conn: conn,
         ada: ada,
         grace: grace
@@ -1747,17 +1765,26 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         render_patch(view, "/live-renderer/surfaces?person=#{ada.id}&tab=other")
         refute_receive {:surface_fn, _, _}, 100
 
+        # A built surface keeps its element: the new selection is re-read and
+        # pushed as one root write — no createSurface, no restart.
         render_patch(view, "/live-renderer/surfaces?person=#{grace.id}")
-        assert_receive {:surface_fn, NotesUI, opts}, 1_000
-        assert opts[:context_state]["person"]["label"] == "Grace"
-        refute_received {:surface_fn, MinimalUI, _}
+        refute_receive {:surface_fn, _, _}, 100
 
         assert_push_event(
           view,
           "a2ui:messages",
-          %{messages: [%{"createSurface" => %{"surfaceId" => "notes"}} | _]},
+          %{messages: messages},
           1_000
         )
+
+        # The notes surface's data model write, delivered as it is — no
+        # createSurface, so the browser never remounts the element.
+        assert Enum.any?(messages, fn
+                 %{"updateDataModel" => %{"surfaceId" => "notes"}} -> true
+                 _other -> false
+               end)
+
+        refute Enum.any?(messages, &is_map_key(&1, "createSurface"))
       end
 
       test "without :surfaces the pushes are exactly the main surface's", %{conn: conn} do
