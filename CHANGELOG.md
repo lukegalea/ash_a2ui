@@ -8,6 +8,14 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: `config :ash_a2ui, :task_wrapper`, to carry a process's context into the renderer's tasks
+
+- Every task the LiveView renderer starts (the surface build, a query, an action, a refresh) now
+  runs the function a host's `:task_wrapper` returns for it (`{Module, :function}` or a 1-arity
+  function, called in the process that starts the task). A host binds its OpenTelemetry context,
+  correlation id or logger metadata there, so a read behind a surface stays a child of the event
+  that asked for it. Without the setting a task runs as before.
+
 ### Fixed: a `row_opens` table's manifest names its primary button
 
 - The manifest of a `row_opens` table that declares a `primary_action` carries that action and

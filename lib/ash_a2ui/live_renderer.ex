@@ -821,7 +821,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           # validated inside the task (authorized context reads).
           socket
           |> subscribe(config)
-          |> start_async(:ash_a2ui_surface, fn ->
+          |> async_task(:ash_a2ui_surface, fn ->
             opts =
               [actor: actor, tenant: tenant] ++
                 AshA2ui.AsOf.read_opt(as_of) ++
@@ -865,7 +865,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         diff_state: %{},
         held: AshA2ui.Refresh.new()
       })
-      |> start_async({:ash_a2ui_surface, surface.name}, fn ->
+      |> async_task({:ash_a2ui_surface, surface.name}, fn ->
         context =
           if selection == %{},
             do: [],
@@ -937,6 +937,23 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp put_surface_state(socket, name, state) do
       assign(socket, :ash_a2ui_surfaces, Map.put(socket.assigns.ash_a2ui_surfaces, name, state))
+    end
+
+    # Every task the renderer starts goes through here, so a host can carry what the process
+    # holds into it: `config :ash_a2ui, :task_wrapper, {Module, :function}` (or a 1-arity
+    # function) is called with the task's function, in the process that starts the task, and
+    # returns the function to run. Without it the task runs as it is — and an OpenTelemetry
+    # context, a correlation id or a logger's metadata does not cross into it.
+    defp async_task(socket, key, fun) do
+      start_async(socket, key, bind_task(fun))
+    end
+
+    defp bind_task(fun) do
+      case Application.get_env(:ash_a2ui, :task_wrapper) do
+        nil -> fun
+        {module, function} -> apply(module, function, [fun])
+        wrapper when is_function(wrapper, 1) -> wrapper.(fun)
+      end
     end
 
     defp update_surface_state(socket, name, fun) do
@@ -1422,7 +1439,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp start_model_jobs(socket, starts, inputs) do
       Enum.reduce(starts, socket, fn {:start, key, _kind, fun}, socket ->
-        start_async(socket, key, fn -> {0, 0, 0, inputs, fun.(inputs)} end)
+        async_task(socket, key, fn -> {0, 0, 0, inputs, fun.(inputs)} end)
       end)
     end
 
@@ -1444,7 +1461,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
       socket
       |> subscribe(config)
-      |> start_async(:ash_a2ui_surface, fn ->
+      |> async_task(:ash_a2ui_surface, fn ->
         opts =
           [actor: actor, tenant: tenant] ++
             AshA2ui.AsOf.read_opt(as_of) ++
@@ -1592,7 +1609,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       socket
       |> cancel_async({:ash_a2ui_preview, socket.assigns.ash_a2ui_preview})
       |> assign(:ash_a2ui_preview, call)
-      |> start_async({:ash_a2ui_preview, call}, fn -> action_fn.(ui, message, opts) end)
+      |> async_task({:ash_a2ui_preview, call}, fn -> action_fn.(ui, message, opts) end)
     end
 
     # The delivery hook (not a handle_async clause: a host that overrides
@@ -1711,7 +1728,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       Enum.reduce(starts, socket, fn {:start, key, _kind, fun}, socket ->
         price = socket.assigns.ash_a2ui_scheduler.write_seq
 
-        start_async(socket, key, fn ->
+        async_task(socket, key, fn ->
           started = System.monotonic_time()
           result = fun.(inputs)
           {price, 0, System.monotonic_time() - started, inputs, result}
@@ -1980,7 +1997,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         Enum.reduce(starts, socket, fn {:start, started_key, _kind, started_fun}, socket ->
           price = scheduler.write_seq
 
-          start_async(socket, started_key, fn ->
+          async_task(socket, started_key, fn ->
             started = System.monotonic_time()
             result = started_fun.(inputs)
             {ui, message, action_result} = result

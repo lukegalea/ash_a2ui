@@ -778,6 +778,33 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         assert named["sort"] == flat["sort"]
       end
 
+      test "a task_wrapper wraps the tasks the renderer starts, as a function or as {module, function}",
+           %{conn: conn} do
+        test_pid = self()
+        on_exit(fn -> Application.delete_env(:ash_a2ui, :task_wrapper) end)
+
+        # The wrapper runs in the process that starts the task, and returns what the task runs.
+        Application.put_env(:ash_a2ui, :task_wrapper, fn fun ->
+          send(test_pid, {:wrapped, :function, self()})
+          fn -> fun.() end
+        end)
+
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+        assert_receive {:wrapped, :function, starter}, 1_000
+        assert starter == view.pid
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        Application.put_env(:ash_a2ui, :probe_pid, test_pid)
+        Application.put_env(:ash_a2ui, :task_wrapper, {AshA2ui.TaskWrapperProbe, :wrap})
+        on_exit(fn -> Application.delete_env(:ash_a2ui, :probe_pid) end)
+
+        {:ok, view, _html} =
+          live(Plug.Test.init_test_session(build_conn(), %{}), "/live-renderer/query-url")
+
+        assert_receive {:wrapped, :mfa}, 1_000
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+      end
+
       test "query_in_url: a query that leaves the state as it was, or fails, writes nothing",
            %{conn: conn} do
         {:ok, view, _html} = live(conn, "/live-renderer/query-url")
