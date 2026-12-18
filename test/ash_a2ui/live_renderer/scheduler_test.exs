@@ -113,8 +113,19 @@ defmodule AshA2ui.LiveRenderer.SchedulerTest do
     # A read of another scope does not supersede it.
     assert Scheduler.superseded?(t, {:r, 3}) == false
 
-    # Once the newer one of its scope is done, the older is current again.
+    # The newer one of its scope is delivered first: the older, finishing last, is still the
+    # superseded one, its writes are out of date. Reads run beside each other, so this order
+    # happens (an Archived tab's query, then the All tab's reset: the first one is the slow one).
     {t, _} = Scheduler.done(t, :read, {:r, 5})
-    assert Scheduler.superseded?(t, key1) == false
+    assert Scheduler.superseded?(t, key1) == true
+
+    # A read of the scope pushed after that is a newer one: the delivered older is not its
+    # business, and it is current.
+    {t, []} = Scheduler.push(t, :read, {:r, 6}, {:q, 7}, fun())
+    assert Scheduler.superseded?(t, {:r, 6}) == false
+
+    # Another scope's delivery supersedes nothing here.
+    {t, _} = Scheduler.done(t, :read, {:r, 3})
+    assert Scheduler.superseded?(t, {:r, 6}) == false
   end
 end

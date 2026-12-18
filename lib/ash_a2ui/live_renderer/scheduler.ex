@@ -14,6 +14,7 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
   @enforce_keys []
   defstruct next_seq: 0,
             reads: %{},
+            delivered: %{},
             serial_waiting: :queue.new(),
             serial_running: nil,
             write_seq: 0
@@ -31,6 +32,7 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
   @opaque t :: %__MODULE__{
             next_seq: non_neg_integer(),
             reads: %{key() => read_entry()},
+            delivered: %{term() => non_neg_integer()},
             serial_waiting: :queue.queue(),
             serial_running: %{key: key(), kind: :write | :model, fun: (map -> term)} | nil,
             write_seq: non_neg_integer()
@@ -100,7 +102,13 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
   """
   @spec done(t, :read, key()) :: {t, [start]}
   def done(%__MODULE__{} = t, :read, key) do
-    t = %{t | reads: Map.delete(t.reads, key)}
+    delivered =
+      case t.reads[key] do
+        %{scope: scope, seq: seq} -> Map.update(t.delivered, scope, seq, &max(&1, seq))
+        _gone -> t.delivered
+      end
+
+    t = %{t | reads: Map.delete(t.reads, key), delivered: delivered}
     admit_reads(t)
   end
 
@@ -170,16 +178,18 @@ defmodule AshA2ui.LiveRenderer.Scheduler do
   end
 
   @doc """
-  Whether a newer read of the same scope is in flight or waiting: this one's
-  writes are already out of date, and only its response should be pushed.
+  Whether a newer read of the same scope is in flight or waiting, or has already been delivered:
+  this one's writes are already out of date, and only its response should be pushed. Reads run
+  beside each other, so the older of two can be the one that finishes last.
   """
   @spec superseded?(t, key()) :: boolean
   def superseded?(%__MODULE__{} = t, key) do
     case t.reads[key] do
       %{scope: scope, seq: seq} ->
-        Enum.any?(t.reads, fn {other_key, entry} ->
-          other_key != key and entry.scope == scope and entry.seq > seq
-        end)
+        Map.get(t.delivered, scope, -1) > seq or
+          Enum.any?(t.reads, fn {other_key, entry} ->
+            other_key != key and entry.scope == scope and entry.seq > seq
+          end)
 
       _gone ->
         false

@@ -8,6 +8,13 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Fixed: a read that finishes after a newer one of its surface no longer overrides it
+
+- Reads run beside each other, so the older of two can finish last. Its answer was applied after
+  the newer one's, and its URL write-back put the address back to what the person had left (an
+  Archived tab clicked, then All at once: the page ended on Archived). A read is now superseded
+  when a newer read of its surface was already delivered, not only when one is still out.
+
 ### Fixed: a write queued behind another is bound to the event that sent it
 
 - `:task_wrapper` binds a scheduler job when it is pushed, not when its lane frees. A write that
