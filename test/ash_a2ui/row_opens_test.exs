@@ -125,6 +125,17 @@ defmodule AshA2ui.RowOpensTest do
     assert click["variantPath"] == "_primary_variant"
   end
 
+  test "the manifest of a row_opens table with a primary_action names the button and its anchor" do
+    manifest = AshA2ui.Manifest.for_surface(OpensWithButtonUI, authorize?: false)
+    table = hd(manifest.tables)
+
+    # Built from the view without the link-openable annotation, like the data model: the
+    # click is "Open" all the same, or the journeys that press it have no anchor to name.
+    assert %{label: "Open", selector: "[data-a2ui-primary-action]"} = table.primary_action
+
+    assert Enum.any?(manifest.anchors, &(&1.kind == :primary_action))
+  end
+
   defp surface_of(ui) do
     [%{"createSurface" => surface}] = List.wrap(AshA2ui.Info.build_surface(ui, authorize?: false))
     surface

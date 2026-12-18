@@ -392,7 +392,7 @@ msgstr ""
 msgid "Authorized"
 msgstr ""
 
-#: lib/ash_a2ui/manifest.ex:914
+#: lib/ash_a2ui/manifest.ex:927
 #: lib/ash_a2ui/wizard.ex:350
 msgid "Back"
 msgstr ""
@@ -474,7 +474,7 @@ msgstr ""
 #: lib/ash_a2ui/encoder.ex:2818
 #: lib/ash_a2ui/encoder.ex:4099
 #: lib/ash_a2ui/encoder.ex:6094
-#: lib/ash_a2ui/manifest.ex:1340
+#: lib/ash_a2ui/manifest.ex:1353
 msgid "Confirm"
 msgstr ""
 
@@ -575,7 +575,7 @@ msgstr ""
 
 #: lib/ash_a2ui/encoder.ex:2683
 #: lib/ash_a2ui/encoder.ex:5456
-#: lib/ash_a2ui/manifest.ex:851
+#: lib/ash_a2ui/manifest.ex:864
 msgid "Edit"
 msgstr ""
 
@@ -746,7 +746,7 @@ msgid "Month"
 msgstr ""
 
 #: lib/ash_a2ui/encoder.ex:2014
-#: lib/ash_a2ui/manifest.ex:1086
+#: lib/ash_a2ui/manifest.ex:1099
 msgid "More actions"
 msgstr ""
 
@@ -1013,6 +1013,7 @@ msgstr[1] ""
 
 #: lib/ash_a2ui/encoder.ex:2105
 #: lib/ash_a2ui/encoder.ex:2190
+#: lib/ash_a2ui/manifest.ex:784
 #: lib/ash_a2ui/tree.ex:342
 msgid "Open"
 msgstr ""
@@ -1200,7 +1201,7 @@ msgstr ""
 #: lib/ash_a2ui/encoder.ex:6672
 #: lib/ash_a2ui/encoder.ex:6786
 #: lib/ash_a2ui/encoder.ex:6807
-#: lib/ash_a2ui/manifest.ex:785
+#: lib/ash_a2ui/manifest.ex:798
 msgid "Search"
 msgstr ""
 
@@ -1676,7 +1677,7 @@ msgstr ""
 #: lib/ash_a2ui/encoder.ex:2679
 #: lib/ash_a2ui/encoder.ex:5110
 #: lib/ash_a2ui/encoder.ex:5451
-#: lib/ash_a2ui/manifest.ex:1281
+#: lib/ash_a2ui/manifest.ex:1294
 msgid "View"
 msgstr ""
 

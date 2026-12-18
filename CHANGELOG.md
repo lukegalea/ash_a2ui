@@ -8,6 +8,13 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Fixed: a `row_opens` table's manifest names its primary button
+
+- The manifest of a `row_opens` table that declares a `primary_action` carries that action and
+  its `"<table>.primary_action"` anchor, with the click labelled "Open". It asked for the row
+  click on a view without the link-openable annotation, found none, and dropped the button, so a
+  journey that presses it had no anchor to name.
+
 ### Fixed: a `row_opens` table's primary button has its label
 
 - The rows of a `row_opens` table that declares a `primary_action` carry

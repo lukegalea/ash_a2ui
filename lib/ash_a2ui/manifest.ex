@@ -757,8 +757,8 @@ defmodule AshA2ui.Manifest do
          view,
          %{component: %{primary_action: %AshA2ui.PrimaryAction{} = action}} = table
        ) do
-    case Experience.admin?(view) && Encoder.row_click(view, table) do
-      %{"label" => default_label} ->
+    case Experience.admin?(view) && row_click_label(view, table) do
+      default_label when is_binary(default_label) ->
         %{
           label: (action.label && Label.translate(view.l10n, action.label)) || default_label,
           label_from: action.label_from,
@@ -776,6 +776,19 @@ defmodule AshA2ui.Manifest do
   end
 
   defp primary_action(_view, _table), do: nil
+
+  # A `row_opens` table's click is "Open", openable or not: the manifest is built from the view
+  # without the link-openable annotation (as the data model is), where `Encoder.row_click/2`
+  # would fall back to the plain click, find none, and leave the table without its button.
+  defp row_click_label(view, %{component: %{row_opens: field}}) when not is_nil(field),
+    do: L10n.t(view.l10n, msg("Open"))
+
+  defp row_click_label(view, table) do
+    case Encoder.row_click(view, table) do
+      %{"label" => label} -> label
+      _no_click -> nil
+    end
+  end
 
   # The query's search box (both catalogs draw the query controls basic); a
   # sectioned table's query paths are known only at runtime.
