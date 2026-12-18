@@ -66,3 +66,4 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0057](0057-a-column-may-be-a-retained-inspector.md) | A column may be a retained inspector | proposed |
 | [0058](0058-the-liveview-hands-its-work-to-tasks-and-keeps-the-order.md) | The LiveView hands its work to tasks and keeps the order | proposed |
 | [0059](0059-a-row-may-open-its-own-page-through-a-link-with-no-read.md) | A row may open its own page through a link, with no read | proposed |
+| [0060](0060-an-address-naming-a-single-table-may-wrap-its-query-in-the-tables-name.md) | An address naming a single table may wrap its query in the table's name | proposed |
