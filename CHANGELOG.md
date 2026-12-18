@@ -8,6 +8,12 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Fixed: a write queued behind another is bound to the event that sent it
+
+- `:task_wrapper` binds a scheduler job when it is pushed, not when its lane frees. A write that
+  waited for the lane started from the message that freed it, whose process held nothing of the
+  event that asked for it, so its spans, correlation id and actor were another's.
+
 ### Added: `config :ash_a2ui, :task_wrapper`, to carry a process's context into the renderer's tasks
 
 - Every task the LiveView renderer starts (the surface build, a query, an action, a refresh) now

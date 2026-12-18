@@ -205,6 +205,18 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         } ->
           {:ok, [Fixtures.download_call(call_id)]}
 
+        # A write that holds its lane until the test releases it.
+        %{
+          "callAgentFunction" => %{
+            "callFunction" => %{"args" => %{"context" => %{"hold" => true}}}
+          }
+        } ->
+          Fixtures.notify({:held, self()})
+
+          receive do
+            :release -> {:ok, Fixtures.action_ok_messages()}
+          end
+
         # A preview that takes as long as the test says.
         %{"callAgentFunction" => %{"callFunction" => %{"args" => %{"name" => "act_effects"}}}} ->
           Fixtures.notify({:preview, self()})

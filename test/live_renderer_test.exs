@@ -805,6 +805,39 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
       end
 
+      test "a task_wrapper binds a write queued behind another when it is sent, not when its lane frees",
+           %{conn: conn} do
+        test_pid = self()
+        on_exit(fn -> Application.delete_env(:ash_a2ui, :task_wrapper) end)
+
+        {:ok, view, _html} = live(conn, "/live-renderer/stubbed")
+        assert_push_event(view, "a2ui:messages", %{messages: [%{"createSurface" => _}]}, 1_000)
+
+        # Only what the wrapper is given after the mount counts.
+        Application.put_env(:ash_a2ui, :task_wrapper, fn fun ->
+          send(test_pid, {:bound, self()})
+          fn -> fun.() end
+        end)
+
+        hold = Fixtures.action_envelope("hold", %{"hold" => true})
+        render_hook(view, "a2ui:message", hold)
+        assert_receive {:held, first_task}, 1_000
+        assert_receive {:bound, bound_by}, 1_000
+        assert bound_by == view.pid
+
+        # The second write waits for the first one's lane. It is bound now, in the process that
+        # got the event, and not by whatever message frees the lane.
+        render_hook(view, "a2ui:message", Fixtures.action_envelope("hold", %{"hold" => true}))
+        assert_receive {:bound, bound_by}, 1_000
+        assert bound_by == view.pid
+        refute_receive {:held, _second_task}, 100
+
+        send(first_task, :release)
+        assert_receive {:held, second_task}, 1_000
+        send(second_task, :release)
+        assert_push_event(view, "a2ui:messages", %{messages: _done}, 1_000)
+      end
+
       test "query_in_url: a query that leaves the state as it was, or fails, writes nothing",
            %{conn: conn} do
         {:ok, view, _html} = live(conn, "/live-renderer/query-url")
