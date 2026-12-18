@@ -8,6 +8,16 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: `task_context`, the host's trace context in the LiveView's tasks
+
+- `use AshA2ui.LiveRenderer, task_context: MyApp.TaskContext` (a module with
+  `capture/0` and `run/2`, as `AshEnterprise.Telemetry.TaskContext` has) runs the
+  work the renderer hands to tasks (an action, a refresh, a URL-context
+  rebuild, a preview, the surface builds) under what `capture/0` returned on the
+  LiveView process when it was handed over: an action's spans are children of
+  the event that sent it, as before the work left the process. Without the
+  option nothing changes.
+
 ### Fixed: the named-table address alias on single-table surfaces
 
 - A surface with one table now reads `?q[<table>][<param>]=<value>` as the

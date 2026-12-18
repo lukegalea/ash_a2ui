@@ -109,6 +109,15 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         on every action call and passed as `AshA2ui.ActionHandler.handle/3`'s
         `:inputs`, which merges them on the server over the client's values.
         Never sent to the browser.
+      * `:task_context` (optional) — a module with `capture/0` and
+        `run/2`, for what a host carries across a process boundary (a trace
+        context, a correlation id). The renderer reads, builds and answers
+        in tasks (`start_async/3`), which start with none of it.
+        `capture/0` is called on the LiveView process when the work is
+        handed over (inside the event or notification that asked for it),
+        and `run(captured, fun)` runs the work in the task under what it
+        returned. `AshEnterprise.Telemetry.TaskContext` is one. Without it
+        the tasks start with nothing.
       * `:locale_fn` (optional) — a 1-arity function `socket -> locale`
         (`"fr"`), called on mount. The locale is assigned as
         `:ash_a2ui_locale` and passed to every surface, data-model and
@@ -742,6 +751,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         header: Keyword.get(opts, :header, true),
         page_fn: Keyword.get(opts, :page_fn),
         inputs_fn: Keyword.get(opts, :inputs_fn),
+        task_context: Keyword.get(opts, :task_context),
         surfaces: normalize_surfaces(Keyword.get(opts, :surfaces, [])),
         locale_fn: Keyword.get(opts, :locale_fn) || fn _socket -> nil end,
         read_errors: AshA2ui.ReadErrors.of(opts),
@@ -821,20 +831,23 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           # validated inside the task (authorized context reads).
           socket
           |> subscribe(config)
-          |> start_async(:ash_a2ui_surface, fn ->
-            opts =
-              [actor: actor, tenant: tenant] ++
-                AshA2ui.AsOf.read_opt(as_of) ++
-                AshA2ui.World.read_opt(world: world) ++
-                l10n_opts(config, locale) ++ log_opts ++ read_errors_opt(config.read_errors)
+          |> start_async(
+            :ash_a2ui_surface,
+            in_context(config, fn ->
+              opts =
+                [actor: actor, tenant: tenant] ++
+                  AshA2ui.AsOf.read_opt(as_of) ++
+                  AshA2ui.World.read_opt(world: world) ++
+                  l10n_opts(config, locale) ++ log_opts ++ read_errors_opt(config.read_errors)
 
-            config.surface_fn.(
-              config.ui,
-              opts ++
-                initial_state_opts(config.ui, url_state, opts) ++
-                link_button_opts(config) ++ header_opts(config) ++ page_opts(page)
-            )
-          end)
+              config.surface_fn.(
+                config.ui,
+                opts ++
+                  initial_state_opts(config.ui, url_state, opts) ++
+                  link_button_opts(config) ++ header_opts(config) ++ page_opts(page)
+              )
+            end)
+          )
           |> start_surfaces(config, params)
         else
           socket
@@ -865,17 +878,20 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         diff_state: %{},
         held: AshA2ui.Refresh.new()
       })
-      |> start_async({:ash_a2ui_surface, surface.name}, fn ->
-        context =
-          if selection == %{},
-            do: [],
-            else: [context_state: AshA2ui.Info.context_state_for(surface.ui, selection, opts)]
+      |> start_async(
+        {:ash_a2ui_surface, surface.name},
+        in_context(config, fn ->
+          context =
+            if selection == %{},
+              do: [],
+              else: [context_state: AshA2ui.Info.context_state_for(surface.ui, selection, opts)]
 
-        config.surface_fn.(
-          surface.ui,
-          opts ++ context ++ link_button_opts(config) ++ [header: false]
-        )
-      end)
+          config.surface_fn.(
+            surface.ui,
+            opts ++ context ++ link_button_opts(config) ++ [header: false]
+          )
+        end)
+      )
     end
 
     defp surface_selection(%{context: nil}, _params, _socket), do: %{}
@@ -920,7 +936,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       n = socket.assigns.ash_a2ui_job + 1
       key = {:ash_a2ui, :model, {:surface, name}, n}
       opts = state_opts(call_opts(socket), state) ++ [scope: :full]
-      fun = retained_surface_fun(name, surface.ui, config.data_model_fn, opts)
+      fun = in_context(config, retained_surface_fun(name, surface.ui, config.data_model_fn, opts))
 
       {scheduler, starts} =
         Scheduler.push(socket.assigns.ash_a2ui_scheduler, :model, key, name, fun)
@@ -1400,7 +1416,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           data_model_fn = config.data_model_fn
           ui = config.ui
 
-          fun = fn _inputs -> {:url_ctx, data_model_fn.(ui, opts)} end
+          fun = in_context(config, fn _inputs -> {:url_ctx, data_model_fn.(ui, opts)} end)
 
           {scheduler, starts} =
             Scheduler.push(
@@ -1444,20 +1460,23 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
       socket
       |> subscribe(config)
-      |> start_async(:ash_a2ui_surface, fn ->
-        opts =
-          [actor: actor, tenant: tenant] ++
-            AshA2ui.AsOf.read_opt(as_of) ++
-            AshA2ui.World.read_opt(world: world) ++
-            l10n_opts(config, locale) ++ log_opts ++ read_errors_opt(config.read_errors)
+      |> start_async(
+        :ash_a2ui_surface,
+        in_context(config, fn ->
+          opts =
+            [actor: actor, tenant: tenant] ++
+              AshA2ui.AsOf.read_opt(as_of) ++
+              AshA2ui.World.read_opt(world: world) ++
+              l10n_opts(config, locale) ++ log_opts ++ read_errors_opt(config.read_errors)
 
-        config.surface_fn.(
-          config.ui,
-          opts ++
-            initial_state_opts(config.ui, url_state, opts) ++
-            link_button_opts(config) ++ header_opts(config) ++ page_opts(page)
-        )
-      end)
+          config.surface_fn.(
+            config.ui,
+            opts ++
+              initial_state_opts(config.ui, url_state, opts) ++
+              link_button_opts(config) ++ header_opts(config) ++ page_opts(page)
+          )
+        end)
+      )
       |> start_surfaces(config, params)
     end
 
@@ -1592,7 +1611,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       socket
       |> cancel_async({:ash_a2ui_preview, socket.assigns.ash_a2ui_preview})
       |> assign(:ash_a2ui_preview, call)
-      |> start_async({:ash_a2ui_preview, call}, fn -> action_fn.(ui, message, opts) end)
+      |> start_async(
+        {:ash_a2ui_preview, call},
+        in_context(config, fn -> action_fn.(ui, message, opts) end)
+      )
     end
 
     # The delivery hook (not a handle_async clause: a host that overrides
@@ -1616,7 +1638,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               :read,
               rekey(key, socket),
               surface_name,
-              fn inputs -> {ui, message, config.action_fn.(ui, message, inputs)} end
+              in_context(config, fn inputs ->
+                {ui, message, config.action_fn.(ui, message, inputs)}
+              end)
             )
 
           {:halt,
@@ -1703,6 +1727,20 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp model_kind(:refresh), do: :refresh
     defp model_kind({:url_ctx, _ctx}), do: :url_context
     defp model_kind(_other), do: :model
+
+    # What the host carries across a process boundary (`:task_context`): taken here, on the
+    # LiveView process, when the work is handed over, and applied where the task runs it.
+    defp in_context(%{task_context: nil}, fun), do: fun
+
+    defp in_context(%{task_context: context}, fun) when is_function(fun, 0) do
+      captured = context.capture()
+      fn -> context.run(captured, fun) end
+    end
+
+    defp in_context(%{task_context: context}, fun) when is_function(fun, 1) do
+      captured = context.capture()
+      fn argument -> context.run(captured, fn -> fun.(argument) end) end
+    end
 
     defp rekey({:ash_a2ui, lane, surface_name, _n}, socket),
       do: {:ash_a2ui, lane, surface_name, socket.assigns.ash_a2ui_job + 1}
@@ -1962,7 +2000,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       inputs = task_inputs(config, socket, extra_opts)
       ui = if surface, do: surface.ui, else: config.ui
 
-      fun = fn inputs -> {ui, message, config.action_fn.(ui, message, inputs)} end
+      fun =
+        in_context(config, fn inputs -> {ui, message, config.action_fn.(ui, message, inputs)} end)
+
       pushed = System.monotonic_time()
 
       {scheduler, starts} =
@@ -2388,7 +2428,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       key = {:ash_a2ui, :model, :refresh, n}
       inputs = refresh_inputs(socket)
 
-      fun = fn inputs -> {:refresh, build_refresh(config, cells, inputs)} end
+      fun = in_context(config, fn inputs -> {:refresh, build_refresh(config, cells, inputs)} end)
 
       {scheduler, starts} =
         Scheduler.push(

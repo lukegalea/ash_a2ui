@@ -52,6 +52,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       # the `live` macro only records the module as route metadata, so it is
       # safe to reference modules that are loaded later, at test time).
       live("/live-renderer/stubbed", AshA2ui.Test.StubbedLive)
+      live("/live-renderer/task-context", AshA2ui.Test.TaskContextLive)
       live("/live-renderer/static", AshA2ui.Test.StaticPageLive)
       live("/live-renderer/static-string", AshA2ui.Test.StaticStringPageLive)
       live("/live-renderer/function-call", AshA2ui.Test.FunctionCallLive)

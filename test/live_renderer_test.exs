@@ -293,6 +293,19 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    describe "task_context" do
+      test "an action runs in a task, under what the LiveView process captured when it was handed over",
+           %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/task-context")
+
+        render_hook(view, "a2ui:message", Fixtures.action_envelope())
+
+        assert_receive {:ran, task, context}
+        assert task != view.pid
+        assert context == {:captured_on, view.pid}
+      end
+    end
+
     describe "a2ui:message round-trip" do
       test "routes the envelope through action_fn and pushes the ok messages", %{conn: conn} do
         {:ok, view, _html} = live(conn, "/live-renderer/stubbed")

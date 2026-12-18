@@ -347,6 +347,41 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       action_fn: &Stubs.action/3
   end
 
+  # What a host carries across a process boundary: the process that handed the work over
+  # is what `capture/0` returns, and `run/2` leaves it where the work can read it.
+  defmodule AshA2ui.Test.TaskContextStub do
+    @moduledoc false
+
+    def capture, do: {:captured_on, self()}
+
+    def run(captured, fun) do
+      Process.put(:ash_a2ui_task_context, captured)
+      fun.()
+    end
+  end
+
+  defmodule AshA2ui.Test.TaskContextLive do
+    @moduledoc false
+
+    alias AshA2ui.Test.LiveRendererFixtures, as: Fixtures
+    alias AshA2ui.Test.LiveRendererStubs, as: Stubs
+
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.MinimalUI,
+      actor_fn: &Stubs.actor/1,
+      tenant_fn: &Stubs.tenant/1,
+      surface_fn: &Stubs.surface/2,
+      data_model_fn: &Stubs.data_model/2,
+      action_fn: &__MODULE__.action/3,
+      task_context: AshA2ui.Test.TaskContextStub
+
+    # Reports where the action ran and what it ran under.
+    def action(ui, envelope, opts) do
+      Fixtures.notify({:ran, self(), Process.get(:ash_a2ui_task_context)})
+      Stubs.action(ui, envelope, opts)
+    end
+  end
+
   defmodule AshA2ui.Test.StaticPageLive do
     @moduledoc false
 
