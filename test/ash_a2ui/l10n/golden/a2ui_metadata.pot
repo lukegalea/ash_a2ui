@@ -1811,6 +1811,7 @@ msgstr ""
 #: test/support/composed_columns_ui.ex:2
 #: test/support/minimal.ex:1
 #: test/support/minimal_ui.ex:1
+#: test/support/rows_table_ui.ex:1
 msgid "Minimal"
 msgstr ""
 
@@ -1891,6 +1892,7 @@ msgstr ""
 #: test/support/promotion.ex:1
 #: test/support/record_page_ui.ex:1
 #: test/support/review_item.ex:1
+#: test/support/rows_table_ui.ex:1
 #: test/support/secured_lease.ex:117
 #: test/support/shared_owner_visits_ui.ex:1
 #: test/support/signed_value.ex:59
