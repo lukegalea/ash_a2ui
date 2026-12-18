@@ -106,8 +106,14 @@ defmodule AshA2ui.RowOpensTest do
     Ash.create!(Note, %{title: "Kickoff", person_id: ada.id}, authorize?: false)
     on_exit(fn -> Ets.stop(Links.Person) end)
 
-    [%{"updateDataModel" => %{"value" => %{"records" => [row]}}}] =
-      OpensWithButtonUI |> AshA2ui.Info.build_data_model(authorize?: false) |> List.wrap()
+    # The notes table is shared with other tests in the run: this one's row is picked by its title.
+    %{"updateDataModel" => %{"value" => %{"records" => records}}} =
+      OpensWithButtonUI
+      |> AshA2ui.Info.build_data_model(authorize?: false)
+      |> List.wrap()
+      |> Enum.find(&match?(%{"updateDataModel" => %{"value" => %{"records" => _}}}, &1))
+
+    row = Enum.find(records, &(&1["title"] == "Kickoff"))
 
     # The row's button is drawn from `_primary_label` / `_primary_variant`. They come from the
     # data model, which is encoded without the link-openable annotation the components get, so
