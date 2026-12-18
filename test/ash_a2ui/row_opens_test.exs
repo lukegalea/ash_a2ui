@@ -50,6 +50,35 @@ defmodule AshA2ui.RowOpensTest do
     end
   end
 
+  defmodule OpensWithButtonUI do
+    @moduledoc false
+    use AshA2ui.Standalone
+
+    a2ui do
+      for_resource AshA2ui.Test.Links.Note
+      surface_id "row_opens_button_notes"
+
+      context :person do
+        resource AshA2ui.Test.Links.Person
+        option_label :name
+      end
+
+      field :person_name do
+        label "Person"
+        link :person
+      end
+
+      component :table do
+        fields [:title, :person_name]
+        row_opens(:person_name)
+
+        primary_action do
+          width 96
+        end
+      end
+    end
+  end
+
   defp surface do
     [%{"createSurface" => surface} = message] =
       List.wrap(AshA2ui.Info.build_surface(OpensUI, authorize?: false))
@@ -70,6 +99,35 @@ defmodule AshA2ui.RowOpensTest do
     # the click is the navigation: no View control beside it
     actions = Enum.map(grid["rowActions"], & &1["action"])
     assert "view_record" not in actions
+  end
+
+  test "a row_opens table's rows carry the primary button's label and variant" do
+    ada = Ash.create!(Links.Person, %{name: "Ada"}, authorize?: false)
+    Ash.create!(Note, %{title: "Kickoff", person_id: ada.id}, authorize?: false)
+    on_exit(fn -> Ets.stop(Links.Person) end)
+
+    [%{"updateDataModel" => %{"value" => %{"records" => [row]}}}] =
+      OpensWithButtonUI |> AshA2ui.Info.build_data_model(authorize?: false) |> List.wrap()
+
+    # The row's button is drawn from `_primary_label` / `_primary_variant`. They come from the
+    # data model, which is encoded without the link-openable annotation the components get, so
+    # the row click's label must not depend on it: without them the button has no text.
+    assert row["_primary_label"] == "Open"
+    assert row["_primary_variant"] == "default"
+
+    # The button is the row click itself, reading those two paths, and the click still follows
+    # the link.
+    components = Map.new(surface_of(OpensWithButtonUI)["components"], &{&1["id"], &1})
+    click = components["data_grid"]["rowClick"]
+
+    assert click["action"] == "open_surface"
+    assert click["labelPath"] == "_primary_label"
+    assert click["variantPath"] == "_primary_variant"
+  end
+
+  defp surface_of(ui) do
+    [%{"createSurface" => surface}] = List.wrap(AshA2ui.Info.build_surface(ui, authorize?: false))
+    surface
   end
 
   describe "compile-time checks" do

@@ -8,6 +8,13 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Fixed: a `row_opens` table's primary button has its label
+
+- The rows of a `row_opens` table that declares a `primary_action` carry
+  `_primary_label` and `_primary_variant`, so the row's button is drawn with its
+  text. The data model is encoded without the link-openable annotation, so the
+  label was derived from a plain click that does not exist there and came out empty.
+
 ### Fixed: the named-table address alias on single-table surfaces
 
 - A surface with one table now reads `?q[<table>][<param>]=<value>` as the

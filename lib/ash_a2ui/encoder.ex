@@ -2177,6 +2177,19 @@ defmodule AshA2ui.Encoder do
   # standing in for values without one.
   defp primary_action_data(_view, %{component: %{primary_action: nil}}, _record), do: %{}
 
+  # A `row_opens` table's click is "Open", whether or not its link is openable in the
+  # component pass: the data model is encoded from the view without that annotation, so
+  # `row_click/2` would fall back to the plain click here and yield no label, and the row's
+  # button would have no text. (A vetoed link draws no button; its row data goes unread.)
+  defp primary_action_data(
+         view,
+         %{component: %{primary_action: action, row_opens: field}},
+         record
+       )
+       when not is_nil(field) do
+    AshA2ui.PrimaryAction.row_data(action, record, t(view, msg("Open")), view.l10n)
+  end
+
   defp primary_action_data(view, table, record) do
     case row_click(view, table) do
       nil ->
