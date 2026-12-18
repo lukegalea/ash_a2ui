@@ -757,6 +757,27 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         assert restored["sort"] == %{"field" => "name", "dir" => "desc"}
       end
 
+      test "query_in_url: the named-table address q[table][...] mounts the single table's state",
+           %{conn: conn} do
+        query_at = fn conn, address ->
+          {:ok, view, _html} = live(conn, address)
+          assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+          :sys.get_state(view.pid).socket.assigns.ash_a2ui_query_state
+        end
+
+        flat = query_at.(conn, "/live-renderer/query-url?q[sort][field]=name&q[sort][dir]=desc")
+
+        named =
+          query_at.(
+            Plug.Test.init_test_session(build_conn(), %{}),
+            "/live-renderer/query-url?q[table][sort][field]=name&q[table][sort][dir]=desc"
+          )
+
+        # The control: the flat address really moves the state off its default.
+        assert flat["sort"] == %{"field" => "name", "dir" => "desc"}
+        assert named["sort"] == flat["sort"]
+      end
+
       test "query_in_url: a query that leaves the state as it was, or fails, writes nothing",
            %{conn: conn} do
         {:ok, view, _html} = live(conn, "/live-renderer/query-url")

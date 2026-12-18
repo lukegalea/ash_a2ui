@@ -952,7 +952,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp url_state(ui, params) when is_map(params) do
       %{
         ctx: string_map(Map.get(params, "ctx")),
-        query: params |> Map.get("q") |> query_params(),
+        query: params |> Map.get("q") |> unwrap_named_table(ui) |> query_params(),
         documents: AshA2ui.DocumentPane.url_state(ui, params),
         reports: params |> Map.get("report") |> report_params()
       }
@@ -1030,6 +1030,47 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     defp query_params(_none), do: nil
+
+    # Named-table address alias: on a single-table surface an address that
+    # wraps the whole query under the table's own name
+    # (`?q[table][preset]=archived`) names the same state the flat form
+    # (`?q[preset]=archived`) does — hosts that render several surfaces
+    # write the named shape everywhere, and a single table has no other
+    # table to be ambiguous with. Only an unambiguous alias unwraps: one
+    # key, equal to the surface's single table's name, holding a map, and
+    # not itself one of the reserved query keys. Anything else — flat `q`,
+    # a key that is not the table's name, extra keys — reads as before,
+    # and multi-table surfaces keep `q[<table>]` per table (the flat form
+    # stays dropped there).
+    @reserved_query_keys ~w(preset filters ranges search sort page pageSize)
+
+    defp unwrap_named_table(q, ui) when is_map(q) and map_size(q) == 1 do
+      [{key, value}] = Enum.to_list(q)
+
+      if is_map(value) and key not in @reserved_query_keys and key in named_table_keys(ui) do
+        value
+      else
+        q
+      end
+    end
+
+    defp unwrap_named_table(q, _ui), do: q
+
+    # The single table's name, as the address writes it. Empty on any
+    # surface the alias must not apply to (multi-table, or no tables at
+    # all); the view is only resolved when an address has the alias's
+    # shape.
+    defp named_table_keys(ui) do
+      view = AshA2ui.ResolvedView.resolve(ui)
+
+      if AshA2ui.ResolvedView.multi_table?(view) do
+        []
+      else
+        Enum.map(view.tables, fn table ->
+          if is_atom(table.name), do: Atom.to_string(table.name), else: table.name
+        end)
+      end
+    end
 
     # Basic-catalog link Buttons only when an accepted "open_surface" can
     # navigate somewhere (a callback or a URL template); otherwise link
@@ -1260,10 +1301,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     """
     def url_query_calls(ui, tracked_state, params)
         when is_map(tracked_state) and is_map(params) do
-      url_q = query_params(params["q"]) || %{}
-
       if Map.has_key?(tracked_state, "page") do
-        # A single-table surface: the address's `q` is the query's state.
+        # A single-table surface: the address's `q` is the query's state, or
+        # that state wrapped in the table's own name (ADR 0060).
+        url_q = params["q"] |> unwrap_named_table(ui) |> query_params() || %{}
+
         if url_table_diff?(tracked_state, url_q),
           do: [
             AshA2ui.ActionHandler.ash_action_call(ui, "query", %{
@@ -1273,6 +1315,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           else: []
       else
         # A multi-table surface: `q[<table>]` per table.
+        url_q = query_params(params["q"]) || %{}
+
         for {table, url_table} <- url_q,
             is_map(url_table),
             table_state = tracked_state[table],

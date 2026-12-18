@@ -8,6 +8,13 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Fixed: the named-table address alias on single-table surfaces
+
+- A surface with one table now reads `?q[<table>][<param>]=<value>` as the
+  table's state (ADR 0060), so a host that addresses every surface in the
+  multi-table shape keeps its deep links. The flat form still works, and
+  multi-table addresses are unchanged.
+
 ### Added: the responsiveness contract (admin catalog 3.89.0)
 
 - **Scoped pending and outcomes** (ADR 0055): each call's pending entry at
