@@ -923,16 +923,16 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       fun = retained_surface_fun(name, surface.ui, config.data_model_fn, opts)
 
       {scheduler, starts} =
-        Scheduler.push(socket.assigns.ash_a2ui_scheduler, :model, key, name, bind_job(fun))
+        Scheduler.push(socket.assigns.ash_a2ui_scheduler, :model, key, name, bind_task(fun))
 
       socket
       |> assign(ash_a2ui_scheduler: scheduler, ash_a2ui_job: n)
       |> update_surface_state(name, &%{&1 | selection: selection})
-      |> start_model_jobs(starts, %{})
+      |> start_model_jobs(starts)
     end
 
     defp retained_surface_fun(name, surface_ui, data_model_fn, opts) do
-      fn _inputs -> {:retained_surface, name, data_model_fn.(surface_ui, opts)} end
+      fn -> {nil, {:retained_surface, name, data_model_fn.(surface_ui, opts)}} end
     end
 
     defp put_surface_state(socket, name, state) do
@@ -944,6 +944,12 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # function) is called with the task's function, in the process that starts the task, and
     # returns the function to run. Without it the task runs as it is — and an OpenTelemetry
     # context, a correlation id or a logger's metadata does not cross into it.
+    #
+    # A job the scheduler holds may start long after the event that asked for it: from the
+    # message that frees its lane. So a job is a function of no arguments, built when it is
+    # pushed, in the event's own process: bound there, and carrying its own inputs, never those
+    # of the job whose delivery frees its lane. It returns `{inputs, payload}`: its inputs, for
+    # a read that has to run again, and what it found.
     defp async_task(socket, key, fun) do
       start_async(socket, key, bind_task(fun))
     end
@@ -953,24 +959,6 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         nil -> fun
         {module, function} -> apply(module, function, [fun])
         wrapper when is_function(wrapper, 1) -> wrapper.(fun)
-      end
-    end
-
-    # A job the scheduler holds may start long after the event that asked for it: from the
-    # message that frees its lane, whose process holds nothing of that event. So a job is bound
-    # when it is pushed, in the event's own process, and its start does not bind it again. The
-    # wrapper takes a function of no arguments; the job's `inputs` arrive at its start, and go to
-    # the bound function through the task's own process dictionary.
-    defp bind_job(fun) do
-      if Application.get_env(:ash_a2ui, :task_wrapper) do
-        bound = bind_task(fn -> fun.(Process.delete(:ash_a2ui_job_inputs)) end)
-
-        fn inputs ->
-          Process.put(:ash_a2ui_job_inputs, inputs)
-          bound.()
-        end
-      else
-        fun
       end
     end
 
@@ -1435,7 +1423,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           data_model_fn = config.data_model_fn
           ui = config.ui
 
-          fun = fn _inputs -> {:url_ctx, data_model_fn.(ui, opts)} end
+          fun = fn -> {nil, {:url_ctx, data_model_fn.(ui, opts)}} end
 
           {scheduler, starts} =
             Scheduler.push(
@@ -1443,21 +1431,24 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               :model,
               key,
               ctx,
-              bind_job(fun)
+              bind_task(fun)
             )
 
           socket =
             socket
             |> assign(ash_a2ui_scheduler: scheduler, ash_a2ui_job: n, ash_a2ui_url_ctx: ctx)
-            |> start_model_jobs(starts, %{})
+            |> start_model_jobs(starts)
 
           {:noreply, socket}
       end
     end
 
-    defp start_model_jobs(socket, starts, inputs) do
+    defp start_model_jobs(socket, starts) do
       Enum.reduce(starts, socket, fn {:start, key, _kind, fun}, socket ->
-        start_async(socket, key, fn -> {0, 0, 0, inputs, fun.(inputs)} end)
+        start_async(socket, key, fn ->
+          {inputs, payload} = fun.()
+          {0, 0, 0, inputs, payload}
+        end)
       end)
     end
 
@@ -1651,13 +1642,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               :read,
               rekey(key, socket),
               surface_name,
-              bind_job(fn inputs -> {ui, message, config.action_fn.(ui, message, inputs)} end)
+              bind_task(fn -> {inputs, {ui, message, config.action_fn.(ui, message, inputs)}} end)
             )
 
           {:halt,
            socket
            |> assign(ash_a2ui_scheduler: scheduler)
-           |> start_jobs(starts, inputs)}
+           |> start_jobs(starts)}
 
         read? and Scheduler.superseded?(scheduler, key) ->
           # A newer search of this picker answered: keep this call's answer
@@ -1684,7 +1675,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           socket =
             socket
             |> assign(ash_a2ui_scheduler: scheduler)
-            |> start_jobs(starts, inputs)
+            |> start_jobs(starts)
             |> apply_delivered(config, lane, surface_name, message, action_result)
 
           {:halt,
@@ -1709,7 +1700,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp deliver_job(
            config,
            {:ash_a2ui, :model, kind, _n} = key,
-           {:ok, {_price, _queue_ns, run_ns, inputs, payload}},
+           {:ok, {_price, _queue_ns, run_ns, _inputs, payload}},
            socket
          ) do
       {scheduler, starts, _write?} =
@@ -1718,7 +1709,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       socket =
         socket
         |> assign(ash_a2ui_scheduler: scheduler)
-        |> start_jobs(starts, inputs)
+        |> start_jobs(starts)
         |> apply_model(config, kind, payload)
 
       :telemetry.execute(
@@ -1742,13 +1733,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp rekey({:ash_a2ui, lane, surface_name, _n}, socket),
       do: {:ash_a2ui, lane, surface_name, socket.assigns.ash_a2ui_job + 1}
 
-    defp start_jobs(socket, starts, inputs) do
+    defp start_jobs(socket, starts) do
       Enum.reduce(starts, socket, fn {:start, key, _kind, fun}, socket ->
         price = socket.assigns.ash_a2ui_scheduler.write_seq
 
         start_async(socket, key, fn ->
           started = System.monotonic_time()
-          result = fun.(inputs)
+          {inputs, result} = fun.()
           {price, 0, System.monotonic_time() - started, inputs, result}
         end)
       end)
@@ -1997,7 +1988,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       inputs = task_inputs(config, socket, extra_opts)
       ui = if surface, do: surface.ui, else: config.ui
 
-      fun = fn inputs -> {ui, message, config.action_fn.(ui, message, inputs)} end
+      fun = fn -> {inputs, {ui, message, config.action_fn.(ui, message, inputs)}} end
       pushed = System.monotonic_time()
 
       {scheduler, starts} =
@@ -2006,7 +1997,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           lane,
           key,
           surface_name,
-          bind_job(fun)
+          bind_task(fun)
         )
 
       socket = assign(socket, ash_a2ui_scheduler: scheduler, ash_a2ui_job: n)
@@ -2017,10 +2008,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
           start_async(socket, started_key, fn ->
             started = System.monotonic_time()
-            result = started_fun.(inputs)
-            {ui, message, action_result} = result
+            {own_inputs, {ui, message, action_result}} = started_fun.()
             ended = System.monotonic_time()
-            {price, started - pushed, ended - started, inputs, {ui, message, action_result}}
+            {price, started - pushed, ended - started, own_inputs, {ui, message, action_result}}
           end)
         end)
 
@@ -2423,7 +2413,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       key = {:ash_a2ui, :model, :refresh, n}
       inputs = refresh_inputs(socket)
 
-      fun = fn inputs -> {:refresh, build_refresh(config, cells, inputs)} end
+      fun = fn -> {inputs, {:refresh, build_refresh(config, cells, inputs)}} end
 
       {scheduler, starts} =
         Scheduler.push(
@@ -2431,7 +2421,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           :model,
           key,
           :refresh,
-          bind_job(fun)
+          bind_task(fun)
         )
 
       socket =
@@ -2442,7 +2432,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           ash_a2ui_refresh_scheduled?: false,
           ash_a2ui_refresh_cells: []
         )
-        |> start_model_jobs(starts, inputs)
+        |> start_model_jobs(starts)
 
       {:noreply, socket}
     end
