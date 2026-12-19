@@ -213,6 +213,8 @@ import {defineShortcutSheetElement, keyHolders, keyOf, press, shownKey} from "./
 import {refusals} from "./ash_admin_refusal.js";
 // 3.75: what an act will do, before it is confirmed.
 import {createAsk} from "./ash_admin_effects.js";
+// 1.2 and 3.91: the prompt dialog of an action that declares prompt_fields.
+import {createPrompt, hasPrompt, promptStyles} from "./ash_admin_prompt.js";
 // 3.72: how a page uses its window.
 import {createPageFit, pageFlow, pageFlowStyles} from "./ash_admin_page.js";
 
@@ -678,7 +680,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.90.0";
+export const ADMIN_CATALOG_VERSION = "3.91.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -2124,6 +2126,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   const {styles: claimStyles, renderClaims} = valueClaims({html, css, nothing});
   // 3.74: a button whose act may be refused.
   const {styles: refusalStyles, renderRefusable} = refusals({html, css, nothing});
+  // 1.2: the prompt of an action that asks for values first, a row's and (3.91) an act's.
+  const promptDialog = createPrompt({lit, renderActionButton, isDanger, str, focusedIn, release: unsubscribeActionOutcomes});
+  const promptDialogStyles = promptStyles(css);
 
   // --- shared read-only content: links, values -------------------------------
 
@@ -2413,16 +2418,76 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     str,
   });
   // 3.75: a button of the page header or of the pinned acts, which asks first where the act says what it will do.
+  // 3.91: or opens the prompt of its action, which declares prompt_fields; Confirm then sends `prompt.confirm`, the
+  // act's own envelope with the values. The act's `action` carries none.
   const runAct = (component, act, spec) => {
-    const run = (update) => {
+    const run = (update, sent = spec) => {
       component._amBusyAction = act.name;
-      markActionBusy(component, componentCallScope(component, spec));
+      markActionBusy(component, actCallScope(component, sent, update));
       component.requestUpdate();
-      dispatchActionSpec(component.context, spec, {update});
+      dispatchActionSpec(component.context, sent, {update});
     };
+    const confirmed = hasPrompt(act) ? adminActionSpec(act.prompt.confirm) : null;
+    if (confirmed) {
+      // What is confirmed is run on the record the prompt was filled from, whatever is chosen since, with what the
+      // act sends of it as it was shown (`inputs`) read now, when the button is pressed, as for an act that asks
+      // nothing: what the person types in the dialog has no say over them.
+      let recordId;
+      const pinned = pressedInputs(component, confirmed);
+      const opened = (context) => {
+        recordId = context.recordId;
+        return context;
+      };
+      const confirm = () => run((context) => withInputs({...context, recordId}, pinned), confirmed);
+      promptDialog.open(component, {...act, tone: act.danger ? "danger" : undefined}, {run: confirm});
+      const open = adminActionSpec(act.prompt.open);
+      if (open) dispatchActionSpec(component.context, open, {update: opened});
+      // A refresh that finds the record gone closes the dialog, as a row's (`/prompt/gone/<action>`).
+      const action = open?.context?.prompt;
+      component._amPrompt.gone = watchPromptGone(component.surface?.dataModel, action, recordId, () => promptDialog.close(component));
+      return;
+    }
     if (act.effects === undefined || act.effects === null) return run();
     component._ask ??= createAsk(component, {tag: TAGS.confirmDialog, dispatch: dispatchActionSpec});
     component._ask.open({effects: act.effects, label: act.label, destructive: act.danger, spec, run});
+  };
+
+  /** The scope of an act's call: its context as it is sent. */
+  const actCallScope = (component, spec, update) => {
+    const dataModel = component.surface && component.surface.dataModel;
+    if (!dataModel) return undefined;
+    const resolved = resolveEventContext(spec.context || {}, dataModel, "/");
+    return actionScope(spec.name, update ? update(resolved) : resolved);
+  };
+
+  /** What an act's spec sends of its record as it was shown (`inputs`), read now; undefined where it sends none. */
+  const pressedInputs = (component, spec) => {
+    const dataModel = component.surface && component.surface.dataModel;
+    const inputs = spec.context && spec.context.inputs;
+    if (!dataModel || inputs === undefined) return undefined;
+    return resolveEventContext(inputs, dataModel, "/");
+  };
+
+  const withInputs = (context, inputs) => (inputs === undefined ? context : {...context, inputs});
+
+  // 3.91: the prompt of an act, the grid's dialog in the element that draws the button.
+  const actPrompt = {
+    render(component) {
+      const prompt = component._amPrompt;
+      if (!prompt) return nothing;
+      const [ref] = childRefs([prompt.entry.prompt.content]);
+      return promptDialog.render(component, ref, () => {
+        if (prompt.busy) return;
+        promptDialog.sent(component);
+        prompt.run();
+      });
+    },
+    focus: (component) => promptDialog.focus(component),
+    settle: (component) => promptDialog.settle(component),
+    close(component) {
+      unsubscribeActionOutcomes(component._amPrompt?.gone);
+      component._amPrompt = null;
+    },
   };
 
   defineShortcutSheetElement({
@@ -2464,7 +2529,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     tag: TAGS.pinnedActs,
     bars: `${TAGS.saveBar}, ${TAGS.stepBar}`,
     lit,
-    styles: {shared, buttons, refusals: refusalStyles},
+    styles: {shared, buttons, refusals: refusalStyles, prompt: promptDialogStyles},
     str,
     acts: {
       isDanger,
@@ -2479,7 +2544,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       settled(component) {
         dropActionBusySubscriptions(component);
         component._ask?.close();
+        actPrompt.close(component);
       },
+      prompt: actPrompt,
     },
   });
   defineChartElement({
@@ -2677,6 +2744,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         shared,
         buttons,
         refusalStyles,
+        promptDialogStyles,
         content,
         css`
           :host {
@@ -2830,6 +2898,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this.markSections();
         this._amFit ||= createPageFit(this);
         this._amFit.update(this.flow());
+        actPrompt.focus(this);
       }
 
       /** How the page uses its window (3.72). A section nav goes through a page that scrolls. */
@@ -2845,6 +2914,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this.stopNav();
         this._amFit?.stop();
         this._ask?.close();
+        actPrompt.close(this);
         if (this._amSectionFrame) cancelAnimationFrame(this._amSectionFrame);
         this._amSectionFrame = null;
       }
@@ -2973,6 +3043,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               entry: action.action || null,
               refusal: action.refusal,
               effects: action.effects,
+              prompt: action.prompt,
               record,
               offered: action.visible ? record[action.visible] === true : true,
               busy: this._amBusyAction === action.name,
@@ -3057,6 +3128,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       onActionSettled() {
         this._amBusyAction = null;
+        actPrompt.settle(this);
       }
 
       /**
@@ -3263,7 +3335,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           ${props.nav
             ? html`<div class="page-with-nav">${this.renderNav(props.nav)} ${this.renderBody(props)}</div>`
             : this.renderBody(props)}
-          ${childRefs([props.shortcuts, props.pinned]).map((ref) => this.renderNode(ref))}
+          ${childRefs([props.shortcuts, props.pinned]).map((ref) => this.renderNode(ref))} ${actPrompt.render(this)}
         `;
       }
 
@@ -4257,6 +4329,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         shared,
         buttons,
         refusalStyles,
+        promptDialogStyles,
         content,
         css`
           :host {
@@ -4548,60 +4621,6 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             overflow: hidden;
             clip-path: inset(50%);
           }
-          /* Prompt dialog (prompt_fields row actions). */
-          .prompt-overlay {
-            position: fixed;
-            inset: 0;
-            z-index: 80;
-            display: grid;
-            place-items: center;
-            padding: var(--am-space-l);
-            background: rgb(15 23 42 / 0.45);
-          }
-          .prompt-dialog {
-            width: min(32rem, 100%);
-            max-height: calc(100vh - 2 * var(--am-space-l));
-            overflow: auto;
-            background: var(--am-surface);
-            color: var(--am-text);
-            border: 1px solid var(--am-border);
-            border-radius: var(--am-radius-l);
-            box-shadow: var(--am-shadow-3);
-            padding: var(--am-space-xl);
-          }
-          .prompt-focus-guard {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            overflow: hidden;
-            clip-path: inset(50%);
-            outline: none;
-          }
-          .prompt-title {
-            margin: 0 0 var(--am-space-m);
-            font-size: var(--am-font-size-l);
-            font-weight: var(--am-font-weight-semibold);
-            line-height: var(--am-line-height-tight);
-          }
-          .prompt-title:focus {
-            outline: none;
-          }
-          .prompt-title:focus-visible {
-            outline: 2px solid var(--am-focus);
-            outline-offset: 2px;
-          }
-          .prompt-error {
-            margin: 0 0 var(--am-space-m);
-            color: var(--am-error);
-            font-size: var(--am-font-size-s);
-            font-weight: var(--am-font-weight-medium);
-          }
-          .prompt-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: var(--am-space-s);
-            margin-top: var(--am-space-l);
-          }
           .grid-cards {
             display: none;
             list-style: none;
@@ -4860,11 +4879,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           );
           (firstItem ?? this.rowMenuButton(pending))?.focus();
         }
-        if (this._amPrompt && !this._amPrompt.focused) {
-          // Prompt opened: move focus into the dialog.
-          this._amPrompt.focused = true;
-          this.renderRoot?.querySelector("[data-prompt-heading]")?.focus();
-        }
+        // Prompt opened: move focus into the dialog.
+        promptDialog.focus(this);
         this.refit();
       }
 
@@ -5164,26 +5180,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (this._amBusyCalls.size === 0) this._amBusyRowAction = null;
         const handoff = this._amHandoffFrom;
         this._amHandoffFrom = null;
-        const prompt = this._amPrompt;
-        if (!prompt || !prompt.busy) {
-          if (handoff) this.handoffFocus(handoff);
-          return;
-        }
-        // The outcome batch is processed synchronously; read it once the
-        // whole batch has landed.
-        Promise.resolve().then(() => {
-          if (this._amPrompt !== prompt) return;
-          prompt.busy = false;
-          const dataModel = this.surface?.dataModel;
-          const kind = dataModel?.get("/ui/feedback/kind");
-          if (kind === "success") {
-            this.closePrompt();
-          } else {
-            prompt.error = str(dataModel?.get("/ui/feedback/message"));
-            this.requestUpdate();
-          }
+        const waited = promptDialog.settle(this, () => {
           if (handoff) this.handoffFocus(handoff);
         });
+        if (!waited && handoff) this.handoffFocus(handoff);
       }
 
       get surface() {
@@ -6449,7 +6449,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         >`;
       }
 
-      // --- prompt dialog (prompt_fields row actions) -----------------------
+      // --- prompt dialog (prompt_fields row actions, ash_admin_prompt.js) ---
 
       /** Opens the prompt of `action` for row `index`: the dialog shows the
        * prompt's content child and the server pre-fills its values
@@ -6457,19 +6457,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       openPrompt(action, index) {
         const rows = this.controller?.props?.rows || [];
         const recordId = recordIdOf(adminActionSpec(action), rows[index]);
-        this._amPrompt = {
-          entry: action,
+        promptDialog.open(this, action, {
           rowIdentity: this.rowIdentity(rows[index], index),
           recordId,
           gone: this.watchGone(rowActionKey(action), recordId),
-          busy: false,
-          error: "",
-          restoreFocus: focusedIn(this) || document.activeElement,
-          focused: false,
-        };
+        });
         const open = adminActionSpec(action.prompt.open);
         if (open) this.dispatchRowAction(open, this.rowBasePath(index));
-        this.requestUpdate();
       }
 
       /** Closes the prompt when a refresh says that its record is gone (`/prompt/gone/<action>`), and says so. */
@@ -6478,11 +6472,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       }
 
       closePrompt() {
-        const prompt = this._amPrompt;
-        this._amPrompt = null;
-        unsubscribeActionOutcomes(prompt?.gone);
-        this.requestUpdate();
-        if (prompt?.restoreFocus?.isConnected) prompt.restoreFocus.focus();
+        promptDialog.close(this);
       }
 
       /** Confirm: the entry's own invoke envelope (its `values` bind the
@@ -6503,90 +6493,20 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         }
         const envelope = adminActionSpec(prompt.entry);
         if (!envelope) return;
-        prompt.busy = true;
-        prompt.error = "";
+        promptDialog.sent(this);
         const scope = this.rowActionScope(envelope, index === -1 ? 0 : index);
         this.markRowActionBusyByIdentity(prompt.entry, prompt.rowIdentity, scope);
         this.dispatchRowAction(envelope, index === -1 ? "/" : this.rowBasePath(index), prompt.recordId);
       }
 
-      onPromptKey(event) {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          this.closePrompt();
-          return;
-        }
-        if (event.key === "Tab") {
-          // Focus trap over the dialog's own buttons (the inputs live in
-          // nested shadow roots and take focus in between): Tab from the
-          // last button wraps to the heading, Shift+Tab from the heading to
-          // the last button. Shift+Tab from the first input lands on the
-          // start guard, which does the same (onPromptGuardFocus).
-          const last = this.lastPromptButton();
-          if (!last) return;
-          const active = focusedIn(this);
-          const heading = this.renderRoot.querySelector("[data-prompt-heading]");
-          if (!event.shiftKey && active === last) {
-            event.preventDefault();
-            heading?.focus();
-          } else if (event.shiftKey && active === heading) {
-            event.preventDefault();
-            last.focus();
-          }
-        }
-      }
-
       lastPromptButton() {
-        const buttons = [...this.renderRoot.querySelectorAll(".prompt-dialog :is(button, [data-am-button])")].filter(
-          (element) => !element.hasAttribute("disabled"),
-        );
-        return buttons[buttons.length - 1] ?? null;
-      }
-
-      onPromptGuardFocus() {
-        (this.lastPromptButton() ?? this.renderRoot.querySelector("[data-prompt-heading]"))?.focus();
+        return promptDialog.lastButton(this);
       }
 
       renderPrompt(promptRefs) {
-        const prompt = this._amPrompt;
-        const spec = prompt.entry.prompt || {};
+        const spec = this._amPrompt.entry.prompt || {};
         const ref = promptRefs.find((candidate) => candidate.id === spec.content);
-        const title = str(spec.title) || str(prompt.entry.label);
-        return html`
-          <div
-            class="prompt-overlay"
-            @keydown=${(event) => this.onPromptKey(event)}
-            @pointerdown=${(event) => {
-              if (event.target === event.currentTarget) this.closePrompt();
-            }}
-          >
-            <div class="prompt-dialog" role="dialog" aria-modal="true" aria-labelledby="am-prompt-title">
-              <span
-                class="prompt-focus-guard"
-                tabindex="0"
-                data-prompt-focus-guard
-                @focus=${() => this.onPromptGuardFocus()}
-              ></span>
-              <h2 class="prompt-title" id="am-prompt-title" tabindex="-1" data-prompt-heading>
-                ${title}
-              </h2>
-              ${prompt.error
-                ? html`<p class="prompt-error" role="alert">${prompt.error}</p>`
-                : nothing}
-              ${ref ? html`${this.renderNode(ref)}` : nothing}
-              <div class="prompt-actions">
-                ${renderActionButton({label: str(spec.cancelLabel) || "Cancel", onClick: () => this.closePrompt()})}
-                ${renderActionButton({
-                  label: str(spec.confirmLabel) || "Confirm",
-                  tone: "primary",
-                  destructive: isDanger(prompt.entry),
-                  busy: prompt.busy,
-                  onClick: () => this.confirmPrompt(),
-                })}
-              </div>
-            </div>
-          </div>
-        `;
+        return promptDialog.render(this, ref, () => this.confirmPrompt());
       }
 
       /** Formats a cell: explicit column format wins; ISO-datetime-looking

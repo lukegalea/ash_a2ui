@@ -141,7 +141,9 @@ defmodule AshA2ui.Manifest do
   whose `confirm_label` control does; `:effects` (the admin catalog, an
   action declaring `effects`) opens one that shows what it will do, with the
   same control; `nil` invokes the action on click. A button of the page
-  header or of the pinned acts has the two keys only for `:effects`.
+  header or of the pinned acts has the two keys only for `:prompt` (its
+  action declares `prompt_fields`; it then also has `prompt_title` and
+  `prompt_fields`) and `:effects`.
 
   A **form** (one per mode of the surface's `:form` component, create
   then update, for the actions the view declares):
@@ -522,8 +524,10 @@ defmodule AshA2ui.Manifest do
         }
 
   @type header_action :: %{
-          optional(:confirm) => :effects,
+          optional(:confirm) => :prompt | :effects,
           optional(:confirm_label) => String.t(),
+          optional(:prompt_title) => String.t(),
+          optional(:prompt_fields) => [prompt_field],
           name: atom,
           label: String.t(),
           ash_action: atom | nil,
@@ -945,7 +949,7 @@ defmodule AshA2ui.Manifest do
   defp page_header(%{page_header: %AshA2ui.PageHeader{} = header} = view) do
     if Experience.admin?(view) do
       header
-      |> header_actions("[data-a2ui-page-header]")
+      |> header_actions("[data-a2ui-page-header]", view)
       |> Map.put(:title_field, header.title)
     end
   end
@@ -954,7 +958,9 @@ defmodule AshA2ui.Manifest do
 
   defp put_pinned_acts(manifest, %{pinned_acts: %AshA2ui.PinnedActs{} = bar} = view) do
     if Experience.admin?(view) do
-      acts = bar |> header_actions("[data-a2ui-pinned-acts]") |> Map.put(:label_field, bar.label)
+      acts =
+        bar |> header_actions("[data-a2ui-pinned-acts]", view) |> Map.put(:label_field, bar.label)
+
       Map.put(manifest, :pinned_acts, acts)
     else
       manifest
@@ -965,7 +971,7 @@ defmodule AshA2ui.Manifest do
 
   # What a header and the pinned acts have in common: the context whose record
   # they read, and the buttons that act on it.
-  defp header_actions(header, selector) do
+  defp header_actions(header, selector, view) do
     %{
       context: header.context,
       primary_action: Enum.find_value(header.actions, &(&1.variant == :primary && &1.name)),
@@ -979,15 +985,31 @@ defmodule AshA2ui.Manifest do
             variant: action.variant,
             selector: ~s(#{selector} [data-a2ui-action="#{action.name}"])
           }
-          |> Map.merge(asks_first(action))
+          |> Map.merge(asks_first(view, header, action))
         end),
       selector: selector
     }
   end
 
-  # Only where a preview is declared, so that every other button is as it was.
-  defp asks_first(%{effects: nil}), do: %{}
-  defp asks_first(action), do: %{confirm: :effects, confirm_label: action.label}
+  # Only where a prompt or a preview is declared, so that every other button is
+  # as it was. A prompt is a row action's: its fields, and its Confirm.
+  defp asks_first(view, header, %{run: run} = action) do
+    case AshA2ui.PageHeader.prompt(view, header, action) do
+      nil ->
+        previewed(action)
+
+      setting ->
+        %{
+          confirm: :prompt,
+          confirm_label: L10n.t(view.l10n, msg("Confirm")),
+          prompt_title: prompt_title(view, run, setting),
+          prompt_fields: prompt_fields(view, ResourceInfo.action(view.resource, run), run)
+        }
+    end
+  end
+
+  defp previewed(%{effects: nil}), do: %{}
+  defp previewed(action), do: %{confirm: :effects, confirm_label: action.label}
 
   defp sections(%{section_nav: %AshA2ui.SectionNav{items: items}} = view) do
     if Experience.admin?(view) do

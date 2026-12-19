@@ -34,6 +34,11 @@ defmodule AshA2ui.PinnedActs do
   that is all about one record names it in its header: give that one
   `pinned_acts` only where the page is long.
 
+  An act whose action declares `prompt_fields` on its `action` entity asks for
+  them first (admin catalog 3.91, `AshA2ui.PageHeader.prompt/3`), in the prompt a
+  row action opens, filled from the record of its context; Confirm runs the
+  action on it with the values.
+
   ## What the bar does not cover
 
   It stands after the last row of the page, so that row is above it when the page

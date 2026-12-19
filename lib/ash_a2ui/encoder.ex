@@ -147,6 +147,16 @@ defmodule AshA2ui.Encoder do
   `confirmLabel`, and the `open` pre-fill envelope); the grid renders it in
   a dialog and dispatches the entry's `invoke` envelope on confirm.
 
+  A `header_action` or an `act` of `pinned_acts` whose `run` action
+  declares `prompt_fields`, on a context of the surface's resource, carries
+  the same `prompt` (admin catalog 3.91): its inputs are the `Column`
+  `page_header_<act>_prompt` or `pinned_acts_<act>_prompt`, its `open`
+  envelope is the `prompt` call with the button's name, its `place` and the
+  record of its context, and its `confirm` is the button's own `page_action`
+  envelope with `"values"` bound to `/prompt/values/<action>`. The button's
+  `action` is unchanged. The basic catalog draws neither the header nor the
+  bar, so neither prompt.
+
   ## Conditional row actions (visible_when)
 
   A row action whose `action` entity declares `visible_when` conditions is
@@ -1316,7 +1326,8 @@ defmodule AshA2ui.Encoder do
           section_wrappers ++ pane_components ++ split_components ++ form_sections
     ] ++
       [admin_status_banner() | action_result_components()] ++
-      save_bar_components(view) ++ step_bar_components(view) ++ pinned_acts_components(view)
+      save_bar_components(view) ++
+      step_bar_components(view) ++ pinned_acts_components(view) ++ act_prompt_components(view)
   end
 
   # Catalog 3.78: the list of the keys of the acts that are sent, named by the page.
@@ -1653,7 +1664,11 @@ defmodule AshA2ui.Encoder do
           end),
         "tags" => Enum.map(header.tags, &header_item/1),
         "meta" => Enum.map(header.meta, &header_item/1),
-        "actions" => Enum.map(header.actions, &header_action(&1, path, view))
+        "actions" =>
+          Enum.map(
+            header.actions,
+            &put_act_prompt(header_action(&1, path, view), header, &1, view)
+          )
       }
 
     root
@@ -1696,10 +1711,72 @@ defmodule AshA2ui.Encoder do
         button
         |> Map.put("visible", AshA2ui.PinnedActs.key(act))
         |> put_in(["action", "context", "place"], "pinned_acts")
+        |> put_act_prompt(view.pinned_acts, act, view, "pinned_acts")
 
       link ->
         link
     end
+  end
+
+  # An act whose action declares `prompt_fields` asks for them first, in the
+  # grid's prompt dialog (`AshA2ui.PageHeader.prompt/3`): `prompt` is a
+  # rowActions entry's, its `open` the `prompt` call with the act's place, and
+  # its `confirm` the act's own `page_action` with the values, which the
+  # dialog's Confirm sends. The act's `action` is unchanged, so a renderer that
+  # does not know `prompt` sends no values. Its inputs are the component
+  # `<place>_<act>_prompt` (`act_prompt_components/1`). What the act sends of
+  # its record as it was shown (`inputs`) is bound in `open` and in `confirm`
+  # alike: the server checks the act with them when the dialog opens, and the
+  # dialog keeps the ones read then for its Confirm.
+  defp put_act_prompt(button, header, act, view, place \\ "page_header")
+
+  defp put_act_prompt(%{"action" => envelope} = button, header, act, view, place) do
+    case AshA2ui.PageHeader.prompt(view, header, act) do
+      nil ->
+        button
+
+      setting ->
+        open =
+          %{
+            "action" => to_string(act.name),
+            "place" => place,
+            "prompt" => to_string(act.run),
+            "recordId" => envelope["context"]["recordId"]
+          }
+          |> maybe_put("inputs", envelope["context"]["inputs"])
+          |> put_contexts_binding(view)
+
+        values = %{"@path" => "/prompt/values/#{act.run}"}
+
+        Map.put(button, "prompt", %{
+          "content" => "#{place}_#{act.name}_prompt",
+          "title" => prompt_title(view, act.run, setting),
+          "confirmLabel" => t(view, msg("Confirm")),
+          "cancelLabel" => t(view, msg("Cancel")),
+          "open" => %{"action" => "prompt", "context" => open},
+          "confirm" => put_in(envelope, ["context", "values"], values)
+        })
+    end
+  end
+
+  defp put_act_prompt(link, _header, _act, _view, _place), do: link
+
+  # The inputs of the prompts of the acts of the page header and of the pinned
+  # acts: one Column each, the same widgets a row action's prompt holds, which
+  # the button's dialog shows.
+  defp act_prompt_components(view) do
+    places = [{"page_header", view.page_header}, {"pinned_acts", view.pinned_acts}]
+
+    for {place, %{actions: acts} = header} <- places,
+        act <- acts,
+        AshA2ui.PageHeader.prompt(view, header, act),
+        component <- act_prompt_content(view, "#{place}_#{act.name}", act.run),
+        do: component
+  end
+
+  defp act_prompt_content(view, base, run) do
+    {children, components} = prompt_field_components(view, run, base)
+    [%{"id" => "#{base}_prompt", "component" => "Column", "children" => children} | components]
   end
 
   defp header_item(item) do

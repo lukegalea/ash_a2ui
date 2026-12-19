@@ -4209,7 +4209,9 @@ defmodule AshA2ui do
     an update action of the record as the person: offered only while
     `visible` holds, the `visible_when` of its `action` entity holds on the
     record and `Ash.can?/3` says the person may run it, re-checked
-    on the server when chosen (the `page_action` handler action).
+    on the server when chosen (the `page_action` handler action). When that
+    action's `action` entity declares `prompt_fields`, the button asks for
+    them first, in the prompt a row action opens (admin catalog 3.91).
     """,
     examples: [
       """
@@ -4242,7 +4244,8 @@ defmodule AshA2ui do
         type: :atom,
         doc: """
         An update action of the header's context record, run with no input
-        other than its `inputs`.
+        other than its `inputs`, and the values of its prompt when its
+        `action` entity declares `prompt_fields`.
         """
       ],
       inputs: [
@@ -4254,7 +4257,9 @@ defmodule AshA2ui do
         one the person saw when they pressed the button, not the record's
         value when the action runs, so an action can refuse a record that has
         changed since it was shown. A value the client does not send is not
-        sent to the action. With `run` only.
+        sent to the action. With a prompt, they are read when the button
+        opens it, and a value of the prompt never replaces one. With `run`
+        only.
         """
       ],
       href: [
@@ -4428,7 +4433,8 @@ defmodule AshA2ui do
       A button of `pinned_acts`, as a `header_action` is one of the page
       header: a link to the address that a field of the record holds (`href`),
       or an update action of the record (`run`), offered only while `visible`
-      holds and the person may run it, and checked again on the server.
+      holds and the person may run it, and checked again on the server. An
+      action whose `action` entity declares `prompt_fields` is asked for first.
       """,
       examples: [
         """
@@ -5720,11 +5726,15 @@ defmodule AshA2ui do
         default: [],
         doc: """
         Arguments/accepts of the Ash action collected from the user in a
-        per-row Modal prompt before the action is invoked (row actions only).
-        Clicking the row button opens the Modal instead of invoking directly;
-        its confirm button sends `invoke` with a `"values"` map. A
-        relationship prompt field lists every option the actor can read
-        unless a `prompt_options` entity scopes it to the row.
+        Modal prompt before the action is invoked: a row action's prompt is
+        pre-filled from its row, a bulk action's opens empty, and a
+        `header_action`'s or an `act`'s of `pinned_acts` that `run`s the
+        action is pre-filled from the record of its context (admin catalog
+        3.91). Clicking the button opens the Modal instead of invoking
+        directly; its confirm button sends `invoke` (or the button's
+        `page_action`) with a `"values"` map. A relationship prompt field
+        lists every option the actor can read unless a `prompt_options`
+        entity scopes it to the row.
         """
       ],
       prompt_title: [

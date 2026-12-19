@@ -282,12 +282,13 @@ defmodule AshA2ui.Experience do
   a pager's words in the reader's language (`strings`); 3.89 the
   responsiveness contract: the client-only `/ui/pending` and `/ui/outcomes`
   paths, a retained inspector column (`preset :retained_inspector`) and a row
-  action's optimistic overlay (`optimistic`); and 3.90 the `presetTabs`
+  action's optimistic overlay (`optimistic`); 3.90 the `presetTabs`
   component, a query's presets drawn as tabs with their counts
-  (`preset_display :tabs`, `preset_counts`).
+  (`preset_display :tabs`, `preset_counts`); and 3.91 the prompt of a button of
+  the page header or of the pinned acts whose action declares `prompt_fields`.
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.90.0"
+  def admin_catalog_version, do: "3.91.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

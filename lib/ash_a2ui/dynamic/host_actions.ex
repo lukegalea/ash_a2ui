@@ -26,7 +26,10 @@ defmodule AshA2ui.Dynamic.HostActions do
     * words of the spec's own for an action: a `label` that is not the host's, for
       example. It may repeat what the host says, as an imported spec does;
     * an action in a place that cannot carry what the host says of it: one with `confirm`
-      as a button of the page header, which does not ask. `row_actions` carries all of it;
+      as a button of the page header, which does not ask, or one with `prompt_fields` as a
+      button of the page header on a context of another resource than the spec's, whose
+      prompt could not be read there (`AshA2ui.PageHeader.prompt/3`). `row_actions`
+      carries all of it;
     * two entries for one action, and one name for actions of two resources.
 
   The entry of an action may say `refreshes`, since that names the tables of the spec.
@@ -55,16 +58,20 @@ defmodule AshA2ui.Dynamic.HostActions do
   @type t :: module | [module]
 
   # What the host can say of an action that its buttons in a place do not carry. A button of
-  # a page header is shown by its own `visible` and by the action's `visible_when`, as in the DSL.
+  # a page header is shown by its own `visible` and by the action's `visible_when`, as in the
+  # DSL, and asks for the `prompt_fields` of its action only on a context of the spec's own
+  # resource.
   @not_carried %{
     row: [],
-    header: [:confirm, :prompt_fields, :via],
+    header: [:confirm, :via],
+    header_elsewhere: [:confirm, :prompt_fields, :via],
     field: [:confirm, :effects, :prompt_fields, :visible_when, :via],
     form: [:confirm, :effects, :prompt_fields, :visible_when, :via]
   }
 
   @places %{
     header: "a button of the page header",
+    header_elsewhere: "a button of the page header on a context of another resource",
     field: "the button beside a field",
     form: "the submit of a form"
   }
@@ -181,7 +188,7 @@ defmodule AshA2ui.Dynamic.HostActions do
     rows ++
       submits ++
       field_buttons(entities, components, contexts, target) ++
-      header_buttons(entities, contexts)
+      header_buttons(entities, contexts, target)
   end
 
   defp field_buttons(entities, components, contexts, target) do
@@ -202,12 +209,17 @@ defmodule AshA2ui.Dynamic.HostActions do
     end
   end
 
-  defp header_buttons(entities, contexts) do
+  defp header_buttons(entities, contexts, target) do
     for %kind{actions: acts, context: context}
         when kind in [PageHeader, AshA2ui.PinnedActs] <- entities,
         {%{run: name}, index} when not is_nil(name) <- Enum.with_index(acts),
-        do: {"page_header.actions[#{index}].run", :header, contexts[context], name}
+        do:
+          {"page_header.actions[#{index}].run", header_place(contexts[context], target),
+           contexts[context], name}
   end
+
+  defp header_place(target, target), do: :header
+  defp header_place(_resource, _target), do: :header_elsewhere
 
   # --- what is refused ------------------------------------------------------------
 

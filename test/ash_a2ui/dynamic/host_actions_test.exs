@@ -267,7 +267,6 @@ defmodule AshA2ui.Dynamic.HostActionsTest do
     test "by a place where its button does not ask" do
       for {name, what} <- [
             {"archive", "`confirm`"},
-            {"refuse", "`prompt_fields`"},
             {"sync", "`via`"}
           ] do
         assert [{"page_header.actions[0].run", message}] =
@@ -291,6 +290,26 @@ defmodule AshA2ui.Dynamic.HostActionsTest do
       form = %{"kind" => "form", "fields" => ["name"], "update_action" => "archive"}
       paths = for {path, _} <- refused(spec(%{"components" => [form]})), do: path
       assert "components[0]" in paths
+    end
+
+    test "by a button of the page header on a context of another resource, whose prompt it cannot read" do
+      spec = %{
+        "resource" => "Steward",
+        "contexts" => [%{"name" => "account", "resource" => "Account", "picker" => false}],
+        "components" => [%{"kind" => "detail", "context" => "account", "fields" => ["state"]}],
+        "page_header" => %{
+          "context" => "account",
+          "title" => "name",
+          "actions" => [%{"name" => "refuse", "run" => "refuse"}]
+        }
+      }
+
+      assert [{"page_header.actions[0].run", message}] =
+               refused(spec, actions_from: [AccountUI, StewardUI])
+
+      assert message =~
+               "declares `prompt_fields` for :refuse, which a button of the page header on a " <>
+                 "context of another resource does not carry"
     end
 
     test "by another surface of the host, which a spec has no key to name" do
@@ -335,6 +354,56 @@ defmodule AshA2ui.Dynamic.HostActionsTest do
         spec() |> Dynamic.serialize() |> Dynamic.deserialize(@host ++ [actions_from: AccountUI])
 
       assert %{"destructive" => true} = row_actions(surface)["archive"]
+    end
+  end
+
+  # 3.91: a composed header's button asks for its action's `prompt_fields` as a declared one does.
+  describe "a button of a composed page header whose action asks for fields" do
+    test "asks for them in the host's prompt, and its own envelope carries no values", %{
+      account: account
+    } do
+      surface = resolve!(in_header([%{"name" => "refuse", "run" => "refuse"}]))
+      button = header_button(surface)
+
+      refute Map.has_key?(button["action"]["context"], "values")
+      assert button["prompt"]["title"] == "Why is it refused?"
+      assert button["prompt"]["open"]["context"]["place"] == "page_header"
+
+      assert button["prompt"]["confirm"]["context"]["values"] == %{
+               "@path" => "/prompt/values/refuse"
+             }
+
+      context = %{
+        "action" => "refuse",
+        "place" => "page_header",
+        "recordId" => account.id,
+        "contexts" => %{"account" => %{"value" => account.id}}
+      }
+
+      call = fn name, context ->
+        Dynamic.handle_action(surface, Messages.call(name, "s", context), authorize?: false)
+      end
+
+      assert {:ok, messages} = call.("prompt", context)
+
+      assert Enum.any?(
+               messages,
+               &match?(
+                 %{
+                   "updateDataModel" => %{
+                     "path" => "/prompt/values/refuse",
+                     "value" => %{"reason" => ""}
+                   }
+                 },
+                 &1
+               )
+             )
+
+      # Without its values, as a renderer that does not know the prompt sends it: refused.
+      assert {:error, _messages} = call.("page_action", context)
+
+      assert {:ok, _messages} =
+               call.("page_action", Map.put(context, "values", %{"reason" => "Duplicate"}))
     end
   end
 

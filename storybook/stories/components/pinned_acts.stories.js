@@ -1,6 +1,6 @@
 import {expect, fn, waitFor} from "storybook/test";
 
-import {at, componentMeta, deepElements, drawn, find, textOf} from "../../support/surface.js";
+import {at, basic, componentMeta, deepElements, drawn, find, textOf} from "../../support/surface.js";
 
 const LONG = "The annex to the amended and restated agreement of the fourteenth of March, as it was read from a scan";
 const record = (more = {}) => ({
@@ -205,6 +205,57 @@ export const AsksFirst = {
     await expect(told.closest("[popover]").matches(":popover-open")).toBe(true);
     const [asked] = onAction.mock.calls[0];
     await expect(asked).toEqual({name: "act_effects", context: expect.objectContaining({of: "page_action", place: "pinned_acts", recordId: "i7"})});
+    await expect(onAction).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** An act whose action asks for values first (3.91) opens the grid's prompt dialog, and runs nothing until Confirm. */
+export const AsksForValues = {
+  args: {
+    ...args,
+    actions: [
+      args.actions[0],
+      run("send_back", "Send back", {
+        tone: "danger",
+        prompt: {
+          content: "pinned_acts_send_back_prompt",
+          title: "Send the invoice back",
+          confirmLabel: "Confirm",
+          cancelLabel: "Cancel",
+          open: {
+            action: "prompt",
+            context: {action: "send_back", place: "pinned_acts", prompt: "send_back", recordId: at("/detail/invoice/id"), contexts: at("/context")},
+          },
+          confirm: {
+            label: "Send back",
+            action: "page_action",
+            context: {
+              action: "send_back",
+              place: "pinned_acts",
+              recordId: at("/detail/invoice/id"),
+              contexts: at("/context"),
+              values: at("/prompt/values/send_back"),
+            },
+          },
+        },
+      }),
+    ],
+  },
+  parameters: {
+    ...holding(record()),
+    children: [
+      basic("pinned_acts_send_back_prompt", "Column", {children: ["pinned_acts_send_back_reason"]}),
+      {id: "pinned_acts_send_back_reason", component: "TextField", label: "Reason", value: at("/prompt/values/send_back/reason")},
+    ],
+  },
+  play: async ({canvasElement, args: {onAction}}) => {
+    const surface = await says(canvasElement, "Acts on INV-2041", ["pdf", "send_back"]);
+    (await find(surface, '[data-a2ui-action="send_back"] button')).click();
+    const dialog = await find(surface, ".prompt-dialog");
+    await expect(textOf(dialog.querySelector("[data-prompt-heading]"))).toBe("Send the invoice back");
+    await expect(await find(dialog, "input")).toBeVisible();
+    const [asked] = onAction.mock.calls[0];
+    await expect(asked).toEqual({name: "prompt", context: expect.objectContaining({action: "send_back", place: "pinned_acts", recordId: "i7"})});
     await expect(onAction).toHaveBeenCalledTimes(1);
   },
 };

@@ -733,7 +733,9 @@ field of the record holds (no address, no button). With `run` it runs
 an update action of the record as the person: offered only while
 `visible` holds, the `visible_when` of its `action` entity holds on the
 record and `Ash.can?/3` says the person may run it, re-checked
-on the server when chosen (the `page_action` handler action).
+on the server when chosen (the `page_action` handler action). When that
+action's `action` entity declares `prompt_fields`, the button asks for
+them first, in the prompt a row action opens (admin catalog 3.91).
 
 
 
@@ -768,8 +770,8 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-page_header-header_action-label){: #a2ui-page_header-header_action-label } | `String.t` |  | The button's words, translated in the metadata domain. Defaults to the `run` action's label (its `action` entity's, else its humanized name), else the humanized name. |
-| [`run`](#a2ui-page_header-header_action-run){: #a2ui-page_header-header_action-run } | `atom` |  | An update action of the header's context record, run with no input other than its `inputs`. |
-| [`inputs`](#a2ui-page_header-header_action-inputs){: #a2ui-page_header-header_action-inputs } | `keyword` | `[]` | Arguments of the `run` action, each from a public field of the record as the page shows it: `inputs digest: :shown_digest`. The value is the one the person saw when they pressed the button, not the record's value when the action runs, so an action can refuse a record that has changed since it was shown. A value the client does not send is not sent to the action. With `run` only. |
+| [`run`](#a2ui-page_header-header_action-run){: #a2ui-page_header-header_action-run } | `atom` |  | An update action of the header's context record, run with no input other than its `inputs`, and the values of its prompt when its `action` entity declares `prompt_fields`. |
+| [`inputs`](#a2ui-page_header-header_action-inputs){: #a2ui-page_header-header_action-inputs } | `keyword` | `[]` | Arguments of the `run` action, each from a public field of the record as the page shows it: `inputs digest: :shown_digest`. The value is the one the person saw when they pressed the button, not the record's value when the action runs, so an action can refuse a record that has changed since it was shown. A value the client does not send is not sent to the action. With a prompt, they are read when the button opens it, and a value of the prompt never replaces one. With `run` only. |
 | [`href`](#a2ui-page_header-header_action-href){: #a2ui-page_header-header_action-href } | `atom` |  | A field of the record holding the link's address. |
 | [`visible`](#a2ui-page_header-header_action-visible){: #a2ui-page_header-header_action-visible } | `atom` |  | A boolean field of the record: the button is offered only while it is `true`. Without it, a link shows while it has an address and an action while the person may run it. |
 | [`variant`](#a2ui-page_header-header_action-variant){: #a2ui-page_header-header_action-variant } | `:primary \| :secondary \| :quiet` | `:secondary` | The button's emphasis. |
@@ -840,7 +842,8 @@ act name
 A button of `pinned_acts`, as a `header_action` is one of the page
 header: a link to the address that a field of the record holds (`href`),
 or an update action of the record (`run`), offered only while `visible`
-holds and the person may run it, and checked again on the server.
+holds and the person may run it, and checked again on the server. An
+action whose `action` entity declares `prompt_fields` is asked for first.
 
 
 
@@ -868,8 +871,8 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-pinned_acts-act-label){: #a2ui-pinned_acts-act-label } | `String.t` |  | The button's words, translated in the metadata domain. Defaults to the `run` action's label (its `action` entity's, else its humanized name), else the humanized name. |
-| [`run`](#a2ui-pinned_acts-act-run){: #a2ui-pinned_acts-act-run } | `atom` |  | An update action of the header's context record, run with no input other than its `inputs`. |
-| [`inputs`](#a2ui-pinned_acts-act-inputs){: #a2ui-pinned_acts-act-inputs } | `keyword` | `[]` | Arguments of the `run` action, each from a public field of the record as the page shows it: `inputs digest: :shown_digest`. The value is the one the person saw when they pressed the button, not the record's value when the action runs, so an action can refuse a record that has changed since it was shown. A value the client does not send is not sent to the action. With `run` only. |
+| [`run`](#a2ui-pinned_acts-act-run){: #a2ui-pinned_acts-act-run } | `atom` |  | An update action of the header's context record, run with no input other than its `inputs`, and the values of its prompt when its `action` entity declares `prompt_fields`. |
+| [`inputs`](#a2ui-pinned_acts-act-inputs){: #a2ui-pinned_acts-act-inputs } | `keyword` | `[]` | Arguments of the `run` action, each from a public field of the record as the page shows it: `inputs digest: :shown_digest`. The value is the one the person saw when they pressed the button, not the record's value when the action runs, so an action can refuse a record that has changed since it was shown. A value the client does not send is not sent to the action. With a prompt, they are read when the button opens it, and a value of the prompt never replaces one. With `run` only. |
 | [`href`](#a2ui-pinned_acts-act-href){: #a2ui-pinned_acts-act-href } | `atom` |  | A field of the record holding the link's address. |
 | [`visible`](#a2ui-pinned_acts-act-visible){: #a2ui-pinned_acts-act-visible } | `atom` |  | A boolean field of the record: the button is offered only while it is `true`. Without it, a link shows while it has an address and an action while the person may run it. |
 | [`variant`](#a2ui-pinned_acts-act-variant){: #a2ui-pinned_acts-act-variant } | `:primary \| :secondary \| :quiet` | `:secondary` | The button's emphasis. |
@@ -3610,7 +3613,7 @@ end
 | [`icon`](#a2ui-action-icon){: #a2ui-action-icon } | `String.t` |  | An icon name a renderer may draw this action's button as, its label becoming the button's accessible name and tooltip ("check"). Carried by field actions (a field's `field_action`, admin catalog 3.2); other buttons draw the label. |
 | [`tone`](#a2ui-action-tone){: #a2ui-action-tone } | `:danger` |  | `:danger` draws this action's buttons as ones that refuse, remove or stop: red words, or a red face where the button is a primary one. It covers the row button, the prompt's button and its Confirm, the bulk toolbar button, a field's `field_action`, the form's submit, and the `header_action` or `step_action` that `run`s the action. Colour only: the label still has to say what the button does, and nothing is asked before the action runs. `confirm :destructive` is the option that asks; the two are independent, and an action may declare both. The form has one submit button for creating and editing, so it is red only when every action it runs declares the tone. See "Tone" in `usage-rules/actions.md`. |
 | [`refreshes`](#a2ui-action-refreshes){: #a2ui-action-refreshes } | `list(atom \| {atom, list(atom \| String.t)})` |  | The table components refreshed after this action succeeds, by component name (`refreshes [:new_items]`; the unnamed table is `:table`). On a table whose `sections` have no `source`, name the sections the action touches (`refreshes board: [:open, :claimed]`): only their tables are read, in every swimlane. `[]` refreshes no table. Omitted (and for actions without an `action` entity) every table is refreshed (the default). |
-| [`prompt_fields`](#a2ui-action-prompt_fields){: #a2ui-action-prompt_fields } | `list(atom)` | `[]` | Arguments/accepts of the Ash action collected from the user in a per-row Modal prompt before the action is invoked (row actions only). Clicking the row button opens the Modal instead of invoking directly; its confirm button sends `invoke` with a `"values"` map. A relationship prompt field lists every option the actor can read unless a `prompt_options` entity scopes it to the row. |
+| [`prompt_fields`](#a2ui-action-prompt_fields){: #a2ui-action-prompt_fields } | `list(atom)` | `[]` | Arguments/accepts of the Ash action collected from the user in a Modal prompt before the action is invoked: a row action's prompt is pre-filled from its row, a bulk action's opens empty, and a `header_action`'s or an `act`'s of `pinned_acts` that `run`s the action is pre-filled from the record of its context (admin catalog 3.91). Clicking the button opens the Modal instead of invoking directly; its confirm button sends `invoke` (or the button's `page_action`) with a `"values"` map. A relationship prompt field lists every option the actor can read unless a `prompt_options` entity scopes it to the row. |
 | [`prompt_title`](#a2ui-action-prompt_title){: #a2ui-action-prompt_title } | `String.t` |  | Heading shown inside the prompt Modal. Defaults to the action's `label`, else the humanized action name. |
 | [`visible_when`](#a2ui-action-visible_when){: #a2ui-action-visible_when } | `keyword` | `[]` | Per-record conditions gating this row action, ANDed together (`visible_when status: :pending`). Keys are public attributes or public expression calculations; `nil` values mean `is_nil`, list values mean membership, anything else is equality. Enforced server-side on every invoke; rendering hides the button per row. A bulk action applies the same check to each selected record and counts the records that fail it as skipped. |
 | [`confirm`](#a2ui-action-confirm){: #a2ui-action-confirm } | `:destructive` |  | `:destructive` makes the admin catalog's grid ask for confirmation through its ConfirmDialog before invoking this row action, as it does for every destroy: the row button opens the dialog, and its confirm control (labelled with the action's `label`) sends the unchanged `invoke`. For an action whose effect is drastic without being a destroy (deactivating a person). Unlike a destroy's, the dialog does not say the action cannot be undone. Row actions only, and not with `prompt_fields`, whose prompt is the confirmation. The basic catalog has no confirmation dialog and invokes on click, as it does for a destroy. To colour a button without asking, declare `tone :danger` instead. |

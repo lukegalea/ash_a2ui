@@ -5,11 +5,12 @@
  *   record   the record, `/detail/<context>`
  *   chosen   the id of the chosen one, `/context/<context>/value`
  *   label    the key of the record that names it
- *   actions  as those of a page header: {name, label, variant, tone?, title?, visible?, href? | action?, key?}
+ *   actions  as those of a page header: {name, label, variant, tone?, title?, visible?, href? | action?, key?, prompt?}
  *   strings  every word that the bar can say
  *
  * `barModel()` is what it draws, and `onAct(act)` runs a button. A host that draws the bar itself keeps both, and
- * keeps `this.place` (below) if its bar is pinned.
+ * keeps `this.place` (below) if its bar is pinned. An act with a `prompt` (3.91) opens the grid's prompt dialog, drawn
+ * by `renderPrompt()`, and runs on its Confirm.
  *
  * It sticks to the bottom of what the page scrolls in, and stands after the page's last row, which is therefore above
  * it at the end. What it must not do is cover the control that has the focus: see `createPlace`.
@@ -110,13 +111,14 @@ const around = (text, name) => {
 export function definePinnedActsElement({A2uiLitElement, A2uiController, apis, tag, bars, lit, styles, str, acts}) {
   if (customElements.get(tag)) return;
   const {html, css, nothing} = lit;
-  const {isDanger, renderActionButton, renderRefusable, buttonLinkClass, renderKey, send, settled} = acts;
+  const {isDanger, renderActionButton, renderRefusable, buttonLinkClass, renderKey, send, settled, prompt} = acts;
 
   class AshAdminPinnedActs extends A2uiLitElement {
     static styles = [
       styles.shared,
       styles.buttons,
       styles.refusals,
+      styles.prompt,
       css`
         :host {
           display: block;
@@ -182,6 +184,11 @@ export function definePinnedActsElement({A2uiLitElement, A2uiController, apis, t
     updated(changed) {
       super.updated?.(changed);
       this.place.start();
+      prompt.focus(this);
+    }
+
+    get surface() {
+      return this.context?.dataContext?.surface;
     }
 
     disconnectedCallback() {
@@ -222,6 +229,7 @@ export function definePinnedActsElement({A2uiLitElement, A2uiController, apis, t
           entry: act.action || null,
           refusal: act.refusal,
           effects: act.effects,
+          prompt: act.prompt,
           record,
           key: keyOf(act),
           offered: act.visible ? record[act.visible] === true : true,
@@ -246,6 +254,12 @@ export function definePinnedActsElement({A2uiLitElement, A2uiController, apis, t
 
     onActionSettled() {
       this._amBusyAction = null;
+      prompt.settle(this);
+    }
+
+    /** 3.91: the open prompt of an act, or nothing. */
+    renderPrompt() {
+      return prompt.render(this);
     }
 
     renderAct(act) {
@@ -272,9 +286,10 @@ export function definePinnedActsElement({A2uiLitElement, A2uiController, apis, t
       if (!model) return nothing;
       const {before, name, after} = model.words;
       return html`<section class="bar" aria-label=${model.label || nothing} data-a2ui-pinned-acts data-state=${model.state}>
-        <p class="on" aria-live="polite">${before}${name ? html`<bdi data-a2ui-acts-on>${name}</bdi>` : nothing}${after || nothing}</p>
-        ${model.actions.length > 0 ? html`<div class="acts">${model.actions.map((act) => this.renderAct(act))}</div>` : nothing}
-      </section>`;
+          <p class="on" aria-live="polite">${before}${name ? html`<bdi data-a2ui-acts-on>${name}</bdi>` : nothing}${after || nothing}</p>
+          ${model.actions.length > 0 ? html`<div class="acts">${model.actions.map((act) => this.renderAct(act))}</div>` : nothing}
+        </section>
+        ${this.renderPrompt()}`;
     }
   }
 

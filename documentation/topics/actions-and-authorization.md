@@ -199,6 +199,41 @@ errors. A stock basic renderer closes it through its × button only.
 Prompt inputs bind **absolute** `/prompt/...` paths because the catalog's `Action.context` values cannot nest objects; the shared state
 is safe because only one Modal is open at a time.
 
+### Acts that ask first
+
+A `header_action` or an `act` of `pinned_acts` that `run`s an action with
+`prompt_fields` asks for them as a row does (admin catalog 3.91). Nothing
+is declared on the button: the fields are the `action` entity's.
+
+```elixir
+pinned_acts do
+  context :visit
+  label :name
+
+  act :dismiss do
+    run :dismiss                         # an update action with a `reason` argument
+    visible :planned?
+  end
+end
+
+action :dismiss do
+  prompt_fields [:reason]
+end
+```
+
+The button's entry carries the same `prompt` a `rowActions` entry does. Its
+`open` envelope is the `"prompt"` call with the button's name, its
+`"place"` (`"page_header"` or `"pinned_acts"`) and the record's id, and its
+`confirm` is the button's own `"page_action"` envelope with `"values"`
+bound to `/prompt/values/<action>`; the button's `action` carries no values.
+The server reads the record through the act's context as the actor and
+refuses both calls unless it is readable there and the act is offered on it
+(`visible` and `Ash.can?/3`), pre-fills the prompt from it, and runs the
+action with the values filtered and cast as an `invoke`'s. Only an act on a
+context of the surface's resource asks; another runs with no input, as
+before. The prompt is the confirmation, so the action declares neither
+`confirm` nor `effects`.
+
 ### Per-row option scopes (`prompt_options`)
 
 A relationship prompt field lists every option the actor can read. When

@@ -243,7 +243,9 @@ The spec cannot take the word away. Refused, each with its path:
 - an action that no named surface offers. The host has said nothing of it, and a
   plain button would look as if the host had called it harmless;
 - an action in a place that cannot carry what the host says of it. A button in a
-  page header does not ask, so an action with `confirm` belongs in `row_actions`.
+  page header does not ask for a confirmation, so an action with `confirm`
+  belongs in `row_actions`. It does ask for the host's `prompt_fields` (admin
+  catalog 3.91), but only on a context of the spec's own resource.
 
 A spec may say `refreshes`, which names its own tables. It still writes its
 headings, and chooses which of the offered actions are there. So what must not

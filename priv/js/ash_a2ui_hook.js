@@ -1460,10 +1460,12 @@ export const AshA2ui = {
   /**
    * Records the values a prompt dialog shows as its `prompt` call goes out
    * (see "Prompt pre-fill"). The entry lives until the agent answers the
-   * call, also after a timeout: a late pre-fill still keeps the edits.
+   * call, also after a timeout: a late pre-fill still keeps the edits. An
+   * act's call (3.91) names its button in `action` and the action whose
+   * values it fills in `prompt`.
    */
   watchPrompt(surfaceId, context, functionCallId) {
-    const action = context && context.action;
+    const action = context && (typeof context.prompt === "string" ? context.prompt : context.action);
     const dataModel = this.surfaceDataModel(surfaceId);
     if (typeof action !== "string" || !dataModel) return;
     this.pendingPrompts.set(functionCallId, {

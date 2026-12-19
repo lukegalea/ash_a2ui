@@ -363,7 +363,7 @@ defmodule AshA2ui.Wave4DslTest do
           end
         )
 
-      assert result =~ ~r/prompt_fields only applies to row actions/
+      assert result =~ ~r/declares prompt_fields, but no button asks for them/
     end
   end
 

@@ -11,9 +11,12 @@ defmodule AshA2ui.Verifiers.VerifyActions do
 
   and that `action` entity metadata is sound against the resource:
 
-    * `prompt_fields` may only be declared on actions listed in a table's
-      `row_actions`, and every entry must be an argument or accepted
-      attribute of the Ash action (the prompt values are cast against them),
+    * `prompt_fields` may only be declared on actions that a button asks
+      for them before: a table's `row_actions` or `bulk_actions`, or the
+      `run` of a `header_action` or of an `act` of `pinned_acts`, which then
+      runs it on a record of the surface's resource. Every entry must be an
+      argument or accepted attribute of the Ash action (the prompt values
+      are cast against them),
     * `visible_when` may only be declared on row or bulk actions; its keys must be
       public attributes or public expression calculations, and its values
       must cast to the field's type (`nil` and per-member list values
@@ -45,7 +48,7 @@ defmodule AshA2ui.Verifiers.VerifyActions do
   use Spark.Dsl.Verifier
 
   alias Ash.Resource.Info
-  alias AshA2ui.Verifiers.VerifyComponents
+  alias AshA2ui.Verifiers.{VerifyComponents, VerifyRefusals}
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -168,35 +171,74 @@ defmodule AshA2ui.Verifiers.VerifyActions do
 
     painted = painted_names(dsl_state, per_record_names)
     submits = VerifyComponents.form_actions(components(dsl_state), target)
+    entities = Verifier.get_entities(dsl_state, [:a2ui])
+
+    # A header_action or an act of pinned_acts that runs the action asks for
+    # its prompt_fields as a row asks.
+    prompted =
+      MapSet.union(per_record_names, MapSet.new(VerifyComponents.header_actions(entities)))
 
     toned =
-      for %AshA2ui.Action{tone: tone, name: name} <- Verifier.get_entities(dsl_state, [:a2ui]),
+      for %AshA2ui.Action{tone: tone, name: name} <- entities,
           tone,
           do: name
 
     declared =
-      dsl_state
-      |> Verifier.get_entities([:a2ui])
+      entities
       |> Enum.filter(&is_struct(&1, AshA2ui.Field))
       |> Map.new(&{&1.name, &1})
 
-    dsl_state
-    |> Verifier.get_entities([:a2ui])
+    acts = VerifyRefusals.offered(entities, target)
+
+    entities
     |> Enum.filter(&is_struct(&1, AshA2ui.Action))
     |> Enum.reduce_while(:ok, fn setting, :ok ->
       with :ok <-
              verify_action_setting(
                setting,
-               {row_action_names, per_record_names, shown_names},
+               {row_action_names, per_record_names, prompted, shown_names},
                {target, declared},
                module
              ),
+           :ok <- verify_prompt_resource(setting, acts, {target, per_record_names}, module),
            :ok <- verify_tone(setting, painted, submits -- toned, {submits, module}) do
         {:cont, :ok}
       else
         {:error, error} -> {:halt, {:error, error}}
       end
     end)
+  end
+
+  # A prompt's inputs are those of the surface's resource (its arguments and
+  # accepted attributes, read and cast there), so a header_action or an act
+  # that asks for them runs the action on a record of that resource. Where a row
+  # or bulk action asks for them, an act on a context of another resource runs
+  # the action with no input, as it did before acts asked.
+  defp verify_prompt_resource(%{prompt_fields: []}, _acts, _context, _module), do: :ok
+
+  defp verify_prompt_resource(setting, acts, {target, per_record_names}, module) do
+    asked? = MapSet.member?(per_record_names, setting.name)
+
+    case Enum.find(acts, fn {_path, resource, name} ->
+           not asked? and name == setting.name and resource != target
+         end) do
+      nil ->
+        :ok
+
+      {[:a2ui, place, act], resource, _name} ->
+        kind = if place == :pinned_acts, do: "act", else: "header_action"
+
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :action, setting.name, :prompt_fields],
+           message:
+             "action #{inspect(setting.name)} declares prompt_fields, and #{kind} " <>
+               "#{inspect(act)} runs it on a record of #{inspect(resource)}. A prompt asks " <>
+               "for the arguments of the surface's #{inspect(target)}: run it on a context " <>
+               "of that resource"
+         )}
+    end
   end
 
   defp page_act_runs(dsl_state) do
@@ -259,19 +301,39 @@ defmodule AshA2ui.Verifiers.VerifyActions do
 
   defp verify_action_setting(
          setting,
-         {row_action_names, per_record_names, shown_names},
+         {row_action_names, per_record_names, prompted, shown_names},
          {target, declared},
          module
        ) do
-    with :ok <- verify_row_action_only(setting, :prompt_fields, per_record_names, module),
+    with :ok <- verify_prompted(setting, prompted, module),
          :ok <- verify_row_action_only(setting, :visible_when, shown_names, module),
          :ok <- verify_row_action_only(setting, :via, per_record_names, module),
          :ok <- verify_via_exclusivity(setting, module),
-         :ok <- verify_row_action_only(setting, :confirm, row_action_names, module),
+         # The prompt of an act is its confirmation as a row's is: said before
+         # that an act has no confirm of its own.
          :ok <- verify_confirm_exclusivity(setting, module),
+         :ok <- verify_row_action_only(setting, :confirm, row_action_names, module),
          :ok <- verify_prompt_fields(setting, target, module),
          :ok <- verify_prompt_options(setting, target, declared, module) do
       verify_visible_when(setting, target, module)
+    end
+  end
+
+  defp verify_prompted(%{prompt_fields: []}, _prompted, _module), do: :ok
+
+  defp verify_prompted(setting, prompted, module) do
+    if MapSet.member?(prompted, setting.name) do
+      :ok
+    else
+      {:error,
+       DslError.exception(
+         module: module,
+         path: [:a2ui, :action, setting.name, :prompt_fields],
+         message:
+           "action #{inspect(setting.name)} declares prompt_fields, but no button asks for " <>
+             "them: it is not listed in any table's row_actions or bulk_actions, and no " <>
+             "header_action or act of pinned_acts runs it"
+       )}
     end
   end
 

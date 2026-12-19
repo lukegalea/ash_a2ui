@@ -8,12 +8,13 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.90.0",
+        "version": "3.91.0",
         "changelog": {
           "3.90.0": "Additive: the presetTabs component, the presets of a query drawn as a row of tabs over its grid in place of the preset picker: one tab for each option, the chosen one marked, the arrow keys, Home and End moving between them as for any tabs. A tab that is chosen writes its value to the query state's preset and sends action, the query event at page 1; a query that applies on change sends no action, its Apply button applies the preset. counts binds the count of records under each preset, {preset: count}, drawn after its label; a preset without one has none. With counts and without tabs the preset picker is a filterPicker that binds the same counts. Sent only for a query that asks for tabs, so every other payload is unchanged. A renderer that does not know the component draws nothing in its place, and has no way to choose a preset. The catalogId is unchanged.",
           "3.89.0": "Additive: the client-only /ui/pending and /ui/outcomes paths (a call's pending entry and its settled error — the server learns nothing of them); splitView columns carry preset (retained_inspector) with its context; a rowActions entry may carry optimistic (remove, or set with field and from). A renderer that ignores them draws rows positionally, draws no slot states and no optimistic overlays, as before. The catalogId is unchanged.",
           "3.65.0": "Additive: the matrixGrid component, a matrix whose cells have something beside their text: a mark, an assurance, a disagreement or a receipt. matrix binds the whole grid at /_matrix_<table>. Without those a matrix is drawn with basic components, as before, and its payload is unchanged. The catalogId is unchanged.",
           "3.75.0": "Additive: effects on a button of entityPage's header and of pinnedActs and on a rowActions entry of a dataGrid: the button asks first, in the confirmation dialog, which shows what the act will do to the record. The dialog asks for it when it opens, with an act_effects call that carries the context of the press and its name under of, and is answered with {known: true, effects: [text]} or {known: false, why: text}. Only an empty effects list says that there is nothing more. Any other answer, a failure and no answer are drawn as not known, with unknown. A renderer that ignores it runs the act on press, as before. The catalogId is unchanged.",
+          "3.91.0": "Additive: prompt on a button of entityPage's header and of pinnedActs whose action declares prompt_fields, as on a rowActions entry of a dataGrid: the button opens the prompt dialog that the grid opens, with the inputs of the component that content names. Opening it sends open, the prompt call with the act's name, its place (page_header or pinned_acts) and the record, and the server fills /prompt/values/<action>. Confirm sends prompt.confirm, the button's own page_action whose context also binds values to /prompt/values/<action>; the dialog stays open with the words of a failure and closes on success. The button's action is unchanged. Sent only for such a button, so every other payload is unchanged. A renderer that ignores it sends the button's action as before, without values: the action runs with no input, as it did, and is refused where a value is required. The catalogId is unchanged.",
           "3.88.0": "Additive: strings on pagination, the pager's words in the reader's language: previous, next, page (with %{page} for the number), results (the pager's name for a screen reader when it has no label) and rowsPerPage. A renderer that ignores it draws its English words as before. The catalogId is unchanged.",
           "3.87.0": "Additive: hideEmpty on a dataGrid column: a row leaves the column out where its value is empty, with no caption and no dash on a card or a list row, and a blank cell in a table. A reason in emptyReason is still drawn. Sent only for a field a table declares in hide_empty, so every other payload is unchanged. A renderer that ignores it draws the empty value as before. The catalogId is unchanged.",
           "3.86.0": "Additive: a theme token, --ash-admin-matrix-header-width, for how wide a heading of a column of a matrixGrid gets before its words wrap. Without it a heading gets as wide as 12rem, as before. The payload is unchanged. The catalogId is unchanged.",
@@ -230,7 +231,7 @@
             },
             "actions": {
               "type": "array",
-              "description": "The header's buttons: {name, label, variant, tone? (3.59), href?, visible?, title?, action?}. variant is primary, secondary or quiet. A link's href names the field holding its address (no address, no button); visible names a boolean field (the button shows while it is true). A button that runs an action carries action, an envelope {label, action: page_action, context: {action, recordId, contexts?}} dispatched as the ash_a2ui catalog's ashAction with its bindings resolved, and visible is _header_action_<name>; the server re-checks every call.",
+              "description": "The header's buttons: {name, label, variant, tone? (3.59), href?, visible?, title?, action?, prompt? (3.91)}. variant is primary, secondary or quiet. A link's href names the field holding its address (no address, no button); visible names a boolean field (the button shows while it is true). A button that runs an action carries action, an envelope {label, action: page_action, context: {action, recordId, contexts?}} dispatched as the ash_a2ui catalog's ashAction with its bindings resolved, and visible is _header_action_<name>; the server re-checks every call.",
               "items": {
                 "type": "object",
                 "properties": {
@@ -289,6 +290,9 @@
                     },
                     "required": ["title", "cancelLabel", "label", "reading", "none", "unknown"],
                     "additionalProperties": false
+                  },
+                  "prompt": {
+                    "$ref": "#/$defs/actPrompt"
                   }
                 },
                 "required": [
@@ -2671,7 +2675,7 @@
         },
         "actions": {
           "type": "array",
-          "description": "The bar's buttons, each as one of the page header's: {name, label, variant, tone?, href?, visible?, title?, action?}. href and visible are keys of the record: a link without an address is left out, and so is a button whose visible is not true. One that runs an action carries action, the envelope of page_action with place pinned_acts, and visible is _pinned_act_<name>; the server checks every call again.",
+          "description": "The bar's buttons, each as one of the page header's: {name, label, variant, tone?, href?, visible?, title?, action?, prompt? (3.91)}. href and visible are keys of the record: a link without an address is left out, and so is a button whose visible is not true. One that runs an action carries action, the envelope of page_action with place pinned_acts, and visible is _pinned_act_<name>; the server checks every call again.",
           "items": {
             "type": "object",
             "properties": {
@@ -2737,6 +2741,9 @@
                 },
                 "required": ["title", "cancelLabel", "label", "reading", "none", "unknown"],
                 "additionalProperties": false
+              },
+              "prompt": {
+                "$ref": "#/$defs/actPrompt"
               }
             },
             "required": [
@@ -3938,6 +3945,58 @@
     }
   },
   "$defs": {
+    "actPrompt": {
+      "type": "object",
+      "description": "Optional (3.91): the button's action collects values first (prompt_fields), in the dialog a rowActions entry's prompt opens. Pressing the button dispatches open (the server pre-fills /prompt/values/<action> from the record) instead of its action, shows the component content names in a dialog headed title, and on confirm dispatches confirm. The dialog stays open with the words of a failure, and closes on success.",
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "Id of the Column holding the prompt's inputs (bound to /prompt/values/<action>/<field>), drawn only in the dialog."
+        },
+        "title": {
+          "type": "string"
+        },
+        "confirmLabel": {
+          "type": "string"
+        },
+        "cancelLabel": {
+          "type": "string"
+        },
+        "open": {
+          "type": "object",
+          "description": "The prompt pre-fill envelope, {action: \"prompt\", context: {action, place, prompt, recordId, contexts?}}: the button's name, its place (page_header or pinned_acts), the action whose values it fills, and the record.",
+          "properties": {
+            "action": {
+              "type": "string"
+            },
+            "context": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "common_types.json#/$defs/DynamicValue"
+              }
+            }
+          },
+          "required": [
+            "action",
+            "context"
+          ],
+          "additionalProperties": false
+        },
+        "confirm": {
+          "type": "object",
+          "description": "What Confirm sends: the button's own action envelope ({label, action: page_action, context}) whose context also binds values to /prompt/values/<action>. The button's action itself carries no values."
+        }
+      },
+      "required": [
+        "content",
+        "title",
+        "confirmLabel",
+        "cancelLabel",
+        "open",
+        "confirm"
+      ],
+      "additionalProperties": false
+    },
     "headerItem": {
       "type": "object",
       "description": "One item of a page header's line under the title (3.5): field holds its text, read from the header's record; the rest are optional.",

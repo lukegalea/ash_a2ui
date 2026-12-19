@@ -142,6 +142,12 @@ defmodule AshA2ui.ActionHandler do
       it is refused, and search results go to
       `/prompt/options/<action>/<field>`. `"invoke"` re-reads every picked
       value through the scope of the row it is invoked on before the write.
+      With `"place"` (`"page_header"` or `"pinned_acts"`) the prompt is that
+      of a `header_action` or an `act` that runs an action declaring
+      `prompt_fields`: `"action"` names the button, never the Ash action, and
+      the record is that of the button's context, read and checked as
+      `"page_action"` reads and checks it. The pre-fill is a row's, from that
+      record.
 
     * `"field_action"` — context `%{"component" => detail, "field" => name,
       "recordId" => id, "contexts" => selections}`. Runs the `field_action`
@@ -171,7 +177,13 @@ defmodule AshA2ui.ActionHandler do
       is the allowlist. The record is re-read through the header's context
       as the actor, and refused unless the button's `visible` field holds
       and `Ash.can?/3` lets the actor run the action on it. The update
-      action then runs on it with no input. A success re-reads the header's
+      action then runs on it with no input, or, when the button asks for
+      its action's `prompt_fields` (`AshA2ui.PageHeader.prompt/3`) and the
+      context carries `"values"`, with them taken as an
+      `"invoke"` takes a prompt's (filtered, cast, picked records re-read;
+      field errors at `/errors/<field>`). The button's `inputs` (`"inputs"`,
+      by argument name) go with it, are passed to `Ash.can?/3`, and no value
+      of the prompt replaces one of those arguments. A success re-reads the header's
       record into `/detail/<context>` (every detail of that context) and
       refreshes the tables the action's `refreshes` names, every table by
       default.
@@ -1310,11 +1322,14 @@ defmodule AshA2ui.ActionHandler do
   defp dispatch("bulk_select", context, env), do: bulk_select(context, env)
 
   # A bulk action's prompt (`"bulk": true`) opens empty for the whole run;
-  # a row action's is pre-filled from its row.
+  # a row action's is pre-filled from its row, and an act's (`"place"`) from
+  # the record of its context.
   defp dispatch("prompt", context, env) do
-    if Map.get(context, "bulk") == true,
-      do: bulk_prompt_dispatch(context, env),
-      else: row_prompt_dispatch(context, env)
+    cond do
+      Map.get(context, "bulk") == true -> bulk_prompt_dispatch(context, env)
+      Map.has_key?(context, "place") -> act_prompt_dispatch(context, env)
+      true -> row_prompt_dispatch(context, env)
+    end
   end
 
   defp dispatch("report", context, %{view: view, ash_opts: ash_opts}) do
@@ -3505,27 +3520,64 @@ defmodule AshA2ui.ActionHandler do
          {:ok, record_id} <- page_action_record_id(view, context) do
       card = fn -> page_action_detail(view, header, record_id, env) end
       inputs = page_action_inputs(action, context)
+      values = Map.get(context, "values")
 
       header
-      |> run_page_action(action, record_id, inputs, card, env)
+      |> run_page_action(action, {record_id, inputs, values}, card, env)
       |> read_again(view.contexts[header.context].resource, action.run, env, card)
     end
   end
 
-  defp run_page_action(header, action, record_id, inputs, card, %{view: view} = env) do
-    with {:ok, record} <- page_action_record(view, header, action, record_id, inputs, env) do
+  # An act whose action declares `prompt_fields` (`AshA2ui.PageHeader.prompt/3`)
+  # runs with the values of its prompt, which are those of a row action's:
+  # filtered to the prompt fields and cast, the records they pick read again as
+  # the person. Its field errors are the prompt's, at /errors/<field>. Any other
+  # runs with no input, and without values so does this one. What the act sends
+  # of its record as it was shown (`inputs`) goes with them, and no value of the
+  # prompt replaces one of its arguments, sent or not.
+  defp run_page_action(header, action, {record_id, inputs, values}, card, %{view: view} = env) do
+    setting = Map.get(view.actions, action.run)
+    prompt = AshA2ui.PageHeader.prompt(view, header, action)
+    values = without_inputs(values, action)
+
+    with {:ok, record} <- page_action_record(view, header, action, record_id, inputs, env),
+         :ok <- check_prompt_options(view, prompt, record_id, values, env.ash_opts, record) do
       env =
         env
         |> Map.put(:invoked, action.run)
-        |> Map.put(:setting, Map.get(view.actions, action.run))
-        |> Map.put(:shown_fields, [])
+        |> Map.put(:setting, setting)
+        |> Map.put(:shown_fields, (prompt && prompt.prompt_fields) || [])
         |> Map.put(:sent_fields, Keyword.keys(action.inputs))
 
-      result = update_record(record, action.run, inputs, env.ash_opts)
+      params = view |> prompt_params(prompt, action.run, values) |> Map.merge(inputs)
+      result = update_record(record, action.run, params, env.ash_opts)
       text = page_action_done(view, action)
 
       with {:ok, messages} <- after_write(result, env, text),
            do: followed_by(env, text, messages, card)
+    end
+  end
+
+  # The prompt of an act (`"place"` names the page header or the pinned acts),
+  # pre-filled from the record of its context as a row's is from its row: the
+  # record is read through the context as the person, and the act must be
+  # offered on it, as when it is run.
+  defp act_prompt_dispatch(context, %{view: view} = env) do
+    header = page_action_place(view, context)
+
+    with {:ok, action} <- page_action_target(view, header, context),
+         {:ok, setting} <- act_prompt_setting(view, header, action),
+         {:ok, record_id} <- page_action_record_id(view, context),
+         inputs = page_action_inputs(action, context),
+         {:ok, record} <- page_action_record(view, header, action, record_id, inputs, env) do
+      prompt_prefill_messages(view, setting, record, env.ash_opts)
+    end
+  end
+
+  defp act_prompt_setting(view, header, action) do
+    case AshA2ui.PageHeader.prompt(view, header, action) do
+      nil -> {:error, [status(view, "Act #{inspect(action.name)} asks for no prompt_fields.")]}
+      setting -> {:ok, setting}
     end
   end
 
@@ -3562,14 +3614,22 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  # What the button sends of its record as it was shown (`inputs`): only the arguments it
-  # declares, whatever else the client sends.
+  # What the button sends of its record as it was shown (`inputs`), by argument name: only
+  # the arguments it declares, whatever else the client sends.
   defp page_action_inputs(action, context) do
     case Map.get(context, "inputs") do
-      %{} = shown -> AshA2ui.PageHeader.inputs(action, shown)
+      %{} = sent -> AshA2ui.PageHeader.sent_inputs(action, sent)
       _none -> %{}
     end
   end
+
+  # The values of a prompt, without the arguments the act sends itself (`inputs`).
+  defp without_inputs(values, %{inputs: [_ | _] = inputs}) when is_map(values) do
+    sent = MapSet.new(inputs, fn {argument, _field} -> Atom.to_string(argument) end)
+    Map.reject(values, fn {key, _value} -> normalize_key(key) in sent end)
+  end
+
+  defp without_inputs(values, _action), do: values
 
   defp page_action_record(
          view,
@@ -3865,12 +3925,16 @@ defmodule AshA2ui.ActionHandler do
   # spoofed or stale id) is refused as a field error on that prompt field.
   # A field scoped per row (prompt_options) is re-read through the scope of
   # the row being invoked on, so a value outside it is refused the same way.
+  # An act passes the record it has already read and checked as `row`.
+  defp check_prompt_options(view, setting, record_id, values, opts, row \\ nil)
+
   defp check_prompt_options(
          view,
          %{name: action, prompt_fields: [_ | _] = fields} = setting,
          record_id,
          values,
-         opts
+         opts,
+         row
        )
        when is_map(values) do
     picked =
@@ -3878,7 +3942,7 @@ defmodule AshA2ui.ActionHandler do
           (picks = prompt_option_values(values, name)) != [],
           do: {name, select, picks}
 
-    with {:ok, row} <- scope_row_for(view, setting, record_id, picked, opts) do
+    with {:ok, row} <- scope_row_for(view, setting, {record_id, row}, picked, opts) do
       unavailable =
         for {name, select, picks} <- picked,
             Enum.any?(picks, &(not match?({:ok, _record}, fetch_option(select, &1, opts, row)))),
@@ -3894,13 +3958,20 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp check_prompt_options(_view, _setting, _record_id, _values, _opts), do: :ok
+  defp check_prompt_options(_view, _setting, _record_id, _values, _opts, _row), do: :ok
 
   # The invoked row, read once when a scoped field has a picked value.
-  defp scope_row_for(view, setting, record_id, picked, opts) do
-    if Enum.any?(picked, fn {_name, select, _picks} -> scoped_select?(select) end),
-      do: prompt_row(view, setting, record_id, opts),
-      else: {:ok, nil}
+  defp scope_row_for(view, setting, {record_id, row}, picked, opts) do
+    cond do
+      not Enum.any?(picked, fn {_name, select, _picks} -> scoped_select?(select) end) ->
+        {:ok, nil}
+
+      row ->
+        {:ok, row}
+
+      true ->
+        prompt_row(view, setting, record_id, opts)
+    end
   end
 
   # The records a form picks, on a surface of a world: each is looked for there,
