@@ -15,6 +15,14 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
   Archived tab clicked, then All at once: the page ended on Archived). A read is now superseded
   when a newer read of its surface was already delivered, not only when one is still out.
 
+### Fixed: a job queued behind another runs with its own inputs
+
+- A job the scheduler held started with the inputs of the job whose delivery freed its lane. A
+  write queued behind a refresh was given the refresh's inputs (`refresh_opts`, `held`, `cells`,
+  `surfaces`) and `AshA2ui.ResolvedView.resolve/2` refused them (`unknown keys`), so the write
+  never ran; a refresh queued behind a write read with the write's options. Every job now
+  carries its own inputs from the moment it is pushed.
+
 ### Fixed: a write queued behind another is bound to the event that sent it
 
 - `:task_wrapper` binds a scheduler job when it is pushed, not when its lane frees. A write that

@@ -838,6 +838,44 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         assert_push_event(view, "a2ui:messages", %{messages: _done}, 1_000)
       end
 
+      test "a job queued behind another runs with its own inputs, not those of the job that freed its lane",
+           %{conn: conn} do
+        flush = fn flush ->
+          receive do
+            {:data_model_fn, _ui, _opts} -> flush.(flush)
+            {:action_fn, _ui, _envelope, _opts} -> flush.(flush)
+          after
+            0 -> :ok
+          end
+        end
+
+        {:ok, view, _html} = live(conn, "/live-renderer/stubbed")
+        assert_push_event(view, "a2ui:messages", %{messages: [%{"createSurface" => _}]}, 1_000)
+        flush.(flush)
+
+        render_hook(view, "a2ui:message", Fixtures.action_envelope("hold", %{"hold" => true}))
+        assert_receive {:held, first_task}, 1_000
+        flush.(flush)
+
+        # A refresh and then a write queue behind the held write on the serial lane.
+        send(view.pid, {:ash_a2ui, :refresh})
+        render_hook(view, "a2ui:message", Fixtures.action_envelope("submit_form"))
+        refute_receive {:action_fn, _ui, _envelope, _opts}, 100
+        flush.(flush)
+
+        send(first_task, :release)
+
+        # The refresh reads with what a refresh reads with ...
+        assert_receive {:data_model_fn, _ui, refresh_read}, 1_000
+        assert Keyword.has_key?(refresh_read, :actor)
+        # ... and the write runs with the call's options: the refresh's inputs
+        # (`refresh_opts`, `held`, `cells`, `surfaces`) are not its own.
+        assert_receive {:action_fn, _ui, _envelope, write_opts}, 1_000
+        assert Keyword.has_key?(write_opts, :actor)
+        refute Keyword.has_key?(write_opts, :refresh_opts)
+        refute Keyword.has_key?(write_opts, :surfaces)
+      end
+
       test "query_in_url: a query that leaves the state as it was, or fails, writes nothing",
            %{conn: conn} do
         {:ok, view, _html} = live(conn, "/live-renderer/query-url")
