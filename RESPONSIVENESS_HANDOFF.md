@@ -62,7 +62,6 @@ navigate) or the reply's URL patch must stay synchronous for URL-affecting actio
 ### Also pre-existing flaky
 - 3 LiveRendererTest tests rotate (~100 ms timing) under machine load.
 - 2 tour JS tests fail under full-suite parallel load, pass in isolation.
-- Part 3 vendorpm-keystone (pin branch to this ash_a2ui rev, repeat the pages, browser
-  evidence via scripts/live-tests.sh), Part 4 ash_enterprise + aegis (pin, update
-  explorer/time_travel/import/agent lives, conformance test), Part 5 vendorpm-platform ->
-  vendorpm-bos bumps + smoke.
+- Part 3: downstream host apps (pin a branch to this ash_a2ui rev, repeat the pages, browser
+  evidence), Part 4: other downstream hosts (pin, update explorer/time_travel/import/agent
+  lives, conformance test), Part 5: remaining downstream bumps + smoke.
