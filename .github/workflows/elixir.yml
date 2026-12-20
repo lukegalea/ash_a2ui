@@ -1,51 +1,63 @@
+# The full CI: on push to main, on tags (releases) and weekly. Pull requests run
+# lean.yml instead, which this workflow also calls, so a main run checks
+# everything a pull request does plus the ash-ci matrix, dialyzer, the JUnit
+# evidence (.sdlc/verification.yaml) and the live page on Postgres.
+#
+# A push to main whose git tree a green run of this workflow already tested is
+# skipped (lukegalea/ci-kit tree-dedupe). Lean pull-request runs never vouch:
+# they are runs of another workflow.
 name: CI
 on:
   push:
     tags:
       - "v*"
     branches: [main]
-  pull_request:
-    branches: [main]
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
   workflow_call:
 # The reusable ash-ci workflow's nested jobs request write permissions
 # (report_mix_deps: contents; deploy-docs: pages + id-token; credo:
 # security-events for SARIF upload); a caller that doesn't grant them fails
-# at workflow startup.
+# at workflow startup. tree-dedupe reads earlier runs (actions: read).
 permissions:
   contents: write
   pages: write
   id-token: write
   security-events: write
+  actions: read
 jobs:
+  route:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.dedupe.outputs.skip }}
+      vouching-run: ${{ steps.dedupe.outputs.vouching-run }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: dedupe
+        uses: lukegalea/ci-kit/tree-dedupe@v1
+        with:
+          jobs-required: |
+            ash-ci / mix test
+            ash-ci / MIX_ENV=test mix.compile
+            ash-ci / mix format --check-formatted
+            ash-ci / mix credo --strict
+            ash-ci / mix dialyzer
+            mix test (JUnit report)
+            Live page on Postgres
+            lean
+
+  lean:
+    needs: route
+    if: ${{ !cancelled() && needs.route.outputs.skip != 'true' }}
+    uses: ./.github/workflows/lean.yml
+
   ash-ci:
+    needs: route
+    if: ${{ !cancelled() && needs.route.outputs.skip != 'true' }}
     uses: ash-project/ash/.github/workflows/ash-ci.yml@main
     secrets:
       HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
-
-  # Proves the protocol core is Phoenix-free: NO_PHOENIX=1 makes mix.exs drop
-  # phoenix_live_view (optional) and the whole dev/test Phoenix stack before
-  # deps.get, then compiles and runs the test suite. AshA2ui.LiveRenderer and
-  # the Phoenix test endpoint/router are wrapped in
-  # `Code.ensure_loaded?(Phoenix.LiveView)` guards, so they are simply not
-  # compiled here. This env-var approach was chosen over lockfile manipulation
-  # (`mix deps.unlock`) because it needs no extra steps and cannot leave the
-  # checkout in a half-unlocked state; the lockfile mutation it causes is
-  # confined to the throwaway CI workspace.
-  no-phoenix:
-    name: mix test (without phoenix_live_view)
-    runs-on: ubuntu-latest
-    env:
-      NO_PHOENIX: "1"
-      MIX_ENV: test
-    steps:
-      - uses: actions/checkout@v4
-      - uses: erlef/setup-beam@v1
-        with:
-          otp-version: "27.3.4"
-          elixir-version: "1.20.4"
-      - run: mix deps.get
-      - run: mix compile --warnings-as-errors
-      - run: mix test
 
   # The JUnit XML evidence that .sdlc/verification.yaml declares (report.path).
   # ash-ci above is a reusable upstream workflow that cannot gain steps, and
@@ -54,6 +66,8 @@ jobs:
   # writes. A missing report fails the job instead of passing without evidence.
   test-report:
     name: mix test (JUnit report)
+    needs: route
+    if: ${{ !cancelled() && needs.route.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     env:
       MIX_ENV: test
@@ -73,75 +87,12 @@ jobs:
           path: test/reports/junit/*.xml
           if-no-files-found: error
 
-  # The JS hook and catalogs, driven by node against the @a2ui runtime pinned
-  # in test/js/package.json.
-  js-test:
-    name: mix js.test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: erlef/setup-beam@v1
-        with:
-          otp-version: "27.3.4"
-          elixir-version: "1.20.4"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: test/js/package-lock.json
-      - run: mix deps.get
-      - run: npm ci --prefix test/js
-      - run: mix js.test
-
-  # Every catalog component drawn in a browser from A2UI messages, in each theme, with an accessibility check
-  # (storybook/README.md), then the browser probes.
-  storybook:
-    name: Storybook
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      STORYBOOK_DISABLE_TELEMETRY: "1"
-    defaults:
-      run:
-        working-directory: storybook
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: storybook/package-lock.json
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm test
-      - run: npm run build
-      # The browser probes in priv/js/probe, on the same tree and Chromium (scripts/probes.sh). The tour probe takes
-      # Driver.js from the tree test/js pins.
-      - run: npm ci --prefix ../test/js
-      - run: ../scripts/probes.sh
-
-  # Every recorded payload under priv/js/probe/fixtures is what its recorder writes today: a fixture that is not names
-  # itself and its recorder (scripts/recordings-check.sh). No browser.
-  recordings:
-    name: Recorded payloads
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      MIX_ENV: test
-      RECORDINGS_JOBS: "4"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: erlef/setup-beam@v1
-        with:
-          otp-version: "27.3.4"
-          elixir-version: "1.20.4"
-      - run: mix deps.get
-      - run: scripts/recordings-check.sh
-
   # A page in Chromium, over a LiveView connection, on records in Postgres (test/live). The script makes its own
   # Postgres from the programs that the runner has.
   live:
     name: Live page on Postgres
+    needs: route
+    if: ${{ !cancelled() && needs.route.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -161,38 +112,21 @@ jobs:
         working-directory: storybook
       - run: PG_BIN="$(pg_config --bindir)" scripts/live-tests.sh
 
-  # The deterministic Iron Laws judge (`mix ash_agent.laws`, from the dev-only
-  # ash_agent_tools) over lib/, at its default `likely` tier. Hits that existed
-  # when the gate was added are listed in scripts/iron-laws.baseline.json; a new
-  # hit fails, and so does a baseline entry that no longer fires.
-  iron-laws:
-    name: Iron laws judge
+  gate:
+    if: always()
+    needs: [route, lean, ash-ci, test-report, live]
     runs-on: ubuntu-latest
-    env:
-      MIX_ENV: dev
     steps:
-      - uses: actions/checkout@v4
-      - uses: erlef/setup-beam@v1
-        with:
-          otp-version: "27.3.4"
-          elixir-version: "1.20.4"
-      - run: mix deps.get
-      - run: scripts/iron-laws.sh tree
-
-  # The ADR register under docs/adr agrees with itself (`mix ash_agent.adr
-  # --check`, from the dev-only ash_agent_tools): headings, statuses, the
-  # index, superseded records naming their successor, Supersedes/Amends
-  # targets, links. It reads files only.
-  adr-register:
-    name: ADR register
-    runs-on: ubuntu-latest
-    env:
-      MIX_ENV: dev
-    steps:
-      - uses: actions/checkout@v4
-      - uses: erlef/setup-beam@v1
-        with:
-          otp-version: "27.3.4"
-          elixir-version: "1.20.4"
-      - run: mix deps.get
-      - run: mix ash_agent.adr --check
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -c 'map_values(.result)' <<<"$NEEDS"
+          if jq -e '.route.result == "success" and .route.outputs.skip == "true"
+                    and (del(.route) | all(.[]; .result == "success" or .result == "skipped"))' <<<"$NEEDS" >/dev/null; then
+            echo "Deduped: $(jq -r '.route.outputs["vouching-run"]' <<<"$NEEDS") already tested this tree."
+            exit 0
+          fi
+          jq -e 'del(.route) | all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null || {
+            echo "A suite did not succeed."
+            exit 1
+          }
