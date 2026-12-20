@@ -128,7 +128,7 @@ jobs:
           otp-version: "27.3.4"
           elixir-version: "1.20.4"
       - run: mix deps.get
-      - run: scripts/iron-laws.sh tree
+      - run: scripts/pre-ci iron-laws
 
   # The ADR register under docs/adr agrees with itself (`mix ash_agent.adr
   # --check`, from the dev-only ash_agent_tools): headings, statuses, the
@@ -146,7 +146,7 @@ jobs:
           otp-version: "27.3.4"
           elixir-version: "1.20.4"
       - run: mix deps.get
-      - run: mix ash_agent.adr --check
+      - run: scripts/pre-ci adr-register
 
   # The only required check. A suite that was skipped, failed or cancelled turns it red.
   gate:

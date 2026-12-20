@@ -918,6 +918,12 @@ Every payload-producing change must keep the schema-validation test suite
 green (`mix test`) — the vendored A2UI 1.0 JSON Schemas in
 `priv/a2ui/v1_0/` are the executable spec.
 
+Run `bin/install-hooks` once per clone. Git then runs `.githooks/pre-push` before every push: it
+runs `scripts/pre-ci --only push`, the static checks CI runs (compile with warnings as errors,
+format, Credo, the Spark formatter and cheat sheets, unused dependencies, the Iron Laws judge and
+the ADR register), inside the project's devenv shell when devenv is installed. CI runs its static
+steps from the same script, so the hook and CI check the same list.
+
 Decisions that bind this package are in [`docs/adr/`](docs/adr/README.md). A change to the
 DSL, a catalog, the wire format or the JS/Elixir contract needs an ADR or an amendment
 ([ADR 0003](docs/adr/0003-adr-baseline-for-ash-extensions.md) sets the rule for every Ash
