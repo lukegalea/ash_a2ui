@@ -20,6 +20,8 @@ jobs:
   lib:
     uses: lukegalea/ci-kit/.github/workflows/elixir-lib.yml@v1
     with:
+      # elixir.yml's main-red job reports the whole workflow on main.
+      main-red-issue: false
       pre-ci-script: scripts/pre-ci
 
   # Proves the protocol core is Phoenix-free: NO_PHOENIX=1 makes mix.exs drop
