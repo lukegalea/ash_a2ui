@@ -87,8 +87,8 @@ defmodule AshA2ui.ActGenericActionTest do
   import ExUnit.CaptureIO
 
   alias Ash.DataLayer.Ets
-  alias AshA2ui.{ActionHandler, Info, PageHeader, PinnedActs}
   alias AshA2ui.ActGenericActionTest.{HeaderUI, PinnedUI}
+  alias AshA2ui.{ActionHandler, Info, PageHeader, PinnedActs}
   alias AshA2ui.Test.{Messages, SchemaHelper, ServiceVisit}
 
   @manager %{id: "m1", role: :manager}

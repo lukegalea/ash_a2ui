@@ -13,6 +13,7 @@ defmodule AshA2ui.PageHeader do
   `Ash.can?/3` lets the person run it. See `data/3`.
   """
 
+  alias Ash.Resource.Info, as: ResourceInfo
   alias AshA2ui.PageHeader.{Action, Item}
 
   defstruct [
@@ -158,7 +159,7 @@ defmodule AshA2ui.PageHeader do
   # A generic action is asked about with the record's id, as it is run (`record_id/1`), so a
   # policy that reads the argument decides on the record the act names.
   defp subject(%resource{} = record, run, inputs) do
-    case Ash.Resource.Info.action(resource, run) do
+    case ResourceInfo.action(resource, run) do
       %{type: :action} -> {record, run, Map.put(inputs, :record_id, record_id(record))}
       _update -> {record, run, inputs}
     end
