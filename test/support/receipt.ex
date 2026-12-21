@@ -30,7 +30,7 @@ defmodule AshA2ui.Test.Receipt do
       # The LiveView tests read what arrived from here (the Ets table is the
       # LiveView process's own).
       change fn changeset, _context ->
-        case Application.get_env(:ash_a2ui, :live_renderer_test_listener) do
+        case ScopedEnv.get_env(:ash_a2ui, :live_renderer_test_listener) do
           pid when is_pid(pid) ->
             send(pid, {:receipt_channel, Ash.Changeset.get_argument(changeset, :channel)})
 

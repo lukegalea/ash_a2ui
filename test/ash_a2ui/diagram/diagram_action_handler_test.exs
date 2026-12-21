@@ -6,14 +6,13 @@ defmodule AshA2ui.Diagram.DiagramActionHandlerTest do
   refused. The client never supplies the link.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Test.Diagram.{FlowUI, Visit}
   alias AshA2ui.Test.Messages
 
   setup do
-    on_exit(fn -> Application.delete_env(:ash_a2ui, :link_resolver) end)
     :ok
   end
 
@@ -58,7 +57,7 @@ defmodule AshA2ui.Diagram.DiagramActionHandlerTest do
              })
 
     # A vetoed link is not openable either.
-    Application.put_env(:ash_a2ui, :link_resolver, AshA2ui.Test.Diagram.VetoResolver)
+    ScopedEnv.Test.put_env(:ash_a2ui, :link_resolver, AshA2ui.Test.Diagram.VetoResolver)
     Ash.create!(Visit, %{patient: "Bea Blue", node: "exam", team: "blue"}, authorize?: false)
 
     assert {:error, _messages} =

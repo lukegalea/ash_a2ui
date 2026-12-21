@@ -47,15 +47,16 @@ defmodule AshA2ui.Test.L10nScenarios do
     ]
   end
 
-  # Runs one scenario under its catalog and returns the normalized JSON.
+  # Runs one scenario under its catalog, for the calling test's process tree
+  # only, and returns the normalized JSON.
   def run({_name, catalog, fun}, extra_opts) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     try do
       {messages, substitutions} = fun.(extra_opts)
       normalize(messages, substitutions)
     after
-      Application.delete_env(:ash_a2ui, :catalog)
+      ScopedEnv.Test.delete_env(:ash_a2ui, :catalog)
     end
   end
 

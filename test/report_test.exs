@@ -345,14 +345,13 @@ defmodule AshA2ui.ReportVerifierTest do
   Compile-time failure tests for `AshA2ui.Verifiers.VerifyReports`.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   test "a report without an action does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule NoAction do
           @moduledoc false
           use AshA2ui.Standalone
@@ -372,7 +371,7 @@ defmodule AshA2ui.ReportVerifierTest do
 
   test "a report without fields does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule NoFields do
           @moduledoc false
           use AshA2ui.Standalone
@@ -392,7 +391,7 @@ defmodule AshA2ui.ReportVerifierTest do
 
   test "a report action that is not generic does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule NotGeneric do
           @moduledoc false
           use AshA2ui.Standalone
@@ -413,7 +412,7 @@ defmodule AshA2ui.ReportVerifierTest do
 
   test "report params outside the action's arguments do not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule BadParams do
           @moduledoc false
           use AshA2ui.Standalone
@@ -435,7 +434,7 @@ defmodule AshA2ui.ReportVerifierTest do
 
   test "action/params on a non-report component do not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ActionOnTable do
           @moduledoc false
           use AshA2ui.Standalone
@@ -456,7 +455,7 @@ defmodule AshA2ui.ReportVerifierTest do
 
   test "a report with table options does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ReportWithQuery do
           @moduledoc false
           use AshA2ui.Standalone

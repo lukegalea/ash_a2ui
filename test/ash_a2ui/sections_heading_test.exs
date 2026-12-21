@@ -5,17 +5,13 @@ defmodule AshA2ui.SectionsHeadingTest do
   section without a label of its own draws no heading, and a field's `note`.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Dynamic.Importer
   alias AshA2ui.Test.{OwnerOverviewUI, SchemaHelper, Surface}
 
-  setup do
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
-  end
-
   defp surface(catalog) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     OwnerOverviewUI
     |> AshA2ui.Info.build_surface(authorize?: false)
@@ -56,7 +52,7 @@ defmodule AshA2ui.SectionsHeadingTest do
 
   test "the sectioned surfaces validate against their catalogs" do
     for {catalog, catalogs} <- [admin_v1: SchemaHelper.admin_catalogs(), basic: nil] do
-      Application.put_env(:ash_a2ui, :catalog, catalog)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
       opts = if catalogs, do: [catalogs: catalogs], else: []
 
       OwnerOverviewUI
@@ -72,7 +68,7 @@ defmodule AshA2ui.SectionsHeadingTest do
   end
 
   test "surfaces without sections encode no wrappers" do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     ids =
       AshA2ui.Test.RecordPageUI

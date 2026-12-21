@@ -8,8 +8,7 @@ defmodule AshA2ui.MaskedFieldsTest do
   labels) draws the masked word too.
   """
 
-  # The catalog env toggle is global.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -29,8 +28,7 @@ defmodule AshA2ui.MaskedFieldsTest do
   @rate "424242"
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     client =
       Ash.create!(SecureClient, %{name: "Acme Lines", credit_line: "5000"}, authorize?: false)

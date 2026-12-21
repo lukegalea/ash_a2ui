@@ -16,7 +16,7 @@ defmodule AshA2ui.Adoption.ErrorFeedbackTest do
       input for the field) are also named in the feedback.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 

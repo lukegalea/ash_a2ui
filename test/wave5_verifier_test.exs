@@ -2,19 +2,18 @@ defmodule AshA2ui.Wave5VerifierTest do
   @moduledoc """
   Compile-time failure tests for the Wave 5 verifier additions: the
   `option_search` checks in `AshA2ui.Verifiers.VerifyRelationships` and the
-  new `AshA2ui.Verifiers.VerifyNestedForms`, using the `capture_io(:stderr)`
+  new `AshA2ui.Verifiers.VerifyNestedForms`, using the `AshA2ui.Test.Warnings.capture/1`
   + regex pattern from the existing verifier suite.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   describe "VerifyRelationships option_search" do
     test "non-string option_search entry does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule NonStringOptionSearch do
             @moduledoc false
             use AshA2ui.Standalone
@@ -39,7 +38,7 @@ defmodule AshA2ui.Wave5VerifierTest do
 
     test "unknown option_search entry does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule UnknownOptionSearch do
             @moduledoc false
             use AshA2ui.Standalone
@@ -64,7 +63,7 @@ defmodule AshA2ui.Wave5VerifierTest do
 
     test "option_search on a field without a relationship does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule OrphanOptionSearch do
             @moduledoc false
             use AshA2ui.Standalone
@@ -90,7 +89,7 @@ defmodule AshA2ui.Wave5VerifierTest do
   describe "VerifyNestedForms" do
     test "argument without a manage_relationship change does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule NoManageChange do
             @moduledoc false
             use AshA2ui.Standalone
@@ -114,7 +113,7 @@ defmodule AshA2ui.Wave5VerifierTest do
 
     test "nested_form outside a :form component does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule NestedFormOnTable do
             @moduledoc false
             use AshA2ui.Standalone
@@ -138,7 +137,7 @@ defmodule AshA2ui.Wave5VerifierTest do
 
     test "update-only manage_relationship does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule UpdateOnlyResource do
             @moduledoc false
             use Ash.Resource,
@@ -190,7 +189,7 @@ defmodule AshA2ui.Wave5VerifierTest do
 
     test "inconsistent modes across create and update actions do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule InconsistentModes do
             @moduledoc false
             use Ash.Resource,
@@ -249,7 +248,7 @@ defmodule AshA2ui.Wave5VerifierTest do
 
     test "unknown create_inline field does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule UnknownNestedField do
             @moduledoc false
             use AshA2ui.Standalone
@@ -275,7 +274,7 @@ defmodule AshA2ui.Wave5VerifierTest do
 
     test "non-string nested option_search entry does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule NonStringNestedSearch do
             @moduledoc false
             use AshA2ui.Standalone
@@ -301,7 +300,7 @@ defmodule AshA2ui.Wave5VerifierTest do
 
     test "sound nested forms compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule SoundNestedForms do
             @moduledoc false
             use AshA2ui.Standalone

@@ -6,6 +6,7 @@ defmodule AshA2ui.RowOpensTest do
   `open_surface` envelope the linked cell already builds; no record read.
   """
 
+  # Not async: it writes the shared (public ETS) links tables.
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO

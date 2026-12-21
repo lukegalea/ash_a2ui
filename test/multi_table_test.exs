@@ -6,7 +6,7 @@ defmodule AshA2ui.MultiTableTest do
   multi-table `query` action.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

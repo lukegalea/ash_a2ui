@@ -31,6 +31,10 @@ if Mix.env() == :test do
 
   config :logger, level: :warning
 
+  # A test changes an :ash_a2ui key for its own process tree with
+  # ScopedEnv.Test.put_env/3, so it can run async (test/test_helper.exs).
+  config :scoped_env, process_overrides?: true
+
   # The calendar time zone tests cut days in real zones (America/Toronto,
   # America/Santiago); the calendar default stays Etc/UTC.
   config :elixir, :time_zone_database, Tz.TimeZoneDatabase

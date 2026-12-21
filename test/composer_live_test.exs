@@ -10,6 +10,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     → export round trip in a LiveView.
     """
 
+    # Not async: it writes the shared (public ETS) links tables.
     use ExUnit.Case, async: false
 
     import Phoenix.ConnTest

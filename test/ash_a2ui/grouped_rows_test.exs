@@ -5,11 +5,9 @@ defmodule AshA2ui.GroupedRowsTest do
   heading.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.Dynamic.Importer
@@ -17,7 +15,6 @@ defmodule AshA2ui.GroupedRowsTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       for resource <- [Appointment, Clinic, Owner], do: Ets.stop(resource)
     end)
 
@@ -34,7 +31,7 @@ defmodule AshA2ui.GroupedRowsTest do
   # The one createSurface, validated against the 1.0 schemas and the
   # catalogs it uses (basic, or admin with basic and ash_a2ui).
   defp build(catalog, opts \\ []) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(GroupedVisitsUI, [authorize?: false] ++ opts)
@@ -132,7 +129,7 @@ defmodule AshA2ui.GroupedRowsTest do
 
   describe "compile-time checks" do
     test "a group subtitle without a group" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule SubtitleWithoutGroup do
                  @moduledoc false
                  use AshA2ui.Standalone
@@ -154,7 +151,7 @@ defmodule AshA2ui.GroupedRowsTest do
     end
 
     test "a section note without a section" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule NoteWithoutSection do
                  @moduledoc false
                  use AshA2ui.Standalone
@@ -178,7 +175,7 @@ defmodule AshA2ui.GroupedRowsTest do
     end
 
     test "a section note the context's resource does not have" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule NoteUnknown do
                  @moduledoc false
                  use AshA2ui.Standalone

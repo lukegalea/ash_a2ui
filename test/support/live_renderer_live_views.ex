@@ -97,7 +97,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     def notify(message) do
-      case Application.get_env(:ash_a2ui, :live_renderer_test_listener) do
+      case ScopedEnv.get_env(:ash_a2ui, :live_renderer_test_listener) do
         pid when is_pid(pid) -> send(pid, message)
         _ -> :ok
       end
@@ -124,7 +124,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       # The refresh-granularity tests set the fixture table's rows (see
       # `data_model/2`); the surface starts with them, so a later refresh can
       # find them and write only what changed.
-      case Application.get_env(:ash_a2ui, :live_renderer_test_records) do
+      case ScopedEnv.get_env(:ash_a2ui, :live_renderer_test_records) do
         rows when is_list(rows) ->
           [put_in(Fixtures.create_surface(), ["createSurface", "dataModel", "records"], rows)]
 
@@ -155,7 +155,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       # The refresh-granularity tests set this to the fixture table's rows
       # (read back in the test process — Minimal's ETS table is private)
       # so a refresh reflects an `Ash.update!/2` one row changed.
-      case Application.get_env(:ash_a2ui, :live_renderer_test_records) do
+      case ScopedEnv.get_env(:ash_a2ui, :live_renderer_test_records) do
         rows when is_list(rows) -> Fixtures.write("/", %{"records" => rows})
         nil -> Fixtures.update_data_model()
       end
@@ -178,7 +178,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp visit_detail do
       document =
-        Application.get_env(:ash_a2ui, :live_renderer_test_document, %{
+        ScopedEnv.get_env(:ash_a2ui, :live_renderer_test_document, %{
           "src" => "/referrals/1/file",
           "fileName" => "referral.pdf",
           "regions" => []

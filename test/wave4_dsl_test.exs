@@ -5,14 +5,12 @@ defmodule AshA2ui.Wave4DslTest do
   `visible_when`.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, which the compiler also writes to while
-  # the other test files are read.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   defp define(body) do
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Module.create(
         Module.concat(__MODULE__, :"Fixture#{System.unique_integer([:positive])}"),
         body,

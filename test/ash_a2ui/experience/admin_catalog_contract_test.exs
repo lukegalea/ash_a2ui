@@ -6,7 +6,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
   (the visual/accessibility evidence is the host-app Playwright tier).
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Experience
 

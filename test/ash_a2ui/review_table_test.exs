@@ -5,11 +5,9 @@ defmodule AshA2ui.ReviewTableTest do
   column as `review` and by a column subtitle as `reviewPath`.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
@@ -17,7 +15,6 @@ defmodule AshA2ui.ReviewTableTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       for resource <- [Appointment, Clinic, Owner], do: Ets.stop(resource)
     end)
 
@@ -35,7 +32,7 @@ defmodule AshA2ui.ReviewTableTest do
   end
 
   defp surface(catalog, owner) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(VisitReviewTableUI,
@@ -121,7 +118,7 @@ defmodule AshA2ui.ReviewTableTest do
       owner: owner,
       visit: visit
     } do
-      Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
       Ash.update!(visit, %{status: :completed}, authorize?: false)
 
       {:ok, messages} =
@@ -146,7 +143,7 @@ defmodule AshA2ui.ReviewTableTest do
 
   describe "compile-time checks" do
     test "a review field drawn in a table whose resource lacks the review" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                Code.eval_quoted(
                  quote do
                    defmodule unquote(Module.concat(__MODULE__, "TableReviewUnknown")) do

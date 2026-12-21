@@ -11,7 +11,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     `PresenceBar`), and the nav active-state helper.
     """
 
-    use ExUnit.Case, async: false
+    use ExUnit.Case, async: true
 
     import Phoenix.ConnTest
     import Phoenix.LiveViewTest

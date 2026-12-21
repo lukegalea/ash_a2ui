@@ -7,7 +7,7 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
   guarantee.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   require Ash.Query
 
@@ -19,11 +19,7 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
   alias AshA2ui.Test.Surface
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-
-    on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
-    end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     :ok
   end
@@ -511,7 +507,7 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
           result
         end)
 
-      Application.put_env(:ash_a2ui, :catalog, :basic)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
 
       basic_results =
         Map.new(events, fn {name, env} ->

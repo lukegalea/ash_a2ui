@@ -4,19 +4,18 @@ defmodule AshA2ui.ColumnTagTest do
   as a tag after the column's text, its words and colour chosen per value.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.Gettext.Metadata
   alias AshA2ui.Test.{ColumnTask, SchemaHelper, TaggedTasksUI}
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(ColumnTask)
     end)
 
@@ -84,7 +83,7 @@ defmodule AshA2ui.ColumnTagTest do
     defp define(body) do
       name = Module.concat(__MODULE__, "Bad#{System.unique_integer([:positive])}")
 
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Code.eval_quoted(
           quote do
             defmodule unquote(name) do

@@ -6,15 +6,14 @@ defmodule AshA2ui.ReportParamPlaceholdersTest do
   compile-time error.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.Test.WordReportPlaceholderUI
 
   defp components(catalog) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     WordReportPlaceholderUI
     |> AshA2ui.Info.build_surface(authorize?: false)
@@ -38,7 +37,7 @@ defmodule AshA2ui.ReportParamPlaceholdersTest do
 
   test "a placeholder for a param the report does not have does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule BadPlaceholder do
           @moduledoc false
           use AshA2ui.Standalone

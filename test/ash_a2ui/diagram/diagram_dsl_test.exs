@@ -1,14 +1,13 @@
 defmodule AshA2ui.Diagram.DiagramDslTest do
   @moduledoc """
   The `diagram` entity (A2UI-108): resolution onto the view, and the
-  compile-time rules. Verifier cases use the `capture_io(:stderr)` + regex
+  compile-time rules. Verifier cases use the `AshA2ui.Test.Warnings.capture/1` + regex
   pattern of the other verifier suites.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.ResolvedView
   alias AshA2ui.Test.Diagram.{Flow, FlowUI, FlowV1UI}
@@ -34,7 +33,7 @@ defmodule AshA2ui.Diagram.DiagramDslTest do
   defp compile_ui(body) do
     name = "AshA2ui.Diagram.DiagramDslTest.Ui#{System.unique_integer([:positive])}"
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       try do
         Code.compile_string("""
         defmodule #{name} do
@@ -48,7 +47,7 @@ defmodule AshA2ui.Diagram.DiagramDslTest do
         end
         """)
       rescue
-        error -> IO.puts(:stderr, Exception.message(error))
+        error -> IO.warn(Exception.message(error), [])
       end
     end)
   end

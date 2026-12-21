@@ -8,9 +8,9 @@ defmodule AshA2ui.EditableDocument.RecordChoiceTest do
   (`test/fixtures/editable_document/record_choice.json`).
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.ActionHandler
 
@@ -361,7 +361,7 @@ defmodule AshA2ui.EditableDocument.RecordChoiceTest do
     defp compile_ui(body) do
       name = "AshA2ui.EditableDocument.RecordChoiceTest.Ui#{System.unique_integer([:positive])}"
 
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         try do
           Code.compile_string("""
           defmodule #{name} do
@@ -381,7 +381,7 @@ defmodule AshA2ui.EditableDocument.RecordChoiceTest do
           end
           """)
         rescue
-          error -> IO.puts(:stderr, Exception.message(error))
+          error -> reraise error, __STACKTRACE__
         end
       end)
     end

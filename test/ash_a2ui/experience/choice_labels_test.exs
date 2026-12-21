@@ -15,7 +15,7 @@ defmodule AshA2ui.Experience.ChoiceLabelsTest do
   like choices.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Encoder
   alias AshA2ui.ResolvedView

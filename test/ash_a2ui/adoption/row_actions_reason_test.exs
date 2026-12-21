@@ -1,3 +1,30 @@
+defmodule AshA2ui.Test.Adoption.RowActionsReasonUI do
+  @moduledoc """
+  A table whose every row action is conditional, so a record can be left
+  with none runnable.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Adoption.Job
+    surface_id "adoption_row_actions_reason"
+
+    component :table do
+      fields [:title, :status]
+      row_actions [:claim, :finish]
+    end
+
+    action :claim do
+      visible_when status: :open
+    end
+
+    action :finish do
+      visible_when status: :claimed
+    end
+  end
+end
+
 defmodule AshA2ui.Adoption.RowActionsReasonTest do
   @moduledoc """
   Contract row 9's server half: when every one of a table's row actions is
@@ -7,15 +34,14 @@ defmodule AshA2ui.Adoption.RowActionsReasonTest do
   (`_visible_<action>` / `_actions`); it never queries.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Test.Adoption.{Job, RowActionsReasonUI}
 
   @red %{id: "u-red", team: "red"}
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     Job
     |> Ash.read!(actor: @red, authorize?: false)
@@ -59,32 +85,5 @@ defmodule AshA2ui.Adoption.RowActionsReasonTest do
   test "the reason string is a library string (in the shipped template)" do
     pot = File.read!("priv/gettext/ash_a2ui.pot")
     assert pot =~ ~s(msgid "No actions available for this record.")
-  end
-end
-
-defmodule AshA2ui.Test.Adoption.RowActionsReasonUI do
-  @moduledoc """
-  A table whose every row action is conditional, so a record can be left
-  with none runnable.
-  """
-
-  use AshA2ui.Standalone
-
-  a2ui do
-    for_resource AshA2ui.Test.Adoption.Job
-    surface_id "adoption_row_actions_reason"
-
-    component :table do
-      fields [:title, :status]
-      row_actions [:claim, :finish]
-    end
-
-    action :claim do
-      visible_when status: :open
-    end
-
-    action :finish do
-      visible_when status: :claimed
-    end
   end
 end

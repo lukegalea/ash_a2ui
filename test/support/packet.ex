@@ -48,7 +48,7 @@ defmodule AshA2ui.Test.Packet do
 
         # The LiveView tests read what arrived from here (the Ets table is
         # the LiveView process's own).
-        case Application.get_env(:ash_a2ui, :live_renderer_test_listener) do
+        case ScopedEnv.get_env(:ash_a2ui, :live_renderer_test_listener) do
           pid when is_pid(pid) -> send(pid, {:packet_received, received})
           _none -> :ok
         end

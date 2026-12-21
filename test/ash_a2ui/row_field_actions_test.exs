@@ -8,8 +8,7 @@ defmodule AshA2ui.RowFieldActionsTest do
   a review waiting, once.
   """
 
-  # Not async: the catalog is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
@@ -20,7 +19,6 @@ defmodule AshA2ui.RowFieldActionsTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Dossier)
       Ets.stop(DossierLine)
     end)
@@ -61,7 +59,7 @@ defmodule AshA2ui.RowFieldActionsTest do
   defp contexts(dossier), do: %{"dossier" => %{"value" => dossier.id, "label" => dossier.name}}
 
   defp surface(dossier) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(DossierLinesReviewUI,
@@ -83,7 +81,7 @@ defmodule AshA2ui.RowFieldActionsTest do
   end
 
   defp field_action(dossier, record_id, opts \\ []) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     context = %{
       "component" => Keyword.get(opts, :component, "lines"),

@@ -6,6 +6,7 @@ defmodule AshA2ui.Canvas.ObjectResolverSecurityTest do
   registry content.
   """
 
+  # Not async: it counts the node's atoms, which every other test adds to.
   use ExUnit.Case, async: false
 
   # This file lives under `AshA2ui.Canvas.*`, so a bare `Canvas.*` would

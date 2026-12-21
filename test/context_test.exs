@@ -8,7 +8,7 @@ defmodule AshA2ui.ContextTest do
   validated against the vendored A2UI 1.0 JSON Schemas.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

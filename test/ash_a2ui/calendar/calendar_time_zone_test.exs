@@ -6,7 +6,7 @@ defmodule AshA2ui.Calendar.CalendarTimeZoneTest do
   an `{module, function, args}` read on every request.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -17,20 +17,9 @@ defmodule AshA2ui.Calendar.CalendarTimeZoneTest do
 
   @red %{team: "red"}
 
-  setup do
-    previous = Application.fetch_env(:ash_a2ui, :calendar_time_zone)
-
-    on_exit(fn ->
-      case previous do
-        {:ok, zone} -> Application.put_env(:ash_a2ui, :calendar_time_zone, zone)
-        :error -> Application.delete_env(:ash_a2ui, :calendar_time_zone)
-      end
-    end)
-  end
-
   def toronto, do: "America/Toronto"
 
-  defp put_zone(zone), do: Application.put_env(:ash_a2ui, :calendar_time_zone, zone)
+  defp put_zone(zone), do: ScopedEnv.Test.put_env(:ash_a2ui, :calendar_time_zone, zone)
 
   defp envelope(context) do
     Messages.call("query", "calendar_week", Map.put(context, "component", "week"))
@@ -91,7 +80,7 @@ defmodule AshA2ui.Calendar.CalendarTimeZoneTest do
     assert records(saturday) == []
 
     # The same reads in UTC (the default) put the events on their UTC days.
-    Application.delete_env(:ash_a2ui, :calendar_time_zone)
+    ScopedEnv.Test.delete_env(:ash_a2ui, :calendar_time_zone)
 
     utc = query(%{"query" => week_state()})
     assert Enum.map(window(utc)["marks"], & &1["date"]) == ["2026-10-17"]
@@ -198,7 +187,7 @@ defmodule AshA2ui.Calendar.CalendarTimeZoneTest do
     assert Calendar.day_bounds(~D[2026-09-06]) ==
              {~U[2026-09-06 04:00:00Z], ~U[2026-09-07 02:59:59.999999Z]}
 
-    Application.delete_env(:ash_a2ui, :calendar_time_zone)
+    ScopedEnv.Test.delete_env(:ash_a2ui, :calendar_time_zone)
 
     assert Calendar.day_bounds(~D[2026-11-01]) ==
              {~U[2026-11-01 00:00:00Z], ~U[2026-11-01 23:59:59.999999Z]}

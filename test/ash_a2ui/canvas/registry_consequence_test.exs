@@ -14,7 +14,7 @@ defmodule AshA2ui.Canvas.RegistryConsequenceTest do
   unrecognised answer never lightens a destroy into something unconfirmed.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Canvas.ObjectRef
   alias Elixir.Canvas

@@ -8,7 +8,7 @@ defmodule AshA2ui.Calendar.CalendarDynamicTest do
   resolves, promotes and serializes back.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

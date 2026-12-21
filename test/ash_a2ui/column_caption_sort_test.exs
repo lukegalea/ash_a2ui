@@ -6,13 +6,12 @@ defmodule AshA2ui.ColumnCaptionSortTest do
   order on a third click (`sort_reset`).
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Test.CaptionedTask
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
     :ok
   end
 

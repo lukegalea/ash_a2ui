@@ -417,14 +417,13 @@ defmodule AshA2ui.ExportVerifierTest do
   Compile-time failure tests for `AshA2ui.Verifiers.VerifyExport`.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   test "an export on a form component does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ExportOnForm do
           @moduledoc false
           use AshA2ui.Standalone
@@ -448,7 +447,7 @@ defmodule AshA2ui.ExportVerifierTest do
 
   test "export columns outside the component's fields do not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ExportUnknownColumn do
           @moduledoc false
           use AshA2ui.Standalone
@@ -475,7 +474,7 @@ defmodule AshA2ui.ExportVerifierTest do
 
   test "export columns may name a hidden field, attribute, calculation or aggregate" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ExportResourceColumns do
           @moduledoc false
           use AshA2ui.Standalone
@@ -503,7 +502,7 @@ defmodule AshA2ui.ExportVerifierTest do
 
   test "a related table's export columns are checked against its own resource" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ExportRelatedColumns do
           @moduledoc false
           use AshA2ui.Standalone
@@ -529,7 +528,7 @@ defmodule AshA2ui.ExportVerifierTest do
 
   test "a relationship is not an exportable column" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ExportRelationshipColumn do
           @moduledoc false
           use AshA2ui.Standalone

@@ -6,7 +6,7 @@ defmodule AshA2ui.Experience.AffordancesTest do
   the view's create action). AC-18 replaced the retired AC-13.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Test.Experience.NoUpdate
   alias AshA2ui.Test.Experience.ReadOnly

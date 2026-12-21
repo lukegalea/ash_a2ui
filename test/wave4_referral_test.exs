@@ -9,7 +9,7 @@ defmodule AshA2ui.Wave4ReferralTest do
   A2UI 1.0 schemas.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

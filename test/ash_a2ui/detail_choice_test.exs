@@ -5,8 +5,7 @@ defmodule AshA2ui.DetailChoiceTest do
   component reads and does not show keeps its value.
   """
 
-  # Not async: the catalog is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
@@ -109,7 +108,6 @@ defmodule AshA2ui.DetailChoiceTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Task)
     end)
 
@@ -135,7 +133,7 @@ defmodule AshA2ui.DetailChoiceTest do
 
   defp drawn(task, opts \\ []) do
     catalog = Keyword.get(opts, :catalog, :admin_v1)
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     messages =
       AshA2ui.Info.build_surface(

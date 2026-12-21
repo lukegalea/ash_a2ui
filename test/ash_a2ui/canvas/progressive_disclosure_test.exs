@@ -6,6 +6,7 @@ defmodule AshA2ui.Canvas.ProgressiveDisclosureTest do
   Ash read in the VM, not just by inspecting the output shape.
   """
 
+  # Not async: the read counter is a node-global telemetry handler.
   use ExUnit.Case, async: false
 
   # This file lives under `AshA2ui.Canvas.*`, so a bare `Canvas.*` would

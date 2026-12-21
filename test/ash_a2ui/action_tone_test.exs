@@ -176,10 +176,9 @@ defmodule AshA2ui.ActionToneTest do
   as one that refuses, removes or stops, on both catalogs, and nothing else about it changes.
   """
 
-  # Not async: the catalog is application config, and capture_io(:stderr) is global.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.ActionToneTest.{Application, BulkUI, FormUI, PageUI}
   alias AshA2ui.Dynamic.{Importer, Parser}
@@ -188,12 +187,8 @@ defmodule AshA2ui.ActionToneTest do
 
   @danger %{"extensions" => %{"ash_a2ui" => %{"tone" => "danger"}}}
 
-  setup do
-    on_exit(fn -> Elixir.Application.put_env(:ash_a2ui, :catalog, :basic) end)
-  end
-
   defp components(ui, catalog) do
-    Elixir.Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(ui, authorize?: false)
@@ -313,7 +308,7 @@ defmodule AshA2ui.ActionToneTest do
 
   describe "a declaration that would draw nothing" do
     defp compile(name, components, action) do
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Code.eval_string("""
         defmodule AshA2ui.ActionToneTest.#{name} do
           use AshA2ui.Standalone

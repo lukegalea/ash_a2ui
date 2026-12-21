@@ -101,9 +101,9 @@ defmodule AshA2ui.ChartTypesTest do
   the wire says, and what a run writes when a value is missing or forbidden.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.ChartTypesTest.ChartsUI
@@ -111,8 +111,7 @@ defmodule AshA2ui.ChartTypesTest do
   alias AshA2ui.Test.SchemaHelper
 
   defp charts(opts \\ []) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
     messages = AshA2ui.Info.build_surface(ChartsUI, [authorize?: false] ++ opts)
 
     SchemaHelper.assert_valid_agent_messages(messages, catalogs: SchemaHelper.admin_catalogs())
@@ -152,7 +151,7 @@ defmodule AshA2ui.ChartTypesTest do
     end
     """
 
-    capture_io(:stderr, fn -> Code.compile_string(source) end)
+    Warnings.capture(fn -> Code.compile_string(source) end)
   end
 
   defp chart(type, options, y \\ [:observed]) do

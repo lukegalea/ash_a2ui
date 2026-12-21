@@ -46,7 +46,7 @@ defmodule AshA2ui.DynamicTest.Guarded do
 end
 
 defmodule AshA2ui.DynamicTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

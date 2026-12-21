@@ -6,9 +6,9 @@ defmodule AshA2ui.LayoutTest do
   tests).
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   test "the fixture surface declares a sound three-column layout" do
     layout = AshA2ui.Layout.layout(AshA2ui.Test.WorkSurfaceUI)
@@ -28,7 +28,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "two layouts do not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutTwoLayouts do
           @moduledoc false
           use AshA2ui.Standalone
@@ -68,7 +68,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "one column does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutOneColumn do
           @moduledoc false
           use AshA2ui.Standalone
@@ -98,7 +98,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "no expanded column does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutNoExpanded do
           @moduledoc false
           use AshA2ui.Standalone
@@ -133,7 +133,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "two expanded columns do not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutTwoExpanded do
           @moduledoc false
           use AshA2ui.Standalone
@@ -174,7 +174,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "duplicate column names do not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutDuplicateNames do
           @moduledoc false
           use AshA2ui.Standalone
@@ -209,7 +209,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "an unknown component does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutUnknownComponent do
           @moduledoc false
           use AshA2ui.Standalone
@@ -245,7 +245,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "a component in two columns does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutSharedComponent do
           @moduledoc false
           use AshA2ui.Standalone
@@ -280,7 +280,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "an undeclared context does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutUnknownContext do
           @moduledoc false
           use AshA2ui.Standalone
@@ -315,7 +315,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "one context in two columns does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutSharedContext do
           @moduledoc false
           use AshA2ui.Standalone
@@ -355,7 +355,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "a retained inspector names exactly one context" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutInspectorNoContext do
           @moduledoc false
           use AshA2ui.Standalone
@@ -390,7 +390,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "a retained inspector cannot collapse" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutInspectorCollapse do
           @moduledoc false
           use AshA2ui.Standalone
@@ -431,7 +431,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "a layout has one retained inspector at most" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutTwoInspectors do
           @moduledoc false
           use AshA2ui.Standalone
@@ -476,7 +476,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "an expanded collapsing column does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutExpandedCollapse do
           @moduledoc false
           use AshA2ui.Standalone
@@ -511,7 +511,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "four columns do not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutFourColumns do
           @moduledoc false
           use AshA2ui.Standalone
@@ -553,7 +553,7 @@ defmodule AshA2ui.LayoutTest do
 
   test "a layout beside a document pane does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LayoutPaneAndLayout do
           @moduledoc false
           use AshA2ui.Standalone

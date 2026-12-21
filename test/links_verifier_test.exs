@@ -1,17 +1,16 @@
 defmodule AshA2ui.LinksVerifierTest do
   @moduledoc """
   Compile-time failure tests for the reference-link field options and the
-  `badge_tones` row-layout option (capture_io(:stderr) + regex pattern).
+  `badge_tones` row-layout option (`AshA2ui.Test.Warnings.capture/1` + regex pattern).
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   test "link on a to-many relationship does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LinkToMany do
           @moduledoc false
           use AshA2ui.Standalone
@@ -35,7 +34,7 @@ defmodule AshA2ui.LinksVerifierTest do
 
   test "links on a to-one relationship does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LinksToOne do
           @moduledoc false
           use AshA2ui.Standalone
@@ -59,7 +58,7 @@ defmodule AshA2ui.LinksVerifierTest do
 
   test "a link to a missing relationship does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LinkMissing do
           @moduledoc false
           use AshA2ui.Standalone
@@ -83,7 +82,7 @@ defmodule AshA2ui.LinksVerifierTest do
 
   test "link_label must be a public field of the destination" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LinkLabelMissing do
           @moduledoc false
           use AshA2ui.Standalone
@@ -108,7 +107,7 @@ defmodule AshA2ui.LinksVerifierTest do
 
   test "link_label without a relationship link does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LinkLabelOrphan do
           @moduledoc false
           use AshA2ui.Standalone
@@ -132,7 +131,7 @@ defmodule AshA2ui.LinksVerifierTest do
 
   test "an id_path that is not an attribute path does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LinkBadPath do
           @moduledoc false
           use AshA2ui.Standalone
@@ -156,7 +155,7 @@ defmodule AshA2ui.LinksVerifierTest do
 
   test "a links field in a form does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule LinksInForm do
           @moduledoc false
           use AshA2ui.Standalone
@@ -181,7 +180,7 @@ defmodule AshA2ui.LinksVerifierTest do
 
   test "a source path may end in a calculation of the destination" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule SourceCalcTerminal do
           @moduledoc false
           use AshA2ui.Standalone
@@ -205,7 +204,7 @@ defmodule AshA2ui.LinksVerifierTest do
 
   test "badge_tones outside the tone vocabulary do not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule BadBadgeTone do
           @moduledoc false
           use AshA2ui.Standalone

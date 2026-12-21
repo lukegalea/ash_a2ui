@@ -5,7 +5,7 @@ defmodule AshA2ui.Dynamic.LocaleTest do
   translated once.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Dynamic
   alias AshA2ui.Test.DomainPseudoLocale

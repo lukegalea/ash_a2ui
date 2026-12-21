@@ -5,7 +5,7 @@ defmodule AshA2ui.Wizard.WizardExperienceTest do
   and the panel's submit gate follows the step.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

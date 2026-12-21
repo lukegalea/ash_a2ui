@@ -11,7 +11,7 @@ defmodule AshA2ui.Dynamic.JudgeTest do
   The ladder: valid, then executable, then judged. What nobody judged is not a pass.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 
@@ -23,8 +23,7 @@ defmodule AshA2ui.Dynamic.JudgeTest do
   @spec_map %{"resource" => "Part", "components" => [%{"kind" => "table", "fields" => ["name"]}]}
 
   setup do
-    Application.put_env(:ash_a2ui, :judge, __MODULE__.Judge)
-    on_exit(fn -> Application.delete_env(:ash_a2ui, :judge) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :judge, __MODULE__.Judge)
   end
 
   defp climb(answer, spec \\ @spec_map),
@@ -56,10 +55,10 @@ defmodule AshA2ui.Dynamic.JudgeTest do
       refute log =~ "a private word"
     end
 
-    Application.put_env(:ash_a2ui, :judge, NoSuchJudge)
+    ScopedEnv.Test.put_env(:ash_a2ui, :judge, NoSuchJudge)
     capture_log(fn -> assert Judge.judge(@spec_map) == {:not_judged, "the judge failed"} end)
 
-    Application.delete_env(:ash_a2ui, :judge)
+    ScopedEnv.Test.delete_env(:ash_a2ui, :judge)
     assert Judge.judge(@spec_map) == {:not_judged, "no judge is configured"}
   end
 

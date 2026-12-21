@@ -3,8 +3,9 @@ defmodule AshA2ui.Bulk.BulkGridTest do
 
   use ExUnit.Case, async: true
 
+  alias AshA2ui.Test.Warnings
+
   import AshA2ui.Test.SchemaHelper
-  import ExUnit.CaptureIO
 
   alias AshA2ui.ActionHandler
 
@@ -125,7 +126,7 @@ defmodule AshA2ui.Bulk.BulkGridTest do
   defp refusal(body) do
     name = "AshA2ui.Bulk.BulkGridTest.Refused#{System.unique_integer([:positive])}"
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Code.compile_string("""
       defmodule #{name} do
         use AshA2ui.Standalone

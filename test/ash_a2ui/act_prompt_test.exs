@@ -162,11 +162,9 @@ defmodule AshA2ui.ActPromptTest do
   and what does not compile.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.{ActionHandler, Info, Manifest, Refresh}
@@ -177,10 +175,9 @@ defmodule AshA2ui.ActPromptTest do
   @clerk %{id: "c1", role: :clerk}
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(ServiceVisit)
     end)
 
@@ -301,7 +298,7 @@ defmodule AshA2ui.ActPromptTest do
     end
 
     test "is not drawn by the basic catalog, nor are its inputs" do
-      Application.put_env(:ash_a2ui, :catalog, :basic)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
 
       for ui <- [PinnedUI, HeaderUI] do
         [%{"createSurface" => surface}] = Info.build_surface(ui, actor: @manager)
@@ -634,7 +631,7 @@ defmodule AshA2ui.ActPromptTest do
     module = "AshA2ui.ActPromptTest.Refused#{System.unique_integer([:positive])}"
     name = String.trim_leading(run, ":")
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Code.compile_string("""
       defmodule #{module} do
         @moduledoc false

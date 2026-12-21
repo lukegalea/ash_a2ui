@@ -43,9 +43,9 @@ defmodule AshA2ui.PageShapeTest do
   and what does not compile.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.Info
   alias AshA2ui.PageShapeTest.ShapedUI
@@ -104,7 +104,7 @@ defmodule AshA2ui.PageShapeTest do
   defp output(body) do
     module = "AshA2ui.PageShapeTest.Refused#{System.unique_integer([:positive])}"
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Code.compile_string("""
       defmodule #{module} do
         @moduledoc false

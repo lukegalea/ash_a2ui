@@ -4,6 +4,7 @@ if System.get_env("ASH_A2UI_LIVE_SOCKET_DIR") do
   Code.require_file("page.exs", __DIR__)
 
   defmodule AshA2ui.Live.RefusalsAndEffectsTest do
+    # Not async: each test recreates the tables of the one Postgres database the page reads.
     use ExUnit.Case, async: false
 
     alias AshA2ui.Test.Live

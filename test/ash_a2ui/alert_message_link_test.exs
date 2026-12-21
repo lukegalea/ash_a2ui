@@ -8,11 +8,9 @@ defmodule AshA2ui.AlertMessageLinkTest do
   `link_href`/`link_label` link is unchanged.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.Alert
@@ -23,7 +21,6 @@ defmodule AshA2ui.AlertMessageLinkTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Dossier)
     end)
 
@@ -42,7 +39,7 @@ defmodule AshA2ui.AlertMessageLinkTest do
   def translate(_msgid, _bindings, _locale), do: nil
 
   defp surface(catalog, dossier, opts \\ []) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
     selection = %{"dossier" => %{"search" => "", "value" => dossier.id, "label" => dossier.name}}
 
     [%{"createSurface" => surface} = message] =
@@ -129,7 +126,7 @@ defmodule AshA2ui.AlertMessageLinkTest do
 
   describe "compile-time checks" do
     defp compile(name, alert) do
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Code.eval_quoted(
           quote do
             defmodule unquote(Module.concat(__MODULE__, name)) do

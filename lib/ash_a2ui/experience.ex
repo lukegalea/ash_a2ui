@@ -100,7 +100,7 @@ defmodule AshA2ui.Experience do
   `notes/2026-09-07-admin-catalog-contract.md`).
   """
   @spec catalog() :: :basic | :admin_v1
-  def catalog, do: Application.get_env(:ash_a2ui, :catalog, :basic)
+  def catalog, do: ScopedEnv.get_env(:ash_a2ui, :catalog, :basic)
 
   @doc """
   Whether the admin catalog is selected — the admin emission is active

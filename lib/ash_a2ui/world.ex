@@ -147,7 +147,7 @@ defmodule AshA2ui.World do
   end
 
   @doc false
-  def provider, do: Application.get_env(:ash_a2ui, :world_provider)
+  def provider, do: ScopedEnv.get_env(:ash_a2ui, :world_provider)
 
   defp open(provider, ref) when is_binary(ref) do
     world = %__MODULE__{ref: ref, provider: provider}

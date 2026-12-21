@@ -2,14 +2,13 @@ defmodule AshA2ui.Calendar.CalendarDslTest do
   @moduledoc """
   `display :calendar` on `:table` (A2UI-107): the DSL options, their
   resolution onto the table scope, and the compile-time rules. Verifier
-  cases use the `capture_io(:stderr)` + regex pattern of the other verifier
+  cases use the `AshA2ui.Test.Warnings.capture/1` + regex pattern of the other verifier
   suites.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.ResolvedView
   alias AshA2ui.Test.Calendar.{DayUI, MonthUI, WeekUI}
@@ -83,7 +82,7 @@ defmodule AshA2ui.Calendar.CalendarDslTest do
   defp compile_ui(body) do
     name = "AshA2ui.Calendar.CalendarDslTest.Ui#{System.unique_integer([:positive])}"
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       try do
         Code.compile_string("""
         defmodule #{name} do
@@ -101,7 +100,7 @@ defmodule AshA2ui.Calendar.CalendarDslTest do
         end
         """)
       rescue
-        error -> IO.puts(:stderr, Exception.message(error))
+        error -> IO.warn(Exception.message(error), [])
       end
     end)
   end

@@ -4,18 +4,17 @@ defmodule AshA2ui.RowLinkTest do
   its address read from the row, drawn before the row's primary action.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.Test.{Appointment, PreviewedVisitsUI, SchemaHelper}
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Appointment)
     end)
 
@@ -71,7 +70,7 @@ defmodule AshA2ui.RowLinkTest do
     defp define(component) do
       name = Module.concat(__MODULE__, "Bad#{System.unique_integer([:positive])}")
 
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Code.eval_quoted(
           quote do
             defmodule unquote(name) do

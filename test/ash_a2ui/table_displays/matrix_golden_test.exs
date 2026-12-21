@@ -8,7 +8,7 @@ defmodule AshA2ui.TableDisplays.MatrixGoldenTest do
   `RECORD_MATRIX_GOLDEN=1 mix test test/ash_a2ui/table_displays/matrix_golden_test.exs`.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.{ActionHandler, Info}
   alias AshA2ui.Test.Messages

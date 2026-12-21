@@ -6,10 +6,9 @@ defmodule AshA2ui.FormSubmitResultTest do
   compile-time rules. The LiveView side is in `test/live_renderer_test.exs`.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Test.{Messages, Signup, SignupPlainUI, SignupUI}
@@ -69,7 +68,7 @@ defmodule AshA2ui.FormSubmitResultTest do
     defp compile_ui(form) do
       name = "AshA2ui.Test.FormSubmitVerifier#{System.unique_integer([:positive])}"
 
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         try do
           Code.compile_string("""
           defmodule #{name} do
@@ -83,7 +82,7 @@ defmodule AshA2ui.FormSubmitResultTest do
           end
           """)
         rescue
-          error -> IO.puts(:stderr, Exception.message(error))
+          error -> IO.warn(Exception.message(error), [])
         end
       end)
     end

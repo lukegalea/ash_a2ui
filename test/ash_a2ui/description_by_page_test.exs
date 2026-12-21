@@ -6,21 +6,15 @@ defmodule AshA2ui.DescriptionByPageTest do
   client to pick from.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.Gettext.Metadata
   alias AshA2ui.Test.{DossierDescribedByPageUI, DossierDescribedUI, SchemaHelper}
 
-  setup do
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
-  end
-
   defp root(ui, opts \\ []) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     [%{"createSurface" => surface} = message] = AshA2ui.Info.build_surface(ui, opts)
     SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
@@ -94,7 +88,7 @@ defmodule AshA2ui.DescriptionByPageTest do
 
   describe "the verifier" do
     defp compile(name, description) do
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Code.eval_quoted(
           quote do
             defmodule unquote(Module.concat(__MODULE__, name)) do

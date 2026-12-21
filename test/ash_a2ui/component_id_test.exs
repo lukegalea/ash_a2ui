@@ -5,10 +5,9 @@ defmodule AshA2ui.ComponentIdTest do
   in both catalogs and each of its ids is checked.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.{ComponentId, Encoder, Info, Manifest, ResolvedView, Sections}
   alias AshA2ui.Test.{CheckRun, CheckRunUI, SchemaHelper, Surface}
@@ -177,7 +176,7 @@ defmodule AshA2ui.ComponentIdTest do
       end
       """
 
-      said = capture_io(:stderr, fn -> Code.compile_string(source) end)
+      said = Warnings.capture(fn -> Code.compile_string(source) end)
       assert said =~ "#{name} cannot be shown", said
     end
   end

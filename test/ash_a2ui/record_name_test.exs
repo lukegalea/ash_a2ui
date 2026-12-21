@@ -128,6 +128,7 @@ end
 defmodule AshA2ui.RecordNameTest do
   @moduledoc "What a card with `no_record_text` calls the record that is chosen: a name, and never an id."
 
+  # Not async: the test process registers a name.
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO

@@ -6,8 +6,7 @@ defmodule AshA2ui.L10n.MetadataRoutingTest do
   they are. The protocol-wide goldens live in `pseudo_locale_test.exs`.
   """
 
-  # async: false — the scenario builds flip the global :ash_a2ui :catalog env.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Canvas.ObjectRef
   alias AshA2ui.Experience

@@ -4,7 +4,7 @@ defmodule AshA2ui.Wizard.WizardEncoderTest do
   wizard composition, and forms without steps carry none of it.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -14,10 +14,6 @@ defmodule AshA2ui.Wizard.WizardEncoderTest do
   alias AshA2ui.Test.KitchenSink
 
   setup do
-    on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
-    end)
-
     :ok
   end
 
@@ -203,7 +199,7 @@ defmodule AshA2ui.Wizard.WizardEncoderTest do
   test "forms without steps encode exactly as they did before wizard steps" do
     for {config, catalog} <- @baseline_configs,
         {fixture, module} <- @baseline_fixtures do
-      Application.put_env(:ash_a2ui, :catalog, catalog)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
       path = Path.join(@baseline_dir, "#{fixture}.#{config}.json")
       encoded = module |> AshA2ui.Info.build_surface() |> Jason.encode!() |> Jason.decode!()

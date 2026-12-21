@@ -5,10 +5,10 @@ defmodule AshA2ui.LogTailTest do
   catalogs, what is kept between two reads, and what does not compile.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
+
   import ExUnit.CaptureLog
 
   alias AshA2ui.{ActionHandler, LogTail}
@@ -395,7 +395,7 @@ defmodule AshA2ui.LogTailTest do
     defp compile_component(body, kind \\ ":log_tail, :output") do
       name = "AshA2ui.LogTailTest.Compiled#{System.unique_integer([:positive])}"
 
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Code.compile_string("""
         defmodule #{name} do
           use AshA2ui.Standalone

@@ -1,19 +1,18 @@
 defmodule AshA2ui.Wave6VerifierTest do
   @moduledoc """
   Compile-time failure tests for `AshA2ui.Verifiers.VerifyLayouts`, using
-  the `capture_io(:stderr)` + regex pattern from the existing verifier
+  the `AshA2ui.Test.Warnings.capture/1` + regex pattern from the existing verifier
   suite.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   describe "group placement and shape" do
     test "a group on a :table component does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule GroupOnTable do
             @moduledoc false
             use AshA2ui.Standalone
@@ -38,7 +37,7 @@ defmodule AshA2ui.Wave6VerifierTest do
 
     test "duplicate group names do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule DuplicateGroupNames do
             @moduledoc false
             use AshA2ui.Standalone
@@ -67,7 +66,7 @@ defmodule AshA2ui.Wave6VerifierTest do
 
     test "an empty group does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule EmptyGroup do
             @moduledoc false
             use AshA2ui.Standalone
@@ -92,7 +91,7 @@ defmodule AshA2ui.Wave6VerifierTest do
 
     test "a group referencing a field outside the form does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule GroupFieldOutsideForm do
             @moduledoc false
             use AshA2ui.Standalone
@@ -118,7 +117,7 @@ defmodule AshA2ui.Wave6VerifierTest do
 
     test "a field in two groups does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule FieldInTwoGroups do
             @moduledoc false
             use AshA2ui.Standalone
@@ -149,7 +148,7 @@ defmodule AshA2ui.Wave6VerifierTest do
   describe "row_layout placement and shape" do
     test "a row_layout on a :form component does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule RowLayoutOnForm do
             @moduledoc false
             use AshA2ui.Standalone
@@ -175,7 +174,7 @@ defmodule AshA2ui.Wave6VerifierTest do
 
     test "a title outside the table's fields does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule TitleOutsideFields do
             @moduledoc false
             use AshA2ui.Standalone
@@ -200,7 +199,7 @@ defmodule AshA2ui.Wave6VerifierTest do
 
     test "a field referenced twice across title/badge/meta does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule DuplicateLayoutField do
             @moduledoc false
             use AshA2ui.Standalone
@@ -225,7 +224,7 @@ defmodule AshA2ui.Wave6VerifierTest do
 
     test "badge_text without a badge does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BadgeTextWithoutBadge do
             @moduledoc false
             use AshA2ui.Standalone
@@ -250,7 +249,7 @@ defmodule AshA2ui.Wave6VerifierTest do
 
     test "non-string badge_text values do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule NonStringBadgeText do
             @moduledoc false
             use AshA2ui.Standalone
