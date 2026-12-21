@@ -476,6 +476,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     (`push_navigate`) to the `:open_surface_url` template; pass
     `:open_surface` to do anything else.
 
+    ## The tab's title
+
+    `mount/3` assigns `:page_title`, which a root layout's `live_title` shows,
+    to the surface's heading in the reader's language
+    (`AshA2ui.Experience.surface_title/2`), so the browser's tab and its history
+    name the page. A title the host assigned before calling `mount/4` is kept.
+
     ## Introspection assigns
 
     `mount/3` assigns `:ash_a2ui_ui`, `:ash_a2ui_actor`,
@@ -507,6 +514,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     use Phoenix.Component
 
+    alias AshA2ui.LiveRenderer.Scheduler
+
     import Phoenix.LiveView,
       only: [
         attach_hook: 4,
@@ -524,6 +533,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     @messages_event "a2ui:messages"
     @refresh_message {:ash_a2ui, :refresh}
+
+    # The query controls an address carries: what a person chose, not what
+    # the query derived.
+    @url_query_keys ~w(preset filters ranges search sort page)
     @log_message {:ash_a2ui, :logs}
     @form_submitted :ash_a2ui_form_submitted
     @default_debounce_ms 150
@@ -724,6 +737,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         on_function_response: Keyword.get(opts, :on_function_response),
         on_document_submit: Keyword.get(opts, :on_document_submit),
         on_form_submit: Keyword.get(opts, :on_form_submit),
+        on_settled: Keyword.get(opts, :on_settled),
+        defer_surface: Keyword.get(opts, :defer_surface, false),
         header: Keyword.get(opts, :header, true),
         page_fn: Keyword.get(opts, :page_fn),
         inputs_fn: Keyword.get(opts, :inputs_fn),
@@ -779,19 +794,26 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           ash_a2ui_held: AshA2ui.Refresh.new(),
           ash_a2ui_preview: nil,
           ash_a2ui_page: nil,
-          ash_a2ui_page_sent: nil
+          ash_a2ui_page_sent: nil,
+          ash_a2ui_scheduler: Scheduler.new(),
+          ash_a2ui_job: 0,
+          ash_a2ui_form_submitted: []
         )
         |> sync_document_shown()
+        |> put_page_title(config)
         |> allow_uploads(config)
         |> follow_world_uri(config)
         |> attach_hook(:ash_a2ui_preview, :handle_async, &preview_read/3)
+        |> attach_hook(:ash_a2ui_scheduler, :handle_async, fn key, result, socket ->
+          deliver_job(config, key, result, socket)
+        end)
 
       # Once the world is on the socket, for the values to be of it.
       page = page_values(config, socket)
       socket = assign(socket, :ash_a2ui_page, page)
 
       socket =
-        if connected?(socket) do
+        if connected?(socket) and not config.defer_surface do
           # Zero jank: the surface build is a DB read (records + options +
           # contexts) and must not block the mount — the container renders
           # now, the JS hook shows its skeleton, and the bootstrap messages
@@ -799,7 +821,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           # validated inside the task (authorized context reads).
           socket
           |> subscribe(config)
-          |> start_async(:ash_a2ui_surface, fn ->
+          |> async_task(:ash_a2ui_surface, fn ->
             opts =
               [actor: actor, tenant: tenant] ++
                 AshA2ui.AsOf.read_opt(as_of) ++
@@ -843,7 +865,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         diff_state: %{},
         held: AshA2ui.Refresh.new()
       })
-      |> start_async({:ash_a2ui_surface, surface.name}, fn ->
+      |> async_task({:ash_a2ui_surface, surface.name}, fn ->
         context =
           if selection == %{},
             do: [],
@@ -878,14 +900,66 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         selection = surface_selection(surface, params, socket)
 
         case socket.assigns.ash_a2ui_surfaces do
-          %{^name => %{selection: ^selection}} -> socket
-          _changed -> start_surface(socket, config, surface, selection)
+          %{^name => %{selection: ^selection}} ->
+            socket
+
+          %{^name => %{built?: true} = state} ->
+            reread_built_surface(socket, config, surface, state, selection)
+
+          _changed ->
+            start_surface(socket, config, surface, selection)
         end
       end)
     end
 
+    # A surface that is built keeps its element: its selection is re-read in
+    # a task and pushed as one root write, so the browser never remounts it
+    # (no createSurface).
+    defp reread_built_surface(socket, config, surface, state, selection) do
+      name = surface.name
+      n = socket.assigns.ash_a2ui_job + 1
+      key = {:ash_a2ui, :model, {:surface, name}, n}
+      opts = state_opts(call_opts(socket), state) ++ [scope: :full]
+      fun = retained_surface_fun(name, surface.ui, config.data_model_fn, opts)
+
+      {scheduler, starts} =
+        Scheduler.push(socket.assigns.ash_a2ui_scheduler, :model, key, name, bind_task(fun))
+
+      socket
+      |> assign(ash_a2ui_scheduler: scheduler, ash_a2ui_job: n)
+      |> update_surface_state(name, &%{&1 | selection: selection})
+      |> start_model_jobs(starts)
+    end
+
+    defp retained_surface_fun(name, surface_ui, data_model_fn, opts) do
+      fn -> {nil, {:retained_surface, name, data_model_fn.(surface_ui, opts)}} end
+    end
+
     defp put_surface_state(socket, name, state) do
       assign(socket, :ash_a2ui_surfaces, Map.put(socket.assigns.ash_a2ui_surfaces, name, state))
+    end
+
+    # Every task the renderer starts goes through here, so a host can carry what the process
+    # holds into it: `config :ash_a2ui, :task_wrapper, {Module, :function}` (or a 1-arity
+    # function) is called with the task's function, in the process that starts the task, and
+    # returns the function to run. Without it the task runs as it is — and an OpenTelemetry
+    # context, a correlation id or a logger's metadata does not cross into it.
+    #
+    # A job the scheduler holds may start long after the event that asked for it: from the
+    # message that frees its lane. So a job is a function of no arguments, built when it is
+    # pushed, in the event's own process: bound there, and carrying its own inputs, never those
+    # of the job whose delivery frees its lane. It returns `{inputs, payload}`: its inputs, for
+    # a read that has to run again, and what it found.
+    defp async_task(socket, key, fun) do
+      start_async(socket, key, bind_task(fun))
+    end
+
+    defp bind_task(fun) do
+      case Application.get_env(:ash_a2ui, :task_wrapper) do
+        nil -> fun
+        {module, function} -> apply(module, function, [fun])
+        wrapper when is_function(wrapper, 1) -> wrapper.(fun)
+      end
     end
 
     defp update_surface_state(socket, name, fun) do
@@ -901,7 +975,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp url_state(ui, params) when is_map(params) do
       %{
         ctx: string_map(Map.get(params, "ctx")),
-        query: params |> Map.get("q") |> query_params(),
+        query: params |> Map.get("q") |> unwrap_named_table(ui) |> query_params(),
         documents: AshA2ui.DocumentPane.url_state(ui, params),
         reports: params |> Map.get("report") |> report_params()
       }
@@ -980,6 +1054,47 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp query_params(_none), do: nil
 
+    # Named-table address alias: on a single-table surface an address that
+    # wraps the whole query under the table's own name
+    # (`?q[table][preset]=archived`) names the same state the flat form
+    # (`?q[preset]=archived`) does — hosts that render several surfaces
+    # write the named shape everywhere, and a single table has no other
+    # table to be ambiguous with. Only an unambiguous alias unwraps: one
+    # key, equal to the surface's single table's name, holding a map, and
+    # not itself one of the reserved query keys. Anything else — flat `q`,
+    # a key that is not the table's name, extra keys — reads as before,
+    # and multi-table surfaces keep `q[<table>]` per table (the flat form
+    # stays dropped there).
+    @reserved_query_keys ~w(preset filters ranges search sort page pageSize)
+
+    defp unwrap_named_table(q, ui) when is_map(q) and map_size(q) == 1 do
+      [{key, value}] = Enum.to_list(q)
+
+      if is_map(value) and key not in @reserved_query_keys and key in named_table_keys(ui) do
+        value
+      else
+        q
+      end
+    end
+
+    defp unwrap_named_table(q, _ui), do: q
+
+    # The single table's name, as the address writes it. Empty on any
+    # surface the alias must not apply to (multi-table, or no tables at
+    # all); the view is only resolved when an address has the alias's
+    # shape.
+    defp named_table_keys(ui) do
+      view = AshA2ui.ResolvedView.resolve(ui)
+
+      if AshA2ui.ResolvedView.multi_table?(view) do
+        []
+      else
+        Enum.map(view.tables, fn table ->
+          if is_atom(table.name), do: Atom.to_string(table.name), else: table.name
+        end)
+      end
+    end
+
     # Basic-catalog link Buttons only when an accepted "open_surface" can
     # navigate somewhere (a callback or a URL template); otherwise link
     # values stay plain Text rather than controls that do nothing.
@@ -988,6 +1103,23 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     # The host page's values (`:page_fn`), `nil` without one.
+    # The tab's title, which a host's root layout shows through `page_title`:
+    # the surface's heading, in the reader's language, unless the host has
+    # given the page a title of its own. A `:ui` that is no module of the DSL
+    # has no heading to give.
+    defp put_page_title(%{assigns: %{page_title: _}} = socket, _config), do: socket
+
+    defp put_page_title(socket, %{ui: ui}) do
+      if is_atom(ui) and Code.ensure_loaded?(ui) and function_exported?(ui, :spark_dsl_config, 0),
+        do:
+          assign(
+            socket,
+            :page_title,
+            AshA2ui.Experience.surface_title(ui, socket.assigns.ash_a2ui_l10n)
+          ),
+        else: socket
+    end
+
     defp page_values(%{page_fn: nil}, _socket), do: nil
 
     defp page_values(%{page_fn: page_fn}, socket),
@@ -1151,11 +1283,96 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           {:noreply, push_navigate(socket, to: request_path(uri), replace: true)}
 
         true ->
-          socket
-          |> restart_changed_surfaces(config, params)
-          |> apply_url_documents(config, documents)
-          |> apply_url_context(config, ctx)
+          {:noreply, socket} =
+            socket
+            |> restart_changed_surfaces(config, params)
+            |> apply_url_documents(config, documents)
+            |> apply_url_context(config, ctx)
+
+          apply_url_query(config, params, socket)
       end
+    end
+
+    # --- query_in_url: the address and the surface agree ----------------------
+
+    # Back/forward (or a link) to an address whose `q` names a different
+    # table state: the surface runs that state, the same way a search the
+    # person typed would. One `query` call per table that differs.
+    defp apply_url_query(config, params, socket) do
+      cond do
+        not config.query_in_url ->
+          {:noreply, socket}
+
+        # The bootstrap is still reading: it was built with the mount-time
+        # params, and this patch is re-applied when it lands.
+        not is_map(socket.assigns[:ash_a2ui_query_state]) ->
+          {:noreply, assign(socket, :ash_a2ui_url_query_pending, params)}
+
+        true ->
+          run_url_queries(socket, config, params)
+      end
+    end
+
+    @doc """
+    The `query` calls that bring a surface with `query_in_url: true` to the
+    state its address names: one per table whose address state differs from
+    what the surface tracks, each a `callAgentFunction` message that
+    `handle_event("a2ui:message", ...)` accepts. `[]` when the address
+    already agrees with the tracked state. `tracked_state` is the renderer's
+    `/query` state — one table's state directly when the surface has a
+    single table; `params` are the decoded address params.
+    """
+    def url_query_calls(ui, tracked_state, params)
+        when is_map(tracked_state) and is_map(params) do
+      if Map.has_key?(tracked_state, "page") do
+        # A single-table surface: the address's `q` is the query's state, or
+        # that state wrapped in the table's own name (ADR 0060).
+        url_q = params["q"] |> unwrap_named_table(ui) |> query_params() || %{}
+
+        if url_table_diff?(tracked_state, url_q),
+          do: [
+            AshA2ui.ActionHandler.ash_action_call(ui, "query", %{
+              "query" => url_table_state(url_q)
+            })
+          ],
+          else: []
+      else
+        # A multi-table surface: `q[<table>]` per table.
+        url_q = query_params(params["q"]) || %{}
+
+        for {table, url_table} <- url_q,
+            is_map(url_table),
+            table_state = tracked_state[table],
+            is_map(table_state),
+            url_table_diff?(table_state, url_table),
+            do:
+              AshA2ui.ActionHandler.ash_action_call(ui, "query", %{
+                "component" => table,
+                "query" => url_table_state(url_table)
+              })
+      end
+    end
+
+    def url_query_calls(_ui, _tracked_state, _params), do: []
+
+    # The page and page size are strings in the address and integers in the
+    # tracked state: the same coercion the mount's URL loader applies.
+    defp url_table_state(url_table), do: url_table
+
+    # The address constrains only what it names: a key absent from it means
+    # "as the surface has it now" (including a query's declared defaults,
+    # which the tracked state echoes). So the two agree when every key the
+    # address names agrees — a bare address always does.
+    defp url_table_diff?(state, url_table) do
+      Enum.any?(url_table, fn {key, value} -> state[key] != value end)
+    end
+
+    defp run_url_queries(socket, config, params) do
+      calls = url_query_calls(config.ui, socket.assigns.ash_a2ui_query_state, params)
+
+      Enum.reduce(calls, {:noreply, socket}, fn call, {:noreply, socket} ->
+        handle_message(config, call, socket)
+      end)
     end
 
     # Back/forward to an address that holds a document pane open or closed
@@ -1196,26 +1413,78 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           {:noreply, socket}
 
         true ->
-          opts = call_opts(socket)
-          context_state = AshA2ui.Info.context_state_for(config.ui, ctx, opts)
+          # Off this process: the read runs in a task on the serial lane,
+          # tagged with the ctx it was asked for; its result is dropped when
+          # a newer navigation has won by the time it lands.
+          n = socket.assigns.ash_a2ui_job + 1
+          key = {:ash_a2ui, :model, {:url_ctx, ctx}, n}
+          context_state = AshA2ui.Info.context_state_for(config.ui, ctx, call_opts(socket))
+          opts = socket |> assign(:ash_a2ui_context_state, context_state) |> refresh_opts()
+          data_model_fn = config.data_model_fn
+          ui = config.ui
 
-          data_model =
-            config.data_model_fn.(
-              config.ui,
-              socket |> assign(:ash_a2ui_context_state, context_state) |> refresh_opts()
+          fun = fn -> {nil, {:url_ctx, data_model_fn.(ui, opts)}} end
+
+          {scheduler, starts} =
+            Scheduler.push(
+              socket.assigns.ash_a2ui_scheduler,
+              :model,
+              key,
+              ctx,
+              bind_task(fun)
             )
 
           socket =
             socket
-            |> assign(:ash_a2ui_url_ctx, ctx)
-            |> track_query_state([data_model])
-            |> track_context_state([data_model])
-            |> track_documents(config, [data_model])
-            |> track_held([data_model])
-            |> push_messages([data_model])
+            |> assign(ash_a2ui_scheduler: scheduler, ash_a2ui_job: n, ash_a2ui_url_ctx: ctx)
+            |> start_model_jobs(starts)
 
-          {:noreply, follow_logs(socket, config, nil, [data_model])}
+          {:noreply, socket}
       end
+    end
+
+    defp start_model_jobs(socket, starts) do
+      Enum.reduce(starts, socket, fn {:start, key, _kind, fun}, socket ->
+        start_async(socket, key, fn ->
+          {inputs, payload} = fun.()
+          {0, 0, 0, inputs, payload}
+        end)
+      end)
+    end
+
+    @doc """
+    Starts the surfaces: the bootstrap read of the main surface (and of every
+    extra one) in tasks, and the PubSub subscriptions. For hosts that must
+    read before the surface can start (`defer_surface: true`); `mount/4` runs
+    it itself when the surface is not deferred.
+    """
+    def start_surface(config, params, socket) do
+      actor = socket.assigns.ash_a2ui_actor
+      tenant = socket.assigns.ash_a2ui_tenant
+      locale = socket.assigns.ash_a2ui_locale
+      as_of = socket.assigns.ash_a2ui_as_of
+      world = socket.assigns.ash_a2ui_world
+      log_opts = logs_opts(socket.assigns.ash_a2ui_logs)
+      page = socket.assigns.ash_a2ui_page
+      url_state = url_state(config.ui, params)
+
+      socket
+      |> subscribe(config)
+      |> async_task(:ash_a2ui_surface, fn ->
+        opts =
+          [actor: actor, tenant: tenant] ++
+            AshA2ui.AsOf.read_opt(as_of) ++
+            AshA2ui.World.read_opt(world: world) ++
+            l10n_opts(config, locale) ++ log_opts ++ read_errors_opt(config.read_errors)
+
+        config.surface_fn.(
+          config.ui,
+          opts ++
+            initial_state_opts(config.ui, url_state, opts) ++
+            link_button_opts(config) ++ header_opts(config) ++ page_opts(page)
+        )
+      end)
+      |> start_surfaces(config, params)
     end
 
     @doc """
@@ -1349,8 +1618,244 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       socket
       |> cancel_async({:ash_a2ui_preview, socket.assigns.ash_a2ui_preview})
       |> assign(:ash_a2ui_preview, call)
-      |> start_async({:ash_a2ui_preview, call}, fn -> action_fn.(ui, message, opts) end)
+      |> async_task({:ash_a2ui_preview, call}, fn -> action_fn.(ui, message, opts) end)
     end
+
+    # The delivery hook (not a handle_async clause: a host that overrides
+    # handle_async/3 without a catch-all hands only the surfaces on).
+    defp deliver_job(
+           config,
+           {:ash_a2ui, lane, surface_name, _n} = key,
+           {:ok, {_price, queue_ns, run_ns, inputs, {ui, message, action_result}}},
+           socket
+         )
+         when lane in [:read, :write] do
+      scheduler = socket.assigns.ash_a2ui_scheduler
+      read? = lane == :read
+
+      cond do
+        read? and Scheduler.stale?(scheduler, key) ->
+          # The write landed first: read again, with the same inputs.
+          {scheduler, starts} =
+            Scheduler.push(
+              Scheduler.done(scheduler, :read, key) |> elem(0),
+              :read,
+              rekey(key, socket),
+              surface_name,
+              bind_task(fn -> {inputs, {ui, message, config.action_fn.(ui, message, inputs)}} end)
+            )
+
+          {:halt,
+           socket
+           |> assign(ash_a2ui_scheduler: scheduler)
+           |> start_jobs(starts)}
+
+        read? and Scheduler.superseded?(scheduler, key) ->
+          # A newer search of this picker answered: keep this call's answer
+          # (it settles), drop its writes.
+          {_outcome, messages} = action_result
+          {scheduler, _} = Scheduler.done(scheduler, :read, key)
+          responses = Enum.filter(messages, &is_map_key(&1, "agentFunctionResponse"))
+
+          {:halt,
+           socket
+           |> assign(ash_a2ui_scheduler: scheduler)
+           |> push_messages(responses)
+           |> emit_call_telemetry(message, lane, surface_name, queue_ns, run_ns, responses)}
+
+        true ->
+          {scheduler, starts, _write?} =
+            if read? do
+              {t, starts} = Scheduler.done(scheduler, :read, key)
+              {t, starts, false}
+            else
+              Scheduler.done(scheduler, :serial, key)
+            end
+
+          socket =
+            socket
+            |> assign(ash_a2ui_scheduler: scheduler)
+            |> start_jobs(starts)
+            |> apply_delivered(config, lane, surface_name, message, action_result)
+
+          {:halt,
+           emit_call_telemetry(
+             socket,
+             message,
+             lane,
+             surface_name,
+             queue_ns,
+             run_ns,
+             elem(action_result, 1)
+           )}
+      end
+    end
+
+    defp deliver_job(_config, {:ash_a2ui, _lane, _surface, _n}, {:exit, reason}, socket) do
+      Logger.warning("An A2UI task exited: #{Exception.format_exit(reason)}")
+      {:halt, socket}
+    end
+
+    # A refresh or a URL-context rebuild, delivered: the payload says which.
+    defp deliver_job(
+           config,
+           {:ash_a2ui, :model, kind, _n} = key,
+           {:ok, {_price, _queue_ns, run_ns, _inputs, payload}},
+           socket
+         ) do
+      {scheduler, starts, _write?} =
+        Scheduler.done(socket.assigns.ash_a2ui_scheduler, :serial, key)
+
+      socket =
+        socket
+        |> assign(ash_a2ui_scheduler: scheduler)
+        |> start_jobs(starts)
+        |> apply_model(config, kind, payload)
+
+      :telemetry.execute(
+        [:ash_a2ui, :live_view, :model],
+        %{
+          duration_ms: System.convert_time_unit(run_ns, :native, :millisecond),
+          messages_bytes: 0
+        },
+        %{kind: model_kind(kind)}
+      )
+
+      {:halt, socket}
+    end
+
+    defp deliver_job(_config, _key, _result, socket), do: {:cont, socket}
+
+    defp model_kind(:refresh), do: :refresh
+    defp model_kind({:url_ctx, _ctx}), do: :url_context
+    defp model_kind(_other), do: :model
+
+    defp rekey({:ash_a2ui, lane, surface_name, _n}, socket),
+      do: {:ash_a2ui, lane, surface_name, socket.assigns.ash_a2ui_job + 1}
+
+    defp start_jobs(socket, starts) do
+      Enum.reduce(starts, socket, fn {:start, key, _kind, fun}, socket ->
+        price = socket.assigns.ash_a2ui_scheduler.write_seq
+
+        start_async(socket, key, fn ->
+          started = System.monotonic_time()
+          {inputs, result} = fun.()
+          {price, 0, System.monotonic_time() - started, inputs, result}
+        end)
+      end)
+    end
+
+    defp emit_call_telemetry(socket, message, lane, surface_name, queue_ns, run_ns, messages) do
+      {name, _context} = action_name(message) || {"", %{}}
+      bytes = if messages == [], do: 0, else: messages |> Jason.encode!() |> byte_size()
+
+      :telemetry.execute(
+        [:ash_a2ui, :live_view, :call],
+        %{
+          duration_ms: System.convert_time_unit(run_ns, :native, :millisecond),
+          queue_ms: System.convert_time_unit(queue_ns, :native, :millisecond),
+          messages_bytes: bytes
+        },
+        %{name: name, lane: lane, surface: surface_name}
+      )
+
+      socket
+    end
+
+    # `on_settled` (a write's answer): the host hears every settled write
+    # with the messages it pushed, and returns the socket.
+    defp on_settled(config, lane, message, outcome, messages, socket) do
+      {name, _context} = action_name(message) || {"", %{}}
+
+      case config.on_settled do
+        callback when lane == :write and is_function(callback, 3) ->
+          callback.(
+            name,
+            if(outcome == :ok, do: {:ok, messages}, else: {:error, messages}),
+            socket
+          )
+
+        _other ->
+          socket
+      end
+    end
+
+    # What a delivered answer does, by the surface it belongs to.
+    defp apply_delivered(socket, config, lane, surface_name, message, action_result) do
+      if surface_name == :main do
+        apply_main_message(config, message, action_result, socket, lane)
+      else
+        apply_surface_message(config, surface_name, message, action_result, socket, lane)
+      end
+    end
+
+    # A refresh's reads, delivered: what the server owns is pushed, and the
+    # state that was spent scheduling the read is cleared.
+    defp apply_model(
+           socket,
+           config,
+           :refresh,
+           {:refresh, {model, messages, held, surface_models, surface_messages, surface_helds}}
+         ) do
+      socket =
+        socket
+        |> assign(
+          ash_a2ui_refresh_scheduled?: false,
+          ash_a2ui_refresh_cells: [],
+          ash_a2ui_held: held
+        )
+        |> track_query_state(model)
+        |> track_context_state(model)
+        |> track_documents(config, model)
+
+      socket =
+        surface_helds
+        |> Enum.reduce(socket, fn {name, held}, socket ->
+          update_surface_state(socket, name, &Map.put(&1, :held, held))
+        end)
+        |> then(fn socket ->
+          Enum.reduce(
+            surface_models,
+            push_messages(socket, messages ++ surface_messages),
+            fn {name, model}, socket -> follow_logs(socket, config, name, [model]) end
+          )
+        end)
+
+      follow_logs(socket, config, nil, model)
+    end
+
+    # A URL-context rebuild, delivered: dropped when a newer navigation won.
+    defp apply_model(socket, config, {:url_ctx, ctx}, {:url_ctx, data_model}) do
+      if socket.assigns.ash_a2ui_url_ctx != ctx do
+        socket
+      else
+        socket
+        |> track_query_state([data_model])
+        |> track_context_state([data_model])
+        |> track_documents(config, [data_model])
+        |> track_held([data_model])
+        |> push_messages([data_model])
+        |> follow_logs(config, nil, [data_model])
+      end
+    end
+
+    # A built extra surface whose selection changed: the re-read delivered —
+    # one root write, the element never remounts.
+    defp apply_model(socket, config, {:surface, name}, {:retained_surface, name, model}) do
+      surface = Enum.find(config.surfaces, &(&1.name == name))
+      state = socket.assigns.ash_a2ui_surfaces[name] || %{}
+      opts = state_opts(call_opts(socket), state)
+
+      {_, held} =
+        AshA2ui.Refresh.messages(surface.ui, [model], state[:held] || AshA2ui.Refresh.new(), opts)
+
+      socket
+      |> update_surface_state(name, &%{&1 | held: held})
+      |> push_messages([model])
+      |> follow_logs(config, name, [model])
+    end
+
+    defp apply_model(socket, _config, _kind, _payload), do: socket
 
     # A hook, and not a clause of handle_async/4: a host that has its own handle_async/3
     # hands only the surfaces on.
@@ -1390,24 +1895,30 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # follow-ups are tracked in its own state and never touch the main
     # surface's query/context state or the URL.
     defp handle_surface_message(config, surface, message, socket) do
-      {outcome, messages} =
-        config.action_fn.(
-          surface.ui,
-          message,
-          call_opts(socket) ++ inputs_opts(config, socket) ++ form_submit_opts(config)
-        )
+      schedule_action(config, surface, message, socket, [])
+    end
 
+    # An extra surface's answer, delivered. Its follow-ups are tracked in its
+    # own state and never touch the main surface's query/context state or the
+    # URL.
+    defp apply_surface_message(config, surface_name, message, {outcome, messages}, socket, lane) do
       socket =
         socket
-        |> update_surface_state(surface.name, &track_states(&1, messages, message))
+        |> update_surface_state(surface_name, &track_states(&1, messages, message))
         |> push_messages(messages)
-        |> follow_logs(config, surface.name, messages)
+        |> follow_logs(config, surface_name, messages)
         |> maybe_patch_as_of(config, outcome, message)
         |> maybe_patch_world(config, outcome, message, messages)
         |> maybe_document_submitted(config, outcome, message, messages)
         |> maybe_form_submitted(config)
 
-      maybe_open_surface(config, outcome, message, socket)
+      socket =
+        case maybe_open_surface(config, outcome, message, socket) do
+          {:noreply, socket} -> socket
+          other -> other
+        end
+
+      on_settled(config, lane, message, outcome, messages, socket)
     end
 
     defp handle_main_message(config, message, socket, sends) do
@@ -1415,7 +1926,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
       case Map.take(sends, fields) do
         sends when map_size(sends) == 0 ->
-          run_main_message(config, message, socket, [])
+          schedule_action(config, nil, message, socket, [])
 
         sends ->
           # The submit waits for its files: they may still be on their way.
@@ -1425,18 +1936,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
-    defp run_main_message(config, message, socket, extra_opts) do
-      {outcome, messages} =
-        config.action_fn.(
-          config.ui,
-          message,
-          call_opts(socket) ++
-            extra_opts ++ inputs_opts(config, socket) ++ form_submit_opts(config)
-        )
-
+    # The main surface's answer, applied on this process once its task
+    # delivered it (or a synchronous caller — the upload submit — brought it
+    # back).
+    defp apply_main_message(config, message, {outcome, messages}, socket, lane) do
       case {outcome, message} do
         {:ok, %{"rendererFunctionResponse" => response}} ->
-          {:noreply, settle_function_response(config, response, socket)}
+          settle_function_response(config, response, socket)
 
         _action_call_or_refusal ->
           previous_context = socket.assigns.ash_a2ui_context_state
@@ -1458,8 +1964,66 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
             |> maybe_document_submitted(config, outcome, message, messages)
             |> maybe_form_submitted(config)
 
-          maybe_open_surface(config, outcome, message, socket)
+          socket = on_settled(config, lane, message, outcome, messages, socket)
+
+          case maybe_open_surface(config, outcome, message, socket) do
+            {:noreply, socket} -> socket
+            other -> other
+          end
       end
+    end
+
+    # --- the work leaves this process (the scheduler) ------------------------
+
+    # A `callAgentFunction` message runs in a task, through the scheduler:
+    # writes apply in send order, reads run beside them and are re-run when
+    # a write lands first, and a superseded search's writes are dropped
+    # (`AshA2ui.LiveRenderer.Scheduler`).
+    defp schedule_action(config, surface, message, socket, extra_opts) do
+      {name, _context} = action_name(message) || {"", %{}}
+      lane = Scheduler.lane(name)
+      n = socket.assigns.ash_a2ui_job + 1
+      surface_name = if surface, do: surface.name, else: :main
+      key = {:ash_a2ui, lane, surface_name, n}
+      inputs = task_inputs(config, socket, extra_opts)
+      ui = if surface, do: surface.ui, else: config.ui
+
+      fun = fn -> {inputs, {ui, message, config.action_fn.(ui, message, inputs)}} end
+      pushed = System.monotonic_time()
+
+      {scheduler, starts} =
+        Scheduler.push(
+          socket.assigns.ash_a2ui_scheduler,
+          lane,
+          key,
+          surface_name,
+          bind_task(fun)
+        )
+
+      socket = assign(socket, ash_a2ui_scheduler: scheduler, ash_a2ui_job: n)
+
+      socket =
+        Enum.reduce(starts, socket, fn {:start, started_key, _kind, started_fun}, socket ->
+          price = scheduler.write_seq
+
+          start_async(socket, started_key, fn ->
+            started = System.monotonic_time()
+            {own_inputs, {ui, message, action_result}} = started_fun.()
+            ended = System.monotonic_time()
+            {price, started - pushed, ended - started, own_inputs, {ui, message, action_result}}
+          end)
+        end)
+
+      {:noreply, socket}
+    end
+
+    # Only the plain values a task may touch: what a call needs. The socket
+    # never crosses.
+    defp task_inputs(config, socket, extra_opts) do
+      call_opts(socket) ++
+        extra_opts ++
+        inputs_opts(config, socket) ++
+        form_submit_opts(config)
     end
 
     # A form's submit that succeeded hands its record to the host's
@@ -1475,10 +2039,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp maybe_form_submitted(socket, %{on_form_submit: callback})
          when is_function(callback, 3) do
-      receive do
-        {@form_submitted, record, action} -> callback.(record, action, socket)
-      after
-        0 -> socket
+      case socket.assigns[:ash_a2ui_form_submitted] do
+        [{record, action} | rest] ->
+          socket = assign(socket, :ash_a2ui_form_submitted, rest)
+          callback.(record, action, socket)
+
+        _none ->
+          socket
       end
     end
 
@@ -1608,8 +2175,6 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     defp maybe_patch_query(socket, _config, _previous), do: socket
-
-    @url_query_keys ~w(preset filters ranges search sort page)
 
     # The part of a /query state the URL carries: what a person chose, not
     # what the query derived. A single table's state has a "page"; a
@@ -1802,7 +2367,20 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         |> run_url_reports(config, messages)
         |> follow_logs(config, nil, messages)
 
-      {:noreply, push_page(socket, config)}
+      # A patch that arrived while the bootstrap was reading is applied now,
+      # against the state this bootstrap just pushed.
+      case socket.assigns[:ash_a2ui_url_query_pending] do
+        params when is_map(params) ->
+          {:noreply, pending_socket} =
+            socket
+            |> assign(:ash_a2ui_url_query_pending, nil)
+            |> run_url_queries(config, params)
+
+          {:noreply, push_page(pending_socket, config)}
+
+        _none ->
+          {:noreply, push_page(socket, config)}
+      end
     end
 
     def handle_async(_config, :ash_a2ui_surface, {:exit, reason}, _socket) do
@@ -1828,41 +2406,45 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # Nobody on this page asked for it, so it leaves alone what they have open
     # (`AshA2ui.Refresh`).
     def handle_notification(config, @refresh_message, socket) do
-      model = refreshed(config, socket.assigns.ash_a2ui_refresh_cells, socket)
+      # Off this process: the reads run in a task on the serial lane; what
+      # they find is applied when the task delivers.
+      cells = socket.assigns.ash_a2ui_refresh_cells
+      n = socket.assigns.ash_a2ui_job + 1
+      key = {:ash_a2ui, :model, :refresh, n}
+      inputs = refresh_inputs(socket)
 
-      {messages, held} =
-        AshA2ui.Refresh.messages(
-          config.ui,
-          model,
-          socket.assigns.ash_a2ui_held,
-          refresh_opts(socket)
+      fun = fn -> {inputs, {:refresh, build_refresh(config, cells, inputs)}} end
+
+      {scheduler, starts} =
+        Scheduler.push(
+          socket.assigns.ash_a2ui_scheduler,
+          :model,
+          key,
+          :refresh,
+          bind_task(fun)
         )
 
       socket =
         socket
         |> assign(
+          ash_a2ui_scheduler: scheduler,
+          ash_a2ui_job: n,
           ash_a2ui_refresh_scheduled?: false,
-          ash_a2ui_refresh_cells: [],
-          ash_a2ui_held: held
+          ash_a2ui_refresh_cells: []
         )
-        |> track_query_state(model)
-        |> track_context_state(model)
-        |> track_documents(config, model)
+        |> start_model_jobs(starts)
 
-      {socket, surface_models, surface_messages} = refresh_surfaces(config, socket)
-
-      socket =
-        Enum.reduce(
-          surface_models,
-          push_messages(socket, messages ++ surface_messages),
-          fn {name, model}, socket -> follow_logs(socket, config, name, [model]) end
-        )
-
-      {:noreply, follow_logs(socket, config, nil, model)}
+      {:noreply, socket}
     end
 
     def handle_notification(config, @log_message, socket),
       do: {:noreply, read_logs(socket, config)}
+
+    # The report of a successful submit arrives while this process is idle
+    # (the action runs in a task), so it is stashed for the answer's apply.
+    def handle_notification(_config, {@form_submitted, record, action}, socket) do
+      {:noreply, update(socket, :ash_a2ui_form_submitted, &(List.wrap(&1) ++ [{record, action}]))}
+    end
 
     # A log has newer lines (AshA2ui.LogTail.broadcast/2). One that nothing
     # here follows any more is left alone.
@@ -1908,39 +2490,63 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp add_cells(scheduled, cells) when scheduled == :all or cells == :all, do: :all
     defp add_cells(scheduled, cells), do: Enum.uniq(scheduled ++ cells)
 
-    # The named cells, read as the last pushed /query and /context say. Until
-    # the surface has been pushed there is no such state: everything is read.
-    defp refreshed(config, [_ | _] = cells, %{assigns: %{ash_a2ui_query_state: %{}}} = socket) do
-      AshA2ui.ActionHandler.refresh_tables!(config.ui, cells, refresh_opts(socket))
+    # What a refresh job touches: plain values only.
+    defp refresh_inputs(socket) do
+      [
+        refresh_opts: refresh_opts(socket),
+        held: socket.assigns.ash_a2ui_held,
+        cells: socket.assigns.ash_a2ui_refresh_cells,
+        surfaces:
+          Map.new(socket.assigns.ash_a2ui_surfaces, fn {name, state} ->
+            {name,
+             %{
+               built?: state[:built?],
+               held: state[:held],
+               opts: state_opts(call_opts(socket), state)
+             }}
+          end)
+      ]
+    end
+
+    # The refresh's reads, off this process: what the server owns of the
+    # main surface and of every extra one that is built.
+    defp build_refresh(config, cells, inputs) do
+      opts = inputs[:refresh_opts]
+      model = refreshed(config, cells, opts)
+
+      {messages, held} = AshA2ui.Refresh.messages(config.ui, model, inputs[:held], opts)
+
+      {surface_models, surface_messages, surface_helds} =
+        Enum.reduce(config.surfaces, {[], [], %{}}, fn surface, {models, msgs, helds} ->
+          name = surface.name
+
+          case inputs[:surfaces][name] do
+            %{built?: true, held: held_state, opts: surface_opts} ->
+              model2 = config.data_model_fn.(surface.ui, surface_opts)
+
+              {msgs2, held2} =
+                AshA2ui.Refresh.messages(surface.ui, [model2], held_state, surface_opts)
+
+              {models ++ [{name, model2}], msgs ++ msgs2, Map.put(helds, name, held2)}
+
+            _not_built ->
+              {models, msgs, helds}
+          end
+        end)
+
+      {model, messages, held, surface_models, surface_messages, surface_helds}
+    end
+
+    # The named cells, read as the last pushed /query and /context say.
+    defp refreshed(config, [_ | _] = cells, opts) do
+      AshA2ui.ActionHandler.refresh_tables!(config.ui, cells, opts)
     rescue
       # The world can no longer be read: the whole page says so.
-      AshA2ui.World.Refused -> refreshed(config, :all, socket)
+      AshA2ui.World.Refused -> [config.data_model_fn.(config.ui, opts)]
     end
 
-    defp refreshed(config, _all, socket),
-      do: [config.data_model_fn.(config.ui, refresh_opts(socket))]
-
-    # The extra surfaces refresh with the main one, each with its own tracked
-    # query/context state. One still bootstrapping is skipped: its build is
-    # already reading the changed data.
-    defp refresh_surfaces(config, socket) do
-      Enum.reduce(config.surfaces, {socket, [], []}, fn surface, {socket, models, pushed} ->
-        name = surface.name
-
-        case socket.assigns.ash_a2ui_surfaces do
-          %{^name => %{built?: true} = state} ->
-            opts = state_opts(call_opts(socket), state)
-            model = config.data_model_fn.(surface.ui, opts)
-            {messages, held} = AshA2ui.Refresh.messages(surface.ui, [model], state.held, opts)
-
-            {update_surface_state(socket, name, &%{track_reads(&1, [model]) | held: held}),
-             models ++ [{name, model}], pushed ++ messages}
-
-          _not_built ->
-            {socket, models, pushed}
-        end
-      end)
-    end
+    defp refreshed(config, _all, opts),
+      do: [config.data_model_fn.(config.ui, opts)]
 
     defp subscribe(socket, %{pubsub: nil}), do: socket
 
@@ -2484,15 +3090,39 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         files = consume_files(socket, Map.keys(states))
 
         try do
-          run_main_message(config, message, socket,
-            uploads: Map.new(files, fn {field, list} -> {field, {:ok, list}} end)
-          )
+          {:noreply,
+           apply_main_message(
+             config,
+             message,
+             config.action_fn.(
+               config.ui,
+               message,
+               call_opts(socket) ++
+                 [uploads: Map.new(files, fn {field, list} -> {field, {:ok, list}} end)] ++
+                 inputs_opts(config, socket) ++ form_submit_opts(config)
+             ),
+             socket,
+             :write
+           )}
         after
           for {_field, list} <- files, %Plug.Upload{path: path} <- list, do: File.rm(path)
         end
       else
         socket = settle_upload_submit(socket)
-        run_main_message(config, message, socket, uploads: problems)
+
+        {:noreply,
+         apply_main_message(
+           config,
+           message,
+           config.action_fn.(
+             config.ui,
+             message,
+             call_opts(socket) ++
+               [uploads: problems] ++ inputs_opts(config, socket) ++ form_submit_opts(config)
+           ),
+           socket,
+           :write
+         )}
       end
     end
 

@@ -21,6 +21,8 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
       public expression calculations with castable values, and `read_action`
       must name a `:read` action of the resource,
     * `default_preset` must name a declared preset,
+    * `preset_counts` and `preset_display :tabs` need presets, and tabs need
+      the picker they are drawn in place of (not `preset_picker false`),
     * `card` entities must have unique names, and each must set at least one
       filter, every one a filter of the query (`filters` or `path_filters`),
     * `hidden_filters` must name entries of `filters` (or `path_filters`),
@@ -789,8 +791,9 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
 
   defp verify_presets(query, ctx) do
     with :ok <- verify_unique_preset_names(query, ctx.module),
-         :ok <- verify_preset_definitions(query, ctx) do
-      verify_default_preset(query, ctx.module)
+         :ok <- verify_preset_definitions(query, ctx),
+         :ok <- verify_default_preset(query, ctx.module) do
+      verify_preset_display(query, ctx.module)
     end
   end
 
@@ -952,6 +955,38 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
              "(declared: #{inspect(Enum.map(query.presets, & &1.name))})"
        )}
     end
+  end
+
+  # Counts and tabs are of presets, and tabs are a way to draw the picker.
+  defp verify_preset_display(query, module) do
+    cond do
+      query.presets == [] and query.preset_counts ->
+        preset_display_error(query, module, :preset_counts, "preset_counts needs presets")
+
+      query.presets == [] and query.preset_display == :tabs ->
+        preset_display_error(query, module, :preset_display, "preset_display :tabs needs presets")
+
+      query.preset_display == :tabs and query.preset_picker == false ->
+        preset_display_error(
+          query,
+          module,
+          :preset_display,
+          "preset_display :tabs draws the preset picker, which preset_picker false leaves out " <>
+            "— keep one of them"
+        )
+
+      true ->
+        :ok
+    end
+  end
+
+  defp preset_display_error(query, module, option, detail) do
+    {:error,
+     DslError.exception(
+       module: module,
+       path: [:a2ui, :query, query.name, option],
+       message: "query #{inspect(query.name)} #{detail}"
+     )}
   end
 
   # --- cards ------------------------------------------------------------------

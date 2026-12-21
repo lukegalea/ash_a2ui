@@ -128,22 +128,23 @@ defmodule AshA2ui.DetailRowsTest do
              end) =~ ~r/badge_tones for :scheduled must be one of/
     end
 
-    test "hide_empty on a table, or naming a field the card does not show" do
+    test "hide_empty on another component, or naming a field the card does not show" do
       assert capture_io(:stderr, fn ->
-               defmodule HideOnTable do
+               defmodule HideOnForm do
                  @moduledoc false
                  use AshA2ui.Standalone
 
                  a2ui do
                    for_resource AshA2ui.Test.Appointment
 
-                   component :table do
+                   component :form do
+                     create_action :create
                      fields [:title]
                      hide_empty([:title])
                    end
                  end
                end
-             end) =~ ~r/hide_empty is only valid on :detail/
+             end) =~ ~r/hide_empty is only valid on :detail and :table/
 
       assert capture_io(:stderr, fn ->
                defmodule HideUnknown do

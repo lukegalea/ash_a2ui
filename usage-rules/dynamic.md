@@ -101,9 +101,10 @@ AshA2ui.Dynamic.resolve(spec, allowlist: allowlist, actions_from: MyApp.Customer
   button, or other words for a prompt's inputs are refused.
 - An action with `confirm` or `via` belongs in `row_actions`. A page header's
   button does not ask for a confirmation, so it is refused there. It asks for
-  the host's `prompt_fields`, as a declared header's does (admin catalog 3.86),
+  the host's `prompt_fields`, as a declared header's does (admin catalog 3.91),
   on a context of the spec's own resource; on another it is refused. It says
-  when it is shown with its own `visible`.
+  when it is shown with its own `visible`, and with the `visible_when` that the
+  host's `action` entity declares.
 - A `page_header` with `actions` is refused without `actions_from:`: its
   buttons run actions, and only a named surface says how they may be drawn.
 - Pass the same to `deserialize/2`. It is in no serialized spec.
@@ -122,7 +123,9 @@ AshA2ui.Dynamic.resolve(spec, allowlist: allowlist, actions_from: MyApp.Customer
 
 The keys are the DSL's. `actions` run an update action, or a generic action that takes the record's id as
 `record_id`, without input. Breadcrumbs
-and buttons that are links are the host's, so a spec has no key for them.
+and buttons that are links are the host's, so a spec has no key for them. The host
+gives the breadcrumb at resolve time: `resolve(spec, crumbs: [%{label: "Customers",
+href: ~p"/customers", live: :navigate}], ...)`. It is not part of the spec.
 
 ## Sources
 

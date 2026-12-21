@@ -87,7 +87,17 @@
       import {ContextProvider} from "@lit/context";
       import {renderMarkdown} from "@a2ui/markdown-it";
       import {MessageProcessor, Catalog} from "@a2ui/web_core";
-      import {createAshFunctionCatalog} from "./catalog/ash_a2ui_protocol.js";
+      import {
+        createAshFunctionCatalog,
+        actionScope,
+        keepCallState,
+        OUTCOME_ROOT,
+        outcomePath,
+        pendingEntry,
+        pendingPath,
+        PENDING_ROOT,
+        settledOutcome,
+      } from "./catalog/ash_a2ui_protocol.js";
       import {basicCatalog, ChoicePickerApi, ColumnApi} from "@a2ui/web_core/catalogs/basic/v1";
       import {createAshA2uiCatalog} from "./catalog/ash_a2ui_catalog.js";
       import {createAshAdminCatalog} from "./catalog/ash_admin_catalog.js";
@@ -123,12 +133,32 @@
       document.getElementById("host").appendChild(surfaceEl);
 
       // The encoder sends every server-handled action as an ashAction
-      // call; the probe records each call's name and context.
-      const recordAction = (action) => {
+      // call; the probe records each call's name and context. As the hook
+      // does when a call goes out, it writes the call's entry at
+      // /ui/pending/<scope> (catalog 3.86): a busy button is busy while it is there.
+      // The recorder gave every call this id, and the recorded answers carry it.
+      const RECORDED_CALL = "probe-call";
+      const recordAction = (action, surface) => {
         window.__dispatched.push({name: action.name, context: action.context});
+        const scope = actionScope(action.name, action.context || {});
+        const stale = surface.dataModel.get(outcomePath(scope));
+        processor.processMessages([
+          // A new call of the scope is a new attempt: what the last one ended with is no longer said.
+          ...(stale === undefined || stale === null
+            ? []
+            : [{version: "1.0", updateDataModel: {surfaceId: surface.id, path: outcomePath(scope), value: null}}]),
+          {
+            version: "1.0",
+            updateDataModel: {
+              surfaceId: surface.id,
+              path: pendingPath(scope),
+              value: pendingEntry(RECORDED_CALL, action, action.context),
+            },
+          },
+        ]);
       };
       const ashFunctions = createAshFunctionCatalog(Catalog, {
-        ashAction: (args, context) => recordAction({...args, surfaceId: context.surface.id}),
+        ashAction: (args, context) => recordAction(args, context.surface),
         downloadFile: () => undefined,
       });
       const processor = new MessageProcessor([ashCatalog, adminCatalog, ashFunctions]);
@@ -140,7 +170,28 @@
       window.__feed = (messages) => processor.processMessages(messages);
       window.__feedFixture = async (name) => {
         const payload = await (await fetch(`./fixtures/${name}_payload.json`)).json();
-        processor.processMessages(payload.messages);
+        // As the hook does: a write of the whole model keeps the calls that are out.
+        processor.processMessages(
+          keepCallState(payload.messages, (surfaceId) => processor.getSurface(surfaceId)?.dataModel),
+        );
+        // As the hook does when the answer to a call arrives: its pending
+        // entry goes, and an error it ended with stays at /ui/outcomes/<scope>.
+        const answered = payload.messages.some(
+          (message) => message.agentFunctionResponse && message.agentFunctionResponse.functionCallId === RECORDED_CALL,
+        );
+        const surface = window.__surface;
+        const pending = surface && surface.dataModel.get(PENDING_ROOT);
+        if (!answered || !pending) return;
+        // The keys of /ui/pending are scopes already encoded as path segments.
+        for (const [segment, entry] of Object.entries(pending)) {
+          if (!entry || entry.call !== RECORDED_CALL) continue;
+          const writes = [{path: `${PENDING_ROOT}/${segment}`, value: null}];
+          const outcome = settledOutcome(payload.messages, RECORDED_CALL, entry.recordId);
+          if (outcome) writes.push({path: `${OUTCOME_ROOT}/${segment}`, value: outcome});
+          processor.processMessages(
+            writes.map(({path, value}) => ({version: "1.0", updateDataModel: {surfaceId: surface.id, path, value}})),
+          );
+        }
       };
 
       try {

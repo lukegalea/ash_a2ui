@@ -368,6 +368,37 @@ defmodule AshA2ui.Wave4DslTest do
   end
 
   describe "visible_when" do
+    test "applies to a row action or to a page's button, and to nothing else" do
+      result =
+        define(
+          quote do
+            use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+            attributes do
+              uuid_primary_key :id
+              attribute :title, :string, public?: true
+            end
+
+            actions do
+              defaults [:read, create: :*, update: :*]
+            end
+
+            a2ui do
+              component :table do
+                fields [:title]
+              end
+
+              action :update do
+                visible_when title: "draft"
+              end
+            end
+          end
+        )
+
+      assert result =~
+               ~r/nor run by a button of the page header or of the pinned acts — visible_when only applies to those/
+    end
+
     test "keys must be public attributes or expression calculations" do
       result =
         define(

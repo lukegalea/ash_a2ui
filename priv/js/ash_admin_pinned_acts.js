@@ -9,7 +9,7 @@
  *   strings  every word that the bar can say
  *
  * `barModel()` is what it draws, and `onAct(act)` runs a button. A host that draws the bar itself keeps both, and
- * keeps `this.place` (below) if its bar is pinned. An act with a `prompt` (3.86) opens the grid's prompt dialog, drawn
+ * keeps `this.place` (below) if its bar is pinned. An act with a `prompt` (3.91) opens the grid's prompt dialog, drawn
  * by `renderPrompt()`, and runs on its Confirm.
  *
  * It sticks to the bottom of what the page scrolls in, and stands after the page's last row, which is therefore above
@@ -257,7 +257,7 @@ export function definePinnedActsElement({A2uiLitElement, A2uiController, apis, t
       prompt.settle(this);
     }
 
-    /** 3.86: the open prompt of an act, or nothing. */
+    /** 3.91: the open prompt of an act, or nothing. */
     renderPrompt() {
       return prompt.render(this);
     }

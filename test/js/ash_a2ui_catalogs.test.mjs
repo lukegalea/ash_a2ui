@@ -306,7 +306,11 @@ test("a row action stays busy past the watchdog until the server's outcome", asy
     code: "TIMEOUT",
     functionCallId,
   });
-  assert.ok(gridElement._amBusyRowAction, "still busy: the server may still be running it");
+  // Catalog 3.86: the timeout answered the call with no batch to clear its
+  // scoped pending entry, so the hook clears it here — the button
+  // re-enables (the call is over), while the surface banner still says the
+  // server may still be running it.
+  assert.equal(gridElement._amBusyRowAction, null, "the timeout cleared the call's own pending entry");
 
   hook.processMessages([
     {
@@ -319,7 +323,7 @@ test("a row action stays busy past the watchdog until the server's outcome", asy
     },
   ]);
   await settle();
-  assert.equal(gridElement._amBusyRowAction, null, "the late outcome settles it");
+  assert.equal(gridElement._amBusyRowAction, null, "still settled");
 });
 
 test("a filterPicker renders on an admin surface with its hint", async () => {

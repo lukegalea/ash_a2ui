@@ -24,6 +24,9 @@ defmodule AshA2ui.QueryRunner do
         "preset" => "pending",                              # only when the query declares presets
         "autoApply" => %{"debounceMs" => 300},              # only on apply_on_change queries
         "facets" => %{"status" => %{"open" => 3}},          # only with facet_counts
+        "presetCounts" => %{"open" => 12, "closed" => 40},  # only with preset_counts
+        "presetLabels" => %{"open" => "Open (12)", "closed" => "Closed (40)"},
+                                                            # only with preset_counts
         "options" => %{"supplier" => [%{"label" => _, "value" => _}]},
                                                             # only with path_filters
         "sort" => %{"field" => "name", "dir" => "asc"},     # or nil when unsorted
@@ -79,6 +82,21 @@ defmodule AshA2ui.QueryRunner do
   statement once however many options it has; a path through a
   relationship is one read of each record's related values. A failing count
   leaves the filter's facets empty rather than failing the read.
+
+  ## Preset counts
+
+  With `preset_counts`, `"presetCounts"` holds per preset the count of
+  records under that preset (its `filter`, or its `read_action`) in place
+  of the selected one, with search, ranges, every filter, the scope and the
+  calendar window applied. A preset with a `calendar_anchor` that is not the
+  selected one is counted in the window choosing it would show. Each preset
+  is one `Ash.count/2`, as the actor, except the selected one, whose count
+  is the read's `totalCount`.
+  A count that fails, or a data layer that cannot count, leaves its preset
+  out rather than failing the read. `"presetLabels"` holds each preset's
+  label with its count after it, or the plain label where there is no count
+  (`"Open (12)"`, `"Mine"`): what a picker that cannot leave out a missing
+  count binds (the basic catalog's).
 
   ## Fields the reader may not see
 
@@ -272,6 +290,7 @@ defmodule AshA2ui.QueryRunner do
     |> put_auto_apply_state(query)
     |> put_controls_hidden(query, params)
     |> put_facets_state(query)
+    |> put_preset_counts_state(query, l10n)
     |> put_options_state(query)
     |> put_empty_state(query, params, l10n)
     |> put_applied_page_size(query, params)
@@ -384,6 +403,20 @@ defmodule AshA2ui.QueryRunner do
       [] -> state
       names -> Map.put(state, "facets", Map.new(names, &{to_string(&1), %{}}))
     end
+  end
+
+  # "presetCounts" and "presetLabels" exist only on queries that declare
+  # preset_counts; run/5 fills them, a state built without a read holds no
+  # count and the plain labels.
+  defp put_preset_counts_state(state, %{preset_counts: true} = query, l10n),
+    do: put_preset_counts(state, query, %{}, l10n)
+
+  defp put_preset_counts_state(state, _query, _l10n), do: state
+
+  defp put_preset_counts(state, query, counts, l10n) do
+    state
+    |> Map.put("presetCounts", counts)
+    |> Map.put("presetLabels", AshA2ui.Query.counted_preset_labels(query, counts, l10n))
   end
 
   defp put_options_state(state, %{path_filters: []}), do: state
@@ -512,6 +545,7 @@ defmodule AshA2ui.QueryRunner do
         |> put_marks(marks)
         |> put_path_options(options)
         |> put_facets(facets(base, query, params, calendar, options, ash_opts))
+        |> count_presets(view, params, {scope, calendar, l10n}, ash_opts)
         |> put_empty_total(base)
 
       {:ok, records, state}
@@ -575,6 +609,79 @@ defmodule AshA2ui.QueryRunner do
 
   defp put_facets(state, facets) when facets == %{}, do: state
   defp put_facets(state, facets), do: Map.put(state, "facets", facets)
+
+  # --- preset counts ------------------------------------------------------------
+
+  # Each preset's count: the table's read under that preset (its filter, or
+  # its read_action) in place of the selected one, with the context scope,
+  # filters, ranges, search and calendar window applied. The selected preset's
+  # count is the read's own total, where the table counted it. A count that
+  # fails leaves its preset out, as a failing facet leaves its counts empty,
+  # and that preset's label says no count.
+  defp count_presets(
+         state,
+         %{query: %{preset_counts: true} = query} = view,
+         params,
+         {scope, calendar, l10n},
+         ash_opts
+       ) do
+    total = own_total(state, view)
+
+    counts =
+      Enum.reduce(query.presets, %{}, fn preset, counts ->
+        count =
+          if total != nil and preset.name == params.preset,
+            do: total,
+            else: count_preset(view, params, preset, {scope, calendar}, ash_opts)
+
+        if count, do: Map.put(counts, to_string(preset.name), count), else: counts
+      end)
+
+    put_preset_counts(state, query, counts, l10n)
+  end
+
+  defp count_presets(state, _view, _params, _scope, _ash_opts), do: state
+
+  # The read's total when it is this table's own count (`put_total/6`), not a
+  # board's `counts_source`, which may count otherwise; nil when there is none.
+  defp own_total(%{"totalCount" => total}, view)
+       when is_integer(total) and not is_map_key(view, :source_total),
+       do: total
+
+  defp own_total(_state, _view), do: nil
+
+  defp count_preset(view, params, preset, {scope, calendar}, ash_opts) do
+    query = view.query
+
+    view
+    |> preset_read(%{params | preset: preset.name}, ash_opts)
+    |> AshA2ui.ContextRunner.apply_scope(scope)
+    |> apply_filters(query, params.filters)
+    |> apply_ranges(params.ranges)
+    |> apply_search(query, params.search)
+    |> apply_window(calendar, counted_window(params, calendar, preset))
+    |> total_count()
+  end
+
+  # Choosing a preset with a `calendar_anchor` moves the window to the one
+  # holding today plus its anchor (`AshA2ui.Calendar.parse_window/4`), of the
+  # size shown: such a preset that is not the selected one is counted in the
+  # window it would show. Every other preset is counted in the window shown.
+  defp counted_window(
+         %{preset: selected, window: %{granularity: granularity}} = params,
+         %{} = calendar,
+         %{name: name, calendar_anchor: days} = preset
+       )
+       when is_integer(days) and name != selected do
+    window =
+      calendar
+      |> Map.put(:granularity, granularity)
+      |> AshA2ui.Calendar.default_window(nil, preset)
+
+    %{params | window: window}
+  end
+
+  defp counted_window(params, _calendar, _preset), do: params
 
   # --- path filter options and facets ------------------------------------------
 

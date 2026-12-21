@@ -1,5 +1,5 @@
 defmodule AshA2ui.ActPromptTest.PinnedUI do
-  @moduledoc "A visit whose pinned act asks for a reason before it dismisses the visit (admin catalog 3.86)."
+  @moduledoc "A visit whose pinned act asks for a reason before it dismisses the visit (admin catalog 3.91)."
 
   use AshA2ui.Standalone
 
@@ -157,7 +157,7 @@ end
 defmodule AshA2ui.ActPromptTest do
   @moduledoc """
   An act that asks for input first: a `header_action` or an `act` of
-  `pinned_acts` whose action declares `prompt_fields` (admin catalog 3.86).
+  `pinned_acts` whose action declares `prompt_fields` (admin catalog 3.91).
   What is sent, the prompt's pre-fill, the run with its values, the refusals,
   and what does not compile.
   """

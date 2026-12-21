@@ -12,6 +12,8 @@ defmodule AshA2ui.Test.Domain do
     resource AshA2ui.Test.KitchenSink
     resource AshA2ui.Test.Minimal
     resource AshA2ui.Test.Paginated
+    resource AshA2ui.Test.PageItem
+    resource AshA2ui.Test.PageReviewItem
     resource AshA2ui.Test.Author
     resource AshA2ui.Test.Post
     resource AshA2ui.Test.Article
@@ -43,6 +45,7 @@ defmodule AshA2ui.Test.Domain do
     resource AshA2ui.Test.HubContract
     resource AshA2ui.Test.HubLine
     resource AshA2ui.Test.HubRole
+    resource AshA2ui.Test.TabTicket
     resource AshA2ui.Test.Finding
     resource AshA2ui.Test.Statement
     resource AshA2ui.Test.Agreement

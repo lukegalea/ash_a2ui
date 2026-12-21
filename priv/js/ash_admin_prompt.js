@@ -1,6 +1,6 @@
 /**
  * The prompt dialog of an action that declares `prompt_fields` (1.2): the values that it asks for before it is run.
- * A dataGrid's rowActions entry opens it on its row, and (3.86) a button of the page header or of the pinned acts on
+ * A dataGrid's rowActions entry opens it on its row, and (3.91) a button of the page header or of the pinned acts on
  * the record of its context.
  *
  *   entry.prompt  {content, title, confirmLabel?, cancelLabel?, open}

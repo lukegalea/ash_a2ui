@@ -336,6 +336,14 @@ topics for the full contracts.
   byte-identical to the pre-layout encoder when undeclared, so adding one
   never breaks existing renderers.
 
+- Admin catalog 3.87: a field that most records leave empty is left out of
+  the row where it is empty, with its caption, when the table lists it in
+  `hide_empty`: `hide_empty [:cancelled_by]`. A card or a list row then has
+  no "Cancelled by: —"; a table's cell stays blank. A reason the row gives
+  (`empty_text {:calc, name}`) is still drawn, and so is a field with a
+  mark. Not the layout's `title`, and not with `display :board`,
+  `:calendar`, `:timeline` or `:matrix`.
+
 ## List rows (`display :rows`)
 
 - A record page's related lines (an order's items and prices, its
@@ -1111,15 +1119,19 @@ end
   value, translated by the host); the tag's `tone` is a field holding one
   of the tone names. An empty value hides its item.
 - A `header_action` with `run` is offered while its `visible` field is
-  `true` and `Ash.can?/3` lets the person run it (`maybe_is: false`); the
-  record carries the result at `_header_action_<name>`. Choosing it sends
+  `true`, the `visible_when` of the `action` it runs holds on the record,
+  and `Ash.can?/3` lets the person run it (`maybe_is: false`); the
+  record carries the result at `_header_action_<name>`. `visible_when` is
+  the way to say it in a composed surface, whose spec names no field of
+  the host's: the host's `action` entity says it once for the row, the
+  header and the pinned acts. Choosing it sends
   the `page_action` ashAction, which re-reads the record through the
   context, re-checks both and runs the action as the person, then re-sends
   `/detail/<context>`. A host that reloads its page afterwards catches that
   message in its own `handle_event("a2ui:message", ...)`. A pinned (`as_of`)
   surface offers none.
 - A `header_action` whose `run` action needs input asks for it first
-  (admin catalog 3.86): declare `prompt_fields` on that action's `action`
+  (admin catalog 3.91): declare `prompt_fields` on that action's `action`
   entity, as for a row action. The button opens the grid's prompt dialog,
   pre-filled from the header's record (`prompt` with `"place" =>
   "page_header"`), and Confirm sends the button's `prompt.confirm`: its
@@ -1138,6 +1150,32 @@ end
     prompt_fields [:reason]
   end
   ```
+- `inputs digest: :shown_digest` sends arguments of the `run` action, each
+  from a public field of the record as the page shows it, when the button is
+  pressed. Use it where an action must refuse a record that changed since the
+  person saw it: an approval that binds what it approves, a signature, a
+  version check. The page reads the field with the record and redraws it with
+  everything else, so the value sent is the one beside the words the person
+  read. The action compares it with the record as it is, and its refusal is
+  shown in its own words. A value the client does not send is not sent, and
+  the client cannot send an argument the button does not declare.
+
+  ```elixir
+  act :approve do
+    run :approve
+    inputs digest: :shown_digest   # an argument of :approve, a public field of the record
+    variant :primary
+  end
+  ```
+
+  - ❌ Compute the value in the action instead. It would bind what the record
+    is when the action runs, not what was shown.
+  - ❌ Treat the value as proof. The client sends it: the action checks it
+    against the record, and its policies decide who may run it.
+- A button with both `inputs` and a prompt reads its `inputs` when it is
+  pressed, as one without does, and keeps them while its dialog is open:
+  Confirm sends what the person saw when they opened it. A value of the prompt
+  never replaces one of its `inputs`.
 - A button that refuses, removes or stops is drawn red with `tone :danger`,
   declared on the `action` it runs. A link, which runs none, declares it on the
   `header_action` or `step_action` itself. See "Tone" in
@@ -1700,7 +1738,10 @@ end
   `date_field` (a public date or datetime attribute). Without a declared or
   requested sort it reads oldest first. Rows carry `_timeline_at` and
   `_timeline_when` (both `""` with no value) and each basic row leads with a
-  caption bound to `_timeline_when`. No `sections`.
+  caption bound to `_timeline_when`. On an admin surface the caption is
+  bound to `_timeline_at` and, like the row's datetime fields, says
+  `format: "datetime"` in its `ash_a2ui` metadata, so the renderer writes
+  it in the reader's language and time zone. No `sections`.
 - A matrix is a `:table` laid out as a grid: `display :matrix` with
   distinct `row_field`, `column_field` and `cell_field` attributes. The
   server serves the grid at `/_matrix_<table>`; a cell with no value is
@@ -1864,11 +1905,11 @@ cell_receipt {:calc, :outcome_receipt}    # needs a :receipt component
 
   An `act` takes what a `header_action` takes: `run` (an update action, or a generic action that takes the record's id
   as `record_id`) or `href` (a field), with `visible`, `label`,
-  `variant` and `title`. Put an act in the header or in the bar, not in both. Do not build a bar of your own over the
+  `variant`, `title` and `inputs`. Put an act in the header or in the bar, not in both. Do not build a bar of your own over the
   page: this one covers neither the last row nor the control that has the focus.
 
   An act whose action declares `prompt_fields` (on its `action` entity) asks for them first, in the dialog a row's
-  prompt opens, filled from the record of its context (admin catalog 3.86). Confirm runs it on that record with the
+  prompt opens, filled from the record of its context (admin catalog 3.91). Confirm runs it on that record with the
   values; a record chosen while the dialog is open does not change which one. The prompt is the act's confirmation, so
   its action has no `effects`. Only an act on a context of the surface's resource asks. The basic catalog draws no bar.
 

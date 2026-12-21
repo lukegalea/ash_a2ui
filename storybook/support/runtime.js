@@ -10,13 +10,14 @@ import {Catalog, MessageProcessor} from "@a2ui/web_core";
 import {basicCatalog, ChoicePickerApi, ColumnApi, Context} from "@a2ui/web_core/catalogs/basic/v1";
 import {ContextProvider} from "@lit/context";
 import {css, html, nothing} from "lit";
+import {repeat} from "lit/directives/repeat.js";
 
 import {createAshA2uiCatalog} from "../../priv/js/ash_a2ui_catalog.js";
 import {AshA2ui, configureAshA2ui} from "../../priv/js/ash_a2ui_hook.js";
 import {createAshFunctionCatalog} from "../../priv/js/ash_a2ui_protocol.js";
 import {createAshAdminCatalog} from "../../priv/js/ash_admin_catalog.js";
 
-const deps = {ChoicePickerApi, ColumnApi, A2uiLitElement, A2uiController, lit: {html, css, nothing}};
+const deps = {ChoicePickerApi, ColumnApi, A2uiLitElement, A2uiController, lit: {html, css, nothing, repeat}};
 
 export const ashCatalog = createAshA2uiCatalog({...deps, basicCatalog});
 

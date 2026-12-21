@@ -569,10 +569,14 @@ test("the bar is busy while its save is out, and ready again on the outcome", as
   await settle();
   assert.equal(sent(hook).length, before);
 
-  // The outcome settles it, as the server's success writes it.
+  // The outcome settles it, as the server's success writes it: the batch
+  // carries the call's agentFunctionResponse, whose answer clears the
+  // call's scoped pending entry (catalog 3.86).
+  const {functionCallId} = sent(hook).at(-1).callAgentFunction;
   hook.processMessages([
     {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/ui/edits", value: {}}},
     {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/ui/feedback", value: feedback("success", "Changes saved.")}},
+    {version: "1.0", agentFunctionResponse: {functionCallId, value: {}}},
   ]);
   await settle();
   assert.equal(saveBar.busy(), false);

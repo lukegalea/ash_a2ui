@@ -43,6 +43,15 @@
 
 import {pageFlow} from "./ash_admin_page.js";
 import {REVEAL_EVENT} from "./ash_admin_receipt.js";
+import {PENDING_ROOT, SLOT_SKELETON_MARKUP} from "./ash_a2ui_protocol.js";
+import {unsafeSVG} from "lit/directives/unsafe-svg.js";
+
+// 3.86: a column with `preset: retained_inspector` is a slot. Its box is
+// reserved and its children stay mounted in every state: `empty` (nothing
+// selected), `loading` (a context_select for the record it will show is in
+// flight — the slot draws a header with the row's title and the skeleton
+// bars over children hidden but mounted, so nothing remounts), `ready`.
+const SLOT_EVENT = "ash-a2ui:slot-open";
 
 // What a column can be for (3.72). One that this version does not know is drawn as a column that does not say.
 const PURPOSES = ["act", "evidence", "watch"];
@@ -99,7 +108,12 @@ export function defineSplitElement({A2uiLitElement, A2uiController, apis, lit, s
       static properties = {
         _active: {state: true},
         _mode: {state: true},
+        _slotOpen: {state: true},
       };
+
+      get surface() {
+        return this.context?.dataContext?.surface;
+      }
 
       static styles = [
         styles.shared,
@@ -136,6 +150,26 @@ export function defineSplitElement({A2uiLitElement, A2uiController, apis, lit, s
           }
           .panes > section[hidden] {
             display: none;
+          }
+          /* 3.86: a retained inspector slot — the box is reserved and its
+           * children stay mounted in every state; the loading header carries
+           * the row's title over the skeleton bars. */
+          .panes > section[data-slot] {
+            min-height: var(--ash-admin-slot-min-height, 24rem);
+          }
+          .am-slot-header {
+            margin: 0 0 var(--am-space-l);
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-m);
+          }
+          .am-slot-title {
+            margin: 0;
+            font: inherit;
+            font-weight: 600;
+          }
+          .am-slot-children {
+            min-height: 0;
           }
           /* A part that has left the page, with the gap that it had. */
           .panes > section > a2ui-list:not(:has(> .a2ui-list > *)) {
@@ -244,12 +278,90 @@ export function defineSplitElement({A2uiLitElement, A2uiController, apis, lit, s
         this._observer.observe(this);
         this.remode();
         this.addEventListener(REVEAL_EVENT, this.onReveal);
+        // 3.86: a row opened its own record (the grid raises slot-open
+        // before it dispatches the context_select): the slot's `loading`
+        // header shows the row's title while the read is in flight.
+        this.addEventListener(SLOT_EVENT, this.onSlotOpen);
+        this.watchSlots();
       }
 
       disconnectedCallback() {
         this._observer?.disconnect();
         this.removeEventListener(REVEAL_EVENT, this.onReveal);
+        this.removeEventListener(SLOT_EVENT, this.onSlotOpen);
+        this.unwatchSlots();
         super.disconnectedCallback();
+      }
+
+      onSlotOpen = (event) => {
+        const {context, recordId, title} = event.detail || {};
+        if (!context) return;
+        this._slotOpen = {context, recordId, title};
+        this.requestUpdate();
+      };
+
+      // The renderer gives the element its context after it is connected (the
+      // upstream renderer after 0.15.0 does), so the watchers are put up
+      // again from the first update that has one.
+      willUpdate(changedProperties) {
+        super.willUpdate?.(changedProperties);
+        if (!this._slotUnwatch) this.watchSlots();
+      }
+
+      // Redraw the slot states on writes to the pending entries and to each
+      // preset column's context value.
+      watchSlots() {
+        if (this._slotUnwatch) return;
+        const dataModel = this.surface?.dataModel;
+        if (!dataModel || typeof dataModel.subscribe !== "function") return;
+        this._slotUnwatch = [
+          dataModel.subscribe(PENDING_ROOT, () => this.requestUpdate()),
+          dataModel.subscribe("/context", () => this.requestUpdate()),
+        ];
+      }
+
+      unwatchSlots() {
+        for (const subscription of this._slotUnwatch || []) {
+          try {
+            subscription?.unsubscribe();
+          } catch {
+            // The surface may be torn down already.
+          }
+        }
+        this._slotUnwatch = null;
+      }
+
+      // The slot state of a preset column: `loading` while a context_select
+      // for the record it will show is pending, `ready` when the context's
+      // value is in and nothing is loading, `empty` otherwise.
+      slotState(column) {
+        const dataModel = this.surface?.dataModel;
+        if (!dataModel || typeof dataModel.get !== "function") return "empty";
+        const context = str(column.context);
+        const value = dataModel.get(`/context/${context}/value`);
+        const wanted = this._slotOpen?.recordId ?? value;
+        const pending = dataModel.get(PENDING_ROOT);
+
+        if (pending && typeof pending === "object") {
+          const loading = Object.values(pending).some(
+            (entry) =>
+              entry &&
+              entry.action === "context_select" &&
+              String(entry.recordId) === String(wanted ?? ""),
+          );
+          if (loading) return "loading";
+        }
+
+        return value && value !== "" ? "ready" : "empty";
+      }
+
+      slotTitle(column) {
+        const dataModel = this.surface?.dataModel;
+        const context = str(column.context);
+        const value = dataModel?.get?.(`/context/${context}/value`);
+        const open = this._slotOpen;
+        if (open && String(open.recordId) === String(value ?? "")) return open.title;
+        return open?.title || "";
       }
 
       // 3.53: a section asks to be shown, or to be left. `preventDefault` says
@@ -373,6 +485,28 @@ export function defineSplitElement({A2uiLitElement, A2uiController, apis, lit, s
 
       renderPane(column, refs, range, shown) {
         const [from, to] = range;
+        const slot = column.preset === "retained_inspector";
+
+        if (!slot) {
+          return html`<section
+            role="tabpanel"
+            tabindex=${pageFlow(this.props) === "fit" ? "0" : "-1"}
+            data-purpose=${PURPOSES.includes(column.purpose) ? column.purpose : nothing}
+            id=${column.id}
+            data-a2ui-tabpanel=${str(column.name)}
+            aria-labelledby=${`${column.id}_tab`}
+            ?hidden=${!shown}
+            class=${shown ? "active" : ""}
+          >
+            ${refs.slice(from, to).map((ref) => this.renderNode(ref))}
+          </section>`;
+        }
+
+        // 3.86: a retained inspector. The box is reserved (min-height), the
+        // children stay mounted in every state — hidden but present while
+        // the record it will show is read.
+        const state = this.slotState(column);
+        const title = this.slotTitle(column);
 
         return html`<section
           role="tabpanel"
@@ -383,8 +517,22 @@ export function defineSplitElement({A2uiLitElement, A2uiController, apis, lit, s
           aria-labelledby=${`${column.id}_tab`}
           ?hidden=${!shown}
           class=${shown ? "active" : ""}
+          data-slot=${str(column.name)}
+          data-slot-state=${state}
         >
-          ${refs.slice(from, to).map((ref) => this.renderNode(ref))}
+          ${state === "loading"
+            ? html`<header class="am-slot-header" part="slot-header">
+                ${title ? html`<h2 class="am-slot-title">${title}</h2>` : nothing}
+                ${unsafeSVG(SLOT_SKELETON_MARKUP)}
+              </header>`
+            : nothing}
+          <div
+            class="am-slot-children"
+            aria-busy=${state === "loading" ? "true" : "false"}
+            style=${state === "loading" ? "visibility: hidden" : nothing}
+          >
+            ${refs.slice(from, to).map((ref) => this.renderNode(ref))}
+          </div>
         </section>`;
       }
 

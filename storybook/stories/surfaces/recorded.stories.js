@@ -242,6 +242,25 @@ export const SwimlanesNarrow = {
     await expect(cards.length).toBeGreaterThan(3);
     const over = () => cards.filter((row) => row.scrollWidth > row.clientWidth + 1).map((row) => row.context.componentModel.id);
     await waitFor(() => expect(over()).toEqual([]));
+    // The lanes do not fit, so their frame is a tab stop: the keyboard scrolls to the lanes out of view.
+    const frame = () => deepElements(surface).find((element) => element.matches(".board-lanes"));
+    await waitFor(() => expect(frame()).toHaveAttribute("tabindex", "0"));
+    await expect(frame()).toHaveAttribute("role", "group");
+    await expect(frame()).toHaveAttribute("aria-label", "Lanes");
+  },
+};
+
+// Lanes that fit their frame are no tab stop.
+export const SwimlanesWide = {
+  loaders: Swimlanes.loaders,
+  render: ({onAction}, {loaded}) => renderMessages(loaded.messages, {onAction, width: 2400}),
+  tags: ["!dev", "!autodocs"],
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const frame = () => deepElements(surface).find((element) => element.matches(".board-lanes"));
+    await waitFor(() => expect(frame()).toBeTruthy());
+    await waitFor(() => expect(frame().tabIndex).toBe(-1));
+    await expect(frame()).not.toHaveAttribute("role");
   },
 };
 
@@ -287,3 +306,45 @@ export const DetailWithoutARecordNarrow = {
   render: ({onAction}, {loaded}) => renderMessages(loaded.messages, {onAction, width: 360}),
 };
 export const DetailWithARecord = {loaders: [() => load("detail_chosen_admin")], play: cards([], 9)};
+
+// A timeline's moments are written as the page's datetime fields are, in the reader's language, each leading its row
+// as a caption. A record with no moment has an empty caption.
+export const Timeline = {
+  loaders: [() => load("timeline_admin")],
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    await waitFor(() => expect(textOf(surface)).toMatch(/Mar \d{1,2}, 2026/));
+    await expect(textOf(surface)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    const captions = deepElements(surface).filter((element) => element.matches(".a2ui-text-caption") && /2026/.test(textOf(element)));
+    // Each of the three moments leads its row as a caption.
+    await expect(captions.length).toBeGreaterThanOrEqual(3);
+  },
+};
+export const TimelineNarrow = {
+  ...Timeline,
+  render: ({onAction}, {loaded}) => renderMessages(loaded.messages, {onAction, width: 360}),
+};
+
+// With a row layout each record is a card, its moment above its title, so that the title keeps the card's width on a
+// narrow screen too.
+export const TimelineCards = {
+  loaders: [() => load("timeline_cards_admin")],
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    await waitFor(() => expect(textOf(surface)).toMatch(/Mar \d{1,2}, 2026/));
+    await expect(textOf(surface)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    const moments = deepElements(surface).filter(
+      (element) => element.matches(".a2ui-text-caption") && /Mar \d{1,2}, 2026/.test(textOf(element)),
+    );
+    const titles = deepElements(surface).filter((element) => element.localName === "h4");
+    await expect(moments).toHaveLength(3);
+    // Oldest first: each moment is above the title of its own card.
+    const [intake] = titles.filter((element) => textOf(element) === "Intake");
+    await expect(moments[0].getBoundingClientRect().bottom).toBeLessThanOrEqual(intake.getBoundingClientRect().top + 1);
+    await expect(moments[0].getBoundingClientRect().left).toBeCloseTo(intake.getBoundingClientRect().left, -1);
+  },
+};
+export const TimelineCardsNarrow = {
+  ...TimelineCards,
+  render: ({onAction}, {loaded}) => renderMessages(loaded.messages, {onAction, width: 360}),
+};

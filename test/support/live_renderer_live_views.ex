@@ -120,7 +120,17 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     def surface(ui, opts) do
       Fixtures.notify({:surface_fn, ui, opts})
-      Fixtures.surface_messages()
+
+      # The refresh-granularity tests set the fixture table's rows (see
+      # `data_model/2`); the surface starts with them, so a later refresh can
+      # find them and write only what changed.
+      case Application.get_env(:ash_a2ui, :live_renderer_test_records) do
+        rows when is_list(rows) ->
+          [put_in(Fixtures.create_surface(), ["createSurface", "dataModel", "records"], rows)]
+
+        nil ->
+          Fixtures.surface_messages()
+      end
     end
 
     # A surface carrying the host page's values it was built with, at /page.
@@ -141,7 +151,14 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     def data_model(ui, opts) do
       Fixtures.notify({:data_model_fn, ui, opts})
-      Fixtures.update_data_model()
+
+      # The refresh-granularity tests set this to the fixture table's rows
+      # (read back in the test process — Minimal's ETS table is private)
+      # so a refresh reflects an `Ash.update!/2` one row changed.
+      case Application.get_env(:ash_a2ui, :live_renderer_test_records) do
+        rows when is_list(rows) -> Fixtures.write("/", %{"records" => rows})
+        nil -> Fixtures.update_data_model()
+      end
     end
 
     # A document pane's surface (VisitDocumentUI): the visit's record at
@@ -187,6 +204,18 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           }
         } ->
           {:ok, [Fixtures.download_call(call_id)]}
+
+        # A write that holds its lane until the test releases it.
+        %{
+          "callAgentFunction" => %{
+            "callFunction" => %{"args" => %{"context" => %{"hold" => true}}}
+          }
+        } ->
+          Fixtures.notify({:held, self()})
+
+          receive do
+            :release -> {:ok, Fixtures.action_ok_messages()}
+          end
 
         # A preview that takes as long as the test says.
         %{"callAgentFunction" => %{"callFunction" => %{"args" => %{"name" => "act_effects"}}}} ->
@@ -390,7 +419,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # Real defaults against the query-enabled fixture, proving the "query"
     # action needs no LiveRenderer changes: it flows through the same
     # "a2ui:message" event into AshA2ui.ActionHandler.handle/3.
-    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.Paginated
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.PageItem
   end
 
   defmodule AshA2ui.Test.QueryUrlLive do
@@ -398,7 +427,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     # Real defaults against the query-enabled fixture, keeping the URL's q
     # params in step with the /query state.
-    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.Paginated, query_in_url: true
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.PageItem, query_in_url: true
   end
 
   defmodule AshA2ui.Test.QueryPubsubLive do
@@ -408,7 +437,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # PubSub-driven refresh re-runs the client's last query state instead of
     # resetting the surface to the query defaults.
     use AshA2ui.LiveRenderer,
-      ui: AshA2ui.Test.Paginated,
+      ui: AshA2ui.Test.PageItem,
       pubsub: [module: AshA2ui.Test.PubSub, topics: ["ash_a2ui_test:paginated"]]
   end
 
@@ -446,7 +475,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # Real defaults against the multi-table fixture: PubSub refreshes must
     # rebuild the data model for every table.
     use AshA2ui.LiveRenderer,
-      ui: AshA2ui.Test.ReviewItem,
+      ui: AshA2ui.Test.PageReviewItem,
       pubsub: [module: AshA2ui.Test.PubSub, topics: ["ash_a2ui_test:review"]]
   end
 
@@ -612,6 +641,23 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       gettext_fn: {AshA2ui.Test.PseudoLocale, :translate},
       surface_fn: &Stubs.surface/2,
       action_fn: &Stubs.action/3
+  end
+
+  defmodule AshA2ui.Test.TitledLive do
+    @moduledoc false
+
+    alias AshA2ui.Test.LiveRendererStubs, as: Stubs
+
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.MinimalUI,
+      surface_fn: &Stubs.surface/2,
+      action_fn: &Stubs.action/3
+
+    # A host that names the page itself.
+    def mount(params, session, socket) do
+      socket = Phoenix.Component.assign(socket, :page_title, "The host's own title")
+      AshA2ui.LiveRenderer.mount(__ash_a2ui_config__(), params, session, socket)
+    end
   end
 
   defmodule AshA2ui.Test.FlowValuesLive do

@@ -11,3 +11,3842 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Domain: a2ui_metadata\n"
 
+#: test/support/statement_edit_ui.ex:1
+msgid "%{count} checked"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "%{count} pending review"
+msgstr ""
+
+#: test/support/dossier_lines_save_bar_ui.ex:1
+#: test/support/statement_edit_ui.ex:1
+msgid "%{count} to check"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:162
+msgid "%{count} values still wait for review."
+msgstr ""
+
+#: test/support/statement_edit_ui.ex:1
+msgid "%{count} values still wait."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:401
+msgid "%{title} · Click any value to edit it"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:279
+msgid "0.00"
+msgstr ""
+
+#: test/support/statement_edit_ui.ex:1
+msgid "1 checked"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "1 pending review"
+msgstr ""
+
+#: test/support/statement_edit_ui.ex:1
+msgid "1 to check"
+msgstr ""
+
+#: test/support/host_word.ex:143
+#: test/support/host_word.ex:222
+msgid "Account"
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgid "Accounts"
+msgstr ""
+
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+#: test/support/promotion.ex:1
+#: test/support/referral.ex:1
+msgid "Active"
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgctxt "one_of:state"
+msgid "Active"
+msgstr ""
+
+#: test/support/diagram_flow.ex:114
+#: test/support/export_contract.ex:103
+#: test/support/export_contract.ex:164
+#: test/support/hub_ui.ex:1
+msgctxt "one_of:status"
+msgid "Active"
+msgstr ""
+
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgid "Add a note to every selected task"
+msgstr ""
+
+#: test/support/packet.ex:64
+msgid "Add documents"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+#: test/support/work_order_document.ex:152
+msgid "Add line"
+msgstr ""
+
+#: test/support/manifest_task.ex:1
+msgid "Add note"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+msgid "Agreement"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Agreement generated."
+msgstr ""
+
+#: test/support/calendar_event.ex:121
+msgid "All"
+msgstr ""
+
+#: test/support/document_visits_ui.ex:1
+#: test/support/headed_visits_ui.ex:1
+#: test/support/optional_visits_ui.ex:1
+msgid "All visits"
+msgstr ""
+
+#: test/support/marked_matrix.ex:156
+msgid "Alone"
+msgstr ""
+
+#: test/support/signup.ex:36
+msgid "Already registered."
+msgstr ""
+
+#: test/support/dossier_handed_lines_ui.ex:1
+#: test/support/dossier_lines_review_ui.ex:1
+#: test/support/dossier_lines_save_bar_ui.ex:1
+#: test/support/finding_fields_ui.ex:1
+#: test/support/links.ex:135
+#: test/support/links.ex:230
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+#: test/support/statement_edit_ui.ex:1
+#: test/support/worlds.ex:368
+msgid "Amount"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:356
+msgid "Annotate"
+msgstr ""
+
+#: test/support/manifest_task.ex:1
+msgid "Annotate task"
+msgstr ""
+
+#: test/support/appointment_page_ui.ex:1
+#: test/support/appointments_ui.ex:1
+#: test/support/linked_visits_ui.ex:1
+#: test/support/previewed_visits_ui.ex:1
+#: test/support/visit_document_ui.ex:1
+#: test/support/visit_progress_ui.ex:1
+#: test/support/visit_review_ui.ex:1
+#: test/support/word_report_ui.ex:78
+msgid "Appointment"
+msgstr ""
+
+#: test/support/appointments_ui.ex:1
+msgid "Appointment detail"
+msgstr ""
+
+#: test/support/bucket_words_ui.ex:1
+#: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
+#: test/support/leave_desk_ui.ex:1
+#: test/support/referral.ex:1
+#: test/support/review_item.ex:1
+#: test/support/work_surface_ui.ex:1
+msgid "Approve"
+msgstr ""
+
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Approve the request"
+msgstr ""
+
+#: test/support/predicate_names.ex:48
+msgid "Approve!"
+msgstr ""
+
+#: test/support/bulk_presets_ui.ex:1
+msgid "Approved"
+msgstr ""
+
+#: test/support/leave_desk_ui.ex:1
+#: test/support/leave_request_page_ui.ex:1
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+#: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
+msgctxt "one_of:state"
+msgid "Approved"
+msgstr ""
+
+#: test/support/bulk_cards_ui.ex:1
+#: test/support/bulk_presets_ui.ex:1
+#: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
+#: test/support/linked_filters_ui.ex:1
+#: test/support/live_filters_ui.ex:1
+#: test/support/referral.ex:1
+#: test/support/sort_only_ui.ex:1
+#: test/support/tabbed_presets_ui.ex:1
+msgctxt "one_of:status"
+msgid "Approved"
+msgstr ""
+
+#: test/support/host_word.ex:222
+#: test/support/host_word.ex:237
+msgid "Archive"
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgid "Archive account"
+msgstr ""
+
+#: test/support/bulk_presets_ui.ex:1
+#: test/support/manifest_task.ex:1
+msgid "Archived"
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgctxt "one_of:state"
+msgid "Archived"
+msgstr ""
+
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/board_task_ui.ex:52
+#: test/support/board_task_ui.ex:87
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+msgctxt "one_of:status"
+msgid "Archived"
+msgstr ""
+
+#: test/support/marked_matrix.ex:133
+#: test/support/marked_matrix.ex:249
+#: test/support/table_displays.ex:132
+msgid "Arm"
+msgstr ""
+
+#: test/support/article.ex:1
+msgid "Article"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:315
+msgid "As on their order"
+msgstr ""
+
+#: test/support/leave_desk_ui.ex:1
+msgid "Ask for more information"
+msgstr ""
+
+#: test/support/measure_reason.ex:101
+#: test/support/measure_reason.ex:55
+msgid "Asked"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:356
+#: test/support/adoption_ui.ex:6
+msgid "Assign"
+msgstr ""
+
+#: test/support/adoption.ex:243
+msgid "Assign a clerk"
+msgstr ""
+
+#: test/support/adoption_ui.ex:31
+msgid "Assign clerk"
+msgstr ""
+
+#: test/support/captioned_task.ex:1
+#: test/support/column_task.ex:1
+msgid "Assignee name"
+msgstr ""
+
+#: test/support/record_page_ui.ex:1
+msgid "At a glance"
+msgstr ""
+
+#: test/support/docket.ex:57
+msgid "Attach copy"
+msgstr ""
+
+#: test/support/docket.ex:57
+msgid "Attach the signed copy"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:524
+#: test/support/packet.ex:92
+msgid "Attachments"
+msgstr ""
+
+#: test/support/post.ex:1
+msgid "Author email"
+msgstr ""
+
+#: test/support/enrollment.ex:118
+#: test/support/post.ex:1
+#: test/support/ticket.ex:1
+#: test/support/ticket_search_ui.ex:1
+msgid "Author id"
+msgstr ""
+
+#: test/support/dossier_flow_top_bar_ui.ex:1
+msgid "Back to dossiers"
+msgstr ""
+
+#: test/support/marked_value.ex:206
+#: test/support/marked_value.ex:235
+#: test/support/marked_value.ex:93
+msgid "Band"
+msgstr ""
+
+#: test/support/marked_matrix.ex:133
+#: test/support/marked_matrix.ex:249
+#: test/support/table_displays.ex:132
+msgctxt "one_of:arm"
+msgid "Baseline"
+msgstr ""
+
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+msgid "Birthday"
+msgstr ""
+
+#: test/support/canvas.ex:172
+msgid "Blog"
+msgstr ""
+
+#: test/support/adoption.ex:356
+#: test/support/adoption.ex:394
+#: test/support/adoption_ui.ex:77
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+#: test/support/board_counts.ex:224
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/board_task_ui.ex:52
+#: test/support/stock.ex:173
+#: test/support/worlds.ex:496
+#: test/support/worlds.ex:559
+msgid "Board"
+msgstr ""
+
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:110
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/board_task_ui.ex:52
+#: test/support/board_task_ui.ex:87
+#: test/support/l10n_review_fixtures.ex:2
+msgid "Board task"
+msgstr ""
+
+#: test/support/predicate_names.ex:48
+msgid "Board?"
+msgstr ""
+
+#: test/support/desk.ex:135
+#: test/support/links.ex:135
+#: test/support/locked_note_edit_ui.ex:1
+#: test/support/ticket.ex:1
+#: test/support/worlds.ex:618
+msgid "Body"
+msgstr ""
+
+#: test/support/appointment_page_ui.ex:1
+#: test/support/calendar_event.ex:180
+msgid "Booked"
+msgstr ""
+
+#: test/support/calendar_event.ex:180
+#: test/support/calendar_event.ex:80
+msgctxt "one_of:status"
+msgid "Booked"
+msgstr ""
+
+#: test/support/dossier_acts_ui.ex:1
+#: test/support/dossier_described_page_ui.ex:1
+#: test/support/dossier_page_ui.ex:1
+#: test/support/host_word.ex:143
+#: test/support/parcel.ex:229
+#: test/support/worlds.ex:695
+msgid "Breadcrumb"
+msgstr ""
+
+#: test/support/editable_words_ui.ex:1
+#: test/support/editable_words_ui.ex:26
+#: test/support/inspect_surface_ui.ex:1
+#: test/support/word_report_ui.ex:48
+#: test/support/work_surface_ui.ex:1
+msgid "Bucket word"
+msgstr ""
+
+#: test/support/inspect_surface_ui.ex:1
+#: test/support/work_surface_ui.ex:1
+msgctxt "one_of:state"
+msgid "Bucketed"
+msgstr ""
+
+#: test/support/metered_budget.ex:66
+msgid "Budget"
+msgstr ""
+
+#: test/support/paginated.ex:1
+msgctxt "one_of:category"
+msgid "Bug"
+msgstr ""
+
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+msgctxt "one_of:role"
+msgid "Builder"
+msgstr ""
+
+#: test/support/bulk_presets_ui.ex:1
+#: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
+#: test/support/linked_filters_ui.ex:1
+#: test/support/live_filters_ui.ex:1
+#: test/support/sort_only_ui.ex:1
+#: test/support/tabbed_presets_ui.ex:1
+msgid "Bulk task"
+msgstr ""
+
+#: test/support/marked_matrix.ex:217
+msgid "By case"
+msgstr ""
+
+#: test/support/marked_matrix.ex:249
+msgid "By examiner"
+msgstr ""
+
+#: test/support/marked_matrix.ex:217
+msgid "By owner"
+msgstr ""
+
+#: test/support/marked_matrix.ex:249
+msgid "By score"
+msgstr ""
+
+#: test/support/worlds.ex:618
+msgid "Calendar"
+msgstr ""
+
+#: test/support/calendar_event.ex:180
+#: test/support/calendar_event.ex:80
+msgctxt "one_of:status"
+msgid "Cancelled"
+msgstr ""
+
+#: test/support/host_words.ex:33
+#: test/support/marked_matrix.ex:156
+#: test/support/marked_matrix.ex:217
+#: test/support/marked_matrix.ex:249
+#: test/support/marked_matrix.ex:92
+#: test/support/table_displays.ex:101
+msgid "Candidate"
+msgstr ""
+
+#: test/support/table_displays.ex:132
+msgctxt "one_of:arm"
+msgid "Candidate"
+msgstr ""
+
+#: test/support/canvas.ex:172
+msgid "Canvas Test App"
+msgstr ""
+
+#: test/support/captioned_task.ex:1
+msgid "Captioned task"
+msgstr ""
+
+#: test/support/secured_lease.ex:117
+#: test/support/world_links.ex:114
+#: test/support/worlds.ex:368
+#: test/support/worlds.ex:436
+#: test/support/worlds.ex:695
+msgid "Card"
+msgstr ""
+
+#: test/support/marked_value.ex:93
+msgid "Cards"
+msgstr ""
+
+#: test/support/value_receipt.ex:75
+msgid "Case"
+msgstr ""
+
+#: test/support/host_words.ex:33
+#: test/support/marked_matrix.ex:133
+#: test/support/marked_matrix.ex:156
+#: test/support/marked_matrix.ex:217
+#: test/support/marked_matrix.ex:249
+#: test/support/marked_matrix.ex:92
+#: test/support/table_displays.ex:101
+#: test/support/table_displays.ex:132
+msgid "Case name"
+msgstr ""
+
+#: test/support/marked_matrix.ex:249
+msgid "Caseless"
+msgstr ""
+
+#: test/support/canvas.ex:172
+msgid "Catalog"
+msgstr ""
+
+#: test/support/paginated.ex:1
+msgid "Category"
+msgstr ""
+
+#: test/support/time_travel.ex:47
+msgid "Change tier"
+msgstr ""
+
+#: test/support/dossier_described_ui.ex:1
+#: test/support/dossier_flow_top_bar_ui.ex:1
+#: test/support/dossier_flow_ui.ex:1
+msgid "Check details"
+msgstr ""
+
+#: test/support/action_handler_fixtures.ex:152
+msgid "Check in"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:367
+msgid "Check it, edit it if needed, or mark it reviewed."
+msgstr ""
+
+#: test/support/predicate_names.ex:126
+#: test/support/predicate_names.ex:48
+msgid "Check run"
+msgstr ""
+
+#: test/support/dossier_described_by_page_ui.ex:1
+msgid "Check the details copied from %{group}."
+msgstr ""
+
+#: test/support/dossier_described_by_page_ui.ex:1
+msgid "Check the details, then continue."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:199
+msgid "Check the highlighted values."
+msgstr ""
+
+#: test/support/dossier_message_link_ui.ex:1
+msgid "Check the values before you go on."
+msgstr ""
+
+#: test/support/dossier_handed_lines_ui.ex:1
+#: test/support/dossier_lines_review_ui.ex:1
+#: test/support/dossier_notes_review_ui.ex:1
+#: test/support/dossier_review_ui.ex:1
+msgid "Check what was read"
+msgstr ""
+
+#: test/support/stock.ex:129
+msgid "Checked"
+msgstr ""
+
+#: test/support/stock.ex:129
+msgid "Checks"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:279
+msgid "Choose a day"
+msgstr ""
+
+#: test/support/leave_request_page_ui.ex:1
+msgid "Choose a request to see it here."
+msgstr ""
+
+#: test/support/dossier_flow_top_bar_ui.ex:1
+#: test/support/dossier_flow_ui.ex:1
+msgid "Choose a source"
+msgstr ""
+
+#: test/support/dossier_described_ui.ex:1
+#: test/support/dossier_flow_top_bar_ui.ex:1
+#: test/support/dossier_flow_ui.ex:1
+msgid "Choose a template"
+msgstr ""
+
+#: test/support/composed_columns_ui.ex:2
+msgid "Chosen"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:295
+#: test/support/adoption.ex:315
+#: test/support/adoption.ex:394
+#: test/support/adoption_ui.ex:77
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/board_task_ui.ex:52
+msgid "Claim"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:356
+#: test/support/adoption.ex:394
+#: test/support/adoption_ui.ex:31
+#: test/support/adoption_ui.ex:57
+#: test/support/adoption_ui.ex:6
+#: test/support/adoption_ui.ex:77
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/board_task_ui.ex:52
+#: test/support/board_task_ui.ex:87
+msgctxt "one_of:status"
+msgid "Claimed"
+msgstr ""
+
+#: test/support/stock.ex:99
+msgid "Clear"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Clear search and filters"
+msgstr ""
+
+#: test/support/adoption_ui.ex:6
+msgid "Clerk"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:356
+#: test/support/adoption_ui.ex:31
+msgid "Clerk id"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Click any highlighted or underlined value to edit it."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:524
+msgid "Click to upload files"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:117
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:315
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+#: test/support/agreement_document_ui.ex:75
+#: test/support/world_links.ex:114
+#: test/support/world_links.ex:191
+msgid "Client"
+msgstr ""
+
+#: test/support/secured_lease.ex:117
+msgid "Client credit"
+msgstr ""
+
+#: test/support/secured_lease.ex:117
+msgid "Client credit line"
+msgstr ""
+
+#: test/support/world_links.ex:114
+msgid "Client id"
+msgstr ""
+
+#: test/support/world_links.ex:114
+msgid "Client job"
+msgstr ""
+
+#: test/support/secured_lease.ex:117
+#: test/support/world_links.ex:114
+msgid "Client name"
+msgstr ""
+
+#: test/support/appointments_ui.ex:1
+msgid "Clinic"
+msgstr ""
+
+#: test/support/card_visits_ui.ex:1
+#: test/support/grouped_visits_ui.ex:1
+#: test/support/owner_visits_ui.ex:1
+msgid "Clinic id"
+msgstr ""
+
+#: test/support/dossier_acts_ui.ex:1
+#: test/support/dossier_page_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
+#: test/support/host_word.ex:143
+#: test/support/worlds.ex:368
+#: test/support/worlds.ex:436
+#: test/support/worlds.ex:695
+msgid "Close"
+msgstr ""
+
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "Close selected"
+msgstr ""
+
+#: test/support/links.ex:135
+#: test/support/referral.ex:1
+msgid "Closed"
+msgstr ""
+
+#: test/support/links.ex:135
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+#: test/support/paginated.ex:1
+#: test/support/worlds.ex:368
+#: test/support/worlds.ex:496
+#: test/support/worlds.ex:559
+msgctxt "one_of:status"
+msgid "Closed"
+msgstr ""
+
+#: test/support/referral.ex:1
+msgid "Code"
+msgstr ""
+
+#: test/support/column_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
+msgid "Column task"
+msgstr ""
+
+#: test/support/article.ex:1
+msgid "Comment count"
+msgstr ""
+
+#: test/support/diff.ex:98
+msgid "Comparison"
+msgstr ""
+
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+#: test/support/canvas.ex:172
+#: test/support/desk.ex:135
+#: test/support/predicate_names.ex:48
+msgid "Complete"
+msgstr ""
+
+#: test/support/predicate_names.ex:48
+msgid "Complete x3f "
+msgstr ""
+
+#: test/support/predicate_names.ex:126
+#: test/support/predicate_names.ex:48
+msgid "Complete?"
+msgstr ""
+
+#: test/support/appointment_page_ui.ex:1
+#: test/support/appointments_ui.ex:1
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/board_task_ui.ex:52
+#: test/support/board_task_ui.ex:87
+#: test/support/document_visits_ui.ex:1
+#: test/support/grouped_visits_ui.ex:1
+#: test/support/headed_visits_ui.ex:1
+#: test/support/linked_visits_ui.ex:1
+#: test/support/optional_visits_ui.ex:1
+#: test/support/owner_visits_ui.ex:1
+#: test/support/previewed_visits_ui.ex:1
+#: test/support/record_page_ui.ex:1
+#: test/support/visit_review_table_ui.ex:1
+#: test/support/word_report_ui.ex:78
+msgctxt "one_of:status"
+msgid "Completed"
+msgstr ""
+
+#: test/support/calendar_event.ex:80
+#: test/support/enrollment.ex:1
+#: test/support/enrollment.ex:118
+#: test/support/enrollment.ex:79
+msgid "Confirm"
+msgstr ""
+
+#: test/support/calendar_event.ex:180
+#: test/support/signed_value.ex:59
+msgid "Confirmed"
+msgstr ""
+
+#: test/support/calendar_event.ex:180
+#: test/support/calendar_event.ex:80
+msgctxt "one_of:status"
+msgid "Confirmed"
+msgstr ""
+
+#: test/support/record_page_ui.ex:1
+msgid "Contact"
+msgstr ""
+
+#: test/support/referral.ex:1
+msgid "Contact email"
+msgstr ""
+
+#: test/support/locked_note_edit_ui.ex:1
+msgid "Content"
+msgstr ""
+
+#: test/support/contested_lease.ex:149
+msgid "Contested lease"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Contract"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Contract status"
+msgstr ""
+
+#: test/support/export_contract.ex:103
+msgid "Contract value"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Contracts you add show here."
+msgstr ""
+
+#: test/support/docket.ex:57
+msgid "Copy"
+msgstr ""
+
+#: test/support/docket.ex:57
+msgid "Copy name"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:199
+msgid "Couldn't generate"
+msgstr ""
+
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+#: test/support/review_item.ex:1
+msgid "Count"
+msgstr ""
+
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+#: test/support/board_counts.ex:224
+msgid "Counted task"
+msgstr ""
+
+#: test/support/word_report_ui.ex:121
+#: test/support/work_surface_ui.ex:1
+msgid "Counts"
+msgstr ""
+
+#: test/support/packet.ex:64
+msgid "Cover"
+msgstr ""
+
+#: test/support/canvas.ex:172
+#: test/support/masked_canvas.ex:59
+msgid "Create"
+msgstr ""
+
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+msgid "Created"
+msgstr ""
+
+#: test/support/captioned_task.ex:1
+msgid "Created on"
+msgstr ""
+
+#: test/support/captioned_task.ex:1
+msgid "Created {date}"
+msgstr ""
+
+#: test/support/board_task_ui.ex:132
+msgid "Critical"
+msgstr ""
+
+#: test/support/export_contract.ex:103
+msgid "Currency"
+msgstr ""
+
+#: test/support/worlds.ex:368
+msgid "Customer id"
+msgstr ""
+
+#: test/support/worlds.ex:368
+#: test/support/worlds.ex:436
+msgid "Customer name"
+msgstr ""
+
+#: test/support/signed_value.ex:59
+msgid "Dated"
+msgstr ""
+
+#: test/support/leave_request_page_ui.ex:1
+msgid "Dates"
+msgstr ""
+
+#: test/support/leave_request_page_ui.ex:1
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Days"
+msgstr ""
+
+#: test/support/signed_value.ex:59
+msgid "Decided by"
+msgstr ""
+
+#: test/support/leave_desk_ui.ex:1
+#: test/support/referral.ex:1
+msgid "Decline"
+msgstr ""
+
+#: test/support/referral.ex:1
+msgid "Decline referral"
+msgstr ""
+
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Decline the request"
+msgstr ""
+
+#: test/support/leave_desk_ui.ex:1
+#: test/support/leave_request_page_ui.ex:1
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgctxt "one_of:state"
+msgid "Declined"
+msgstr ""
+
+#: test/support/referral.ex:1
+msgctxt "one_of:status"
+msgid "Declined"
+msgstr ""
+
+#: test/support/table_displays.ex:101
+#: test/support/table_displays.ex:132
+msgctxt "one_of:outcome"
+msgid "Degraded"
+msgstr ""
+
+#: test/support/prompt_scope.ex:132
+#: test/support/prompt_scope.ex:161
+#: test/support/prompt_scope.ex:190
+msgid "Delegate"
+msgstr ""
+
+#: test/support/referral.ex:1
+msgid "Deleted"
+msgstr ""
+
+#: test/support/action_handler_fixtures.ex:194
+#: test/support/action_handler_fixtures.ex:22
+#: test/support/action_handler_fixtures.ex:67
+#: test/support/article.ex:1
+#: test/support/bulk_tasks_ui.ex:1
+#: test/support/canvas.ex:172
+#: test/support/desk.ex:135
+#: test/support/enrollment.ex:79
+#: test/support/experience_ui.ex:10
+#: test/support/experience_ui.ex:136
+#: test/support/host_word.ex:143
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+#: test/support/paginated.ex:1
+#: test/support/parcel.ex:229
+#: test/support/post.ex:1
+#: test/support/promotion.ex:1
+#: test/support/review_item.ex:1
+#: test/support/world_tenants.ex:179
+#: test/support/worlds.ex:368
+msgid "Destroy"
+msgstr ""
+
+#: test/support/docket.ex:57
+msgid "Detail"
+msgstr ""
+
+#: test/support/card_visits_ui.ex:1
+#: test/support/marked_matrix.ex:249
+#: test/support/owner_overview_ui.ex:1
+#: test/support/packet.ex:92
+#: test/support/promotion.ex:1
+#: test/support/shared_owner_visits_ui.ex:1
+msgid "Details"
+msgstr ""
+
+#: test/support/manifest_task.ex:1
+msgid "Discard"
+msgstr ""
+
+#: test/support/article.ex:1
+msgid "Display title"
+msgstr ""
+
+#: test/support/docket.ex:57
+msgid "Docket"
+msgstr ""
+
+#: test/support/host_words.ex:33
+msgid "Does not hold"
+msgstr ""
+
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+#: test/support/board_counts.ex:224
+msgctxt "one_of:stage"
+msgid "Doing"
+msgstr ""
+
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+#: test/support/board_counts.ex:224
+#: test/support/manifest_note.ex:1
+msgctxt "one_of:stage"
+msgid "Done"
+msgstr ""
+
+#: test/support/predicate_names.ex:126
+#: test/support/predicate_names.ex:48
+msgctxt "one_of:stage?"
+msgid "Done"
+msgstr ""
+
+#: test/support/desk.ex:135
+#: test/support/desk.ex:209
+#: test/support/review_item.ex:1
+msgctxt "one_of:state"
+msgid "Done"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:356
+#: test/support/adoption.ex:394
+#: test/support/adoption_ui.ex:31
+#: test/support/adoption_ui.ex:57
+#: test/support/adoption_ui.ex:6
+#: test/support/adoption_ui.ex:77
+#: test/support/captioned_task.ex:1
+#: test/support/column_task.ex:1
+#: test/support/diagram_flow.ex:114
+#: test/support/manifest_task.ex:1
+msgctxt "one_of:status"
+msgid "Done"
+msgstr ""
+
+#: test/support/review_item.ex:1
+msgid "Done items"
+msgstr ""
+
+#: test/support/manifest_task.ex:1
+msgid "Done tasks"
+msgstr ""
+
+#: test/support/dossier_acts_ui.ex:1
+#: test/support/dossier_ai_alert_ui.ex:1
+#: test/support/dossier_described_by_page_ui.ex:1
+#: test/support/dossier_described_page_ui.ex:1
+#: test/support/dossier_described_ui.ex:1
+#: test/support/dossier_flow_top_bar_ui.ex:1
+#: test/support/dossier_flow_ui.ex:1
+#: test/support/dossier_handed_lines_ui.ex:1
+#: test/support/dossier_lines_review_ui.ex:1
+#: test/support/dossier_lines_save_bar_ui.ex:1
+#: test/support/dossier_message_link_ui.ex:1
+#: test/support/dossier_notes_review_ui.ex:1
+#: test/support/dossier_page_ui.ex:1
+#: test/support/dossier_review_ui.ex:1
+#: test/support/dossier_step_bar_follow_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "Dossier"
+msgstr ""
+
+#: test/support/dossier_flow_ui.ex:1
+msgid "Dossier steps"
+msgstr ""
+
+#: test/support/dossier_page_ui.ex:1
+msgid "Dossiers"
+msgstr ""
+
+#: test/support/dossier_described_ui.ex:1
+msgid "Dossiers of %{owner} in %{group}."
+msgstr ""
+
+#: test/support/manifest_note.ex:1
+msgctxt "one_of:stage"
+msgid "Draft"
+msgstr ""
+
+#: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
+msgctxt "one_of:state"
+msgid "Draft"
+msgstr ""
+
+#: test/support/article.ex:1
+#: test/support/export_contract.ex:103
+#: test/support/export_contract.ex:164
+#: test/support/hub_ui.ex:1
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+msgctxt "one_of:status"
+msgid "Draft"
+msgstr ""
+
+#: test/support/captioned_task.ex:1
+#: test/support/column_task.ex:1
+#: test/support/desk.ex:135
+#: test/support/desk.ex:180
+#: test/support/desk.ex:229
+#: test/support/manifest_note.ex:1
+msgid "Due on"
+msgstr ""
+
+#: test/support/column_task.ex:1
+msgctxt "one_of:status_detail"
+msgid "Due soon"
+msgstr ""
+
+#: test/support/column_task.ex:1
+msgid "Due {date}"
+msgstr ""
+
+#: test/support/headed_visits_ui.ex:1
+msgid "Each visit for this owner. Details come from the latest."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:279
+msgid "Effective from"
+msgstr ""
+
+#: test/support/appointments_ui.ex:1
+#: test/support/enrollment.ex:1
+#: test/support/enrollment.ex:79
+#: test/support/owner_overview_ui.ex:1
+#: test/support/record_page_ui.ex:1
+msgid "Email"
+msgstr ""
+
+#: test/support/lease_edit_ui.ex:1
+#: test/support/statement_term_edit_ui.ex:1
+msgid "Ends"
+msgstr ""
+
+#: test/support/calendar_event.ex:151
+msgid "Ends at"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+#: test/support/agreement_document_ui.ex:75
+#: test/support/calendar_event.ex:80
+msgid "Ends on"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Ends soon"
+msgstr ""
+
+#: test/support/enrollment.ex:1
+#: test/support/enrollment.ex:79
+msgid "Enrollment"
+msgstr ""
+
+#: test/support/world_tenants.ex:213
+msgid "Entry"
+msgstr ""
+
+#: test/support/world_tenants.ex:179
+msgid "Entry count"
+msgstr ""
+
+#: test/support/enum_types.ex:15
+msgid "Enum record"
+msgstr ""
+
+#: test/support/adoption.ex:243
+msgid "Escalate"
+msgstr ""
+
+#: test/support/experience_ui.ex:190
+msgid "Estate user"
+msgstr ""
+
+#: test/support/calendar_event.ex:151
+#: test/support/calendar_event.ex:180
+#: test/support/calendar_event.ex:216
+#: test/support/calendar_event.ex:80
+msgid "Event"
+msgstr ""
+
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Every *request* [all teams]"
+msgstr ""
+
+#: test/support/bulk_cards_ui.ex:1
+msgid "Everything"
+msgstr ""
+
+#: test/support/marked_matrix.ex:156
+msgid "Evidenced"
+msgstr ""
+
+#: test/support/marked_matrix.ex:249
+msgid "Examiner"
+msgstr ""
+
+#: test/support/marked_matrix.ex:249
+msgid "Examiners"
+msgstr ""
+
+#: test/support/diagram_flow.ex:114
+msgctxt "one_of:status"
+msgid "Executing"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgctxt "one_of:status"
+msgid "Expired"
+msgstr ""
+
+#: test/support/promotion.ex:1
+msgid "Expires"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgctxt "one_of:status"
+msgid "Expiring soon"
+msgstr ""
+
+#: test/support/adoption.ex:295
+msgid "Explode"
+msgstr ""
+
+#: test/support/export_contract.ex:103
+#: test/support/export_contract.ex:145
+#: test/support/export_contract.ex:164
+msgid "Export contract"
+msgstr ""
+
+#: test/support/contested_lease.ex:149
+#: test/support/dossier_acts_ui.ex:1
+#: test/support/dossier_described_page_ui.ex:1
+#: test/support/dossier_described_ui.ex:1
+#: test/support/dossier_flow_top_bar_ui.ex:1
+#: test/support/dossier_flow_ui.ex:1
+#: test/support/dossier_lines_review_ui.ex:1
+#: test/support/dossier_lines_save_bar_ui.ex:1
+#: test/support/dossier_notes_review_ui.ex:1
+#: test/support/dossier_page_ui.ex:1
+#: test/support/dossier_review_ui.ex:1
+#: test/support/empty_reason.ex:54
+#: test/support/finding_fields_ui.ex:1
+#: test/support/listing_edit_ui.ex:1
+#: test/support/marked_value.ex:235
+#: test/support/marked_value.ex:93
+#: test/support/measure_reason.ex:55
+#: test/support/metered_budget.ex:66
+#: test/support/parcel.ex:229
+#: test/support/predicate_names.ex:48
+#: test/support/signed_value.ex:59
+#: test/support/statement_edit_ui.ex:1
+msgid "Facts"
+msgstr ""
+
+#: test/support/table_displays.ex:101
+#: test/support/table_displays.ex:132
+msgctxt "one_of:outcome"
+msgid "Failed"
+msgstr ""
+
+#: test/support/diagram_flow.ex:114
+msgctxt "one_of:status"
+msgid "Failed"
+msgstr ""
+
+#: test/support/paginated.ex:1
+msgctxt "one_of:category"
+msgid "Feature"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+#: test/support/agreement_document_ui.ex:75
+#: test/support/desk.ex:135
+msgid "Fee"
+msgstr ""
+
+#: test/support/leave_desk_ui.ex:1
+#: test/support/leave_request_page_ui.ex:1
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Filed at"
+msgstr ""
+
+#: test/support/desk.ex:135
+#: test/support/packet.ex:92
+msgid "Files"
+msgstr ""
+
+#: test/support/dossier_described_by_page_ui.ex:1
+msgid "Fill in the details yourself, then continue."
+msgstr ""
+
+#: test/support/dossier_message_link_ui.ex:1
+msgid "Filled in from the %{link} dossier."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:199
+msgid "Filling \"%{title}\"…"
+msgstr ""
+
+#: test/support/finding_fields_ui.ex:1
+msgid "Finding"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+#: test/support/manifest_note.ex:1
+#: test/support/submission.ex:1
+msgid "Finish"
+msgstr ""
+
+#: test/support/predicate_names.ex:126
+msgid "Finished"
+msgstr ""
+
+#: test/support/captioned_task.ex:1
+msgid "Finished and checked"
+msgstr ""
+
+#: test/support/column_task.ex:1
+msgid "First tag"
+msgstr ""
+
+#: test/support/bulk_tasks_ui.ex:1
+msgid "Flag"
+msgstr ""
+
+#: test/support/diagram_flow.ex:138
+#: test/support/diagram_flow.ex:160
+#: test/support/masked_diagram.ex:40
+#: test/support/worlds.ex:496
+#: test/support/worlds.ex:559
+msgid "Flow"
+msgstr ""
+
+#: test/support/action_handler_fixtures.ex:67
+msgid "Gadget"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:459
+#: test/support/agreement_document_ui.ex:75
+msgid "Generate"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:162
+msgid "Generate anyway"
+msgstr ""
+
+#: test/support/action_handler_fixtures.ex:67
+msgid "Generate secret"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:459
+msgid "Generate with %{count} values not reviewed?"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:162
+msgid "Generate with 1 value not reviewed?"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:199
+msgid "Generating"
+msgstr ""
+
+#: test/support/desk.ex:135
+msgid "Given to"
+msgstr ""
+
+#: test/support/dossier_lines_review_ui.ex:1
+#: test/support/dossier_notes_review_ui.ex:1
+#: test/support/dossier_review_ui.ex:1
+msgid "Go to history"
+msgstr ""
+
+#: test/support/dossier_handed_lines_ui.ex:1
+#: test/support/dossier_lines_review_ui.ex:1
+#: test/support/dossier_notes_review_ui.ex:1
+#: test/support/dossier_review_ui.ex:1
+msgid "Go to the first field to check"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:367
+msgid "Go to the first value to review"
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgid "Greet"
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgid "Hand over"
+msgstr ""
+
+#: test/support/locked_note_edit_ui.ex:1
+msgid "Heading"
+msgstr ""
+
+#: test/support/empty_reason.ex:54
+msgid "Hidden at"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:394
+#: test/support/adoption_ui.ex:77
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:52
+#: test/support/column_task.ex:1
+#: test/support/l10n_review_fixtures.ex:2
+#: test/support/manifest_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
+msgctxt "one_of:priority"
+msgid "High"
+msgstr ""
+
+#: test/support/predicate_names.ex:48
+msgctxt "one_of:risk?"
+msgid "High"
+msgstr ""
+
+#: test/support/column_task.ex:1
+msgid "High priority"
+msgstr ""
+
+#: test/support/host_words.ex:33
+#: test/support/marked_matrix.ex:156
+msgid "Holds"
+msgstr ""
+
+#: test/support/metered_budget.ex:66
+msgid "Hours"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Hub contract"
+msgstr ""
+
+#: test/support/manifest_note.ex:1
+msgctxt "one_of:kind"
+msgid "Idea"
+msgstr ""
+
+#: test/support/table_displays.ex:101
+#: test/support/table_displays.ex:132
+msgctxt "one_of:outcome"
+msgid "Improved"
+msgstr ""
+
+#: test/support/enum_types.ex:15
+msgctxt "enum:Elixir.AshA2ui.Test.Stage"
+msgid "In Progress"
+msgstr ""
+
+#: test/support/promotion.ex:1
+msgid "Inactive"
+msgstr ""
+
+#: test/support/bulk_cards_ui.ex:1
+msgid "Inbox"
+msgstr ""
+
+#: test/support/marked_value.ex:93
+msgid "Income"
+msgstr ""
+
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+msgid "Inserted at"
+msgstr ""
+
+#: test/support/empty_reason.ex:54
+msgid "Inspection"
+msgstr ""
+
+#: test/support/promotion.ex:1
+msgid "Is active"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:279
+#: test/support/desk.ex:135
+#: test/support/desk.ex:180
+#: test/support/desk.ex:209
+#: test/support/desk.ex:229
+#: test/support/stock.ex:173
+#: test/support/stock.ex:99
+msgid "Item"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:279
+msgid "Items"
+msgstr ""
+
+#: test/support/stock.ex:99
+msgid "Items arrive on Monday."
+msgstr ""
+
+#: test/support/parcel.ex:297
+msgid "Its page"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:295
+#: test/support/adoption.ex:315
+#: test/support/adoption.ex:356
+#: test/support/adoption.ex:394
+#: test/support/adoption_ui.ex:31
+#: test/support/adoption_ui.ex:57
+#: test/support/adoption_ui.ex:6
+#: test/support/adoption_ui.ex:77
+#: test/support/graph.ex:64
+#: test/support/graph.ex:87
+#: test/support/world_links.ex:114
+msgid "Job"
+msgstr ""
+
+#: test/support/adoption_ui.ex:77
+#: test/support/graph.ex:87
+msgid "Job card"
+msgstr ""
+
+#: test/support/world_links.ex:191
+msgid "Jobs"
+msgstr ""
+
+#: test/support/grouped_bulk_tasks_ui.ex:1
+#: test/support/manifest_note.ex:1
+#: test/support/statement_edit_ui.ex:1
+msgid "Kind"
+msgstr ""
+
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+msgid "Kitchen sink"
+msgstr ""
+
+#: test/support/dossier_handed_lines_ui.ex:1
+#: test/support/dossier_lines_review_ui.ex:1
+#: test/support/dossier_lines_save_bar_ui.ex:1
+msgid "Label"
+msgstr ""
+
+#: test/support/stock.ex:129
+msgid "Late"
+msgstr ""
+
+#: test/support/contested_lease.ex:149
+#: test/support/lease_edit_ui.ex:1
+#: test/support/secured_lease.ex:117
+msgid "Lease"
+msgstr ""
+
+#: test/support/masked_canvas.ex:59
+msgid "Leases"
+msgstr ""
+
+#: test/support/leave_request_page_ui.ex:1
+msgid "Leave request"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:459
+msgid "Leave without generating?"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:336
+msgid "Leave without saving?"
+msgstr ""
+
+#: test/support/world_tenants.ex:179
+msgid "Ledger"
+msgstr ""
+
+#: test/support/world_tenants.ex:213
+msgid "Ledger title"
+msgstr ""
+
+#: test/support/word_report_ui.ex:1
+#: test/support/word_report_ui.ex:100
+#: test/support/word_report_ui.ex:121
+#: test/support/word_report_ui.ex:23
+#: test/support/work_surface_ui.ex:1
+msgid "Length"
+msgstr ""
+
+#: test/support/labelled_report_ui.ex:1
+#: test/support/word_report_ui.ex:1
+#: test/support/word_report_ui.ex:100
+#: test/support/word_report_ui.ex:23
+msgid "Lengths"
+msgstr ""
+
+#: test/support/labelled_report_ui.ex:1
+msgid "Letters"
+msgstr ""
+
+#: test/support/export_contract.ex:103
+#: test/support/hub_ui.ex:1
+msgid "Line count"
+msgstr ""
+
+#: test/support/graph.ex:87
+msgid "Lineage"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+#: test/support/agreement_document_ui.ex:75
+#: test/support/dossier_handed_lines_ui.ex:1
+#: test/support/dossier_lines_review_ui.ex:1
+#: test/support/dossier_lines_save_bar_ui.ex:1
+#: test/support/work_order_document.ex:152
+msgid "Lines"
+msgstr ""
+
+#: test/support/stock.ex:129
+msgid "Listed"
+msgstr ""
+
+#: test/support/listing_edit_ui.ex:1
+msgid "Listing"
+msgstr ""
+
+#: test/support/manifest_task.ex:1
+msgid "Live"
+msgstr ""
+
+#: test/support/worlds.ex:436
+msgid "Live card"
+msgstr ""
+
+#: test/support/worlds.ex:436
+msgid "Live log"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption_ui.ex:31
+msgid "Lock"
+msgstr ""
+
+#: test/support/world_tenants.ex:179
+#: test/support/worlds.ex:496
+#: test/support/worlds.ex:559
+msgid "Log"
+msgstr ""
+
+#: test/support/log_tail.ex:93
+msgid "Log tail"
+msgstr ""
+
+#: test/support/experience_ui.ex:190
+msgid "Login"
+msgstr ""
+
+#: test/support/column_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
+msgid "Low"
+msgstr ""
+
+#: test/support/board_task_ui.ex:110
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/enum_types.ex:15
+msgctxt "enum:Elixir.AshA2ui.Test.Severity"
+msgid "Low"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:394
+#: test/support/adoption_ui.ex:77
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:52
+#: test/support/column_task.ex:1
+#: test/support/l10n_review_fixtures.ex:2
+#: test/support/manifest_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
+msgctxt "one_of:priority"
+msgid "Low"
+msgstr ""
+
+#: test/support/predicate_names.ex:48
+msgctxt "one_of:risk?"
+msgid "Low"
+msgstr ""
+
+#: test/support/manifest_note.ex:1
+msgid "Manifest note"
+msgstr ""
+
+#: test/support/export_contract.ex:103
+#: test/support/export_contract.ex:145
+msgid "Margin"
+msgstr ""
+
+#: test/support/manifest_task.ex:1
+msgid "Mark done"
+msgstr ""
+
+#: test/support/marked_matrix.ex:156
+msgid "Marked"
+msgstr ""
+
+#: test/support/marked_value.ex:340
+msgid "Marked grant"
+msgstr ""
+
+#: test/support/host_words.ex:33
+#: test/support/marked_matrix.ex:133
+msgid "Marked result"
+msgstr ""
+
+#: test/support/host_words.ex:1
+#: test/support/marked_value.ex:156
+#: test/support/marked_value.ex:206
+#: test/support/marked_value.ex:235
+#: test/support/marked_value.ex:93
+msgid "Marked value"
+msgstr ""
+
+#: test/support/stock.ex:129
+msgid "Matrix"
+msgstr ""
+
+#: test/support/board_task_ui.ex:110
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/enum_types.ex:15
+msgctxt "enum:Elixir.AshA2ui.Test.Severity"
+msgid "Medium"
+msgstr ""
+
+#: test/support/metered_budget.ex:66
+msgid "Metered budget"
+msgstr ""
+
+#: test/support/word_report_ui.ex:1
+#: test/support/word_report_ui.ex:100
+#: test/support/word_report_ui.ex:23
+msgid "Min length"
+msgstr ""
+
+#: test/support/composed_columns_ui.ex:2
+#: test/support/minimal.ex:1
+#: test/support/minimal_ui.ex:1
+msgid "Minimal"
+msgstr ""
+
+#: test/support/labelled_report_ui.ex:1
+msgid "Minimum length"
+msgstr ""
+
+#: test/support/action_handler_fixtures.ex:152
+#: test/support/action_handler_fixtures.ex:194
+#: test/support/action_handler_fixtures.ex:22
+#: test/support/action_handler_fixtures.ex:67
+#: test/support/appointments_ui.ex:1
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+#: test/support/board_counts.ex:224
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:110
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/board_task_ui.ex:52
+#: test/support/board_task_ui.ex:87
+#: test/support/composed_columns_ui.ex:2
+#: test/support/contested_lease.ex:149
+#: test/support/diff.ex:98
+#: test/support/dossier_acts_ui.ex:1
+#: test/support/dossier_described_by_page_ui.ex:1
+#: test/support/dossier_described_ui.ex:1
+#: test/support/dossier_flow_top_bar_ui.ex:1
+#: test/support/dossier_flow_ui.ex:1
+#: test/support/dossier_lines_review_ui.ex:1
+#: test/support/dossier_lines_save_bar_ui.ex:1
+#: test/support/dossier_notes_review_ui.ex:1
+#: test/support/dossier_page_ui.ex:1
+#: test/support/dossier_review_ui.ex:1
+#: test/support/dossier_step_bar_follow_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
+#: test/support/empty_reason.ex:54
+#: test/support/enrollment.ex:1
+#: test/support/enrollment.ex:79
+#: test/support/enum_types.ex:15
+#: test/support/experience_ui.ex:10
+#: test/support/experience_ui.ex:101
+#: test/support/experience_ui.ex:136
+#: test/support/experience_ui.ex:61
+#: test/support/export_contract.ex:103
+#: test/support/export_contract.ex:145
+#: test/support/export_contract.ex:164
+#: test/support/graph.ex:87
+#: test/support/host_word.ex:143
+#: test/support/host_word.ex:222
+#: test/support/host_word.ex:237
+#: test/support/host_words.ex:1
+#: test/support/hub_ui.ex:1
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+#: test/support/l10n_review_fixtures.ex:2
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+#: test/support/log_tail.ex:60
+#: test/support/log_tail.ex:93
+#: test/support/marked_value.ex:156
+#: test/support/marked_value.ex:206
+#: test/support/marked_value.ex:235
+#: test/support/marked_value.ex:93
+#: test/support/measure_reason.ex:101
+#: test/support/measure_reason.ex:55
+#: test/support/metered_budget.ex:66
+#: test/support/minimal.ex:1
+#: test/support/minimal_ui.ex:1
+#: test/support/owner_overview_ui.ex:1
+#: test/support/paginated.ex:1
+#: test/support/parcel.ex:229
+#: test/support/parcel.ex:297
+#: test/support/predicate_names.ex:126
+#: test/support/predicate_names.ex:48
+#: test/support/promotion.ex:1
+#: test/support/record_page_ui.ex:1
+#: test/support/review_item.ex:1
+#: test/support/secured_lease.ex:117
+#: test/support/shared_owner_visits_ui.ex:1
+#: test/support/signed_value.ex:59
+#: test/support/signup.ex:36
+#: test/support/signup.ex:54
+#: test/support/stock.ex:129
+#: test/support/stock.ex:173
+#: test/support/stock.ex:99
+#: test/support/tape.ex:32
+#: test/support/time_travel.ex:47
+#: test/support/tree.ex:101
+#: test/support/tree.ex:74
+#: test/support/value_receipt.ex:137
+#: test/support/value_receipt.ex:75
+#: test/support/world_links.ex:191
+msgid "Name"
+msgstr ""
+
+#: test/support/minimal_ui.ex:1
+msgid "Name (standalone)"
+msgstr ""
+
+#: test/support/inspect_surface_ui.ex:1
+#: test/support/review_item.ex:1
+#: test/support/work_surface_ui.ex:1
+msgctxt "one_of:state"
+msgid "New"
+msgstr ""
+
+#: test/support/review_item.ex:1
+msgid "New items"
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgid "New steward"
+msgstr ""
+
+#: test/support/bucket_words_ui.ex:1
+msgid "New words"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:459
+msgid "Next: Attachments"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "No archived contracts"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "No contracts yet"
+msgstr ""
+
+#: test/support/signed_value.ex:59
+msgid "No decision yet"
+msgstr ""
+
+#: test/support/stock.ex:99
+msgid "No matches"
+msgstr ""
+
+#: test/support/empty_reason.ex:54
+msgid "No name"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "No results"
+msgstr ""
+
+#: test/support/visit_progress_ui.ex:1
+msgid "No steps yet"
+msgstr ""
+
+#: test/support/experience_ui.ex:61
+msgid "No update"
+msgstr ""
+
+#: test/support/diagram_flow.ex:114
+msgid "Node"
+msgstr ""
+
+#: test/support/column_task.ex:1
+msgctxt "one_of:status_detail"
+msgid "None"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:394
+#: test/support/adoption_ui.ex:77
+#: test/support/column_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
+msgctxt "one_of:priority"
+msgid "Normal"
+msgstr ""
+
+#: test/support/appointment_page_ui.ex:1
+msgid "Not booked yet"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:356
+#: test/support/docket.ex:57
+#: test/support/finding_fields_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
+#: test/support/links.ex:135
+#: test/support/links.ex:206
+#: test/support/links.ex:230
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+#: test/support/locked_note_edit_ui.ex:1
+#: test/support/manifest_note.ex:1
+#: test/support/manifest_task.ex:1
+#: test/support/marked_matrix.ex:249
+#: test/support/secured_lease.ex:117
+#: test/support/statement_edit_ui.ex:1
+#: test/support/work_order_document.ex:152
+msgid "Note"
+msgstr ""
+
+#: test/support/links.ex:135
+msgid "Note detail"
+msgstr ""
+
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+msgid "Note title"
+msgstr ""
+
+#: test/support/dossier_notes_review_ui.ex:1
+#: test/support/dossier_page_ui.ex:1
+#: test/support/dossier_review_ui.ex:1
+#: test/support/marked_matrix.ex:249
+#: test/support/referral.ex:1
+#: test/support/ticket.ex:1
+#: test/support/worlds.ex:618
+msgid "Notes"
+msgstr ""
+
+#: test/support/stock.ex:99
+msgid "Nothing in stock"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:199
+msgid "Nothing was saved."
+msgstr ""
+
+#: test/support/lease_edit_ui.ex:1
+#: test/support/statement_term_edit_ui.ex:1
+msgid "Notice"
+msgstr ""
+
+#: test/support/lease_edit_ui.ex:1
+msgid "Notice by"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+msgid "Notice days"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Notice period"
+msgstr ""
+
+#: test/support/diagram_flow.ex:138
+msgid "Offline"
+msgstr ""
+
+#: test/support/signed_value.ex:59
+msgid "On file"
+msgstr ""
+
+#: test/support/dossier_described_page_ui.ex:1
+msgid "Only the dossiers your team can open."
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+#: test/support/links.ex:135
+msgid "Open"
+msgstr ""
+
+#: test/support/desk.ex:135
+#: test/support/desk.ex:209
+#: test/support/stock.ex:129
+#: test/support/stock.ex:173
+#: test/support/stock.ex:99
+msgctxt "one_of:state"
+msgid "Open"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:356
+#: test/support/adoption.ex:394
+#: test/support/adoption_ui.ex:31
+#: test/support/adoption_ui.ex:57
+#: test/support/adoption_ui.ex:6
+#: test/support/adoption_ui.ex:77
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/board_task_ui.ex:52
+#: test/support/board_task_ui.ex:87
+#: test/support/bulk_cards_ui.ex:1
+#: test/support/bulk_presets_ui.ex:1
+#: test/support/bulk_tasks_ui.ex:1
+#: test/support/captioned_task.ex:1
+#: test/support/column_task.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
+#: test/support/linked_filters_ui.ex:1
+#: test/support/links.ex:135
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+#: test/support/live_filters_ui.ex:1
+#: test/support/manifest_task.ex:1
+#: test/support/paginated.ex:1
+#: test/support/sort_only_ui.ex:1
+#: test/support/tabbed_presets_ui.ex:1
+#: test/support/worlds.ex:368
+#: test/support/worlds.ex:496
+#: test/support/worlds.ex:559
+msgctxt "one_of:status"
+msgid "Open"
+msgstr ""
+
+#: test/support/dossier_page_ui.ex:1
+msgid "Open file"
+msgstr ""
+
+#: test/support/manifest_task.ex:1
+msgid "Open tasks"
+msgstr ""
+
+#: test/support/dossier_step_bar_follow_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "Open the file"
+msgstr ""
+
+#: test/support/dossier_page_ui.ex:1
+msgid "Opens the file"
+msgstr ""
+
+#: test/support/work_order_document.ex:152
+#: test/support/worlds.ex:368
+#: test/support/worlds.ex:436
+#: test/support/worlds.ex:496
+#: test/support/worlds.ex:559
+#: test/support/worlds.ex:618
+#: test/support/worlds.ex:695
+#: test/support/worlds.ex:745
+msgid "Order"
+msgstr ""
+
+#: test/support/worlds.ex:436
+msgid "Orders"
+msgstr ""
+
+#: test/support/worlds.ex:436
+msgid "Orders now"
+msgstr ""
+
+#: test/support/marked_matrix.ex:133
+#: test/support/marked_matrix.ex:217
+#: test/support/marked_matrix.ex:249
+#: test/support/marked_matrix.ex:92
+#: test/support/table_displays.ex:101
+#: test/support/table_displays.ex:132
+msgid "Outcome"
+msgstr ""
+
+#: test/support/log_tail.ex:60
+msgid "Output"
+msgstr ""
+
+#: test/support/column_task.ex:1
+msgctxt "one_of:status_detail"
+msgid "Overdue"
+msgstr ""
+
+#: test/support/column_task.ex:1
+msgid "Overdue since {date}"
+msgstr ""
+
+#: test/support/owner_overview_ui.ex:1
+msgid "Overview"
+msgstr ""
+
+#: test/support/appointments_ui.ex:1
+#: test/support/card_visits_ui.ex:1
+#: test/support/document_visits_ui.ex:1
+#: test/support/dossier_described_page_ui.ex:1
+#: test/support/dossier_flow_top_bar_ui.ex:1
+#: test/support/dossier_flow_ui.ex:1
+#: test/support/dossier_page_ui.ex:1
+#: test/support/dossier_review_ui.ex:1
+#: test/support/dossier_step_bar_follow_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
+#: test/support/grouped_visits_ui.ex:1
+#: test/support/headed_visits_ui.ex:1
+#: test/support/marked_matrix.ex:217
+#: test/support/optional_visits_ui.ex:1
+#: test/support/owner_overview_ui.ex:1
+#: test/support/owner_visits_ui.ex:1
+#: test/support/record_page_ui.ex:1
+#: test/support/shared_owner_visits_ui.ex:1
+#: test/support/visit_review_table_ui.ex:1
+msgid "Owner"
+msgstr ""
+
+#: test/support/appointments_ui.ex:1
+msgid "Owner card"
+msgstr ""
+
+#: test/support/shared_owner_visits_ui.ex:1
+msgid "Owner greeting"
+msgstr ""
+
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+msgid "Owner id"
+msgstr ""
+
+#: test/support/packet.ex:64
+msgid "PDF or text, up to 1 KB each"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:524
+msgid "PDF, up to 1 KB each"
+msgstr ""
+
+#: test/support/canvas.ex:172
+msgid "Page"
+msgstr ""
+
+#: test/support/paginated.ex:1
+msgid "Paginated"
+msgstr ""
+
+#: test/support/inspect_surface_ui.ex:1
+#: test/support/work_surface_ui.ex:1
+msgid "Pair"
+msgstr ""
+
+#: test/support/worlds.ex:496
+#: test/support/worlds.ex:559
+msgid "Paper"
+msgstr ""
+
+#: test/support/parcel.ex:229
+#: test/support/parcel.ex:297
+msgid "Parcel"
+msgstr ""
+
+#: test/support/host_words.ex:1
+msgid "Parsed"
+msgstr ""
+
+#: test/support/diff.ex:65
+#: test/support/diff.ex:98
+#: test/support/tree.ex:101
+#: test/support/tree.ex:74
+msgid "Part"
+msgstr ""
+
+#: test/support/diff.ex:98
+#: test/support/tree.ex:101
+#: test/support/tree.ex:74
+msgid "Part card"
+msgstr ""
+
+#: test/support/links.ex:267
+msgid "Participant links"
+msgstr ""
+
+#: test/support/links.ex:135
+#: test/support/links.ex:267
+msgid "Participants"
+msgstr ""
+
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+msgid "Participations"
+msgstr ""
+
+#: test/support/tree.ex:101
+#: test/support/tree.ex:74
+msgid "Parts"
+msgstr ""
+
+#: test/support/diagram_flow.ex:114
+msgid "Patient"
+msgstr ""
+
+#: test/support/referral.ex:1
+msgid "Pending"
+msgstr ""
+
+#: test/support/referral.ex:1
+msgctxt "one_of:status"
+msgid "Pending"
+msgstr ""
+
+#: test/support/dossier_lines_review_ui.ex:1
+#: test/support/dossier_lines_save_bar_ui.ex:1
+msgid "Period"
+msgstr ""
+
+#: test/support/links.ex:135
+#: test/support/links.ex:230
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+msgid "Person"
+msgstr ""
+
+#: test/support/links.ex:267
+msgid "Person detail"
+msgstr ""
+
+#: test/support/links.ex:135
+msgid "Person id"
+msgstr ""
+
+#: test/support/links.ex:230
+msgid "Person name"
+msgstr ""
+
+#: test/support/manifest_note.ex:1
+msgid "Pinned"
+msgstr ""
+
+#: test/support/empty_reason.ex:54
+msgid "Places"
+msgstr ""
+
+#: test/support/leave_request_page_ui.ex:1
+#: test/support/marked_value.ex:93
+msgid "Plain"
+msgstr ""
+
+#: test/support/marked_matrix.ex:249
+msgid "Plain notes"
+msgstr ""
+
+#: test/support/shared_owner_visits_ui.ex:1
+msgid "Plain visits"
+msgstr ""
+
+#: test/support/tape.ex:32
+#: test/support/time_travel.ex:47
+msgid "Plan"
+msgstr ""
+
+#: test/support/tape.ex:32
+msgid "Plan history"
+msgstr ""
+
+#: test/support/predicate_names.ex:126
+#: test/support/predicate_names.ex:48
+msgctxt "one_of:stage?"
+msgid "Planned"
+msgstr ""
+
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+msgctxt "one_of:role"
+msgid "Planner"
+msgstr ""
+
+#: test/support/post.ex:1
+msgid "Post"
+msgstr ""
+
+#: test/support/canvas.ex:172
+msgid "Posts"
+msgstr ""
+
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "Previous: Choose a template"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+#: test/support/agreement_document_ui.ex:75
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+#: test/support/listing_edit_ui.ex:1
+#: test/support/work_order_document.ex:152
+msgid "Price"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:279
+msgid "Price each"
+msgstr ""
+
+#: test/support/export_contract.ex:103
+msgid "Priced name"
+msgstr ""
+
+#: test/support/prompt_scope.ex:132
+#: test/support/prompt_scope.ex:190
+msgid "Principal"
+msgstr ""
+
+#: test/support/prompt_scope.ex:161
+msgid "Principal id"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:394
+#: test/support/adoption_ui.ex:77
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:52
+#: test/support/column_task.ex:1
+#: test/support/l10n_review_fixtures.ex:2
+#: test/support/manifest_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
+msgid "Priority"
+msgstr ""
+
+#: test/support/canvas.ex:172
+msgid "Product"
+msgstr ""
+
+#: test/support/dossier_described_ui.ex:1
+#: test/support/dossier_flow_top_bar_ui.ex:1
+#: test/support/visit_progress_ui.ex:1
+msgid "Progress"
+msgstr ""
+
+#: test/support/bulk_tasks_ui.ex:1
+msgid "Project"
+msgstr ""
+
+#: test/support/promotion.ex:1
+msgid "Promotion"
+msgstr ""
+
+#: test/support/work_surface_ui.ex:1
+msgid "Proof"
+msgstr ""
+
+#: test/support/host_words.ex:1
+#: test/support/hub_ui.ex:1
+msgid "Property"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Property name"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Property names"
+msgstr ""
+
+#: test/support/action_handler_fixtures.ex:22
+#: test/support/experience_ui.ex:136
+msgid "Protected"
+msgstr ""
+
+#: test/support/host_words.ex:1
+msgid "Proved"
+msgstr ""
+
+#: test/support/canvas.ex:172
+msgid "Publish summary"
+msgstr ""
+
+#: test/support/article.ex:1
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+msgctxt "one_of:status"
+msgid "Published"
+msgstr ""
+
+#: test/support/manifest_task.ex:1
+msgid "Purge"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:117
+msgid "Quote"
+msgstr ""
+
+#: test/support/secured_lease.ex:117
+msgid "Rate"
+msgstr ""
+
+#: test/support/ticket.ex:1
+msgid "Rating"
+msgstr ""
+
+#: test/support/canvas.ex:172
+#: test/support/host_words.ex:1
+#: test/support/masked_canvas.ex:59
+msgid "Read"
+msgstr ""
+
+#: test/support/signed_value.ex:59
+msgid "Read by nobody"
+msgstr ""
+
+#: test/support/experience_ui.ex:101
+msgid "Read only"
+msgstr ""
+
+#: test/support/visit_document_ui.ex:1
+msgid "Read-only"
+msgstr ""
+
+#: test/support/desk.ex:135
+#: test/support/leave_request_page_ui.ex:1
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Reason"
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgid "Reason, which the holder reads"
+msgstr ""
+
+#: test/support/prompt_scope.ex:161
+msgid "Reassign"
+msgstr ""
+
+#: test/support/parcel.ex:229
+#: test/support/parcel.ex:297
+msgid "Recall"
+msgstr ""
+
+#: test/support/diff.ex:65
+#: test/support/marked_matrix.ex:156
+#: test/support/marked_matrix.ex:92
+#: test/support/value_receipt.ex:137
+#: test/support/value_receipt.ex:75
+#: test/support/worlds.ex:496
+#: test/support/worlds.ex:559
+msgid "Receipt"
+msgstr ""
+
+#: test/support/tape.ex:32
+msgid "Recent"
+msgstr ""
+
+#: test/support/composed_columns_ui.ex:2
+msgid "Record"
+msgstr ""
+
+#: test/support/world_tenants.ex:179
+#: test/support/worlds.ex:368
+#: test/support/worlds.ex:695
+msgid "Recount"
+msgstr ""
+
+#: test/support/referral.ex:1
+msgid "Referral"
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgid "Refuse"
+msgstr ""
+
+#: test/support/signup.ex:36
+msgid "Registered."
+msgstr ""
+
+#: test/support/masked_canvas.ex:59
+msgid "Registry"
+msgstr ""
+
+#: test/support/bulk_cards_ui.ex:1
+#: test/support/bulk_presets_ui.ex:1
+#: test/support/bulk_tasks_ui.ex:1
+msgid "Reject"
+msgstr ""
+
+#: test/support/signed_value.ex:59
+msgid "Rejected"
+msgstr ""
+
+#: test/support/bulk_cards_ui.ex:1
+#: test/support/bulk_presets_ui.ex:1
+#: test/support/bulk_tasks_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
+#: test/support/linked_filters_ui.ex:1
+#: test/support/live_filters_ui.ex:1
+#: test/support/sort_only_ui.ex:1
+#: test/support/tabbed_presets_ui.ex:1
+msgctxt "one_of:status"
+msgid "Rejected"
+msgstr ""
+
+#: test/support/parcel.ex:229
+#: test/support/parcel.ex:297
+msgid "Release"
+msgstr ""
+
+#: test/support/parcel.ex:229
+#: test/support/parcel.ex:297
+msgid "Released"
+msgstr ""
+
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgid "Remark"
+msgstr ""
+
+#: test/support/parcel.ex:229
+#: test/support/parcel.ex:297
+#: test/support/worlds.ex:695
+msgid "Rename"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+#: test/support/agreement_document_ui.ex:75
+#: test/support/statement_term_edit_ui.ex:1
+msgid "Renewal"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgctxt "one_of:status"
+msgid "Renewal scheduled"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Renews soon"
+msgstr ""
+
+#: test/support/contested_lease.ex:149
+#: test/support/lease_edit_ui.ex:1
+msgid "Rent"
+msgstr ""
+
+#: test/support/dossier_acts_ui.ex:1
+#: test/support/manifest_task.ex:1
+msgid "Reopen"
+msgstr ""
+
+#: test/support/bucket_words_ui.ex:1
+#: test/support/bucket_words_ui.ex:60
+#: test/support/editable_words_ui.ex:1
+#: test/support/editable_words_ui.ex:26
+#: test/support/word_report_ui.ex:48
+msgid "Replacement"
+msgstr ""
+
+#: test/support/adoption.ex:243
+msgid "Reprioritize"
+msgstr ""
+
+#: test/support/leave_desk_ui.ex:1
+#: test/support/leave_request_page_ui.ex:1
+#: test/support/signed_value.ex:59
+msgid "Request"
+msgstr ""
+
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Requests"
+msgstr ""
+
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Requests as cards"
+msgstr ""
+
+#: test/support/leave_desk_ui.ex:1
+msgid "Requests as rows"
+msgstr ""
+
+#: test/support/leave_desk_ui.ex:1
+msgid "Requests to decide"
+msgstr ""
+
+#: test/support/measure_reason.ex:101
+msgid "Rests on"
+msgstr ""
+
+#: test/support/table_displays.ex:101
+#: test/support/table_displays.ex:132
+msgid "Result"
+msgstr ""
+
+#: test/support/marked_matrix.ex:92
+msgid "Results"
+msgstr ""
+
+#: test/support/submission.ex:1
+#: test/support/visit_review_ui.ex:1
+msgid "Review"
+msgstr ""
+
+#: test/support/review_item.ex:1
+msgid "Review item"
+msgstr ""
+
+#: test/support/statement_edit_ui.ex:1
+msgid "Reviewing the statement"
+msgstr ""
+
+#: test/support/marked_value.ex:340
+msgid "Right"
+msgstr ""
+
+#: test/support/value_receipt.ex:75
+msgid "Risk score"
+msgstr ""
+
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+#: test/support/enrollment.ex:1
+#: test/support/enrollment.ex:79
+msgid "Role"
+msgstr ""
+
+#: test/support/signed_value.ex:59
+msgid "Rule"
+msgstr ""
+
+#: test/support/log_tail.ex:60
+msgid "Run"
+msgstr ""
+
+#: test/support/predicate_names.ex:48
+msgid "Run?"
+msgstr ""
+
+#: test/support/predicate_names.ex:48
+msgid "Runs?"
+msgstr ""
+
+#: test/support/statement_edit_ui.ex:1
+msgid "Save and finish"
+msgstr ""
+
+#: test/support/statement_edit_ui.ex:1
+msgid "Save progress"
+msgstr ""
+
+#: test/support/statement_edit_ui.ex:1
+msgid "Save with %{count} values unchecked?"
+msgstr ""
+
+#: test/support/statement_edit_ui.ex:1
+msgid "Save with 1 value unchecked?"
+msgstr ""
+
+#: test/support/statement_edit_ui.ex:1
+msgid "Saved and finished."
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgid "Says hello"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:279
+#: test/support/appointment_page_ui.ex:1
+#: test/support/headed_visits_ui.ex:1
+msgid "Schedule"
+msgstr ""
+
+#: test/support/appointments_ui.ex:1
+#: test/support/document_visits_ui.ex:1
+#: test/support/grouped_visits_ui.ex:1
+#: test/support/headed_visits_ui.ex:1
+#: test/support/linked_visits_ui.ex:1
+#: test/support/optional_visits_ui.ex:1
+#: test/support/owner_visits_ui.ex:1
+#: test/support/previewed_visits_ui.ex:1
+#: test/support/record_page_ui.ex:1
+#: test/support/visit_review_table_ui.ex:1
+#: test/support/word_report_ui.ex:78
+msgctxt "one_of:status"
+msgid "Scheduled"
+msgstr ""
+
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+msgid "Scheduled at"
+msgstr ""
+
+#: test/support/appointment_page_ui.ex:1
+#: test/support/appointments_ui.ex:1
+#: test/support/document_visits_ui.ex:1
+#: test/support/grouped_visits_ui.ex:1
+#: test/support/headed_visits_ui.ex:1
+#: test/support/owner_visits_ui.ex:1
+#: test/support/visit_document_ui.ex:1
+#: test/support/visit_review_table_ui.ex:1
+#: test/support/visit_review_ui.ex:1
+msgid "Scheduled for"
+msgstr ""
+
+#: test/support/promotion.ex:1
+msgid "Scheduling"
+msgstr ""
+
+#: test/support/bulk_cards_ui.ex:1
+#: test/support/bulk_presets_ui.ex:1
+#: test/support/bulk_tasks_ui.ex:1
+#: test/support/host_words.ex:1
+#: test/support/linked_filters_ui.ex:1
+#: test/support/live_filters_ui.ex:1
+#: test/support/marked_matrix.ex:249
+#: test/support/marked_value.ex:156
+#: test/support/marked_value.ex:235
+#: test/support/marked_value.ex:93
+#: test/support/sort_only_ui.ex:1
+#: test/support/tabbed_presets_ui.ex:1
+#: test/support/value_receipt.ex:137
+msgid "Score"
+msgstr ""
+
+#: test/support/parcel.ex:229
+msgid "Seal"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Search contracts or vendors"
+msgstr ""
+
+#: test/support/dossier_lines_review_ui.ex:1
+#: test/support/dossier_notes_review_ui.ex:1
+#: test/support/dossier_page_ui.ex:1
+#: test/support/dossier_review_ui.ex:1
+msgid "Sections"
+msgstr ""
+
+#: test/support/secured_lease.ex:117
+msgid "Secure lease"
+msgstr ""
+
+#: test/support/appointment_page_ui.ex:1
+msgid "Seen and signed off"
+msgstr ""
+
+#: test/support/table_displays.ex:78
+msgid "Seen at"
+msgstr ""
+
+#: test/support/card_visits_ui.ex:1
+#: test/support/visit_review_table_ui.ex:1
+msgid "Seen by"
+msgstr ""
+
+#: test/support/submission_select_ui.ex:1
+msgid "Select"
+msgstr ""
+
+#: test/support/appointments_ui.ex:1
+msgctxt "select_context"
+msgid "Select appointment"
+msgstr ""
+
+#: test/support/value_receipt.ex:75
+msgctxt "select_context"
+msgid "Select case"
+msgstr ""
+
+#: test/support/composed_columns_ui.ex:2
+msgctxt "select_context"
+msgid "Select chosen"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgctxt "select_context"
+msgid "Select contract"
+msgstr ""
+
+#: test/support/adoption_ui.ex:77
+#: test/support/graph.ex:64
+#: test/support/graph.ex:87
+msgctxt "select_context"
+msgid "Select job"
+msgstr ""
+
+#: test/support/links.ex:135
+msgctxt "select_context"
+msgid "Select note"
+msgstr ""
+
+#: test/support/worlds.ex:436
+msgctxt "select_context"
+msgid "Select order"
+msgstr ""
+
+#: test/support/parcel.ex:297
+msgctxt "select_context"
+msgid "Select parcel"
+msgstr ""
+
+#: test/support/tree.ex:101
+#: test/support/tree.ex:74
+msgctxt "select_context"
+msgid "Select part"
+msgstr ""
+
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+msgctxt "select_context"
+msgid "Select person"
+msgstr ""
+
+#: test/support/leave_desk_ui.ex:1
+#: test/support/leave_request_page_ui.ex:1
+msgctxt "select_context"
+msgid "Select request"
+msgstr ""
+
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgctxt "select_context"
+msgid "Select task"
+msgstr ""
+
+#: test/support/marked_value.ex:156
+msgctxt "select_context"
+msgid "Select value"
+msgstr ""
+
+#: test/support/linked_visits_ui.ex:1
+msgctxt "select_context"
+msgid "Select visit"
+msgstr ""
+
+#: test/support/inspect_surface_ui.ex:1
+#: test/support/work_surface_ui.ex:1
+msgctxt "select_context"
+msgid "Select word ctx"
+msgstr ""
+
+#: test/support/submission_select_ui.ex:61
+msgid "Selected"
+msgstr ""
+
+#: test/support/stock.ex:129
+#: test/support/stock.ex:99
+msgid "Sell"
+msgstr ""
+
+#: test/support/dossier_flow_top_bar_ui.ex:1
+#: test/support/dossier_flow_ui.ex:1
+msgid "Send"
+msgstr ""
+
+#: test/support/leave_desk_ui.ex:1
+msgid "Send back"
+msgstr ""
+
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Send back for another date"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+#: test/support/agreement_document_ui.ex:75
+msgid "Service"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Service agreement"
+msgstr ""
+
+#: test/support/work_order_document.ex:152
+msgid "Service id"
+msgstr ""
+
+#: test/support/board_task_ui.ex:110
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/enum_types.ex:15
+msgid "Severity"
+msgstr ""
+
+#: test/support/marked_matrix.ex:133
+#: test/support/marked_matrix.ex:249
+#: test/support/table_displays.ex:132
+msgctxt "one_of:arm"
+msgid "Shadow"
+msgstr ""
+
+#: test/support/metered_budget.ex:66
+msgid "Share"
+msgstr ""
+
+#: test/support/stock.ex:129
+msgid "Shelf"
+msgstr ""
+
+#: test/support/word_report_ui.ex:100
+msgid "Shortest word to list"
+msgstr ""
+
+#: test/support/article.ex:1
+msgid "Shout title"
+msgstr ""
+
+#: test/support/card_visits_ui.ex:1
+msgid "Show clinic"
+msgstr ""
+
+#: test/support/marked_value.ex:156
+msgid "Show its history"
+msgstr ""
+
+#: test/support/visit_document_ui.ex:1
+msgid "Show referral"
+msgstr ""
+
+#: test/support/host_words.ex:1
+msgid "Signed"
+msgstr ""
+
+#: test/support/signed_value.ex:59
+msgid "Signed value"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+#: test/support/agreement_document_ui.ex:75
+#: test/support/work_order_document.ex:152
+msgid "Site"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+#: test/support/agreement_document_ui.ex:75
+msgid "Sites"
+msgstr ""
+
+#: test/support/table_displays.ex:101
+#: test/support/table_displays.ex:132
+msgctxt "one_of:outcome"
+msgid "Skipped"
+msgstr ""
+
+#: test/support/promotion.ex:1
+msgid "Slug"
+msgstr ""
+
+#: test/support/referral.ex:1
+msgid "Soft delete"
+msgstr ""
+
+#: test/support/stock.ex:129
+#: test/support/stock.ex:173
+#: test/support/stock.ex:99
+msgctxt "one_of:state"
+msgid "Sold"
+msgstr ""
+
+#: test/support/metered_budget.ex:66
+msgid "Spent"
+msgstr ""
+
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+#: test/support/board_counts.ex:224
+#: test/support/enum_types.ex:15
+#: test/support/manifest_note.ex:1
+msgid "Stage"
+msgstr ""
+
+#: test/support/predicate_names.ex:126
+msgid "Stage?"
+msgstr ""
+
+#: test/support/bulk_presets_ui.ex:1
+msgid "Stamp"
+msgstr ""
+
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+#: test/support/canvas.ex:172
+msgid "Start"
+msgstr ""
+
+#: test/support/dossier_step_bar_follow_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "Start blank"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Start date"
+msgstr ""
+
+#: test/support/calendar_event.ex:121
+#: test/support/calendar_event.ex:151
+msgid "Starts at"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:117
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+#: test/support/calendar_event.ex:180
+#: test/support/calendar_event.ex:216
+#: test/support/calendar_event.ex:80
+#: test/support/leave_desk_ui.ex:1
+#: test/support/leave_request_page_ui.ex:1
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Starts on"
+msgstr ""
+
+#: test/support/desk.ex:135
+#: test/support/desk.ex:209
+#: test/support/dossier_acts_ui.ex:1
+#: test/support/dossier_review_ui.ex:1
+#: test/support/host_word.ex:143
+#: test/support/inspect_surface_ui.ex:1
+#: test/support/labelled_report_ui.ex:1
+#: test/support/leave_desk_ui.ex:1
+#: test/support/leave_request_page_ui.ex:1
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+#: test/support/review_item.ex:1
+#: test/support/stock.ex:129
+#: test/support/stock.ex:173
+#: test/support/stock.ex:99
+#: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
+#: test/support/word_report_ui.ex:1
+#: test/support/word_report_ui.ex:100
+#: test/support/word_report_ui.ex:23
+#: test/support/work_surface_ui.ex:1
+msgid "State"
+msgstr ""
+
+#: test/support/statement_edit_ui.ex:1
+#: test/support/statement_term_edit_ui.ex:1
+msgid "Statement"
+msgstr ""
+
+#: test/support/action_handler_fixtures.ex:152
+#: test/support/adoption.ex:243
+#: test/support/adoption_ui.ex:31
+#: test/support/adoption_ui.ex:57
+#: test/support/adoption_ui.ex:6
+#: test/support/adoption_ui.ex:77
+#: test/support/appointment_page_ui.ex:1
+#: test/support/appointments_ui.ex:1
+#: test/support/article.ex:1
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/board_task_ui.ex:52
+#: test/support/board_task_ui.ex:87
+#: test/support/bulk_cards_ui.ex:1
+#: test/support/bulk_presets_ui.ex:1
+#: test/support/bulk_tasks_ui.ex:1
+#: test/support/calendar_event.ex:180
+#: test/support/calendar_event.ex:80
+#: test/support/captioned_task.ex:1
+#: test/support/column_task.ex:1
+#: test/support/diagram_flow.ex:114
+#: test/support/document_visits_ui.ex:1
+#: test/support/export_contract.ex:103
+#: test/support/export_contract.ex:164
+#: test/support/grouped_bulk_tasks_ui.ex:1
+#: test/support/grouped_visits_ui.ex:1
+#: test/support/headed_visits_ui.ex:1
+#: test/support/hub_ui.ex:1
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+#: test/support/linked_filters_ui.ex:1
+#: test/support/linked_visits_ui.ex:1
+#: test/support/links.ex:135
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+#: test/support/live_filters_ui.ex:1
+#: test/support/log_tail.ex:60
+#: test/support/log_tail.ex:93
+#: test/support/manifest_task.ex:1
+#: test/support/marked_value.ex:156
+#: test/support/marked_value.ex:206
+#: test/support/marked_value.ex:93
+#: test/support/optional_visits_ui.ex:1
+#: test/support/owner_visits_ui.ex:1
+#: test/support/paginated.ex:1
+#: test/support/previewed_visits_ui.ex:1
+#: test/support/record_page_ui.ex:1
+#: test/support/referral.ex:1
+#: test/support/sort_only_ui.ex:1
+#: test/support/tabbed_presets_ui.ex:1
+#: test/support/value_receipt.ex:75
+#: test/support/visit_document_ui.ex:1
+#: test/support/visit_review_table_ui.ex:1
+#: test/support/visit_review_ui.ex:1
+#: test/support/word_report_ui.ex:78
+#: test/support/worlds.ex:368
+#: test/support/worlds.ex:436
+msgid "Status"
+msgstr ""
+
+#: test/support/column_task.ex:1
+msgid "Status detail"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Status help"
+msgstr ""
+
+#: test/support/referral.ex:1
+msgid "Status label"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Statuses update nightly."
+msgstr ""
+
+#: test/support/dossier_step_bar_follow_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "Step actions"
+msgstr ""
+
+#: test/support/desk.ex:135
+msgid "Steps"
+msgstr ""
+
+#: test/support/host_word.ex:237
+msgid "Steward"
+msgstr ""
+
+#: test/support/captioned_task.ex:1
+msgid "Still to do"
+msgstr ""
+
+#: test/support/enrollment.ex:118
+#: test/support/links.ex:135
+#: test/support/links.ex:206
+#: test/support/ticket.ex:1
+#: test/support/ticket_search_ui.ex:1
+msgid "Subject"
+msgstr ""
+
+#: test/support/links.ex:206
+msgid "Subject label"
+msgstr ""
+
+#: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
+msgid "Submission"
+msgstr ""
+
+#: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
+msgctxt "one_of:state"
+msgid "Submitted"
+msgstr ""
+
+#: test/support/appointment_page_ui.ex:1
+#: test/support/dossier_page_ui.ex:1
+#: test/support/listing_edit_ui.ex:1
+#: test/support/table_displays.ex:78
+msgid "Summary"
+msgstr ""
+
+#: test/support/packet.ex:64
+msgid "Supporting documents"
+msgstr ""
+
+#: test/support/predicate_names.ex:48
+msgid "Sure?"
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgid "Sync"
+msgstr ""
+
+#: test/support/log_tail.ex:60
+msgid "System"
+msgstr ""
+
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+msgid "Table"
+msgstr ""
+
+#: test/support/column_task.ex:1
+msgid "Tag count"
+msgstr ""
+
+#: test/support/ticket.ex:1
+#: test/support/ticket_search_ui.ex:1
+msgid "Tags"
+msgstr ""
+
+#: test/support/adoption_ui.ex:31
+#: test/support/adoption_ui.ex:57
+msgid "Take it"
+msgstr ""
+
+#: test/support/worlds.ex:496
+#: test/support/worlds.ex:559
+msgid "Tape"
+msgstr ""
+
+#: test/support/canvas.ex:172
+#: test/support/experience_ui.ex:10
+#: test/support/grouped_bulk_tasks_ui.ex:1
+#: test/support/manifest_task.ex:1
+#: test/support/prompt_scope.ex:132
+#: test/support/prompt_scope.ex:161
+#: test/support/prompt_scope.ex:190
+msgid "Task"
+msgstr ""
+
+#: test/support/manifest_note.ex:1
+msgctxt "one_of:kind"
+msgid "Task"
+msgstr ""
+
+#: test/support/grouped_bulk_tasks_ui.ex:1
+msgid "Task detail"
+msgstr ""
+
+#: test/support/enrollment.ex:1
+#: test/support/enrollment.ex:79
+#: test/support/leave_desk_ui.ex:1
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Team"
+msgstr ""
+
+#: test/support/contested_lease.ex:149
+msgid "Tenant"
+msgstr ""
+
+#: test/support/contested_lease.ex:149
+#: test/support/statement_term_edit_ui.ex:1
+msgid "Term"
+msgstr ""
+
+#: test/support/lease_edit_ui.ex:1
+msgid "Terms"
+msgstr ""
+
+#: test/support/world_tenants.ex:213
+msgid "Text"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:279
+msgid "The first day the prices apply."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:279
+msgid "The item being priced."
+msgstr ""
+
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+msgid "Their notes"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:315
+msgid "Their reference"
+msgstr ""
+
+#: test/support/dossier_ai_alert_ui.ex:1
+#: test/support/dossier_message_link_ui.ex:1
+msgid "These values were filled in for you"
+msgstr ""
+
+#: test/support/masked_canvas.ex:59
+msgid "Thing"
+msgstr ""
+
+#: test/support/dossier_page_ui.ex:1
+msgid "This dossier is closed"
+msgstr ""
+
+#: test/support/action_handler_fixtures.ex:152
+#: test/support/ticket.ex:1
+#: test/support/ticket_search_ui.ex:1
+msgid "Ticket"
+msgstr ""
+
+#: test/support/tape.ex:32
+#: test/support/time_travel.ex:47
+msgid "Tier"
+msgstr ""
+
+#: test/support/lease_edit_ui.ex:1
+msgid "Timeline"
+msgstr ""
+
+#: test/support/adoption.ex:243
+#: test/support/adoption.ex:295
+#: test/support/adoption.ex:315
+#: test/support/adoption.ex:335
+#: test/support/adoption.ex:356
+#: test/support/adoption.ex:394
+#: test/support/adoption_ui.ex:31
+#: test/support/adoption_ui.ex:57
+#: test/support/adoption_ui.ex:6
+#: test/support/adoption_ui.ex:77
+#: test/support/appointment_page_ui.ex:1
+#: test/support/appointments_ui.ex:1
+#: test/support/article.ex:1
+#: test/support/bulk_cards_ui.ex:1
+#: test/support/bulk_presets_ui.ex:1
+#: test/support/bulk_tasks_ui.ex:1
+#: test/support/calendar_event.ex:121
+#: test/support/calendar_event.ex:151
+#: test/support/calendar_event.ex:180
+#: test/support/calendar_event.ex:216
+#: test/support/calendar_event.ex:80
+#: test/support/captioned_task.ex:1
+#: test/support/card_visits_ui.ex:1
+#: test/support/column_task.ex:1
+#: test/support/desk.ex:135
+#: test/support/desk.ex:180
+#: test/support/desk.ex:209
+#: test/support/desk.ex:229
+#: test/support/docket.ex:57
+#: test/support/document_visits_ui.ex:1
+#: test/support/dossier_notes_review_ui.ex:1
+#: test/support/finding_fields_ui.ex:1
+#: test/support/grouped_bulk_tasks_ui.ex:1
+#: test/support/grouped_visits_ui.ex:1
+#: test/support/headed_visits_ui.ex:1
+#: test/support/lease_edit_ui.ex:1
+#: test/support/leave_desk_ui.ex:1
+#: test/support/leave_request_page_ui.ex:1
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+#: test/support/linked_filters_ui.ex:1
+#: test/support/linked_visits_ui.ex:1
+#: test/support/links.ex:135
+#: test/support/links.ex:206
+#: test/support/links.ex:230
+#: test/support/links.ex:267
+#: test/support/links.ex:333
+#: test/support/listing_edit_ui.ex:1
+#: test/support/live_filters_ui.ex:1
+#: test/support/locked_note_edit_ui.ex:1
+#: test/support/manifest_note.ex:1
+#: test/support/manifest_task.ex:1
+#: test/support/optional_visits_ui.ex:1
+#: test/support/owner_overview_ui.ex:1
+#: test/support/owner_visits_ui.ex:1
+#: test/support/packet.ex:64
+#: test/support/packet.ex:92
+#: test/support/post.ex:1
+#: test/support/previewed_visits_ui.ex:1
+#: test/support/prompt_scope.ex:132
+#: test/support/prompt_scope.ex:161
+#: test/support/prompt_scope.ex:190
+#: test/support/receipt.ex:51
+#: test/support/record_page_ui.ex:1
+#: test/support/shared_owner_visits_ui.ex:1
+#: test/support/sort_only_ui.ex:1
+#: test/support/statement_edit_ui.ex:1
+#: test/support/statement_term_edit_ui.ex:1
+#: test/support/submission.ex:1
+#: test/support/submission_select_ui.ex:1
+#: test/support/submission_select_ui.ex:32
+#: test/support/submission_select_ui.ex:61
+#: test/support/tabbed_presets_ui.ex:1
+#: test/support/tagged_tasks_ui.ex:1
+#: test/support/visit_document_ui.ex:1
+#: test/support/visit_progress_ui.ex:1
+#: test/support/visit_review_table_ui.ex:1
+#: test/support/visit_review_ui.ex:1
+#: test/support/word_report_ui.ex:78
+#: test/support/world_links.ex:114
+#: test/support/world_tenants.ex:179
+#: test/support/worlds.ex:368
+#: test/support/worlds.ex:436
+#: test/support/worlds.ex:496
+#: test/support/worlds.ex:559
+#: test/support/worlds.ex:618
+#: test/support/worlds.ex:695
+#: test/support/worlds.ex:745
+msgid "Title"
+msgstr ""
+
+#: test/support/enum_types.ex:15
+msgctxt "enum:Elixir.AshA2ui.Test.Stage"
+msgid "To Do"
+msgstr ""
+
+#: test/support/board_counts.ex:224
+#: test/support/board_task_ui.ex:1
+#: test/support/board_task_ui.ex:132
+msgid "To do"
+msgstr ""
+
+#: test/support/board_counts.ex:132
+#: test/support/board_counts.ex:180
+#: test/support/board_counts.ex:224
+msgctxt "one_of:stage"
+msgid "Todo"
+msgstr ""
+
+#: test/support/measure_reason.ex:101
+#: test/support/measure_reason.ex:55
+msgid "Topic"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:134
+#: test/support/agreement_document_ui.ex:162
+#: test/support/agreement_document_ui.ex:199
+#: test/support/agreement_document_ui.ex:237
+#: test/support/agreement_document_ui.ex:279
+#: test/support/agreement_document_ui.ex:336
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:401
+#: test/support/agreement_document_ui.ex:427
+#: test/support/agreement_document_ui.ex:459
+#: test/support/work_order_document.ex:152
+msgid "Total"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:75
+msgid "Total contract value"
+msgstr ""
+
+#: test/support/worlds.ex:368
+msgid "Totals"
+msgstr ""
+
+#: test/support/action_handler_fixtures.ex:194
+msgid "Touch"
+msgstr ""
+
+#: test/support/action_handler_fixtures.ex:194
+msgid "Touched"
+msgstr ""
+
+#: test/support/promotion.ex:1
+msgid "Trial days"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Try other words or filters."
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:367
+msgid "Type it, or mark it reviewed to leave it blank."
+msgstr ""
+
+#: test/support/table_displays.ex:101
+#: test/support/table_displays.ex:132
+msgctxt "one_of:outcome"
+msgid "Unmeasured"
+msgstr ""
+
+#: test/support/world_tenants.ex:179
+msgid "Unsure"
+msgstr ""
+
+#: test/support/diff.ex:98
+#: test/support/graph.ex:87
+#: test/support/tree.ex:101
+msgid "Untold"
+msgstr ""
+
+#: test/support/word_report_ui.ex:121
+#: test/support/work_surface_ui.ex:1
+msgid "Up to"
+msgstr ""
+
+#: test/support/canvas.ex:172
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+#: test/support/world_tenants.ex:179
+msgid "Update"
+msgstr ""
+
+#: test/support/kitchen_sink.ex:1
+#: test/support/kitchen_sink_v1_ui.ex:1
+msgid "Updated at"
+msgstr ""
+
+#: test/support/desk.ex:135
+#: test/support/manifest_task.ex:1
+#: test/support/tagged_tasks_ui.ex:1
+msgid "Urgent"
+msgstr ""
+
+#: test/support/predicate_names.ex:48
+msgid "Urgent?"
+msgstr ""
+
+#: test/support/export_contract.ex:164
+#: test/support/marked_value.ex:156
+#: test/support/marked_value.ex:235
+#: test/support/marked_value.ex:93
+msgid "Value"
+msgstr ""
+
+#: test/support/log_tail.ex:60
+#: test/support/log_tail.ex:93
+#: test/support/value_receipt.ex:137
+#: test/support/value_receipt.ex:75
+msgid "Value receipt case"
+msgstr ""
+
+#: test/support/marked_matrix.ex:249
+msgid "Valueless"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Vendor"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Verified"
+msgstr ""
+
+#: test/support/desk.ex:135
+msgid "Version"
+msgstr ""
+
+#: test/support/board_task_ui.ex:110
+#: test/support/board_task_ui.ex:132
+#: test/support/board_task_ui.ex:188
+#: test/support/enum_types.ex:15
+msgctxt "enum:Elixir.AshA2ui.Test.Severity"
+msgid "Very high"
+msgstr ""
+
+#: test/support/diagram_flow.ex:114
+#: test/support/linked_visits_ui.ex:1
+#: test/support/table_displays.ex:78
+#: test/support/visit_document_ui.ex:1
+msgid "Visit"
+msgstr ""
+
+#: test/support/linked_visits_ui.ex:1
+msgid "Visit card"
+msgstr ""
+
+#: test/support/headed_visits_ui.ex:1
+msgid "Visit history"
+msgstr ""
+
+#: test/support/empty_reason.ex:54
+msgid "Visited at"
+msgstr ""
+
+#: test/support/grouped_visits_ui.ex:1
+#: test/support/headed_visits_ui.ex:1
+#: test/support/optional_visits_ui.ex:1
+#: test/support/owner_overview_ui.ex:1
+#: test/support/owner_visits_ui.ex:1
+#: test/support/shared_owner_visits_ui.ex:1
+msgid "Visits"
+msgstr ""
+
+#: test/support/record_page_ui.ex:1
+msgid "Visits & follow-ups"
+msgstr ""
+
+#: test/support/diagram_flow.ex:114
+msgid "Visits in flight"
+msgstr ""
+
+#: test/support/leave_desk_ui.ex:1
+#: test/support/leave_request_page_ui.ex:1
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgctxt "one_of:state"
+msgid "Waiting"
+msgstr ""
+
+#: test/support/diagram_flow.ex:114
+msgctxt "one_of:status"
+msgid "Waiting"
+msgstr ""
+
+#: test/support/calendar_event.ex:121
+#: test/support/stock.ex:129
+msgid "Week"
+msgstr ""
+
+#: test/support/desk.ex:180
+#: test/support/enrollment.ex:1
+#: test/support/enrollment.ex:118
+#: test/support/enrollment.ex:79
+msgid "What"
+msgstr ""
+
+#: test/support/diff.ex:65
+msgid "What changes"
+msgstr ""
+
+#: test/support/graph.ex:64
+msgid "What feeds what"
+msgstr ""
+
+#: test/support/predicate_names.ex:48
+msgid "What?"
+msgstr ""
+
+#: test/support/desk.ex:180
+msgid "When"
+msgstr ""
+
+#: test/support/diagram_flow.ex:114
+msgid "Where every visit is right now."
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "Where the work happens.\n\n**Portfolio** — every property of the account."
+msgstr ""
+
+#: test/support/value_receipt.ex:75
+msgid "Where this came from"
+msgstr ""
+
+#: test/support/enrollment.ex:1
+#: test/support/enrollment.ex:118
+#: test/support/enrollment.ex:79
+msgid "Who"
+msgstr ""
+
+#: test/support/enrollment.ex:1
+msgid "Who is enrolling?"
+msgstr ""
+
+#: test/support/dossier_page_ui.ex:1
+msgid "Who looks after it"
+msgstr ""
+
+#: test/support/diff.ex:65
+#: test/support/marked_matrix.ex:156
+#: test/support/marked_matrix.ex:92
+#: test/support/worlds.ex:496
+#: test/support/worlds.ex:559
+msgid "Why"
+msgstr ""
+
+#: test/support/leave_requests_ui.ex:1
+#: test/support/leave_requests_ui.ex:65
+msgid "Why are these declined?"
+msgstr ""
+
+#: test/support/host_word.ex:143
+msgid "Why is it refused?"
+msgstr ""
+
+#: test/support/action_handler_fixtures.ex:194
+msgid "Widget"
+msgstr ""
+
+#: test/support/host_word.ex:222
+msgid "Wipe"
+msgstr ""
+
+#: test/support/bucket_words_ui.ex:1
+#: test/support/bucket_words_ui.ex:60
+#: test/support/editable_words_ui.ex:1
+#: test/support/editable_words_ui.ex:26
+#: test/support/inspect_surface_ui.ex:1
+#: test/support/labelled_report_ui.ex:1
+#: test/support/word_report_ui.ex:1
+#: test/support/word_report_ui.ex:100
+#: test/support/word_report_ui.ex:121
+#: test/support/word_report_ui.ex:23
+#: test/support/word_report_ui.ex:48
+#: test/support/work_surface_ui.ex:1
+msgid "Word"
+msgstr ""
+
+#: test/support/inspect_surface_ui.ex:1
+#: test/support/work_surface_ui.ex:1
+msgid "Word ctx"
+msgstr ""
+
+#: test/support/marked_matrix.ex:156
+msgid "Words"
+msgstr ""
+
+#: test/support/lease_edit_ui.ex:1
+msgid "Yearly rent"
+msgstr ""
+
+#: test/support/dossier_lines_save_bar_ui.ex:1
+#: test/support/statement_edit_ui.ex:1
+msgid "You have unsaved changes"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:336
+msgid "Your changes to this document will be lost."
+msgstr ""
+
+#: test/support/experience_ui.ex:190
+msgid "legacy user"
+msgstr ""
+
+#: test/support/dossier_step_bar_follow_ui.ex:1
+#: test/support/dossier_step_bar_ui.ex:1
+msgid "or"
+msgstr ""
+
+#: test/support/hub_ui.ex:1
+msgid "properties"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:427
+msgid "‹ Previous"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:501
+#: test/support/agreement_document_ui.ex:524
+msgid "‹ Previous: Check details"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:427
+msgid "‹ Previous: Choose a quote"
+msgstr ""
+
+#: test/support/agreement_document_ui.ex:367
+#: test/support/agreement_document_ui.ex:427
+msgid "‹ Previous: Choose a template"
+msgstr ""

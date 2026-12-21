@@ -215,9 +215,11 @@ export function defineMatrixElement({
         td .words {
           max-width: 16rem;
         }
-        /* In line, so that the alignment of its heading moves it. */
+        /* In line, so that the alignment of its heading moves it. 3.86: a theme sets how wide it gets before its
+         * words wrap. */
         thead th:not(:first-child) .words {
           display: inline-block;
+          max-width: var(--ash-admin-matrix-header-width, 12rem);
           vertical-align: top;
           text-align: start;
         }

@@ -100,6 +100,75 @@ defmodule AshA2ui.VerifierTest do
       assert result =~ ~r/public attribute, calculation, or aggregate/
     end
 
+    test "field override naming a field of a context's record compiles cleanly and labels it" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule ContextFieldOverride do
+            @moduledoc false
+            use AshA2ui.Standalone
+
+            a2ui do
+              for_resource AshA2ui.Test.Links.Note
+
+              context :person do
+                resource AshA2ui.Test.Links.Person
+                picker false
+              end
+
+              component :detail do
+                context :person
+                fields [:name]
+              end
+
+              component :table do
+                fields [:title]
+              end
+
+              field :name do
+                label "Whose notes"
+              end
+            end
+          end
+        end)
+
+      refute result =~ ~r/does not exist/
+      refute result =~ ~r/unknown field/
+
+      [%{"createSurface" => %{"components" => components}}] =
+        AshA2ui.Info.build_surface(__MODULE__.ContextFieldOverride)
+
+      assert inspect(components) =~ "Whose notes"
+    end
+
+    test "field override naming a field of no resource the surface reads still fails" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule ContextFieldOverrideUnknown do
+            @moduledoc false
+            use AshA2ui.Standalone
+
+            a2ui do
+              for_resource AshA2ui.Test.Links.Note
+
+              context :person do
+                resource AshA2ui.Test.Links.Person
+                picker false
+              end
+
+              component :table do
+                fields [:title]
+              end
+
+              field :nobody_has_this do
+                label "Ghost"
+              end
+            end
+          end
+        end)
+
+      assert result =~ ~r/field :nobody_has_this does not exist/
+    end
+
     @tag ac: "A2UI-NEW/AC-5"
     test "field override naming a report param compiles cleanly" do
       result =
@@ -613,6 +682,180 @@ defmodule AshA2ui.VerifierTest do
         end)
 
       assert result =~ ~r/duplicate action entity :destroy/
+    end
+  end
+
+  describe "VerifyActionFeedback" do
+    test "optimistic without on_failure does not compile cleanly" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule OptimisticWithoutRestore do
+            @moduledoc false
+            use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+            attributes do
+              uuid_primary_key :id
+              attribute :name, :string, public?: true
+            end
+
+            actions do
+              defaults [:read, :destroy, create: :*, update: :*]
+            end
+
+            a2ui do
+              component :table do
+                fields [:name]
+                row_actions [:destroy]
+              end
+
+              action :destroy do
+                optimistic(:remove)
+              end
+            end
+          end
+        end)
+
+      assert result =~ "an optimistic action must say what happens when it fails"
+    end
+
+    test "on_failure without optimistic does not compile cleanly" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule RestoreWithoutOptimistic do
+            @moduledoc false
+            use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+            attributes do
+              uuid_primary_key :id
+              attribute :name, :string, public?: true
+            end
+
+            actions do
+              defaults [:read, :destroy, create: :*, update: :*]
+            end
+
+            a2ui do
+              component :table do
+                fields [:name]
+                row_actions [:destroy]
+              end
+
+              action :destroy do
+                on_failure(:restore)
+              end
+            end
+          end
+        end)
+
+      assert result =~ "on_failure without optimistic does nothing"
+    end
+
+    test "a confirmed action is never optimistic" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule ConfirmedOptimistic do
+            @moduledoc false
+            use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+            attributes do
+              uuid_primary_key :id
+              attribute :name, :string, public?: true
+            end
+
+            actions do
+              defaults [:read, :destroy, create: :*, update: :*]
+            end
+
+            a2ui do
+              component :table do
+                fields [:name]
+                row_actions [:destroy]
+              end
+
+              action :destroy do
+                confirm :destructive
+                optimistic(:remove)
+                on_failure(:restore)
+              end
+            end
+          end
+        end)
+
+      assert result =~ "never optimistic"
+    end
+
+    test "optimistic set names a public field and a declared prompt field" do
+      result =
+        capture_io(:stderr, fn ->
+          defmodule OptimisticUnknownField do
+            @moduledoc false
+            use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+            attributes do
+              uuid_primary_key :id
+              attribute :name, :string, public?: true
+            end
+
+            actions do
+              defaults [:read, :destroy, create: :*, update: :*]
+
+              update :move do
+                argument :lane, :string, allow_nil?: false
+              end
+            end
+
+            a2ui do
+              component :table do
+                fields [:name]
+                row_actions [:move]
+              end
+
+              action :move do
+                prompt_fields [:lane]
+                optimistic({:set, :lane, from: :lane})
+                on_failure(:restore)
+              end
+            end
+          end
+        end)
+
+      assert result =~ "names a field the resource does not have"
+
+      result =
+        capture_io(:stderr, fn ->
+          defmodule OptimisticUnknownPrompt do
+            @moduledoc false
+            use Ash.Resource, domain: nil, extensions: [AshA2ui]
+
+            attributes do
+              uuid_primary_key :id
+              attribute :lane, :string, public?: true
+            end
+
+            actions do
+              defaults [:read, :destroy, create: :*, update: :*]
+
+              update :move do
+                argument :lane, :string, allow_nil?: false
+              end
+            end
+
+            a2ui do
+              component :table do
+                fields [:lane]
+                row_actions [:move]
+              end
+
+              action :move do
+                prompt_fields [:lane]
+                optimistic({:set, :lane, from: :other})
+                on_failure(:restore)
+              end
+            end
+          end
+        end)
+
+      assert result =~ "is not one of the action's prompt_fields"
     end
   end
 

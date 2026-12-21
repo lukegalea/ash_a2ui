@@ -472,7 +472,7 @@ test("a prompt's pre-fill keeps what the person typed before it arrived, and Con
   await confirmed;
 });
 
-// 3.86: an act's prompt call names its button in `action` and the action whose values it fills in `prompt`.
+// 3.91: an act's prompt call names its button in `action` and the action whose values it fills in `prompt`.
 test("an act's prompt pre-fill keeps what the person typed before it arrived", async () => {
   const hook = mountHook({actionTimeoutMs: 0});
   bootstrapPrompt(hook, undefined, {action: "wrap_up", place: "pinned_acts", prompt: "complete", recordId: "r1"});

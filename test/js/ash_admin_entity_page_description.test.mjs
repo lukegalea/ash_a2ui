@@ -162,3 +162,34 @@ test("the picked description follows the page value, under a declared header too
   await settle();
   assert.equal(line(), "Fill in the details yourself.");
 });
+
+// Issue #5: a binding prop (`{"@path": ...}`) on an admin component renders
+// its value, not "[object Object]". That is the symptom of the host's zod
+// and web_core's zod disagreeing, which degraded every prop to a static
+// value; `buildSchemas` now refuses that combination outright.
+test("an entityPage title bound to a path renders the bound value, not [object Object]", async () => {
+  const hook = mountHook({catalogs: [mergedCatalog, admin]});
+  hook.processMessages([
+    {
+      version: "1.0",
+      createSurface: {
+        surfaceId: "bound-title",
+        catalogId: admin.id,
+        components: [
+          {id: "root", component: "entityPage", title: {"@path": "/page/title"}, children: ["note"]},
+          {id: "note", component: "Text", text: "Body"},
+        ],
+        dataModel: {page: {title: "Vendors"}},
+      },
+    },
+  ]);
+  const surface = document.createElement("a2ui-surface");
+  document.body.replaceChildren(surface);
+  surface.surface = hook.processor.getSurface("bound-title");
+  await settle();
+  const element = deep(surface, "ash-admin-entity-page");
+  assert.ok(element, "the entity page renders");
+  const heading = element.renderRoot.querySelector("h1");
+  assert.equal(text(heading), "Vendors");
+  assert.ok(!text(element.renderRoot).includes("[object Object]"));
+});

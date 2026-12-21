@@ -13,34 +13,31 @@
     "shots": "node scripts/shots.js"
   },
   "dependencies": {
-    "@a2ui/lit": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/0c3b9e1919a4d60fc6f0c3c05dff75439e169ee7/assets/vendor/a2ui/a2ui-lit-0.15.0-main.8bf644a.tgz",
-    "@a2ui/markdown-it": "0.1.1",
-    "@a2ui/web_core": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/0c3b9e1919a4d60fc6f0c3c05dff75439e169ee7/assets/vendor/a2ui/a2ui-web_core-0.15.0-main.8bf644a.tgz",
+    "@a2ui/lit": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/db3e55656ef04fa99b52c8bfd8722994c595fea1/assets/vendor/a2ui/a2ui-lit-0.17.1-zod4.6823f1c.tgz",
+    "@a2ui/markdown-it": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/db3e55656ef04fa99b52c8bfd8722994c595fea1/assets/vendor/a2ui/a2ui-markdown-it-0.2.6-zod4.6823f1c.tgz",
+    "@a2ui/web_core": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/db3e55656ef04fa99b52c8bfd8722994c595fea1/assets/vendor/a2ui/a2ui-web_core-0.18.0-zod4.6823f1c.tgz",
     "@dagrejs/dagre": "3.1.5",
     "@lit/context": "1.1.6",
     "@observablehq/plot": "0.6.19",
     "cytoscape": "3.35.1",
     "lit": "3.3.3",
     "mermaid": "11.17.2",
-    "pdfjs-dist": "6.4.299",
-    "zod": "3.25.76"
-  },
-  "overrides": {
-    "@a2ui/web_core": "$@a2ui/web_core"
+    "pdfjs-dist": "6.5.438",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@storybook/addon-a11y": "11.0.5",
-    "@storybook/addon-docs": "11.0.5",
-    "@storybook/addon-mcp": "11.0.5",
-    "@storybook/addon-vitest": "11.0.5",
-    "@storybook/web-components-vite": "11.0.5",
+    "@storybook/addon-a11y": "11.0.7",
+    "@storybook/addon-docs": "11.0.7",
+    "@storybook/addon-mcp": "11.0.7",
+    "@storybook/addon-vitest": "11.0.7",
+    "@storybook/web-components-vite": "11.0.7",
     "@vitest/browser": "5.1.2",
     "@vitest/browser-playwright": "5.1.2",
     "ajv": "8.20.0",
     "playwright": "1.66.0",
-    "storybook": "11.0.5",
+    "storybook": "11.0.7",
     "typescript": "6.0.3",
-    "vite": "8.4.2",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   }
 }

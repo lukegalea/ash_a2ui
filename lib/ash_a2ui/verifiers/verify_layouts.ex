@@ -48,11 +48,19 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
     module = Verifier.get_persisted(dsl_state, :module)
     components = components(dsl_state)
 
+    fields = fields(dsl_state)
+
     with :ok <- verify_placement(components, module),
          :ok <- verify_hide_when_empty(dsl_state, components, module) do
       Enum.reduce_while(components, :ok, fn component, :ok ->
-        halt_on_error(verify_component(component, module))
+        halt_on_error(verify_one(component, fields, module))
       end)
+    end
+  end
+
+  defp verify_one(component, fields, module) do
+    with :ok <- verify_component(component, module) do
+      verify_row_opens(fields, component, module)
     end
   end
 
@@ -185,6 +193,46 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
   end
 
   defp verify_component(_component, _module), do: :ok
+
+  # Catalog 3.89: `row_opens` names a field of the table that declares a
+  # `link` (the row follows its own page through that link), and is not
+  # together with `select_context` — a click either selects or navigates.
+  # The table's `fields` are names; the declared `field` entities carry the
+  # link.
+  defp verify_row_opens(_fields, %{row_opens: nil}, _module), do: :ok
+
+  defp verify_row_opens(fields, %{row_opens: field} = component, module) do
+    cond do
+      component.select_context ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :component, component.name],
+           message:
+             "row_opens and select_context are alternatives: a click either selects or navigates"
+         )}
+
+      declared = Map.get(fields, field) ->
+        if AshA2ui.Links.link_field?(declared),
+          do: :ok,
+          else:
+            {:error,
+             DslError.exception(
+               module: module,
+               path: [:a2ui, :component, component.name],
+               message:
+                 "row_opens #{inspect(field)} names a field of the table that does not declare a link"
+             )}
+
+      true ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :component, component.name],
+           message: "row_opens #{inspect(field)} names a field the table does not declare"
+         )}
+    end
+  end
 
   # --- groups ---------------------------------------------------------------
 
@@ -592,5 +640,13 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
     dsl_state
     |> Verifier.get_entities([:a2ui])
     |> Enum.filter(&is_struct(&1, AshA2ui.Component))
+  end
+
+  # The declared `field` entities, by name: the table's `fields` are names,
+  # and a `row_opens` field's link lives on the declaration.
+  defp fields(dsl_state) do
+    for %AshA2ui.Field{} = field <- Verifier.get_entities(dsl_state, [:a2ui]),
+        into: %{},
+        do: {field.name, field}
   end
 end

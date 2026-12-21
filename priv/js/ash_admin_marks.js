@@ -92,6 +92,14 @@ export function signEntry(value) {
   return {sign: value.sign, label: isText(value.label) ? value.label : {yes: "Yes", no: "No"}[value.sign], own};
 }
 
+/**
+ * Whether the sign of a value is said by its mark already, so that it is not drawn again: the mark's words say the yes
+ * or the no (3.76), or the mark says that the value is not known, and so would its sign. One question mark is enough.
+ */
+export function signSaidByMark(mark, sign) {
+  return Boolean(mark?.sign) || (mark?.mark === "unknown" && sign?.sign === "unknown");
+}
+
 /** What a value can have beside its mark: its range, and its English words. */
 const GAUGES = {
   assurance: {

@@ -146,6 +146,15 @@ defmodule AshA2ui.Test.Live.Order do
       validate {AshA2ui.Refusal, reasons: :recall_reasons}
       change set_attribute(:released, false)
     end
+
+    # The scribble fixture: it waits for the test's answer (the `:register`
+    # trick above) and then always refuses, so one action drives the busy
+    # state, the outcome beside the row, and the optimistic restore.
+    update :scribble do
+      accept []
+      require_atomic? false
+      change AshA2ui.Test.Live.ScribbleEffect
+    end
   end
 
   calculations do
@@ -160,6 +169,30 @@ defmodule AshA2ui.Test.Live.Order do
               public?: true
 
     calculate :held, :boolean, expr(not released), public?: true
+
+    # The address of the order's own page, for `row_opens` and link cells.
+    calculate :page_url, :string, expr("/orders/" <> number), public?: true
+  end
+end
+
+defmodule AshA2ui.Test.Live.ScribbleEffect do
+  @moduledoc false
+
+  use Ash.Resource.Change
+
+  @impl true
+  def change(changeset, _opts, _context) do
+    Ash.Changeset.before_action(changeset, fn changeset ->
+      if register = Process.whereis(:register) do
+        send(register, {:scribble_asked, self()})
+
+        receive do
+          {:answer, _} -> :ok
+        end
+      end
+
+      Ash.Changeset.add_error(changeset, field: :paid, message: "It did not stick.")
+    end)
   end
 end
 
@@ -219,6 +252,95 @@ defmodule AshA2ui.Test.Live.OrdersLive do
   @moduledoc false
 
   use AshA2ui.LiveRenderer, ui: AshA2ui.Test.Live.OrdersUI
+end
+
+defmodule AshA2ui.Test.Live.ScribbleUI do
+  @moduledoc """
+  The responsiveness fixture: scoped pending, an outcome beside its row, the
+  optimistic overlay and its restore, and a retained inspector — over the
+  order fixture's controllable `:scribble`.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Live.Order
+    surface_id "scribble"
+
+    context :order do
+      resource AshA2ui.Test.Live.Order
+      option_label :number
+      picker false
+    end
+
+    component :table do
+      fields [:number, :paid]
+      select_context :order
+      row_actions [:recall, :scribble]
+    end
+
+    component :detail, :chosen do
+      context :order
+      fields [:number, :paid]
+      no_record_text "Choose an order to see it here."
+    end
+
+    layout :main do
+      column :queue, weight: 1, components: [:table]
+
+      column :inspector,
+        weight: 1,
+        expanded: true,
+        preset: :retained_inspector,
+        components: [:chosen],
+        contexts: [:order]
+    end
+
+    action :scribble do
+      optimistic :remove
+      on_failure :restore
+    end
+
+    action :recall do
+      key "r"
+    end
+  end
+end
+
+defmodule AshA2ui.Test.Live.ScribbleLive do
+  @moduledoc false
+
+  use AshA2ui.LiveRenderer, ui: AshA2ui.Test.Live.ScribbleUI
+end
+
+defmodule AshA2ui.Test.Live.ScribbleLinksUI do
+  @moduledoc "The `row_opens` fixture: a row click follows the order's own page."
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Live.Order
+    surface_id "scribble_links"
+
+    field :page_url do
+      label "Page"
+      link_url :page_url
+    end
+
+    component :table do
+      fields [:number, :page_url]
+      row_opens :page_url
+    end
+  end
+end
+
+defmodule AshA2ui.Test.Live.ScribbleLinksLive do
+  @moduledoc false
+
+  # The row follows its own page: the address is the order's `/orders/<n>`.
+  use AshA2ui.LiveRenderer,
+    ui: AshA2ui.Test.Live.ScribbleLinksUI,
+    open_surface_url: "/orders/{recordId}"
 end
 
 defmodule AshA2ui.Test.Live.OrderFormsUI do
@@ -343,6 +465,8 @@ defmodule AshA2ui.Test.Live.Router do
   scope "/" do
     pipe_through :browser
     live("/orders", AshA2ui.Test.Live.OrdersLive)
+    live("/scribble", AshA2ui.Test.Live.ScribbleLive)
+    live("/scribble-links", AshA2ui.Test.Live.ScribbleLinksLive)
     live("/shell", AshA2ui.Test.Live.ShellLive)
     live("/order-forms", AshA2ui.Test.Live.OrderFormsLive)
   end

@@ -357,7 +357,7 @@ defmodule AshA2ui.Dynamic.HostActionsTest do
     end
   end
 
-  # 3.86: a composed header's button asks for its action's `prompt_fields` as a declared one does.
+  # 3.91: a composed header's button asks for its action's `prompt_fields` as a declared one does.
   describe "a button of a composed page header whose action asks for fields" do
     test "asks for them in the host's prompt, and its own envelope carries no values", %{
       account: account

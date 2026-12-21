@@ -727,20 +727,24 @@ defmodule AshA2ui.Dynamic.Importer do
 
   # Defaults stay unspoken.
   defp layout_entry(layout) do
-    columns =
-      for column <- layout.columns do
-        %{"name" => to_string(column.name)}
-        |> put_value("label", column.label)
-        |> put_value("row", if(column.row != 1, do: column.row))
-        |> put_value("weight", if(column.weight != 1, do: column.weight))
-        |> put_value("min", if(column.min != 0, do: column.min))
-        |> put_value("expanded", if(column.expanded, do: true))
-        |> put_value("collapse", if(column.collapse, do: true))
-        |> put_list("components", column.components)
-        |> put_list("contexts", column.contexts)
-      end
+    %{"name" => to_string(layout.name), "columns" => Enum.map(layout.columns, &column_entry/1)}
+  end
 
-    %{"name" => to_string(layout.name), "columns" => columns}
+  defp column_entry(column) do
+    %{"name" => to_string(column.name)}
+    |> put_value("label", column.label)
+    |> put_value("row", if(column.row != 1, do: column.row))
+    |> put_value("weight", if(column.weight != 1, do: column.weight))
+    |> put_value("min", if(column.min != 0, do: column.min))
+    |> put_value("expanded", if(column.expanded, do: true))
+    |> put_value("collapse", if(column.collapse, do: true))
+    |> put_list("components", column.components)
+    |> put_list("contexts", column.contexts)
+    |> put_value("preset", column.preset && to_string(column.preset))
+    |> put_value(
+      "context",
+      column.preset && length(column.contexts) == 1 && to_string(hd(column.contexts))
+    )
   end
 
   # Its links, the breadcrumb and the buttons with an address, are left out and reported.
@@ -1054,6 +1058,7 @@ defmodule AshA2ui.Dynamic.Importer do
           |> put_value("prompt_title", action.prompt_title)
           |> put_keyword("visible_when", action.visible_when, :raw)
           |> put_via(Map.get(action, :via))
+          |> put_optimistic(Map.get(action, :optimistic), action)
 
         {[spec], acc ++ refresh_rejections(action, path) ++ left_out(action, definition, path)}
       else
@@ -1127,6 +1132,21 @@ defmodule AshA2ui.Dynamic.Importer do
   # dispatch context to the extra args) plus the args array. Resolving the
   # spec requires the module in the host's :via_allowlist, so a stored spec
   # never silently re-points an action at code the host has not sanctioned.
+  # Catalog 3.86: the overlay the browser shows the moment the action
+  # dispatches, and what happens when it fails.
+  defp put_optimistic(spec, :remove, %{on_failure: :restore}),
+    do: Map.put(spec, "optimistic", "remove") |> Map.put("on_failure", "restore")
+
+  defp put_optimistic(spec, {:set, field, from: prompt}, %{on_failure: :restore}),
+    do:
+      Map.put(spec, "optimistic", %{
+        "set" => to_string(field),
+        "from" => to_string(prompt)
+      })
+      |> Map.put("on_failure", "restore")
+
+  defp put_optimistic(spec, _optimistic, _action), do: spec
+
   defp put_via(spec, nil), do: spec
 
   defp put_via(spec, {module, function, args}) do

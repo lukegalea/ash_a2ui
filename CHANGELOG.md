@@ -8,13 +8,91 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Fixed: a read that finishes after a newer one of its surface no longer overrides it
+
+- Reads run beside each other, so the older of two can finish last. Its answer was applied after
+  the newer one's, and its URL write-back put the address back to what the person had left (an
+  Archived tab clicked, then All at once: the page ended on Archived). A read is now superseded
+  when a newer read of its surface was already delivered, not only when one is still out.
+
+### Fixed: a job queued behind another runs with its own inputs
+
+- A job the scheduler held started with the inputs of the job whose delivery freed its lane. A
+  write queued behind a refresh was given the refresh's inputs (`refresh_opts`, `held`, `cells`,
+  `surfaces`) and `AshA2ui.ResolvedView.resolve/2` refused them (`unknown keys`), so the write
+  never ran; a refresh queued behind a write read with the write's options. Every job now
+  carries its own inputs from the moment it is pushed.
+
+### Fixed: a write queued behind another is bound to the event that sent it
+
+- `:task_wrapper` binds a scheduler job when it is pushed, not when its lane frees. A write that
+  waited for the lane started from the message that freed it, whose process held nothing of the
+  event that asked for it, so its spans, correlation id and actor were another's.
+
+### Added: `config :ash_a2ui, :task_wrapper`, to carry a process's context into the renderer's tasks
+
+- Every task the LiveView renderer starts (the surface build, a query, an action, a refresh) now
+  runs the function a host's `:task_wrapper` returns for it (`{Module, :function}` or a 1-arity
+  function, called in the process that starts the task). A host binds its OpenTelemetry context,
+  correlation id or logger metadata there, so a read behind a surface stays a child of the event
+  that asked for it. Without the setting a task runs as before.
+
+### Fixed: a `row_opens` table's manifest names its primary button
+
+- The manifest of a `row_opens` table that declares a `primary_action` carries that action and
+  its `"<table>.primary_action"` anchor, with the click labelled "Open". It asked for the row
+  click on a view without the link-openable annotation, found none, and dropped the button, so a
+  journey that presses it had no anchor to name.
+
+### Fixed: a `row_opens` table's primary button has its label
+
+- The rows of a `row_opens` table that declares a `primary_action` carry
+  `_primary_label` and `_primary_variant`, so the row's button is drawn with its
+  text. The data model is encoded without the link-openable annotation, so the
+  label was derived from a plain click that does not exist there and came out empty.
+
+### Fixed: the named-table address alias on single-table surfaces
+
+- A surface with one table now reads `?q[<table>][<param>]=<value>` as the
+  table's state (ADR 0060), so a host that addresses every surface in the
+  multi-table shape keeps its deep links. The flat form still works, and
+  multi-table addresses are unchanged.
+
+### Added: the responsiveness contract (admin catalog 3.89.0)
+
+- **Scoped pending and outcomes** (ADR 0055): each call's pending entry at
+  `/ui/pending/<scope>`, its settled error at `/ui/outcomes/<scope>`;
+  busy buttons settle on their own call; an error is shown beside its
+  row; searches answer out of order and a superseded search never writes
+  its rows. Client-only paths — the server learns nothing.
+- **The LiveView hands its work to tasks** (ADR 0058): writes in send
+  order, reads beside them and re-run after a write, superseded searches
+  dropped; `handle_async` hook delivery; refreshes and URL-context reads
+  off-process; `defer_surface`/`start_surface/3`; `on_settled`; per-call
+  telemetry.
+- **Optimistic overlays** (ADR 0056): `optimistic :remove` or
+  `{:set, field, from: prompt_field}` with `on_failure :restore` on row
+  actions; the grid overlays and restores at dispatch, verified at
+  compile time.
+- **A retained inspector column** (ADR 0057): `preset
+  :retained_inspector` keeps its pane mounted and reserved through
+  empty/loading/ready, fed by the grid's `ash-a2ui:slot-open`.
+- **Keyed rows and picker options** through lit/repeat; a superseded
+  search settles but never writes; a built extra surface whose selection
+  changed is pushed as one root write; the document pane prefetches its
+  PDF module; instrumentation (`ash-a2ui:metrics`, `el._ashA2uiMetrics`).
+
+### Fixed: a board's lanes that do not fit can be scrolled with the keyboard
+
+When a board's lanes are wider than their frame, the frame that scrolls them is a tab stop (`tabindex="0"`, a group named "Lanes", with a focus ring), so a keyboard user can scroll to the lanes out of view. The frame is measured as the data grid's is: lanes that fit are no tab stop. Before, axe reported `scrollable-region-focusable` on a board whose cards hold nothing that takes focus.
+
 Require ash 3.39.1 and update dependencies so `mix hex.audit` is clean: ash (EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159, EEF-CVE-2026-140867) and EEF-CVE-2026-126334, EEF-CVE-2026-128361, EEF-CVE-2026-129344 and EEF-CVE-2026-140436.
 
 Requires Elixir 1.20 or later.
 
 ### Added: an act asks for what it needs first
 
-[ADR 0055](docs/adr/0055-an-act-asks-for-what-it-needs.md). Admin catalog 3.86.0.
+[ADR 0062](docs/adr/0062-an-act-asks-for-what-it-needs.md). Admin catalog 3.91.0.
 
 - A `header_action` or an `act` of `pinned_acts` whose action declares `prompt_fields` on its `action` entity asks for
   them before it runs, as a row action does: a reason to dismiss a visit, from the bar beside the list. Its button opens
@@ -28,6 +106,12 @@ Requires Elixir 1.20 or later.
   required.
 - The prompt is the act's confirmation: an action with `prompt_fields` has no `confirm` and no `effects`. Only an act on
   a context of the surface's resource asks.
+- A button of a composed surface's `page_header` (`AshA2ui.Dynamic`, `actions_from:`) asks the same way for the host's
+  `prompt_fields`, which it refused before. On a context of another resource than the spec's it is still refused.
+- An act that also sends what the page showed of its record (`inputs`) reads them when its button is pressed, as one
+  that asks nothing does, and keeps them while its dialog is open: Confirm sends what the person saw when they opened
+  it, the server checks the act with them both times, and no value of the prompt replaces one of its arguments.
+- The basic catalog draws neither the header nor the bar.
 
 ### Added: an act runs a generic action of its record
 
@@ -35,9 +119,6 @@ Requires Elixir 1.20 or later.
   record's id as `record_id`, as a row action's generic action does, with or without `prompt_fields`. Its policies are
   asked with that id when the act is offered and when it runs, and the id is always that of the act's record. A
   generic action that takes no `record_id` does not compile there. The wire is unchanged.
-- A button of a composed surface's `page_header` (`AshA2ui.Dynamic`, `actions_from:`) asks the same way for the host's
-  `prompt_fields`, which it refused before. On a context of another resource than the spec's it is still refused.
-- The basic catalog draws neither the header nor the bar.
 
 ### Changed: an act asks for the fields its action's row asks for
 
@@ -45,10 +126,137 @@ Requires Elixir 1.20 or later.
   `prompt_fields` for a row or bulk action now opens the prompt before it runs, where it ran the action with no input.
   An act on a context of another resource runs as before.
 
+### Fixed: an act sends an argument of another name than the field it reads
+
+- `inputs reason_shown: :reason` sent nothing: the client sends each value under its argument's name, and the server
+  looked it up under the field's. It now reads the argument's name, so an act whose `inputs` name an argument after
+  something else than the field runs with what the page showed. Where the two names are the same nothing changes.
+
 ### Fixed: a pressed act of the pinned bar is free again after its outcome
 
 - A button of `pinned_acts` stayed busy after its action's outcome, so it could be pressed once per page. It is free
   again as soon as the outcome comes, as a button of the page header is.
+
+### Added: a query's presets as tabs, each with its count
+
+Admin catalog 3.90 (`presetTabs`, [ADR 0061](docs/adr/0061-presets-are-tabs-with-their-counts.md)).
+
+- `preset_counts true` on a query counts the records behind each preset, at `/query/presetCounts/<preset>`. Each
+  preset is counted under its own filter or read action, not the chosen one, with the search, ranges, the context scope,
+  a calendar's window and every filter, as the reader. A preset that moves a calendar's window (`calendar_anchor`) is
+  counted in the window it would show. The counts are read again whenever the records are. A preset that cannot be
+  counted has no count, and "All" has none. One count for each preset; the chosen one's is the read's total.
+- `preset_display :tabs` draws the presets as tabs over the table, in place of the "View" picker, each with its count.
+  A chosen tab reads its records at page 1, as Apply does, once also on a query that applies on change. The tabs work
+  with the keyboard as tabs do: the arrow keys, Home and End move between them, and Enter or Space chooses one. The
+  manifest lists each tab as an anchor, found by `data-a2ui-preset`.
+- The basic catalog keeps the picker, and with `preset_counts` each label ends in its count ("Open (12)"), from
+  `/query/presetLabels/<preset>`. A preset without a count keeps its plain label ("Open"). Under the admin catalog a
+  picker with counts shows them after each preset.
+- Both need presets, and tabs with `preset_picker false` do not compile.
+- A query without them sends what it did.
+
+### Changed: a refusal of what an act sent has no field label
+- When an act's action refuses a value the act sent of its record (`inputs`), the page
+  says the refusal in the action's words alone, without "<Label>: " before it. The
+  person typed nothing there, and the label named no field of the page. Errors on other
+  fields that the action shows no input for keep their label.
+
+### Added: an act sends what the page showed of its record
+- `inputs argument: :field` on a `header_action` or an `act` of `pinned_acts` sends arguments of its `run` action, each
+  from a public field of the record as the page shows it. An action that binds what the person saw, such as an
+  approval over a digest, can then refuse a record that changed since it was shown, in its own words. The button is
+  offered by `Ash.can?/3` with those arguments read from the record. Only declared arguments are sent, a value the
+  client leaves out is not sent, and `inputs` on a link, an argument the action does not take and a field the
+  record does not have do not compile.
+
+### Added: a field override may label a field of a context's record
+- A `field` override may name a public attribute, calculation or aggregate of the resource a `context` reads, as it
+  already may of a related table's. A surface whose `for_resource` is the rows it acts on (so their `row_actions`
+  are dispatched against them) can then still label the `:detail` cards and page header that show the record its
+  context reads. A name that no resource of the surface has is still refused.
+
+### Added: a page's tab names its surface
+- `AshA2ui.LiveRenderer` assigns `:page_title`, which a root layout's `live_title` shows, to the surface's heading in
+  the reader's language, so a browser tab and its history name the page instead of repeating the application's name.
+  A title the host assigned before `mount/4` is kept, and a `:ui` that is no module of the DSL gets none.
+- `AshA2ui.Experience.surface_title/2` gives that heading for a resource or UI module without resolving the view.
+
+### Fixed: Back returns to where the person was on the page
+- LiveView puts back a history entry's scroll position right after the page is swapped in, before an A2UI surface has
+  drawn its rows, so the page was still short and Back, Forward or a reload left the person at the top. The hook of
+  the page's main surface puts the position back once its first render is on screen, trying for up to three seconds
+  while the page grows, and stops as soon as the person scrolls, clicks or types. Following a link restores nothing.
+
+### Added: a pager in the reader's language (admin catalog 3.88.0)
+
+- The admin catalog's `pagination` drew "Previous", "Next", "Page 3", "Rows per page" and its screen-reader name
+  "Results" in English whatever the reader's language. It now takes `strings`, those words translated with the
+  surface's `l10n` (`page` holds `%{page}`), and the encoder sends them on every pager. A renderer that ignores
+  `strings`, or a word left out, draws the English as before.
+
+### Fixed: a table cell wraps between words, and its row's actions take only their room
+
+- A data grid inside a split view's column split words in their letters ("Certificati" / "on"): the column lets a
+  long token break anywhere, and the table read that as leave to narrow a column below its longest word. A cell now
+  wraps between words, and breaks inside a word only when the word alone is wider than the column.
+- The row's actions column is as wide as its buttons on one line, and no wider; "More actions" goes under them when
+  the table is short of room. The data columns share the rest. The buttons, their order and the menu are unchanged.
+
+### Added: a header button shows by its action's `visible_when`
+
+- A `header_action` (and an `act` of `pinned_acts`) whose `action` entity declares `visible_when` is offered only
+  while those conditions hold on the record, and `page_action` refuses it otherwise. The button is gated by
+  `_header_action_<name>` as before, so the payload's shape is unchanged.
+- The surface's verifier refused `visible_when` on an action that no table lists in `row_actions` ("visible_when only
+  applies to row actions"). An action that a button of the page header or of the pinned acts runs now counts.
+- So a composed surface's header button, resolved with `actions_from:`, can be shown on a record's state: its spec
+  names no field of the host's, and the host's `action` entity says when the action applies, once for all places.
+
+### Added: a composed page header takes the host's breadcrumb
+
+- `AshA2ui.Dynamic.resolve/2` takes `crumbs:`, the breadcrumb of the spec's `page_header`: a list of what the DSL's
+  `crumb` takes (`label`, and any of `href`, `page` and `live`). A spec has no key for it, since its addresses are the
+  host's, so a composed page over one record had no breadcrumb and no way back to the host's own page of the record.
+  The crumbs are drawn as a declared surface's are, and are not part of the spec: `to_dsl_source/2` leaves them out.
+  A crumb of another shape raises an `ArgumentError`. Without the option nothing changes.
+
+### Fixed: a timeline's card has its moment above its title
+
+- With a `row_layout`, a `display :timeline` table put each row's moment in the card's header, beside the title and
+  the badge, so on a narrow screen the title was squeezed to a word a line. The moment now heads the card's body,
+  above the header, and the title keeps the card's width. A calendar's card is unchanged.
+
+### Added: a table leaves out a value that is empty (admin catalog 3.87.0)
+
+- `hide_empty` on a `:table` (it was `:detail` only): the fields it names are left out of a row where the record has
+  no value for them (`nil`, `""` or an empty list). A card or a list row draws neither the caption nor a dash or the
+  field's `empty_text`; a table's cell is blank. The dataGrid column carries `hideEmpty: true`. A reason the row
+  gives for an empty value (3.82) is still drawn, and a field with a mark is never left out. Refused on the row
+  layout's title, with `display :board`, `:calendar`, `:timeline` or `:matrix`, and for a field the table does not
+  show. Composed surfaces take it on a table too. Every other payload is unchanged.
+
+### Fixed: a timeline writes its moments as the page's datetime fields are
+
+- On an admin surface, a `display :timeline` table led each row with `_timeline_when`, the calendar's ISO text
+  (`2026-03-02 09:30`), and drew its datetime fields as they are sent, while the page's other datetime fields are
+  written in the reader's language and time zone. The leading caption is now bound to `_timeline_at` and, with the
+  row's date and datetime fields, says `format: "datetime"` in its `ash_a2ui` metadata, as a list with bulk actions
+  does. The stock renderer writes them alike, and keeps the caption a caption. `_timeline_when` is still sent, and the
+  basic catalog's surface is unchanged.
+
+### Fixed: a value that is not known has one question mark
+
+- A field with a `mark` and a `sign {:calc, name}` drew two question marks where its value was not known: the mark's
+  ("Unknown") and the sign's ("Not known"). Where the mark is unknown and the sign is too, the sign is not drawn, since
+  the mark says it already. A yes or a no is still drawn beside an unknown mark, and a sign that is not known is still
+  drawn beside any other mark. The payload is unchanged.
+
+### Added: how wide a heading of a matrix's column gets (admin catalog 3.86.0)
+
+- `--ash-admin-matrix-header-width`: how wide a heading of a column gets before its words wrap. A theme that sets it
+  narrower lets a matrix whose columns have long headings, such as file names, fit its place without scrolling.
+- Without the token a heading gets as wide as `12rem`, as before.
 
 ### Added: the browser probes and the recorded payloads are checked in CI
 

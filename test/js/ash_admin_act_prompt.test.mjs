@@ -1,4 +1,4 @@
-// Admin catalog 3.86: a button of the page header or of the pinned acts whose
+// Admin catalog 3.91: a button of the page header or of the pinned acts whose
 // action declares prompt_fields opens the grid's prompt dialog. Opening it
 // sends `prompt` with the button's name, its place and the record; Confirm
 // sends the button's own page_action with the values, on the record the
@@ -30,9 +30,11 @@ const contexts = {"@path": "/context"};
 
 // The button `call_off` of `place`, which runs `dismiss` and asks for its reason first. Its own action carries no
 // values: Confirm sends `prompt.confirm`.
-function act(place) {
+// With `inputs`, it also sends what the page shows of its record (`inputs notes: :notes`).
+function act(place, {inputs = false} = {}) {
   const context = {action: "call_off", recordId: {"@path": "/detail/visit/id"}, contexts};
   if (place === "pinned_acts") context.place = place;
+  if (inputs) context.inputs = {notes: {"@path": "/detail/visit/notes"}};
   const action = {label: "Call off", action: "page_action", context};
   return {
     name: "call_off",
@@ -48,7 +50,14 @@ function act(place) {
       cancelLabel: "Cancel",
       open: {
         action: "prompt",
-        context: {action: "call_off", place, prompt: "dismiss", recordId: {"@path": "/detail/visit/id"}, contexts},
+        context: {
+          action: "call_off",
+          place,
+          prompt: "dismiss",
+          recordId: {"@path": "/detail/visit/id"},
+          ...(inputs ? {inputs: context.inputs} : {}),
+          contexts,
+        },
       },
       confirm: {...action, context: {...context, values: {"@path": "/prompt/values/dismiss"}}},
     },
@@ -78,7 +87,7 @@ const plain = {
   },
 };
 
-async function mountPage() {
+async function mountPage(options = {}) {
   const hook = mountHook({catalogs: [mergedCatalog, admin], actionTimeoutMs: 0});
   hook.processMessages([
     {
@@ -100,7 +109,7 @@ async function mountPage() {
               breadcrumb: [],
               tags: [],
               meta: [],
-              actions: [act("page_header")],
+              actions: [act("page_header", options)],
             },
             pinned: "pinned_acts",
           },
@@ -111,7 +120,7 @@ async function mountPage() {
             record: {"@path": "/detail/visit"},
             chosen: {"@path": "/context/visit/value"},
             label: "name",
-            actions: [act("pinned_acts"), plain],
+            actions: [act("pinned_acts", options), plain],
             strings: {name: "Acts", on: "Acts on %{record}", idle: "None on %{record}", unnamed: "", none: "", unread: ""},
           },
           ...prompt("page_header"),
@@ -119,7 +128,14 @@ async function mountPage() {
         ],
         dataModel: {
           detail: {
-            visit: {id: "v1", name: "Boiler check", _header_action_call_off: true, _pinned_act_call_off: true, _pinned_act_confirm: true},
+            visit: {
+              id: "v1",
+              name: "Boiler check",
+              notes: "Gate code 4411",
+              _header_action_call_off: true,
+              _pinned_act_call_off: true,
+              _pinned_act_confirm: true,
+            },
           },
           context: {visit: {value: "v1", search: ""}},
           prompt: {values: {dismiss: {reason: ""}}},
@@ -145,6 +161,19 @@ const calls = (hook, name) =>
   sent(hook)
     .map((message) => message.callAgentFunction?.callFunction?.args)
     .filter((args) => args?.name === name);
+
+// The server's answer to the last `name` call: its feedback, then the response that settles the call (its pending
+// entry goes, ADR 0055's scoped pending).
+const answer = (hook, name, kind, message) => {
+  const {functionCallId} = sent(hook)
+    .map((message) => message.callAgentFunction)
+    .filter((call) => call?.callFunction?.args?.name === name)
+    .at(-1);
+  hook.processMessages([
+    {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/ui/feedback", value: feedback(kind, message, {functionCallId})}},
+    {version: "1.0", agentFunctionResponse: {functionCallId, value: {kind}}},
+  ]);
+};
 
 const buttonLabelled = (root, label) =>
   [...root.querySelectorAll(".prompt-dialog button")].find((button) => button.textContent.trim() === label);
@@ -192,7 +221,7 @@ for (const [place, host] of [
     assert.deepEqual(call.context.values, {reason: "Tenant away"});
     if (place === "pinned_acts") assert.equal(call.context.place, "pinned_acts");
 
-    write(page.hook, "/ui/feedback", feedback("error", "Reason: is too short"));
+    answer(page.hook, "page_action", "error", "Reason: is too short");
     await settle();
     assert.equal(element.renderRoot.querySelector(".prompt-error")?.textContent, "Reason: is too short");
     assert.ok(element.renderRoot.querySelector(".prompt-dialog"), "a failure keeps the dialog");
@@ -200,9 +229,46 @@ for (const [place, host] of [
     buttonLabelled(element.renderRoot, "Confirm").click();
     await settle();
     assert.equal(calls(page.hook, "page_action").length, 2);
-    write(page.hook, "/ui/feedback", feedback("success", "Call off: done."));
+    answer(page.hook, "page_action", "success", "Call off: done.");
     await settle();
     assert.equal(element.renderRoot.querySelector(".prompt-dialog"), null, "a success closes it");
+  });
+
+  // An act that also sends what the page showed of its record sends what was shown when its button was pressed: the
+  // record redrawn while the dialog is open changes nothing it sends.
+  test(`${place}: the act's inputs are read when it is pressed, not at Confirm`, async () => {
+    const page = await mountPage({inputs: true});
+    const element = host(page);
+    opener(element).click();
+    await settle();
+    const [opened] = calls(page.hook, "prompt");
+    assert.deepEqual(opened.context.inputs, {notes: "Gate code 4411"}, "the prompt's call carries them, as pressed");
+
+    write(page.hook, "/detail/visit/notes", "Gate code changed");
+    write(page.hook, "/prompt/values/dismiss/reason", "Tenant away");
+    await settle();
+    buttonLabelled(element.renderRoot, "Confirm").click();
+    await settle();
+
+    const [call] = calls(page.hook, "page_action");
+    assert.deepEqual(call.context.inputs, {notes: "Gate code 4411"});
+    assert.deepEqual(call.context.values, {reason: "Tenant away"});
+    assert.equal(call.context.recordId, "v1");
+
+    // A failure keeps the dialog, and a second Confirm still sends what was shown when it opened.
+    answer(page.hook, "page_action", "error", "The notes changed since they were shown.");
+    await settle();
+    buttonLabelled(element.renderRoot, "Confirm").click();
+    await settle();
+    assert.deepEqual(calls(page.hook, "page_action")[1].context.inputs, {notes: "Gate code 4411"});
+
+    // Pressed again once it is closed, it reads them anew.
+    answer(page.hook, "page_action", "success", "Call off: done.");
+    await settle();
+    assert.equal(element.renderRoot.querySelector(".prompt-dialog"), null);
+    opener(element).click();
+    await settle();
+    assert.deepEqual(calls(page.hook, "prompt")[1].context.inputs, {notes: "Gate code changed"});
   });
 
   test(`${place}: Escape closes the prompt and runs nothing`, async () => {
@@ -255,7 +321,7 @@ test("pinned_acts: a pressed act is busy until its outcome, then can be pressed 
   assert.equal(calls(page.hook, "page_action").length, 1);
   assert.equal(button().getAttribute("aria-busy"), "true");
 
-  write(page.hook, "/ui/feedback", feedback("success", "Confirm: done."));
+  answer(page.hook, "page_action", "success", "Confirm: done.");
   await settle();
   assert.notEqual(button().getAttribute("aria-busy"), "true");
   button().click();

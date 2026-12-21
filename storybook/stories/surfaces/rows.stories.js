@@ -94,8 +94,11 @@ export const LabelInAPrompt = {
     await whole(["Claim task", "Send it back"])(context);
     const surface = await drawn(context.canvasElement);
     await userEvent.click(await find(surface, "ash-a2ui-modal button"));
-    const asked = await find(surface, "dialog[open], [role=dialog]");
+    // The renderer's dialog is the viewport's, with the box in it (`.a2ui-modal-content`) as wide as its content; an
+    // earlier one was the box itself.
+    const asked = await find(surface, ".a2ui-modal-content, [role=dialog]");
     asked.style.width = "240px";
+    asked.style.minWidth = "0";
     await waitFor(() => expect(linesOf(surface, SENTENCE)).toBeGreaterThan(1));
     await expect(linesOf(surface, TERMS)).toBeGreaterThan(1);
   },

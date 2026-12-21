@@ -110,6 +110,73 @@ first. Unknown preset names are rejected before Ash is called, like every
 other allowlist violation. Presets are UX scoping, not a security boundary —
 authorization stays in Ash policies.
 
+### Presets as tabs, with their counts
+
+A list beside the record it shows is often read by its presets: open
+tickets, mine, closed. Two options draw that, without a page of your own
+around the surface:
+
+```elixir
+query :default do
+  search_fields [:title]
+  filters [:priority]
+  default_preset :open
+  preset_counts true
+  preset_display :tabs
+
+  preset :open do
+    filter status: :open
+  end
+
+  preset :mine do
+    read_action :mine
+  end
+
+  preset :closed do
+    filter status: :closed
+  end
+end
+```
+
+`preset_counts true` adds `"presetCounts" => %{"open" => 12, "mine" => 3,
+"closed" => 140}` to the `/query` state on every read (on a multi-table
+surface, `/query/<table>/presetCounts`). Each preset is counted under its
+own `filter` or `read_action`, not the one that is chosen, with the
+search, ranges, the context scope, a calendar's window and every filter
+applied, as the actor, so a count never includes a record the reader may
+not read. A preset with a `calendar_anchor` that is not the chosen one is
+counted in the window choosing it would show (the month holding today plus
+its anchor), not in the one shown. One `Ash.count/2` per preset, except the
+chosen one, whose count is the read's `totalCount`. A preset that cannot be counted
+(the data layer cannot count, or the read fails) has no key; the "All"
+option of a query without `default_preset` has no count either. Beside the
+counts, `"presetLabels"` holds each preset's label with its count after it,
+or the plain label where there is none (`"Open (12)"`, `"Mine"`).
+
+`preset_display :tabs` (admin catalog 3.90) draws the presets as a
+`presetTabs` component (`query_preset_tabs`) over the controls, in place of
+the picker. It binds `/query/preset` and the counts, and carries the query
+event at page 1: a chosen tab writes its preset and sends that event, as
+Apply would. On an `apply_on_change` query with a controls card the tabs
+carry no event: the hidden Apply button applies the changed preset, so a
+chosen tab is one query. It is a WAI-ARIA tablist: the chosen tab is in the
+tab order, the arrow keys, Home and End move between tabs and Enter or
+Space chooses. The tablist is marked `data-a2ui-preset-tabs="<component
+id>"` and each tab `data-a2ui-preset="<preset>"`; the surface's manifest
+lists each tab as a `:tab` anchor drawn by the catalog, and no picker. A
+renderer that does not know `presetTabs` draws nothing in its place.
+
+The basic catalog has no tabs and no counts on its picker. There the presets
+stay in the picker, and with `preset_counts` each option's label binds
+`/query/presetLabels/<preset>`: `"Open (12)"`, or `"Open"` while it has no
+count, never `"Open ()"`.
+Under the admin catalog a picker with counts is a `filterPicker` bound to
+the counts; a table the admin catalog draws with basic components (dynamic
+sections, a board, a timeline) keeps that picker instead of tabs.
+
+Both options need presets, and tabs need the picker that they replace:
+`preset_display :tabs` with `preset_picker false` does not compile.
+
 ## Client-driven range filters
 
 Presets cover *fixed* composite predicates; **`range_filters`** covers the

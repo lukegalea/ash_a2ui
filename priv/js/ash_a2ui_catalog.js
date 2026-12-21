@@ -279,7 +279,7 @@ export function dispatchActionSpec(
 function defineChoicePickerElement({A2uiLitElement, A2uiController, ChoicePickerApi, lit}) {
   if (customElements.get(CHOICEPICKER_TAG)) return;
 
-  const {html, css, nothing} = lit;
+  const {html, css, nothing, repeat} = lit;
 
   class AshA2uiChoicePickerElement extends A2uiLitElement {
     /**
@@ -1043,6 +1043,9 @@ function defineAnatomyElements({lit, basicCatalog}) {
       const moment = momentIn(this, props);
       if (moment) {
         const flexStyle = typeof props.weight === "number" ? `flex: ${props.weight};` : nothing;
+        // A timeline's moment leads its row as a caption, as the basic Text draws one.
+        if (props.variant === "caption")
+          return html`<span class="a2ui-text a2ui-text-caption" style=${flexStyle}><em>${moment.words}</em></span>`;
         return html`<span class="a2ui-text a2ui-text-body" style=${flexStyle}
           >${moment.heading ? html`<h4>${moment.words}</h4>` : html`<p>${moment.words}</p>`}</span
         >`;
@@ -2158,6 +2161,13 @@ function detectPicker(surface, id) {
   };
 }
 
+// `lit/repeat.js` keyed options when the host's Lit ships it; hosts that
+// have not added `repeat` to their `lit` object keep the positional `.map`.
+function keyed(repeat, rows, keyFn, templateFn) {
+  if (typeof repeat !== "function") return rows.map(templateFn);
+  return repeat(rows, keyFn, templateFn);
+}
+
 // A child reference's component id: static children are plain id strings,
 // template children `{id, basePath}` objects.
 function childRefId(child) {
@@ -2212,7 +2222,7 @@ function onSwimlaneBand(element) {
 function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
   if (customElements.get(COLUMN_TAG)) return;
 
-  const {html, css, nothing} = lit;
+  const {html, css, nothing, repeat} = lit;
 
   const JUSTIFY_MAP = {
     start: "flex-start",
@@ -2283,6 +2293,10 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
         min-width: 0;
         max-width: 100%;
         padding-bottom: var(--a2ui-spacing-s, 0.5rem);
+      }
+      .board-lanes:focus-visible {
+        outline: 2px solid var(--a2ui-color-border, #141414);
+        outline-offset: 2px;
       }
       .board-stages {
         padding-inline: calc(
@@ -2457,6 +2471,7 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
       if (this.picker) return;
       markRecordRow(this);
       markStep(this);
+      this.watchLanesFrame();
       const props = this.controller?.props;
       if (props) {
         this.style.justifyContent = JUSTIFY_MAP[props.justify ?? ""] ?? "flex-start";
@@ -2572,7 +2587,43 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
       this.teardownPicker();
       this.swimlaneSubscription?.unsubscribe();
       this.swimlaneSubscription = null;
+      this.lanesResize?.disconnect();
+      this.lanesResize = null;
       unmarkRecordRow(this);
+    }
+
+    // A board's lanes that do not fit their frame are a tab stop, so the
+    // keyboard can scroll to the lanes out of view: their cards may hold
+    // nothing that takes focus. Lanes that fit are none, which is why this is
+    // measured and not declared (the data grid's frame does the same).
+    watchLanesFrame() {
+      const frame = this.renderRoot?.querySelector(".board-lanes");
+      if (!frame) {
+        this.lanesResize?.disconnect();
+        this.lanesResize = null;
+        return;
+      }
+      if (!this.lanesResize && typeof ResizeObserver === "function") {
+        this.lanesResize = new ResizeObserver(() => this.syncLanesScrollStop());
+        this.lanesResize.observe(frame);
+        if (frame.firstElementChild) this.lanesResize.observe(frame.firstElementChild);
+      }
+      this.syncLanesScrollStop();
+    }
+
+    syncLanesScrollStop() {
+      const frame = this.renderRoot?.querySelector(".board-lanes");
+      if (!frame) return;
+      const scrolls = frame.scrollWidth > frame.clientWidth + 1;
+      if (scrolls === (frame.tabIndex === 0)) return;
+      frame.tabIndex = scrolls ? 0 : -1;
+      if (scrolls) {
+        frame.setAttribute("role", "group");
+        frame.setAttribute("aria-label", "Lanes");
+      } else {
+        frame.removeAttribute("role");
+        frame.removeAttribute("aria-label");
+      }
     }
 
     teardownPicker() {
@@ -2742,8 +2793,8 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
 
       return html`
         <ul id=${listboxId} role="listbox" class="combobox-popup" @mousedown=${keepFocus}>
-          ${state.options.map(
-            (option, index) => html`
+          ${/* Keyed by value: options keep their elements across searches. */
+            keyed(repeat, state.options, (option) => String(option.value), (option, index) => html`
               <li
                 id="${listboxId}_opt_${index}"
                 class="combobox-option ${index === this.activeIndex ? "active" : ""}"
@@ -2757,8 +2808,7 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
               >
                 ${String(option?.label ?? "")}
               </li>
-            `,
-          )}
+            `)}
         </ul>
       `;
     }

@@ -11,7 +11,7 @@ defmodule AshA2ui.Dynamic.PageHeaderTest do
   alias Ash.DataLayer.Ets
   alias AshA2ui.{Dynamic, Info}
   alias AshA2ui.Dynamic.Importer
-  alias AshA2ui.Test.{Dossier, DossierPageUI, HostWord, Messages, Surface}
+  alias AshA2ui.Test.{Dossier, DossierActsUI, DossierPageUI, HostWord, Messages, Surface}
   alias AshA2ui.Test.HostWord.{Account, AccountUI}
 
   @manager %{id: "m1", role: :manager}
@@ -99,6 +99,85 @@ defmodule AshA2ui.Dynamic.PageHeaderTest do
           assert(
             composed_record["detail"]["dossier"][field] == record["detail"]["dossier"][field]
           )
+  end
+
+  test "a button whose action shows by a rule is offered as declared", %{dossier: dossier} do
+    acts = [%{"name" => "close", "run" => "close"}, %{"name" => "reopen", "run" => "reopen"}]
+    assert {:ok, surface} = resolve(spec(%{"actions" => acts}), actions_from: DossierActsUI)
+
+    for record <- [dossier, Ash.update!(dossier, %{state: :closed}, authorize?: false)] do
+      opts = [actor: @manager, context_state: selected("dossier", record)]
+      {composed, composed_record} = build(surface, opts)
+      {declared, declared_record} = build(DossierActsUI, opts)
+
+      assert composed["header"]["actions"] == declared["header"]["actions"]
+
+      for field <- ~w(_header_action_close _header_action_reopen),
+          do:
+            assert(
+              composed_record["detail"]["dossier"][field] ==
+                declared_record["detail"]["dossier"][field]
+            )
+    end
+  end
+
+  describe "the host's crumbs" do
+    @crumbs [%{label: "Dossiers", href: "/dossiers", page: :back, live: :navigate}]
+
+    test "are drawn as the declared surface's", %{dossier: dossier} do
+      {:ok, spec, _rejections} = Importer.import(DossierPageUI)
+      opts = [actor: @manager, context_state: selected("dossier", dossier)]
+      {declared, _record} = build(DossierPageUI, opts)
+
+      assert {:ok, surface} = resolve(spec, actions_from: DossierPageUI, crumbs: @crumbs)
+      {composed, _record} = build(surface, opts)
+
+      assert composed["header"]["breadcrumb"] == declared["header"]["breadcrumb"]
+
+      assert [%{"label" => "Dossiers", "href" => "/dossiers", "pagePath" => "/page/back"}] =
+               composed["header"]["breadcrumb"]
+
+      # A keyword list says the same, and a crumb needs no more than its words.
+      assert {:ok, surface} =
+               resolve(spec(), actions_from: DossierPageUI, crumbs: [[label: "Dossiers"]])
+
+      {composed, _record} = build(surface, opts)
+      assert composed["header"]["breadcrumb"] == [%{"label" => "Dossiers"}]
+    end
+
+    test "are not part of the spec" do
+      assert {:ok, surface} = resolve(spec(), actions_from: DossierPageUI, crumbs: @crumbs)
+      refute Map.has_key?(surface.spec["page_header"], "crumbs")
+
+      {:ok, source} =
+        Dynamic.to_dsl_source(surface,
+          module: AshA2ui.Test.PromotedDossierHeader,
+          allowlist: Dynamic.allowlist([Dossier]),
+          actions_from: DossierPageUI
+        )
+
+      refute source =~ "crumb"
+    end
+
+    test "leave a spec without a page header as it is" do
+      spec = Map.delete(spec(), "page_header")
+      assert {:ok, surface} = resolve(spec, actions_from: DossierPageUI, crumbs: @crumbs)
+      refute Enum.any?(surface.dsl_state[[:a2ui]].entities, &is_struct(&1, AshA2ui.PageHeader))
+    end
+
+    test "of another shape are refused" do
+      for crumbs <- [
+            [%{href: "/dossiers"}],
+            [%{label: "Dossiers", live: :reload}],
+            [%{label: "Dossiers", target: "_blank"}],
+            ["Dossiers"],
+            %{label: "Dossiers"}
+          ] do
+        assert_raise ArgumentError, fn ->
+          resolve(spec(), actions_from: DossierPageUI, crumbs: crumbs)
+        end
+      end
+    end
   end
 
   test "says what kind of record it is over the title", %{dossier: dossier} do

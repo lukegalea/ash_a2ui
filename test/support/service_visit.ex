@@ -1,9 +1,13 @@
 defmodule AshA2ui.Test.ServiceVisit do
   @moduledoc """
-  Fixture resource for an act that asks for input first (admin catalog 3.86): a
+  Fixture resource for an act that asks for input first (admin catalog 3.91): a
   visit that a manager dismisses while it is planned, with a reason (`:dismiss`'s
-  argument) and a note for the next visit (an attribute it accepts). `:put_off` does the
-  same as a generic action given the visit's id, as an act may run one; `:remind`
+  argument) and a note for the next visit (an attribute it accepts). `:sign_off`
+  dismisses it too, and also takes the notes as the page showed them
+  (`shown_notes`, an act's `inputs`): it refuses a visit whose notes changed since
+  (`AshA2ui.Test.ServiceVisit.SignsOffWhatWasShown`), and is not offered where
+  they were shown as "Sealed" (`AshA2ui.Test.ServiceVisit.NotSealed`).
+  Also, `:put_off` does the same as a generic action given the visit's id, as an act may run one; `:remind`
   is a generic action that takes no id, which an act cannot run.
   """
 
@@ -46,6 +50,18 @@ defmodule AshA2ui.Test.ServiceVisit do
       accept [:notes]
     end
 
+    update :sign_off do
+      accept [:notes]
+      require_atomic? false
+
+      argument :shown_notes, :string
+      argument :reason, :string, allow_nil?: false, constraints: [min_length: 3]
+
+      change AshA2ui.Test.ServiceVisit.SignsOffWhatWasShown
+      change set_attribute(:state, :dismissed)
+      change set_attribute(:dismiss_reason, arg(:reason))
+    end
+
     action :put_off do
       argument :record_id, :uuid, allow_nil?: false
       argument :reason, :string, allow_nil?: false, constraints: [min_length: 3]
@@ -70,6 +86,10 @@ defmodule AshA2ui.Test.ServiceVisit do
   policies do
     policy action(:dismiss) do
       authorize_if actor_attribute_equals(:role, :manager)
+    end
+
+    policy action(:sign_off) do
+      authorize_if AshA2ui.Test.ServiceVisit.NotSealed
     end
 
     # Asked with the visit's id, as it is run: a manager may put off the visit it names.

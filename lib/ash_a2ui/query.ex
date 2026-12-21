@@ -31,6 +31,8 @@ defmodule AshA2ui.Query do
     filter_labels: [],
     filter_hints: [],
     facet_counts: false,
+    preset_counts: false,
+    preset_display: :picker,
     path_filters: [],
     filter_order: [],
     controls_card: true,
@@ -60,6 +62,8 @@ defmodule AshA2ui.Query do
           filter_labels: keyword(String.t()),
           filter_hints: keyword(String.t()),
           facet_counts: boolean | [atom],
+          preset_counts: boolean,
+          preset_display: :picker | :tabs,
           path_filters: keyword(atom | [atom]),
           filter_order: [atom],
           search_placeholder: String.t() | nil,
@@ -101,6 +105,29 @@ defmodule AshA2ui.Query do
 
   def faceted_filters(%__MODULE__{facet_counts: names}) when is_list(names), do: names
   def faceted_filters(_query), do: []
+
+  @doc "A preset's label, as its picker and its tabs say it: its humanized name, translated with `l10n`."
+  @spec preset_label(AshA2ui.Preset.t(), AshA2ui.L10n.t() | nil) :: String.t()
+  def preset_label(preset, l10n), do: AshA2ui.Label.resolve(l10n, nil, preset.name)
+
+  @doc """
+  Each preset's label with its count after it where `counts` has one
+  (`%{"open" => "Open (12)", "mine" => "Mine"}`), by preset name. A preset
+  without a count keeps its plain label.
+  """
+  @spec counted_preset_labels(t(), %{String.t() => non_neg_integer}, AshA2ui.L10n.t() | nil) ::
+          %{String.t() => String.t()}
+  def counted_preset_labels(%__MODULE__{} = query, counts, l10n) do
+    Map.new(query.presets, fn preset ->
+      name = to_string(preset.name)
+      label = preset_label(preset, l10n)
+
+      case counts do
+        %{^name => count} -> {name, "#{label} (#{count})"}
+        _none -> {name, label}
+      end
+    end)
+  end
 
   @doc "Whether a filter's picker selects several values (`multi_select_filters`)."
   @spec multi_select?(t(), atom) :: boolean

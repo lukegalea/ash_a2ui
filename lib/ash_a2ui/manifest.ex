@@ -261,9 +261,14 @@ defmodule AshA2ui.Manifest do
     * `:page` (`"<table>.page"`): the admin catalog's pager, its
       `previous_selector` and `next_selector` controls; `state` is the
       query's page number.
-    * `:tab` (`"<table>.tab.<preset>"`): one of the query's presets on a
-      query whose page selects them itself (`preset_picker false`). The
-      page draws it, marked `data-a2ui-tab="<preset>"`; `preset` names it.
+    * `:tab` (`"<table>.tab.<preset>"`): one of the query's presets drawn as
+      a tab. On a query whose page selects them itself (`preset_picker
+      false`) the page draws it (`drawn_by: :host`), marked
+      `data-a2ui-tab="<preset>"`. Under `preset_display :tabs` the admin
+      catalog draws it (`drawn_by: :catalog`, `presetTabs`): a tab marked
+      `data-a2ui-preset="<preset>"` inside the tablist marked
+      `data-a2ui-preset-tabs="<component id>"`, and the query has no
+      picker (`preset_picker_label` is `nil`). `preset` names it.
     * `:card` (`"<table>.card.<card>"`): one of the query's declared cards
       (`AshA2ui.Card`). The page draws it, marked `data-a2ui-card="<card>"`;
       `filters` are the values it selects, by filter, as strings.
@@ -334,7 +339,11 @@ defmodule AshA2ui.Manifest do
       on a "+N more" tag that lists its values, and
       `data-a2ui-revealed="<field>"` on the list it reveals. A page that draws
       a query's tabs or cards marks them `data-a2ui-tab="<preset>"` and
-      `data-a2ui-card="<card>"`.
+      `data-a2ui-card="<card>"`. The admin catalog's preset tabs
+      (`preset_display :tabs`) mark their tablist
+      `data-a2ui-preset-tabs="<component id>"` and each tab
+      `data-a2ui-preset="<preset>"` (`locators` names it on a surface that
+      draws them).
 
   A table's `row_frame` says which element frames one of its rows:
   `selector` matches it (with `data-a2ui-row-id` set to the record id), and
@@ -388,7 +397,8 @@ defmodule AshA2ui.Manifest do
                         apply: "data-a2ui-apply",
                         primary_action: "data-a2ui-primary-action",
                         section: "data-a2ui-section",
-                        page_header: "data-a2ui-page-header"
+                        page_header: "data-a2ui-page-header",
+                        preset: "data-a2ui-preset"
                       })
 
   @resolve_opts [
@@ -742,7 +752,7 @@ defmodule AshA2ui.Manifest do
       row_frame: row_frame(view, table),
       records_path: table.records_path,
       columns: columns(view, table),
-      query: query_controls(view, table.query),
+      query: query_controls(view, table),
       presets: presets(view, table),
       context_filter:
         Enum.map(table.context_filter, fn {field, context} ->
@@ -761,8 +771,8 @@ defmodule AshA2ui.Manifest do
          view,
          %{component: %{primary_action: %AshA2ui.PrimaryAction{} = action}} = table
        ) do
-    case Experience.admin?(view) && Encoder.row_click(view, table) do
-      %{"label" => default_label} ->
+    case Experience.admin?(view) && row_click_label(view, table) do
+      default_label when is_binary(default_label) ->
         %{
           label: (action.label && Label.translate(view.l10n, action.label)) || default_label,
           label_from: action.label_from,
@@ -780,6 +790,19 @@ defmodule AshA2ui.Manifest do
   end
 
   defp primary_action(_view, _table), do: nil
+
+  # A `row_opens` table's click is "Open", openable or not: the manifest is built from the view
+  # without the link-openable annotation (as the data model is), where `Encoder.row_click/2`
+  # would fall back to the plain click, find none, and leave the table without its button.
+  defp row_click_label(view, %{component: %{row_opens: field}}) when not is_nil(field),
+    do: L10n.t(view.l10n, msg("Open"))
+
+  defp row_click_label(view, table) do
+    case Encoder.row_click(view, table) do
+      %{"label" => label} -> label
+      _no_click -> nil
+    end
+  end
 
   # The query's search box (both catalogs draw the query controls basic); a
   # sectioned table's query paths are known only at runtime.
@@ -1203,6 +1226,32 @@ defmodule AshA2ui.Manifest do
     end
   end
 
+  # `preset_display :tabs` under the admin catalog: each preset is a tab the
+  # catalog draws (`presetTabs`), marked `data-a2ui-preset` inside its tablist.
+  defp tab_anchors(view, %{query: %{presets: [_ | _] = presets}} = table, id) do
+    if Encoder.preset_tabs?(view, table) do
+      tabs = ComponentId.encode("query#{table_suffix(view, table)}_preset_tabs")
+
+      for preset <- presets do
+        name = to_string(preset.name)
+
+        %{
+          id: "#{id}.tab.#{name}",
+          kind: :tab,
+          table: id,
+          preset: preset.name,
+          label: Label.resolve(view.l10n, nil, preset.name),
+          drawn_by: :catalog,
+          row: false,
+          selector: ~s([data-a2ui-preset-tabs="#{tabs}"] [data-a2ui-preset="#{name}"]),
+          state: "#{table.query_path}/preset"
+        }
+      end
+    else
+      []
+    end
+  end
+
   defp tab_anchors(_view, _table, _id), do: []
 
   # The query's declared cards (`AshA2ui.Card`), which the page draws.
@@ -1249,8 +1298,15 @@ defmodule AshA2ui.Manifest do
 
   defp history_anchor(_table, _id), do: []
 
+  # A surface whose admin catalog draws preset tabs also names their mark.
   defp locators(view) do
-    names = if Experience.admin?(view), do: @admin_locators, else: @basic_locators
+    names =
+      cond do
+        not Experience.admin?(view) -> @basic_locators
+        Enum.any?(view.tables, &Encoder.preset_tabs?(view, &1)) -> @admin_locators ++ [:preset]
+        true -> @admin_locators
+      end
+
     Map.new(names, &{&1, %{attribute: Map.fetch!(@locator_attributes, &1), shadow: false}})
   end
 
@@ -1292,14 +1348,17 @@ defmodule AshA2ui.Manifest do
     Enum.map(fields, &%{name: &1, label: view.fields[&1].label})
   end
 
-  defp query_controls(_view, nil), do: nil
+  defp query_controls(_view, %{query: nil}), do: nil
 
-  defp query_controls(view, query) do
+  # Presets the admin catalog draws as tabs have no picker, so no label.
+  defp query_controls(view, %{query: query} = table) do
     %{
       name: query.name,
       default_preset: query.default_preset,
       preset_picker_label:
-        if(query.presets != [] and query.preset_picker != false,
+        if(
+          query.presets != [] and query.preset_picker != false and
+            not Encoder.preset_tabs?(view, table),
           do: L10n.t(view.l10n, msg("View"))
         ),
       page_size: query.page_size,

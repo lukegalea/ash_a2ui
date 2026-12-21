@@ -151,7 +151,15 @@ defmodule AshA2ui.Dynamic do
   alias AshA2ui.Transformers.InferFields
   alias Spark.Dsl.Extension
 
-  @resolve_opts [:allowlist, :surface_id, :sources, :via_allowlist, :actions_from, :imported?]
+  @resolve_opts [
+    :allowlist,
+    :surface_id,
+    :sources,
+    :via_allowlist,
+    :actions_from,
+    :crumbs,
+    :imported?
+  ]
 
   # The cell cap of a composed board; see max_composed_cells/0.
   @max_composed_cells 12
@@ -185,6 +193,13 @@ defmodule AshA2ui.Dynamic do
       `AshA2ui.Dynamic.HostActions`. Without it (the default) an action has
       what its spec says, which has no word for these, and a `page_header`
       has no buttons: one with `actions` is refused.
+    * `:crumbs` — the breadcrumb of the spec's `page_header`, which are the host's
+      addresses and so never the spec's: a list of maps (or keyword lists) with a
+      `:label` and any of `:href`, `:page` and `:live`, as the DSL's `crumb` takes them.
+      The label is the host's word, translated in the metadata domain as a declared
+      surface's is. A spec without a `page_header` takes none. They are not part of the
+      spec: `to_dsl_source/2` leaves them out, and a promoted surface declares its own.
+      A crumb of another shape raises an `ArgumentError`.
     * `:imported?` — `true` for a spec produced by
       `AshA2ui.Dynamic.Importer.import/1`. Its labels are the declared
       surface's own, which the host's catalog translates, so none is shown
@@ -222,6 +237,7 @@ defmodule AshA2ui.Dynamic do
          :ok <- require_component(entities),
          :ok <- header_actions_need_host(entities, opts[:actions_from]),
          {:ok, entities} <- HostActions.apply(entities, resource, opts[:actions_from]),
+         entities = with_crumbs(entities, opts[:crumbs]),
          surface_id =
            Keyword.get_lazy(opts, :surface_id, fn -> generate_surface_id(resource) end),
          {:ok, dsl_state} <-
@@ -811,7 +827,19 @@ defmodule AshA2ui.Dynamic do
                     "Any but a form; each in at most one column."
                 ),
               "contexts" =>
-                Map.put(name_list, "description", "Contexts whose picker is in this column.")
+                Map.put(name_list, "description", "Contexts whose picker is in this column."),
+              "preset" => %{
+                "type" => "string",
+                "enum" => ["retained_inspector"],
+                "description" =>
+                  "What the column keeps (3.86): retained_inspector keeps its children " <>
+                    "mounted and its box reserved while the record it will show is read. " <>
+                    "It names exactly one context (\"context\") and cannot collapse."
+              },
+              "context" => %{
+                "type" => "string",
+                "description" => "The context a preset column shows."
+              }
             },
             "required" => ["name"],
             "additionalProperties" => false
@@ -1101,7 +1129,8 @@ defmodule AshA2ui.Dynamic do
           Map.put(
             name_list,
             "description",
-            "Details: fields left out while the record has no value for them."
+            "Details and tables: fields left out while the record has no value for them. " <>
+              "Not a table row layout's title."
           ),
         "fields" =>
           Map.put(
@@ -1881,6 +1910,33 @@ defmodule AshA2ui.Dynamic do
             "Action arguments/accepts collected in a modal prompt before invoking (row actions only)."
           ),
         "prompt_title" => %{"type" => "string", "maxLength" => 120},
+        "optimistic" => %{
+          "description" =>
+            "What the browser shows the moment the row action dispatches (3.86), before the " <>
+              ~s|server answers: "remove" takes the row out of its list; {"set": <field>, | <>
+              "\"from\": <prompt field>} moves it to the lane whose section value is the typed " <>
+              "prompt field's value. The answer replaces the overlay; a failure restores the " <>
+              "row and shows why beside it (\"on_failure\").",
+          oneOf: [
+            %{"type" => "string", "enum" => ["remove"]},
+            %{
+              "type" => "object",
+              "properties" => %{
+                "set" => %{"type" => "string", "maxLength" => 120},
+                "from" => %{"type" => "string", "maxLength" => 120}
+              },
+              "required" => ["set", "from"],
+              "additionalProperties" => false
+            }
+          ]
+        },
+        "on_failure" => %{
+          "type" => "string",
+          "enum" => ["restore"],
+          "description" =>
+            "Required with \"optimistic\": restore drops the overlay when the call fails — " <>
+              "the row returns — and the error is shown next to the row."
+        },
         "visible_when" => %{
           "type" => "object",
           "description" =>
@@ -2006,6 +2062,37 @@ defmodule AshA2ui.Dynamic do
   end
 
   defp header_actions_need_host(_entities, _from), do: :ok
+
+  # The host's breadcrumb for the spec's page header (`:crumbs` of resolve/2).
+  defp with_crumbs(entities, nil), do: entities
+
+  defp with_crumbs(entities, crumbs) when is_list(crumbs) do
+    crumbs = Enum.map(crumbs, &crumb!/1)
+
+    Enum.map(entities, fn
+      %AshA2ui.PageHeader{} = header -> %{header | crumbs: crumbs}
+      entity -> entity
+    end)
+  end
+
+  defp with_crumbs(_entities, crumbs),
+    do: raise(ArgumentError, "`:crumbs` must be a list, got: #{inspect(crumbs)}")
+
+  defp crumb!(crumb) do
+    with true <- is_list(crumb) or is_map(crumb),
+         [] <- Enum.map(crumb, &elem(&1, 0)) -- [:label, :href, :page, :live],
+         %{label: label, href: href, page: page, live: live}
+         when is_binary(label) and label != "" and (is_nil(href) or is_binary(href)) and
+                is_atom(page) and live in [nil, :navigate, :patch] <-
+           Map.merge(%{label: nil, href: nil, page: nil, live: nil}, Map.new(crumb)) do
+      %AshA2ui.PageHeader.Crumb{label: label, href: href, page: page, live: live}
+    else
+      _other ->
+        raise ArgumentError,
+              "a crumb takes a :label (a string) and any of :href (a string), :page (an atom) " <>
+                "and :live (:navigate or :patch), got: #{inspect(crumb)}"
+    end
+  end
 
   # The synthetic standalone-style DSL state the shared transformers,
   # verifiers, ResolvedView, Info, and ActionHandler all consume — the same

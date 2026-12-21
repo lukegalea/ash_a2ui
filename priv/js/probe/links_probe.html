@@ -89,6 +89,7 @@
     </script>
     <script type="module">
       import {html, css, nothing} from "lit";
+        import {repeat} from "lit/directives/repeat.js";
       import "@a2ui/lit";
       import {A2uiLitElement, A2uiController} from "@a2ui/lit";
       import {Context} from "@a2ui/lit";
@@ -106,7 +107,7 @@
         basicCatalog,
         A2uiLitElement,
         A2uiController,
-        lit: {html, css, nothing},
+        lit: {html, css, nothing, repeat},
       });
 
       window.__boot = {stage: "imports-done"};

@@ -91,7 +91,9 @@ defmodule AshA2ui.L10n.PseudoLocaleTest do
   defp display_key?(keys) do
     key = List.last(keys)
 
+    # A component's `strings` are its words (a pager's "Next").
     Enum.take(keys, -3) in [["ui", "feedback_text", "pending"], ["ui", "feedback_text", "slow"]] or
+      Enum.at(keys, -2) == "strings" or
       key in @display_keys or key in @choice_cells or
       String.starts_with?(key, @row_label_prefixes)
   end

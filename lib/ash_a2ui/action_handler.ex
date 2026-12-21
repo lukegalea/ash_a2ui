@@ -181,7 +181,9 @@ defmodule AshA2ui.ActionHandler do
       its action's `prompt_fields` (`AshA2ui.PageHeader.prompt/3`) and the
       context carries `"values"`, with them taken as an
       `"invoke"` takes a prompt's (filtered, cast, picked records re-read;
-      field errors at `/errors/<field>`). A success re-reads the header's
+      field errors at `/errors/<field>`). The button's `inputs` (`"inputs"`,
+      by argument name) go with it, are passed to `Ash.can?/3`, and no value
+      of the prompt replaces one of those arguments. A success re-reads the header's
       record into `/detail/<context>` (every detail of that context) and
       refreshes the tables the action's `refreshes` names, every table by
       default.
@@ -1859,9 +1861,10 @@ defmodule AshA2ui.ActionHandler do
     with {:ok, action} <- page_action_target(view, header, context),
          {:ok, record_id} <- page_action_record_id(view, context) do
       resource = view.contexts[header.context].resource
+      inputs = page_action_inputs(action, context)
 
       previewed(view, resource, action.run, action.effects, fn loads ->
-        page_action_record(view, header, action, record_id, env, loads)
+        page_action_record(view, header, action, record_id, inputs, env, loads)
       end)
     end
   end
@@ -3516,10 +3519,11 @@ defmodule AshA2ui.ActionHandler do
     with {:ok, action} <- page_action_target(view, header, context),
          {:ok, record_id} <- page_action_record_id(view, context) do
       card = fn -> page_action_detail(view, header, record_id, env) end
+      inputs = page_action_inputs(action, context)
       values = Map.get(context, "values")
 
       header
-      |> run_page_action(action, {record_id, values}, card, env)
+      |> run_page_action(action, {record_id, inputs, values}, card, env)
       |> read_again(view.contexts[header.context].resource, action.run, env, card)
     end
   end
@@ -3528,20 +3532,24 @@ defmodule AshA2ui.ActionHandler do
   # runs with the values of its prompt, which are those of a row action's:
   # filtered to the prompt fields and cast, the records they pick read again as
   # the person. Its field errors are the prompt's, at /errors/<field>. Any other
-  # runs with no input, and without values so does this one.
-  defp run_page_action(header, action, {record_id, values}, card, %{view: view} = env) do
+  # runs with no input, and without values so does this one. What the act sends
+  # of its record as it was shown (`inputs`) goes with them, and no value of the
+  # prompt replaces one of its arguments, sent or not.
+  defp run_page_action(header, action, {record_id, inputs, values}, card, %{view: view} = env) do
     setting = Map.get(view.actions, action.run)
     prompt = AshA2ui.PageHeader.prompt(view, header, action)
+    values = without_inputs(values, action)
 
-    with {:ok, record} <- page_action_record(view, header, action, record_id, env),
+    with {:ok, record} <- page_action_record(view, header, action, record_id, inputs, env),
          :ok <- check_prompt_options(view, prompt, record_id, values, env.ash_opts, record) do
       env =
         env
         |> Map.put(:invoked, action.run)
         |> Map.put(:setting, setting)
         |> Map.put(:shown_fields, (prompt && prompt.prompt_fields) || [])
+        |> Map.put(:sent_fields, Keyword.keys(action.inputs))
 
-      params = prompt_params(view, prompt, action.run, values)
+      params = view |> prompt_params(prompt, action.run, values) |> Map.merge(inputs)
       result = run_act(record, action.run, record_id, params, env.ash_opts)
       text = page_action_done(view, action)
 
@@ -3579,7 +3587,8 @@ defmodule AshA2ui.ActionHandler do
     with {:ok, action} <- page_action_target(view, header, context),
          {:ok, setting} <- act_prompt_setting(view, header, action),
          {:ok, record_id} <- page_action_record_id(view, context),
-         {:ok, record} <- page_action_record(view, header, action, record_id, env) do
+         inputs = page_action_inputs(action, context),
+         {:ok, record} <- page_action_record(view, header, action, record_id, inputs, env) do
       prompt_prefill_messages(view, setting, record, env.ash_opts)
     end
   end
@@ -3624,21 +3633,39 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
+  # What the button sends of its record as it was shown (`inputs`), by argument name: only
+  # the arguments it declares, whatever else the client sends.
+  defp page_action_inputs(action, context) do
+    case Map.get(context, "inputs") do
+      %{} = sent -> AshA2ui.PageHeader.sent_inputs(action, sent)
+      _none -> %{}
+    end
+  end
+
+  # The values of a prompt, without the arguments the act sends itself (`inputs`).
+  defp without_inputs(values, %{inputs: [_ | _] = inputs}) when is_map(values) do
+    sent = MapSet.new(inputs, fn {argument, _field} -> Atom.to_string(argument) end)
+    Map.reject(values, fn {key, _value} -> normalize_key(key) in sent end)
+  end
+
+  defp without_inputs(values, _action), do: values
+
   defp page_action_record(
          view,
          header,
          action,
          record_id,
+         inputs,
          %{ash_opts: ash_opts} = env,
          loads \\ []
        ) do
     context = view.contexts[header.context]
-    loads = if action.visible, do: [action.visible | loads], else: loads
+    loads = Enum.reject([action.visible | Keyword.keys(action.visible_when)], &is_nil/1) ++ loads
     loads = Enum.filter(loads, &ResolvedView.calculation_or_aggregate?(context.resource, &1))
 
     case ContextRunner.fetch_selected(view, context, record_id, env.selected, ash_opts, loads) do
       {:ok, record} ->
-        if AshA2ui.PageHeader.offered?(action, record, ash_opts),
+        if AshA2ui.PageHeader.offered?(action, record, ash_opts, inputs),
           do: {:ok, record},
           else: {:error, [status(view, unavailable_text(view, action.run))]}
 
@@ -5397,7 +5424,10 @@ defmodule AshA2ui.ActionHandler do
   defp after_write({:ok, _record}, env, status_text), do: success(env, status_text)
 
   defp after_write({:error, error}, %{view: view} = env, _status_text) do
-    messages = error_messages(view, error, shown_fields(env)) ++ nested_error_mirrors(env, error)
+    messages =
+      error_messages(view, error, shown_fields(env), Map.get(env, :sent_fields, [])) ++
+        nested_error_mirrors(env, error)
+
     {:error, messages ++ wizard_submit_failure(env, error)}
   end
 
@@ -6282,10 +6312,13 @@ defmodule AshA2ui.ActionHandler do
   #     string refusal, an unknown error) → their messages;
   #   * field errors on fields the action shows no input for (`shown`: the
   #     invoked action's prompt fields, or the submitted form's fields) →
-  #     "<Label>: <message>", so they are not lost;
+  #     "<Label>: <message>", so they are not lost. One on a value the act
+  #     sent of its record as the page showed it (`sent`, an act's `inputs`)
+  #     is its message alone: the person typed nothing there, and the label
+  #     would name no field of the page;
   #   * only shown field errors → "Validation failed. Please review the
   #     field errors."
-  defp error_messages(view, error, shown \\ :all) do
+  defp error_messages(view, error, shown \\ :all, sent \\ []) do
     error = error_class(error)
 
     if match?(%Ash.Error.Forbidden{}, error) do
@@ -6307,11 +6340,7 @@ defmodule AshA2ui.ActionHandler do
       unshown =
         for {[field | _rest] = segments, text} <- field_errors,
             not shown_field?(shown, field),
-            do:
-              t(view, msg("%{field}: %{message}"),
-                field: error_field_label(view, segments),
-                message: text
-              )
+            do: unshown_text(view, segments, text, sent)
 
       code = if field_messages == [], do: "ACTION_FAILED", else: "VALIDATION_FAILED"
 
@@ -6333,6 +6362,16 @@ defmodule AshA2ui.ActionHandler do
     Ash.Error.to_error_class(error)
   rescue
     _not_an_error -> error
+  end
+
+  defp unshown_text(view, [field | _rest] = segments, text, sent) do
+    if Enum.any?(sent, &(to_string(&1) == to_string(field))),
+      do: text,
+      else:
+        t(view, msg("%{field}: %{message}"),
+          field: error_field_label(view, segments),
+          message: text
+        )
   end
 
   defp shown_field?(:all, _field), do: true

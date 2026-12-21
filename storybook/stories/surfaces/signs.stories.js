@@ -30,7 +30,9 @@ const DECISIONS = [
   ["Rejected", {value: "Ben Okafor, 14 March", _sign: NO, _mark: mark("admitted", "Rejected", {sign: "no"})}, ["no"], "Rejected : Ben Okafor, 14 March"],
   ["Suggested", {value: "Rule 14", _sign: YES, _mark: mark("proposed", "Proposed: Rule")}, ["yes"], "Proposed: Rule : Yes : Rule 14"],
   ["Nobody said", {value: "Ben Okafor, 15 March", _sign: UNKNOWN, _mark: mark("admitted", "Admitted")}, ["unknown"], "Admitted : Not known : Ben Okafor, 15 March"],
-  ["Sealed", {value: "Hidden", _masked: "You do not have access to this value.", _sign: UNKNOWN, _mark: mark("unknown", "Unknown")}, ["unknown"], "Unknown : Not known : Hidden"],
+  // An unknown mark says that the value is not known, so its sign is not drawn again: one question mark.
+  ["Sealed", {value: "Hidden", _masked: "You do not have access to this value.", _sign: UNKNOWN, _mark: mark("unknown", "Unknown")}, [], "Unknown : Hidden"],
+  ["Not settled", {value: "Ana Whitfield, 16 March", _sign: UNKNOWN, _mark: mark("unknown", "Unknown")}, [], "Unknown : Ana Whitfield, 16 March"],
   ["Open", {value: null, _sign: NONE, _mark: mark("unknown", "Unknown: no decision yet")}, [], "Unknown: no decision yet : Not decided"],
   ["Evidence", {value: "Ana Whitfield", _sign: NO, _mark: mark("admitted", "Accepted as evidence", {evidence: "accepted"})}, ["no"], "Accepted as evidence : No : Ana Whitfield"],
   ["A sign that nobody knows", {value: "Ana Whitfield", _sign: {sign: "maybe"}, _mark: mark("admitted", "Admitted")}, ["unknown"], "Admitted : Not known : Ana Whitfield"],

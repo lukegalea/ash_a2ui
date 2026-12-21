@@ -122,6 +122,9 @@ defmodule AshA2ui.Layout do
   @typedoc "What a column is for."
   @type purpose :: :act | :evidence | :watch
 
+  @typedoc "A behavior a column carries beyond its components (`presets/0`)."
+  @type preset :: :retained_inspector
+
   @doc "The values of a surface's `page_flow`."
   @spec page_flows() :: [page_flow]
   def page_flows, do: [:page, :fit]
@@ -129,6 +132,11 @@ defmodule AshA2ui.Layout do
   @doc "The values of a column's `purpose`."
   @spec purposes() :: [purpose]
   def purposes, do: [:act, :evidence, :watch]
+
+  # What a layout column keeps (admin catalog 3.86): a `retained_inspector`
+  # keeps its children mounted and its box reserved while the record it will
+  # show is read.
+  def presets, do: [:retained_inspector]
 
   @doc """
   The `layout` entity of `resource_or_ui_module`, or `nil` when it declares

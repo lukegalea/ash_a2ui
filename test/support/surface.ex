@@ -46,7 +46,23 @@ defmodule AshA2ui.Test.Surface do
 
   defp put(model, [key | rest], value) do
     model = model || %{}
-    Map.put(model, key, put(model[key], rest, value))
+
+    if row_index?(key) and is_list(model) do
+      List.replace_at(
+        model,
+        String.to_integer(key),
+        put(Enum.at(model, String.to_integer(key)), rest, value)
+      )
+    else
+      Map.put(model, key, put(model[key], rest, value))
+    end
+  end
+
+  defp row_index?(key) do
+    case Integer.parse(key) do
+      {n, ""} when n >= 0 -> true
+      _ -> false
+    end
   end
 
   @doc """

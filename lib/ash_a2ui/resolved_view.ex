@@ -2086,14 +2086,21 @@ defmodule AshA2ui.ResolvedView do
   end
 
   # The buttons of the page header or of the pinned acts, each with the rules that
-  # refuse its action on the record of the context.
+  # refuse its action on the record of the context, and the conditions on that record its
+  # `action` entity shows under.
   defp page_acts(%{context: context, actions: acts}, actions, contexts, l10n) do
     resource = Enum.find_value(contexts, &(&1.name == context && &1.resource))
 
     for act <- acts do
       refusals = if resource, do: AshA2ui.Refusal.rules(resource, act.run), else: []
-      effects = act.run && actions[act.run] && actions[act.run].effects
-      %{translate_header_action(act, actions, l10n) | refusals: refusals, effects: effects}
+      setting = act.run && actions[act.run]
+
+      %{
+        translate_header_action(act, actions, l10n)
+        | refusals: refusals,
+          effects: setting && setting.effects,
+          visible_when: (setting && setting.visible_when) || []
+      }
     end
   end
 

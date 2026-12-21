@@ -48,7 +48,7 @@ defmodule AshA2ui.PageHeader do
         [item.field, item.tone, item.icon_field, item.help_field]
       end)
 
-    actions = Enum.flat_map(header.actions, &[&1.href, &1.visible])
+    actions = Enum.flat_map(header.actions, &action_fields/1)
 
     Enum.uniq(Enum.reject([header.title | items ++ actions], &is_nil/1))
   end
@@ -59,8 +59,60 @@ defmodule AshA2ui.PageHeader do
 
   def stored_fields(%__MODULE__{} = header) do
     items = Enum.flat_map(header.tags ++ header.meta, &[&1.tone, &1.icon_field])
-    actions = Enum.flat_map(header.actions, &[&1.href, &1.visible])
+    actions = Enum.flat_map(header.actions, &action_fields/1)
     Enum.uniq(Enum.reject(items ++ actions, &is_nil/1))
+  end
+
+  @doc """
+  What a button reads of its record: its address, its `visible` field, the fields of
+  the `visible_when` conditions that its action shows under and the fields its
+  `inputs` send.
+  """
+  @spec action_fields(Action.t()) :: [atom]
+  def action_fields(action) do
+    Enum.reject(
+      [action.href, action.visible | Keyword.keys(action.visible_when)] ++
+        Keyword.values(action.inputs),
+      &is_nil/1
+    )
+  end
+
+  @doc """
+  The arguments a button that runs an action sends with it: each of its `inputs`, from
+  `values` (the record as it was shown, by field name as a string or an atom). A value
+  that is not there is left out, so the action decides what its absence means.
+  """
+  @spec inputs(Action.t(), map) :: %{atom => term}
+  def inputs(%Action{inputs: inputs}, values) when is_map(values) do
+    for {argument, field} <- inputs,
+        {:ok, value} <- [fetch_shown(values, field)],
+        into: %{},
+        do: {argument, value}
+  end
+
+  def inputs(%Action{}, _values), do: %{}
+
+  @doc """
+  The arguments a client sent with a button that runs an action: each of its `inputs`,
+  from `sent`, which is keyed by argument name (as a string or an atom), as the button's
+  `inputs` bind them. Whatever else the client sends is dropped, and a value it does not
+  send is left out.
+  """
+  @spec sent_inputs(Action.t(), map) :: %{atom => term}
+  def sent_inputs(%Action{inputs: inputs}, sent) when is_map(sent) do
+    for {argument, _field} <- inputs,
+        {:ok, value} <- [fetch_shown(sent, argument)],
+        into: %{},
+        do: {argument, value}
+  end
+
+  def sent_inputs(%Action{}, _sent), do: %{}
+
+  defp fetch_shown(values, field) do
+    case Map.fetch(values, Atom.to_string(field)) do
+      {:ok, value} -> {:ok, value}
+      :error -> Map.fetch(values, field)
+    end
   end
 
   @doc """
@@ -79,15 +131,22 @@ defmodule AshA2ui.PageHeader do
 
   @doc """
   Whether a header action that runs an Ash action is offered on `record`:
-  its `visible` field (when declared) is `true`, and `Ash.can?/3` says the
-  actor may run it on that record (`maybe_is: false`: a check that cannot
+  its `visible` field (when declared) is `true`, the `visible_when`
+  conditions of its `action` entity hold on the record, and `Ash.can?/3`
+  says the actor may run it on that record with `inputs`, by default its
+  `inputs` read from the record (`maybe_is: false`: a check that cannot
   decide is a no).
   """
-  @spec offered?(Action.t(), struct(), keyword) :: boolean
-  def offered?(%Action{run: run} = action, %resource{} = record, opts) do
+  @spec offered?(Action.t(), struct(), keyword, map | nil) :: boolean
+  def offered?(action, record, opts, inputs \\ nil)
+
+  def offered?(%Action{run: run} = action, %resource{} = record, opts, inputs) do
+    inputs = inputs || inputs(action, Map.from_struct(record))
+
     visible?(action, record) and
+      AshA2ui.Conditions.visible?(resource, action.visible_when, record) and
       Ash.can?(
-        subject(record, run),
+        subject(record, run, inputs),
         opts[:actor],
         Keyword.merge([tenant: opts[:tenant], maybe_is: false], in_world(opts, resource, run))
       ) == true
@@ -98,10 +157,10 @@ defmodule AshA2ui.PageHeader do
 
   # A generic action is asked about with the record's id, as it is run (`record_id/1`), so a
   # policy that reads the argument decides on the record the act names.
-  defp subject(%resource{} = record, run) do
+  defp subject(%resource{} = record, run, inputs) do
     case Ash.Resource.Info.action(resource, run) do
-      %{type: :action} -> {record, run, %{record_id: record_id(record)}}
-      _update -> {record, run}
+      %{type: :action} -> {record, run, Map.put(inputs, :record_id, record_id(record))}
+      _update -> {record, run, inputs}
     end
   end
 
@@ -145,7 +204,7 @@ defmodule AshA2ui.PageHeader do
   @doc """
   The `action` entity whose `prompt_fields` the button `action` of `header` (a
   page header or the `AshA2ui.PinnedActs` of a page) asks for before it runs
-  (admin catalog 3.86), or `nil`. A prompt's inputs are those of the surface's
+  (admin catalog 3.91), or `nil`. A prompt's inputs are those of the surface's
   resource, so only an act on a context of that resource asks: any other runs
   with no input, as before.
   """

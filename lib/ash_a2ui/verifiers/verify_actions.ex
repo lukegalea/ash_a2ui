@@ -165,6 +165,10 @@ defmodule AshA2ui.Verifiers.VerifyActions do
       |> MapSet.new()
       |> MapSet.union(row_action_names)
 
+    # A button of the page header or of the pinned acts shows by the conditions of its
+    # action on its record (`AshA2ui.PageHeader.offered?/3`), as a row's does.
+    shown_names = MapSet.union(per_record_names, page_act_runs(dsl_state))
+
     painted = painted_names(dsl_state, per_record_names)
     submits = VerifyComponents.form_actions(components(dsl_state), target)
     entities = Verifier.get_entities(dsl_state, [:a2ui])
@@ -192,7 +196,7 @@ defmodule AshA2ui.Verifiers.VerifyActions do
       with :ok <-
              verify_action_setting(
                setting,
-               {row_action_names, per_record_names, prompted},
+               {row_action_names, per_record_names, prompted, shown_names},
                {target, declared},
                module
              ),
@@ -235,6 +239,15 @@ defmodule AshA2ui.Verifiers.VerifyActions do
                "of that resource"
          )}
     end
+  end
+
+  defp page_act_runs(dsl_state) do
+    for %place{actions: acts} <- Verifier.get_entities(dsl_state, [:a2ui]),
+        place in [AshA2ui.PageHeader, AshA2ui.PinnedActs],
+        %{run: run} <- acts,
+        run,
+        into: MapSet.new(),
+        do: run
   end
 
   # The actions with a button of their own: each of them is drawn in its tone.
@@ -288,12 +301,12 @@ defmodule AshA2ui.Verifiers.VerifyActions do
 
   defp verify_action_setting(
          setting,
-         {row_action_names, per_record_names, prompted},
+         {row_action_names, per_record_names, prompted, shown_names},
          {target, declared},
          module
        ) do
     with :ok <- verify_prompted(setting, prompted, module),
-         :ok <- verify_row_action_only(setting, :visible_when, per_record_names, module),
+         :ok <- verify_row_action_only(setting, :visible_when, shown_names, module),
          :ok <- verify_row_action_only(setting, :via, per_record_names, module),
          :ok <- verify_via_exclusivity(setting, module),
          # The prompt of an act is its confirmation as a row's is: said before
@@ -439,10 +452,17 @@ defmodule AshA2ui.Verifiers.VerifyActions do
          path: [:a2ui, :action, setting.name, option],
          message:
            "action #{inspect(setting.name)} declares #{option}, but it is not listed in " <>
-             "any table's row_actions — #{option} only applies to row actions"
+             "any table's row_actions" <> only(option)
        )}
     end
   end
+
+  defp only(:visible_when),
+    do:
+      " nor run by a button of the page header or of the pinned acts — visible_when only " <>
+        "applies to those"
+
+  defp only(option), do: " — #{option} only applies to row actions"
 
   # `via` reroutes the dispatch away from the direct Ash invocation;
   # prompt_fields configures exactly that invocation (its Modal values are

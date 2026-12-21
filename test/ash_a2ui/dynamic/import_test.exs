@@ -146,11 +146,20 @@ defmodule AshA2ui.Dynamic.ImportTest do
           "option_sort" => "name"
         }
       ],
+      "actions" => [
+        %{
+          "name" => "update",
+          "label" => "Close",
+          "optimistic" => "remove",
+          "on_failure" => "restore"
+        }
+      ],
       "components" => [
         %{
           "kind" => "table",
           "name" => "tickets",
-          "fields" => ["subject", "author_id"]
+          "fields" => ["subject", "author_id"],
+          "row_actions" => ["update"]
         },
         %{"kind" => "detail", "name" => "who", "context" => "author", "fields" => ["name"]},
         %{"kind" => "detail", "name" => "one", "context" => "author", "fields" => ["name"]},

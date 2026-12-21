@@ -22,7 +22,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
   @additive_kinds ~w(calendarView liveDiagram filterPicker documentPane documentViewer alertBanner
                      saveBar helpArticle editableDocument flowProgress splitView chart fileUpload stepBar timeScrubber
                      receiptDrawer logTail worldPicker treeView diffView graphView matrixGrid pinnedActs shortcutSheet
-                     chosenRecord)
+                     chosenRecord presetTabs)
 
   # The pinned property names per kind, straight from the contract.
   @pinned_props %{
@@ -221,8 +221,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.86.0"
-    assert Experience.admin_catalog_version() == "3.86.0"
+    assert contract(catalog)["version"] == "3.91.0"
+    assert Experience.admin_catalog_version() == "3.91.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -246,7 +246,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.86.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.91.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -395,10 +395,10 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     for purpose <- AshA2ui.Layout.purposes(), do: assert(purposes =~ to_string(purpose))
   end
 
-  test "catalog 3.86 adds the prompt of an act, under the same id" do
+  test "catalog 3.91 adds the prompt of an act, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
-    assert changelog(catalog)["3.86.0"] =~ "Additive: prompt on a button of entityPage's header"
+    assert changelog(catalog)["3.91.0"] =~ "Additive: prompt on a button of entityPage's header"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
 
     assert catalog["$defs"]["actPrompt"]["required"] ==
@@ -411,6 +411,62 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
       assert actions["items"]["properties"]["prompt"] == %{"$ref" => "#/$defs/actPrompt"}
       refute "prompt" in actions["items"]["required"]
     end
+  end
+
+  test "catalog 3.90 adds a query's presets drawn as tabs, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.90.0"] =~ "Additive: the presetTabs component"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+    assert %{"$ref" => "#/components/presetTabs"} in catalog["$defs"]["anyComponent"]["oneOf"]
+
+    # `action` is absent on a query that applies on change: its Apply button sends the query.
+    assert catalog["components"]["presetTabs"]["required"] == ~w(component label options value)
+  end
+
+  test "catalog 3.89: the responsiveness paths, the retained inspector and optimism" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.89.0"] =~ "/ui/pending"
+    assert changelog(catalog)["3.89.0"] =~ "retained_inspector"
+    assert changelog(catalog)["3.89.0"] =~ "optimistic"
+
+    # the splitView columns name the preset and its context
+    columns = catalog["components"]["splitView"]["properties"]["columns"]["description"]
+    assert columns =~ "preset"
+    assert columns =~ "retained_inspector"
+
+    # a rowActions entry may carry optimistic
+    items = catalog["components"]["dataGrid"]["properties"]["rowActions"]["items"]
+    assert items["properties"]["optimistic"]["properties"]["kind"]["enum"] == ["remove", "set"]
+  end
+
+  test "catalog 3.88 adds a pager's words in the reader's language, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.88.0"] =~ "strings on pagination"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    assert Map.keys(catalog["components"]["pagination"]["properties"]["strings"]["properties"]) ==
+             ~w(next page previous results rowsPerPage)
+  end
+
+  test "catalog 3.87 adds a dataGrid column that a row leaves out where it is empty, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.87.0"] =~ "hideEmpty"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+    assert File.read!("priv/js/ash_admin_grid_layouts.js") =~ "export function leftOut("
+  end
+
+  test "catalog 3.86 adds a token for the width of a matrix's column headings, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.86.0"] =~ "--ash-admin-matrix-header-width"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    assert File.read!("priv/js/ash_admin_matrix.js") =~
+             "var(--ash-admin-matrix-header-width, 12rem)"
   end
 
   test "catalog 3.85 adds a detail card that says that it has no record, under the same id" do

@@ -26,6 +26,144 @@ export const ASH_A2UI_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalo
 export const FEEDBACK_PATH = "/ui/feedback";
 
 /**
+ * The loading placeholder's markup (the boot skeleton, and a retained
+ * inspector's slot header): bars whose colors, radii, spacing and shadows
+ * come only from the `--a2ui-*` custom properties, so hosts theme it with
+ * their surfaces; the fallbacks keep it legible before any theme loads.
+ */
+export const SLOT_SKELETON_MARKUP = `
+<style>
+  .ash-a2ui-slot-skeleton {
+    box-sizing: border-box;
+    max-width: 42rem;
+    padding: var(--a2ui-card-padding, 1rem);
+    background: var(--a2ui-color-surface, transparent);
+    border: 1px solid var(--a2ui-color-border, transparent);
+    border-radius: var(--a2ui-card-border-radius, 0.75rem);
+    box-shadow: var(--a2ui-card-box-shadow, none);
+    display: flex;
+    flex-direction: column;
+    gap: var(--a2ui-list-gap, 0.75rem);
+  }
+  .ash-a2ui-slot-skeleton__bar {
+    height: 0.875rem;
+    border-radius: var(--a2ui-border-radius, 0.5rem);
+    background-color: var(--a2ui-color-secondary, rgba(148, 163, 184, 0.25));
+    background-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--a2ui-color-surface, #ffffff) 65%, transparent) 50%, transparent 100%);
+    background-size: 200% 100%;
+    animation: ash-a2ui-slot-skeleton 1.4s ease infinite;
+  }
+  .ash-a2ui-slot-skeleton__bar + .ash-a2ui-slot-skeleton__bar {
+    width: 62%;
+  }
+  @keyframes ash-a2ui-slot-skeleton {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+</style>
+<div class="ash-a2ui-slot-skeleton" role="status" aria-live="polite">
+  <div class="ash-a2ui-slot-skeleton__bar"></div>
+  <div class="ash-a2ui-slot-skeleton__bar"></div>
+  <div class="ash-a2ui-slot-skeleton__bar"></div>
+</div>
+`;
+
+/** What a call of this scope is waiting for, and what it came to: client-only
+ * paths the hook writes (catalog 3.86). The server learns nothing of them. */
+export const PENDING_ROOT = "/ui/pending";
+export const OUTCOME_ROOT = "/ui/outcomes";
+
+export function pendingPath(scope) {
+  return `${PENDING_ROOT}/${encodeURIComponent(scope)}`;
+}
+
+export function outcomePath(scope) {
+  return `${OUTCOME_ROOT}/${encodeURIComponent(scope)}`;
+}
+
+/**
+ * The batch, with what the calls that are out hold put into any write of the
+ * whole model (`/`): a refresh that rewrites it (a PubSub push, a change of
+ * the address) is not an answer and must not end them. Their pending entries
+ * and the errors they settled with live only on the client, so the server
+ * cannot send them. `dataModelOf(surfaceId)` is the surface's data model, or
+ * nothing.
+ */
+export function keepCallState(batch, dataModelOf) {
+  const present = (entries) => entries && typeof entries === "object" && Object.keys(entries).length > 0;
+  return batch.map((message) => {
+    const update = message && message.updateDataModel;
+    const whole = update && (update.path === "/" || update.path === "" || update.path === undefined);
+    if (!whole || !update.value || typeof update.value !== "object") return message;
+    const dataModel = dataModelOf(update.surfaceId);
+    if (!dataModel) return message;
+    const pending = dataModel.get(PENDING_ROOT);
+    const outcomes = dataModel.get(OUTCOME_ROOT);
+    if (!present(pending) && !present(outcomes)) return message;
+    const ui = {...(update.value.ui || {})};
+    if (present(pending)) ui.pending = {...structuredClone(pending), ...(ui.pending || {})};
+    if (present(outcomes)) ui.outcomes = {...structuredClone(outcomes), ...(ui.outcomes || {})};
+    return {...message, updateDataModel: {...update, value: {...update.value, ui}}};
+  });
+}
+
+/**
+ * The path segment that identifies a call's target: the action's name, what
+ * it acts on, and the record it names. Two calls of the same action on the
+ * same record share a scope — the latest wins — and a call on another record
+ * has its own.
+ */
+export function actionScope(name, context = {}) {
+  const target =
+    name === "invoke" || name === "submit_form"
+      ? (context && context.action) ?? ""
+      : name === "context_select" || name === "context_clear"
+        ? (context && context.context) ?? ""
+        : "";
+  const record = (context && (context.recordId ?? context.value)) ?? "";
+  return [name, target, record].join("|");
+}
+
+/** What the hook remembers under a call's pending path while it waits. */
+export function pendingEntry(call, args, context = {}) {
+  return {
+    call,
+    action: args && args.name,
+    recordId: (context && (context.recordId ?? context.value)) ?? null,
+    startedAt: Date.now(),
+  };
+}
+
+/**
+ * The error a settled call wrote, from the batch that answers it: the last
+ * `/ui/feedback` write of `callId`, and only when it says `error`. One push
+ * carries exactly one call's follow-ups, ending in its
+ * `agentFunctionResponse` — so a batch cannot mix two calls' feedback.
+ * `recordId` comes from the caller's record of the call.
+ */
+export function settledOutcome(batch, callId, recordId = null) {
+  let feedback = null;
+  for (const message of batch || []) {
+    const update = message && message.updateDataModel;
+    if (
+      update &&
+      update.path === FEEDBACK_PATH &&
+      update.value &&
+      update.value.functionCallId === callId
+    ) {
+      feedback = update.value;
+    }
+  }
+  if (!feedback || feedback.kind !== "error") return null;
+  return {
+    kind: "error",
+    code: feedback.code,
+    message: feedback.message,
+    recordId: feedback.recordId ?? recordId,
+  };
+}
+
+/**
  * Where a surface keeps the words the renderer writes into the feedback map
  * itself, in the surface's language: `pending` and `slow`
  * (`AshA2ui.Experience.initial_ui_state/1`).
@@ -64,6 +202,59 @@ export const QUIET_ACTIONS = Object.freeze([
 /** Whether `ashAction` args name a quiet action (see `QUIET_ACTIONS`). */
 export function quietAction(args) {
   return Boolean(args) && QUIET_ACTIONS.includes(args.name);
+}
+
+/** The searches whose answers can arrive out of order. */
+export const SEARCH_ACTIONS = ["query", "option_search", "context_search"];
+
+/**
+ * What identifies a search, so two searches of one picker can be told
+ * apart: the action, what it searches, and the words typed so far.
+ */
+export function searchKey(args) {
+  const context = (args && args.context) || {};
+  return [args && args.name, context.component ?? context.field ?? context.context ?? "", context.prompt ?? ""].join("|");
+}
+
+/**
+ * The call ids in `batch` whose search a newer call of the same key has
+ * superseded: their writes would put stale rows back. `callById` is the
+ * caller's record of the calls it sent (call id → `{args}`); `latestByKey`
+ * maps each search key to the newest call's id. One push carries exactly
+ * one call's follow-ups, ending in its `agentFunctionResponse` — so every
+ * `updateDataModel` here belongs to the call it answers, and dropping a
+ * call's writes cannot drop another call's.
+ */
+export function staleSearchCalls(batch, latestByKey, callById) {
+  const stale = new Set();
+  for (const message of batch || []) {
+    const response = message && message.agentFunctionResponse;
+    const callId = response && response.functionCallId;
+    if (callId === undefined) continue;
+    const record = callById && callById.get(callId);
+    if (!record || !record.args) continue;
+    const latest = latestByKey.get(searchKey(record.args));
+    if (latest !== undefined && latest !== callId) stale.add(callId);
+  }
+  return stale;
+}
+
+/**
+ * `batch` without the stale calls' `updateDataModel` writes. Their
+ * `agentFunctionResponse` stays, so every call still settles.
+ */
+export function withoutStaleWrites(batch, staleCallIds) {
+  if (!staleCallIds || staleCallIds.size === 0) return batch;
+  // One push carries one call's follow-ups: the batch's response names the
+  // call whose writes these are. A stale batch keeps its response, so the
+  // call still settles, and drops its data-model writes.
+  let stale = false;
+  for (const message of batch) {
+    const response = message && message.agentFunctionResponse;
+    if (response && staleCallIds.has(response.functionCallId)) stale = true;
+  }
+  if (!stale) return batch;
+  return batch.filter((message) => !(message && message.updateDataModel));
 }
 
 /**
@@ -554,9 +745,11 @@ export function fieldsToTake(opened, form, latest, held = () => false) {
 }
 
 const RECORDS = /^\/records(\/[^/]+)?$/;
+const RECORDS_ROW = /^\/records(\/[^/]+)?\/\d+$/;
 
-/** The lists of rows in what is at `path`, `/records` or `/records/<table>`: `[[path, rows], ...]`. */
+/** The lists of rows in what is at `path`, `/records` or `/records/<table>`: `[[path, rows], ...]`. A per-row write (`/records/3`, `/records/<table>/3`) is one row. */
 export function recordLists(path, value) {
+  if (RECORDS_ROW.test(path)) return [[path, value]];
   if (!RECORDS.test(path)) return [];
   if (Array.isArray(value)) return [[path, value]];
   if (path !== "/records" || !plainObject(value)) return [];

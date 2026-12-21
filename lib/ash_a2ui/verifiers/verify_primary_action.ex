@@ -71,9 +71,14 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
   end
 
   # The primary action IS the row click; a table without one has nothing to
-  # draw.
+  # draw. A `row_opens` table's click is its link navigation (catalog 3.89)
+  # — a click to draw all the same.
   defp verify_row_click(%{select_context: context}, _form?, _key, _module)
        when not is_nil(context),
+       do: :ok
+
+  defp verify_row_click(%{row_opens: field}, _form?, _key, _module)
+       when not is_nil(field),
        do: :ok
 
   defp verify_row_click(%{resource: nil}, true, _key, _module), do: :ok
@@ -83,8 +88,8 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
       module,
       key,
       "table #{inspect(key)} declares a primary_action but has no row click to draw: " <>
-        "declare `select_context`, or a :form component on the surface (the View task " <>
-        "of a table over the surface's own resource)"
+        "declare `select_context`, `row_opens`, or a :form component on the surface " <>
+        "(the View task of a table over the surface's own resource)"
     )
   end
 

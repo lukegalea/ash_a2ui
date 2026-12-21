@@ -291,10 +291,12 @@ test("when an action's row leaves the grid, focus moves to the next row's primar
   action.focus();
   action.click();
   await settle();
+  const {functionCallId} = sent(hook).at(-1).callAgentFunction;
 
   hook.processMessages([
     {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/rows", value: [threeRows[0], threeRows[2]]}},
     {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/ui/feedback", value: {kind: "success"}}},
+    {version: "1.0", agentFunctionResponse: {functionCallId, value: {}}},
   ]);
   await settle();
   assert.ok(deepActive() === tableRow(grid, "r3"), "focus handed to the next row");
@@ -306,9 +308,11 @@ test("a dropped last row hands focus to the previous row; an emptied grid to the
   last.focus();
   last.click();
   await settle();
+  const {functionCallId} = sent(hook).at(-1).callAgentFunction;
   hook.processMessages([
     {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/rows", value: [threeRows[0], threeRows[1]]}},
     {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/ui/feedback", value: {kind: "success"}}},
+    {version: "1.0", agentFunctionResponse: {functionCallId, value: {}}},
   ]);
   await settle();
   assert.ok(deepActive() === tableRow(grid, "r2"), "the previous row takes focus when the last row left");
@@ -317,9 +321,11 @@ test("a dropped last row hands focus to the previous row; an emptied grid to the
   only.focus();
   only.click();
   await settle();
+  const {functionCallId: second} = sent(hook).at(-1).callAgentFunction;
   hook.processMessages([
     {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/rows", value: []}},
     {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/ui/feedback", value: {kind: "success"}}},
+    {version: "1.0", agentFunctionResponse: {functionCallId: second, value: {}}},
   ]);
   await settle();
   const active = deepActive();

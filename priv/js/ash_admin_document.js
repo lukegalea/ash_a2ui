@@ -1151,6 +1151,32 @@ export function defineDocumentElements({
           [REGION_ACTIVATE_EVENT]: (event) => this.onRegionActivate(event),
         };
         for (const [type, listener] of Object.entries(this._listeners)) this.addEventListener(type, listener);
+        this.schedulePrefetch();
+      }
+
+      /** 3.86: the pane's first open must not pay for the PDF module's
+       * fetch: once the element is on the page with a document to show, the
+       * loader is warmed off the critical path — once per element. */
+      schedulePrefetch() {
+        if (this._prefetchScheduled || !this.hasDocument() || typeof loadPdf !== "function") return;
+        this._prefetchScheduled = true;
+
+        const warm = () => {
+          try {
+            Promise.resolve(loadPdf()).catch(() => {
+              // A prefetch that fails is retried by the first real open.
+              this._prefetchScheduled = false;
+            });
+          } catch {
+            this._prefetchScheduled = false;
+          }
+        };
+
+        if (typeof requestIdleCallback === "function") {
+          requestIdleCallback(warm, {timeout: 3000});
+        } else {
+          setTimeout(warm, 1500);
+        }
       }
 
       disconnectedCallback() {

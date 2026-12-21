@@ -4,9 +4,9 @@ These files are copied verbatim from the A2UI specification repository,
 <https://github.com/a2ui-project/a2ui> (Apache License 2.0, copyright Google
 LLC and the A2UI contributors). ash_a2ui speaks protocol 1.0 only.
 
-- **Pin:** `8bf644a37d680a227296b8c0849a7f4b328b8b73` (`main`, 2026-11-12).
-  The last commit touching any vendored file is `24d1bf9c8` (2026-11-10, the
-  `@`-prefixed component envelope keys).
+- **Pin:** `6f588cb61bc807e4bb9a9fd408b782941514c6cf` (`main`, 2026-12-16).
+  The last commit touching any vendored file is `747940b47` (2026-12-15, the
+  v1.0 wire schema alignment).
 - **Status upstream:** `specification/v1_0/README.md` calls 1.0 the current
   stable version. There is no git tag for it.
 - **Exception:** `catalogs/ash_a2ui/catalog.json` is ash_a2ui's own catalog,

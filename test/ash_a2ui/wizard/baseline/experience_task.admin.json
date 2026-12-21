@@ -213,6 +213,13 @@
           "rangeText": {
             "@path": "/query/_range_text"
           },
+          "strings": {
+            "next": "Next",
+            "page": "Page %{page}",
+            "previous": "Previous",
+            "results": "Results",
+            "rowsPerPage": "Rows per page"
+          },
           "total": {
             "@path": "/query/totalCount"
           },

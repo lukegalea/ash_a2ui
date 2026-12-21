@@ -4,10 +4,11 @@
   "type": "module",
   "description": "The @a2ui runtime the node tests drive the hook and catalogs against (mix js.test); happy-dom stands in for the browser.",
   "devDependencies": {
-    "@a2ui/lit": "0.15.0",
-    "@a2ui/web_core": "0.15.0",
-    "@happy-dom/global-registrator": "20.0.11",
-    "driver.js": "1.4.0",
-    "lit": "3.3.3"
+    "@a2ui/lit": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/db3e55656ef04fa99b52c8bfd8722994c595fea1/assets/vendor/a2ui/a2ui-lit-0.17.1-zod4.6823f1c.tgz",
+    "@a2ui/web_core": "https://raw.githubusercontent.com/lukegalea/ash_enterprise/db3e55656ef04fa99b52c8bfd8722994c595fea1/assets/vendor/a2ui/a2ui-web_core-0.18.0-zod4.6823f1c.tgz",
+    "@happy-dom/global-registrator": "^21.0.4",
+    "driver.js": "1.14.0",
+    "lit": "3.3.3",
+    "zod": "4.6.7"
   }
 }

@@ -939,7 +939,17 @@ defmodule AshA2ui do
         decides, `:evidence`, what they decide it by, or `:watch`, what they
         keep an eye on. It sets the emphasis, through tokens whose defaults
         draw the column as one without a purpose. See "The shape of a page" in
-        `AshA2ui.Layout`.
+          `AshA2ui.Layout`.
+        """
+      ],
+      preset: [
+        type: {:one_of, AshA2ui.Layout.presets()},
+        doc: """
+        What the column keeps (admin catalog 3.86): `:retained_inspector` —
+        the column keeps its children mounted and its box reserved while the
+        record it will show is read, drawing a `loading` slot instead of a
+        blank, so opening a record from the list never remounts the pane.
+        It names exactly one `context` and cannot `collapse`.
         """
       ]
     ]
@@ -2033,6 +2043,20 @@ defmodule AshA2ui do
         emitted.
         """
       ],
+      preset_display: [
+        type: {:one_of, [:picker, :tabs]},
+        default: :picker,
+        doc: """
+        How the preset picker is drawn. `:picker` is the "View" picker in
+        the query controls. `:tabs` draws the presets as a row of tabs over
+        the table under the admin catalog (`presetTabs`, admin catalog
+        3.90), each with its count when `preset_counts` is on; choosing a
+        tab sends the same `"query"` action with the chosen `preset`, at
+        page 1. The basic catalog, and a table the admin catalog draws with
+        basic components, keep the picker. Needs presets and the picker
+        (not `preset_picker false`).
+        """
+      ],
       apply_on_change: [
         type: :boolean,
         default: false,
@@ -2119,6 +2143,26 @@ defmodule AshA2ui do
         the context scope and every *other* filter applied, but not the
         filter's own selection. Each faceted filter costs one aggregate
         query (a path through a relationship, one read of the related values).
+        """
+      ],
+      preset_counts: [
+        type: :boolean,
+        default: false,
+        doc: """
+        Count the records behind each preset. On every run the `/query`
+        state carries `"presetCounts" => %{"<preset>" => count}`, each
+        counted under that preset (its `filter` or its `read_action`)
+        instead of the selected one, with search, ranges, the context scope,
+        a calendar's window and every filter applied, as the actor (a preset
+        with a `calendar_anchor` in the window choosing it would show). A
+        preset whose count fails, or a data layer that cannot count, leaves
+        its key out. The "All" option of a query without `default_preset`
+        has no count. Each preset but the selected one, whose count is the
+        read's total, costs one count query. The state also carries
+        `"presetLabels" => %{"<preset>" => label}`, each label with its count
+        after it, or plain where there is no count ("Open (12)", "Mine"),
+        which the basic catalog's picker binds. The picker (or the tabs)
+        draws the count after each preset's label. Needs presets.
         """
       ],
       filter_order: [
@@ -4162,12 +4206,13 @@ defmodule AshA2ui do
     describe: """
     A button in the page header. With `href` it is a link to the address a
     field of the record holds (no address, no button). With `run` it runs
-    an update action of the record as the person, or a generic action of its
+    an update action of the record, or a generic action of its
     resource that takes the record's id as `record_id`: offered only while
-    `visible` holds and `Ash.can?/3` says the person may run it, re-checked
+    `visible` holds, the `visible_when` of its `action` entity holds on the
+    record and `Ash.can?/3` says the person may run it, re-checked
     on the server when chosen (the `page_action` handler action). When that
     action's `action` entity declares `prompt_fields`, the button asks for
-    them first, in the prompt a row action opens (admin catalog 3.86).
+    them first, in the prompt a row action opens (admin catalog 3.91).
     """,
     examples: [
       """
@@ -4200,9 +4245,23 @@ defmodule AshA2ui do
         type: :atom,
         doc: """
         An update action of the header's context record, or a generic action
-        of its resource that takes the record's id as `record_id` (as a row
-        action's generic action does), run with no input, or with the values
-        of its prompt when its `action` entity declares `prompt_fields`.
+        of its resource that takes the record's id as `record_id`, run with no input
+        other than its `inputs`, and the values of its prompt when its
+        `action` entity declares `prompt_fields`.
+        """
+      ],
+      inputs: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        Arguments of the `run` action, each from a public field of the record
+        as the page shows it: `inputs digest: :shown_digest`. The value is the
+        one the person saw when they pressed the button, not the record's
+        value when the action runs, so an action can refuse a record that has
+        changed since it was shown. A value the client does not send is not
+        sent to the action. With a prompt, they are read when the button
+        opens it, and a value of the prompt never replaces one. With `run`
+        only.
         """
       ],
       href: [
@@ -5344,6 +5403,17 @@ defmodule AshA2ui do
         sectioned tables do not take `select_context`.
         """
       ],
+      row_opens: [
+        type: :atom,
+        doc: """
+        The row click and its primary button follow the row's link for this
+        field (the record's own page) instead of selecting a context or
+        opening View (admin catalog 3.89): the click dispatches the
+        `open_surface` envelope the linked cell already builds, and the
+        transport navigates — no read, no selection. The field must declare a
+        `link`; not with `select_context`.
+        """
+      ],
       hide_when_empty: [
         type: :boolean,
         default: false,
@@ -5366,11 +5436,17 @@ defmodule AshA2ui do
         type: {:list, :atom},
         default: [],
         doc: """
-        `:detail` components only: fields whose row is left out of the card
-        while the record has no value for them (`nil` or `""`), instead of
-        showing a blank or the field's `empty_text` — "Cancelled by" on an
-        order that was never cancelled. Admin catalog (`fieldDisplay`'s
-        `hideWhenEmpty`); the basic catalog shows the row.
+        Fields that are left out while the record has no value for them
+        (`nil`, `""` or an empty list), instead of showing a blank, a dash or
+        the field's `empty_text`: "Cancelled by" on an order that was never
+        cancelled. On a `:detail` card the field's row is left out
+        (`fieldDisplay`'s `hideWhenEmpty`). On a `:table` (admin catalog
+        3.87, the column's `hideEmpty`) a row drawn as a card or a list row
+        leaves out the field and its caption, and a table's cell stays
+        blank. Not the table's `row_layout` title, and not with `display`
+        `:board`, `:calendar`, `:timeline` or `:matrix`. A field with a mark
+        has something to say without a value, and is never left out. Admin
+        catalog only; the basic catalog shows the field.
         """
       ],
       no_record_text: [
@@ -5580,6 +5656,27 @@ defmodule AshA2ui do
         doc:
           "The Ash action this metadata applies to (a row action, or the form's create/update action; `:fork_world` is the button that makes a new world, see `AshA2ui.World`)."
       ],
+      optimistic: [
+        type: {:custom, AshA2ui.Action, :cast_optimistic, []},
+        doc: """
+        What the browser shows the moment a row action dispatches (catalog
+        3.86), before the server answers: `:remove` takes the row out of its
+        list; `{:set, field, from: prompt_field}` moves it to the lane whose
+        section value is the typed prompt field's value (a board move), the
+        row carrying `field = value`. Optimism is an overlay keyed by the
+        call: the answer replaces it, and a failure restores the row and
+        shows why beside it (`on_failure`). Row actions only; `confirm
+        :destructive`, `tone :danger`, `prompt_fields` and `via` actions are
+        never optimistic.
+        """
+      ],
+      on_failure: [
+        type: {:in, [:restore]},
+        doc: """
+        Required with `optimistic`: `:restore` drops the overlay when the
+        call fails — the row returns — and the error is shown next to the row.
+        """
+      ],
       label: [
         type: :string,
         doc: """
@@ -5636,7 +5733,7 @@ defmodule AshA2ui do
         pre-filled from its row, a bulk action's opens empty, and a
         `header_action`'s or an `act`'s of `pinned_acts` that `run`s the
         action is pre-filled from the record of its context (admin catalog
-        3.86). Clicking the button opens the Modal instead of invoking
+        3.91). Clicking the button opens the Modal instead of invoking
         directly; its confirm button sends `invoke` (or the button's
         `page_action`) with a `"values"` map. A relationship prompt field
         lists every option the actor can read unless a `prompt_options`
@@ -5873,6 +5970,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyFields,
     AshA2ui.Verifiers.VerifyArguments,
     AshA2ui.Verifiers.VerifyActions,
+    AshA2ui.Verifiers.VerifyActionFeedback,
     AshA2ui.Verifiers.VerifyQueries,
     AshA2ui.Verifiers.VerifySections,
     AshA2ui.Verifiers.VerifyCalendar,

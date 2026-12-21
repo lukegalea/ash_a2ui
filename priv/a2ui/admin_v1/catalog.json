@@ -8,11 +8,16 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.86.0",
+        "version": "3.91.0",
         "changelog": {
+          "3.90.0": "Additive: the presetTabs component, the presets of a query drawn as a row of tabs over its grid in place of the preset picker: one tab for each option, the chosen one marked, the arrow keys, Home and End moving between them as for any tabs. A tab that is chosen writes its value to the query state's preset and sends action, the query event at page 1; a query that applies on change sends no action, its Apply button applies the preset. counts binds the count of records under each preset, {preset: count}, drawn after its label; a preset without one has none. With counts and without tabs the preset picker is a filterPicker that binds the same counts. Sent only for a query that asks for tabs, so every other payload is unchanged. A renderer that does not know the component draws nothing in its place, and has no way to choose a preset. The catalogId is unchanged.",
+          "3.89.0": "Additive: the client-only /ui/pending and /ui/outcomes paths (a call's pending entry and its settled error — the server learns nothing of them); splitView columns carry preset (retained_inspector) with its context; a rowActions entry may carry optimistic (remove, or set with field and from). A renderer that ignores them draws rows positionally, draws no slot states and no optimistic overlays, as before. The catalogId is unchanged.",
           "3.65.0": "Additive: the matrixGrid component, a matrix whose cells have something beside their text: a mark, an assurance, a disagreement or a receipt. matrix binds the whole grid at /_matrix_<table>. Without those a matrix is drawn with basic components, as before, and its payload is unchanged. The catalogId is unchanged.",
           "3.75.0": "Additive: effects on a button of entityPage's header and of pinnedActs and on a rowActions entry of a dataGrid: the button asks first, in the confirmation dialog, which shows what the act will do to the record. The dialog asks for it when it opens, with an act_effects call that carries the context of the press and its name under of, and is answered with {known: true, effects: [text]} or {known: false, why: text}. Only an empty effects list says that there is nothing more. Any other answer, a failure and no answer are drawn as not known, with unknown. A renderer that ignores it runs the act on press, as before. The catalogId is unchanged.",
-          "3.86.0": "Additive: prompt on a button of entityPage's header and of pinnedActs whose action declares prompt_fields, as on a rowActions entry of a dataGrid: the button opens the prompt dialog that the grid opens, with the inputs of the component that content names. Opening it sends open, the prompt call with the act's name, its place (page_header or pinned_acts) and the record, and the server fills /prompt/values/<action>. Confirm sends prompt.confirm, the button's own page_action whose context also binds values to /prompt/values/<action>; the dialog stays open with the words of a failure and closes on success. The button's action is unchanged. Sent only for such a button, so every other payload is unchanged. A renderer that ignores it sends the button's action as before, without values: the action runs with no input, as it did, and is refused where a value is required. The catalogId is unchanged.",
+          "3.91.0": "Additive: prompt on a button of entityPage's header and of pinnedActs whose action declares prompt_fields, as on a rowActions entry of a dataGrid: the button opens the prompt dialog that the grid opens, with the inputs of the component that content names. Opening it sends open, the prompt call with the act's name, its place (page_header or pinned_acts) and the record, and the server fills /prompt/values/<action>. Confirm sends prompt.confirm, the button's own page_action whose context also binds values to /prompt/values/<action>; the dialog stays open with the words of a failure and closes on success. The button's action is unchanged. Sent only for such a button, so every other payload is unchanged. A renderer that ignores it sends the button's action as before, without values: the action runs with no input, as it did, and is refused where a value is required. The catalogId is unchanged.",
+          "3.88.0": "Additive: strings on pagination, the pager's words in the reader's language: previous, next, page (with %{page} for the number), results (the pager's name for a screen reader when it has no label) and rowsPerPage. A renderer that ignores it draws its English words as before. The catalogId is unchanged.",
+          "3.87.0": "Additive: hideEmpty on a dataGrid column: a row leaves the column out where its value is empty, with no caption and no dash on a card or a list row, and a blank cell in a table. A reason in emptyReason is still drawn. Sent only for a field a table declares in hide_empty, so every other payload is unchanged. A renderer that ignores it draws the empty value as before. The catalogId is unchanged.",
+          "3.86.0": "Additive: a theme token, --ash-admin-matrix-header-width, for how wide a heading of a column of a matrixGrid gets before its words wrap. Without it a heading gets as wide as 12rem, as before. The payload is unchanged. The catalogId is unchanged.",
           "3.85.0": "Additive: the chosenRecord component, in a detail card whose context may have no record. It draws its child, the fields of the card, while there is a record, and one line in their place while there is none. The line says whether nothing is chosen or what is chosen could not be read, and is announced, as is the name of a record that is chosen. Sent only for a card that asks for it, so every other payload is unchanged. A renderer that does not know the component draws nothing in its place. The catalogId is unchanged.",
           "3.84.0": "Additive: bulkSelect on dataGrid: a checkbox on each row, in every layout, bound to a key of the row, for the bulk actions whose buttons stand over the grid. A renderer that ignores it draws the rows without one, and those buttons answer that no record is selected. Absent, as before. The catalogId is unchanged.",
           "3.83.0": "Additive: hideCorner on matrixGrid: the heading over the headings of the rows is not drawn, and is still their name for assistive technology. Absent, it is drawn as before. The catalogId is unchanged.",
@@ -226,7 +231,7 @@
             },
             "actions": {
               "type": "array",
-              "description": "The header's buttons: {name, label, variant, tone? (3.59), href?, visible?, title?, action?, prompt? (3.86)}. variant is primary, secondary or quiet. A link's href names the field holding its address (no address, no button); visible names a boolean field (the button shows while it is true). A button that runs an action carries action, an envelope {label, action: page_action, context: {action, recordId, contexts?}} dispatched as the ash_a2ui catalog's ashAction with its bindings resolved, and visible is _header_action_<name>; the server re-checks every call.",
+              "description": "The header's buttons: {name, label, variant, tone? (3.59), href?, visible?, title?, action?, prompt? (3.91)}. variant is primary, secondary or quiet. A link's href names the field holding its address (no address, no button); visible names a boolean field (the button shows while it is true). A button that runs an action carries action, an envelope {label, action: page_action, context: {action, recordId, contexts?}} dispatched as the ash_a2ui catalog's ashAction with its bindings resolved, and visible is _header_action_<name>; the server re-checks every call.",
               "items": {
                 "type": "object",
                 "properties": {
@@ -924,6 +929,10 @@
                 "additionalProperties": false,
                 "description": "Optional (3.82): row-relative binding ({path: \"_empty_<field>\"}) to what the row says of a value that it does not have (\"Does not apply\"). Where the value is empty and the text is not, it is drawn muted in place of the value, in every layout. Absent or empty, the value is missing."
               },
+              "hideEmpty": {
+                "type": "boolean",
+                "description": "Optional (3.87): the row leaves the column out where its value is empty and no emptyReason says why: a card or a list row has no caption and no value for it, and a table's cell is blank. Sent only as true, for a field the table declares in hide_empty and that has no mark."
+              },
               "placement": {
                 "type": "string",
                 "enum": [
@@ -1085,6 +1094,26 @@
                 "type": "string",
                 "pattern": "^[a-z]$",
                 "description": "Optional (3.78): the letter that presses this button while it is shown and can be pressed. On the row that the focus is in."
+              },
+              "optimistic": {
+                "type": "object",
+                "description": "Optional (3.86): what the browser shows the moment the entry dispatches, before the server answers — the overlay the answer replaces. kind remove takes the row out of its list; kind set moves a copy of the row, carrying field = the value typed into the prompt field from, into the lane whose section value is that value. A failure restores the row and shows why beside it.",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["remove", "set"]
+                  },
+                  "field": {
+                    "type": "string",
+                    "description": "kind set: the field the moved row's copy carries."
+                  },
+                  "from": {
+                    "type": "string",
+                    "description": "kind set: the prompt field the value was typed into."
+                  }
+                },
+                "required": ["kind"],
+                "additionalProperties": false
               },
               "effects": {
                 "type": "object",
@@ -1419,6 +1448,18 @@
         "pageSizeAction": {
           "$ref": "#/$defs/actionEvent",
           "description": "Optional (1.10): the `query` action envelope (page 1) the renderer dispatches with the picked size as the query state's pageSize."
+        },
+        "strings": {
+          "type": "object",
+          "description": "Optional (3.88): the pager's words in the reader's language. previous, next, results and rowsPerPage are text; page holds %{page}, which the renderer replaces with the page's number. A word left out is drawn in English.",
+          "properties": {
+            "previous": {"type": "string"},
+            "next": {"type": "string"},
+            "page": {"type": "string"},
+            "results": {"type": "string"},
+            "rowsPerPage": {"type": "string"}
+          },
+          "additionalProperties": false
         }
       },
       "required": [
@@ -2368,7 +2409,7 @@
     },
     "filterPicker": {
       "type": "object",
-      "description": "A query filter's picker: the basic ChoicePicker plus what an admin filter carries. hint is a line of help under the picker; counts binds a value-to-count map (the filter's facet counts); dynamicOptions binds an option list from the query state (a path filter's options, shown after the static ones); an option may be a group (group: true) or a group's leaf (parent: the group's value). The value binds the query state's filter (a string list, or a scalar the renderer reads as a one-item list).",
+      "description": "A query filter's picker: the basic ChoicePicker plus what an admin filter carries. hint is a line of help under the picker; counts binds a value-to-count map (the filter's facet counts, or a query's preset counts on its preset picker, 3.90); dynamicOptions binds an option list from the query state (a path filter's options, shown after the static ones); an option may be a group (group: true) or a group's leaf (parent: the group's value). The value binds the query state's filter (a string list, or a scalar the renderer reads as a one-item list).",
       "allOf": [
         {
           "$ref": "common_types.json#/$defs/Checkable"
@@ -2428,7 +2469,7 @@
             },
             "counts": {
               "$ref": "common_types.json#/$defs/DataBinding",
-              "description": "Binding to the filter's facet counts ({value: count})."
+              "description": "Binding to the filter's facet counts, or the query's preset counts ({value: count})."
             },
             "dynamicOptions": {
               "$ref": "common_types.json#/$defs/DataBinding",
@@ -2530,6 +2571,48 @@
         "strings"
       ]
     },
+    "presetTabs": {
+      "type": "object",
+      "description": "Additive (3.90): the presets of a query as tabs, a tablist named by label with one tab for each option and the chosen one, value, marked selected (an empty or unset value chooses the option whose value is empty, All). One tab is in the tab order, the chosen one; the arrow keys move the focus between tabs, Home and End to the first and the last, and Enter or Space chooses the tab that has the focus. Choosing a tab that is not chosen writes its value to value's path and, where there is an action, sends it with the query in its context carrying that preset and page 1. Without action (a query that applies on change) the query's Apply button sends the query when the preset changes, and the tabs send nothing themselves. counts binds {preset: count}: a number after a tab's label, where there is one. The tabs control the grid under them, which the server redraws. The tablist carries data-a2ui-preset-tabs with the component's id, and each tab data-a2ui-preset with its value.",
+      "properties": {
+        "component": {
+          "const": "presetTabs"
+        },
+        "label": {
+          "type": "string",
+          "description": "The name of the tablist."
+        },
+        "options": {
+          "type": "array",
+          "description": "The presets, in order: {label, value}. value is the preset's name, or empty for All.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {"type": "string"},
+              "value": {"type": "string"}
+            },
+            "required": ["label", "value"],
+            "additionalProperties": false
+          }
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "The chosen preset, /query/preset."
+        },
+        "counts": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "The count of each preset, /query/presetCounts ({preset: count})."
+        },
+        "action": {
+          "$ref": "#/$defs/actionEvent",
+          "description": "The query event ({name: query, context: {query, component, page: 1}}), sent with the chosen preset. Absent on a query that applies on change, whose Apply button sends it."
+        },
+        "weight": {
+          "type": "number"
+        }
+      },
+      "required": ["component", "label", "options", "value"]
+    },
     "chosenRecord": {
       "type": "object",
       "description": "Additive (3.85): the place of a detail card for the record of its context. child, the card's fields, is drawn while record is an object that is not empty. Otherwise one line is drawn: none while chosen is empty, else unread. The line is a live region that stays in the page. With a record it is for assistive technology only, and says shown with the name in place of %{record}, or unnamed where there is no name. The component never takes the focus.",
@@ -2592,7 +2675,7 @@
         },
         "actions": {
           "type": "array",
-          "description": "The bar's buttons, each as one of the page header's: {name, label, variant, tone?, href?, visible?, title?, action?, prompt? (3.86)}. href and visible are keys of the record: a link without an address is left out, and so is a button whose visible is not true. One that runs an action carries action, the envelope of page_action with place pinned_acts, and visible is _pinned_act_<name>; the server checks every call again.",
+          "description": "The bar's buttons, each as one of the page header's: {name, label, variant, tone?, href?, visible?, title?, action?, prompt? (3.91)}. href and visible are keys of the record: a link without an address is left out, and so is a button whose visible is not true. One that runs an action carries action, the envelope of page_action with place pinned_acts, and visible is _pinned_act_<name>; the server checks every call again.",
           "items": {
             "type": "object",
             "properties": {
@@ -3131,18 +3214,18 @@
       "allowedParents": [
         "entityPage"
       ],
-      "description": "A work surface layout (3.13): the surface's sections side by side in two or three columns, and from 3.50 in one or two rows of them. Columns carry {id, name, label, weight, min, expanded, collapse, childIds} and, when the layout has two rows, row; each column draws exactly the children its childIds name, in the order children holds them (the ids the encoder built for the placed components and picker contexts — no suffix matching). By container width: one column below the medium token (48rem), two from it to the wide token (64rem) — the active one and the expanded one — and all columns at and above the wide token, each row a grid of its own columns, the tracks minmax(min, weight fr), the expanded column's track keeping its weight (columns are never equal; exactly one column is expanded). Below the wide token the element draws a tab strip (one tab per column, roving focus, data-a2ui-tab names it); data-active names the shown column and defaults to the expanded one; nothing is persisted. activateOn binds a context value: when it turns from empty to a value below the wide token, the active column becomes the expanded one and focus moves into that panel. Layout state never reaches the address: selection does, as ctx[<context>].",
+      "description": "A work surface layout (3.13): the surface's sections side by side in two or three columns, and from 3.50 in one or two rows of them. Columns carry {id, name, label, weight, min, expanded, collapse, childIds}, an optional preset with its context (3.86), and, when the layout has two rows, row; each column draws exactly the children its childIds name, in the order children holds them (the ids the encoder built for the placed components and picker contexts — no suffix matching). By container width: one column below the medium token (48rem), two from it to the wide token (64rem) — the active one and the expanded one — and all columns at and above the wide token, each row a grid of its own columns, the tracks minmax(min, weight fr), the expanded column's track keeping its weight (columns are never equal; exactly one column is expanded). Below the wide token the element draws a tab strip (one tab per column, roving focus, data-a2ui-tab names it); data-active names the shown column and defaults to the expanded one; nothing is persisted. activateOn binds a context value: when it turns from empty to a value below the wide token, the active column becomes the expanded one and focus moves into that panel. Layout state never reaches the address: selection does, as ctx[<context>].",
       "properties": {
         "component": {
           "const": "splitView",
           "description": "The component discriminator."
         },
         "columns": {
-          "description": "The layout's columns in declared order, each {id, name, label, weight, min, expanded, collapse, childIds}, an optional row (3.50): 1, the default, or 2, and an optional purpose (3.72): act, evidence or watch, what the column is for. Exactly one expanded; columns are never equal.",
+          "description": "The layout's columns in declared order, each {id, name, label, weight, min, expanded, collapse, childIds}, an optional row (3.50): 1, the default, or 2, an optional purpose (3.72): act, evidence or watch, what the column is for, and an optional preset with its context (3.86): a retained_inspector column keeps its children mounted and its box reserved while the record it will show is read, drawing a loading slot, and names the one context whose selection it shows. Exactly one expanded; columns are never equal.",
           "oneOf": [
             {
               "type": "array",
-              "description": "The layout's columns in declared order, each {id, name, label, weight, min, expanded, collapse, childIds}, an optional row (3.50): 1, the default, or 2, and an optional purpose (3.72): act, evidence or watch, what the column is for. Exactly one expanded; columns are never equal."
+              "description": "The layout's columns in declared order, each {id, name, label, weight, min, expanded, collapse, childIds}, an optional row (3.50): 1, the default, or 2, an optional purpose (3.72): act, evidence or watch, what the column is for, and an optional preset with its context (3.86): a retained_inspector column keeps its children mounted and its box reserved while the record it will show is read, drawing a loading slot, and names the one context whose selection it shows. Exactly one expanded; columns are never equal."
             },
             {
               "$ref": "common_types.json#/$defs/DataBinding"
@@ -3864,7 +3947,7 @@
   "$defs": {
     "actPrompt": {
       "type": "object",
-      "description": "Optional (3.86): the button's action collects values first (prompt_fields), in the dialog a rowActions entry's prompt opens. Pressing the button dispatches open (the server pre-fills /prompt/values/<action> from the record) instead of its action, shows the component content names in a dialog headed title, and on confirm dispatches confirm. The dialog stays open with the words of a failure, and closes on success.",
+      "description": "Optional (3.91): the button's action collects values first (prompt_fields), in the dialog a rowActions entry's prompt opens. Pressing the button dispatches open (the server pre-fills /prompt/values/<action> from the record) instead of its action, shows the component content names in a dialog headed title, and on confirm dispatches confirm. The dialog stays open with the words of a failure, and closes on success.",
       "properties": {
         "content": {
           "type": "string",
@@ -4101,7 +4184,7 @@
       "description": "The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column."
     },
     "anyComponent": {
-      "oneOf": [{"$ref": "#/components/entityPage"}, {"$ref": "#/components/dataGrid"}, {"$ref": "#/components/emptyState"}, {"$ref": "#/components/pagination"}, {"$ref": "#/components/recordPanel"}, {"$ref": "#/components/fieldDisplay"}, {"$ref": "#/components/formSection"}, {"$ref": "#/components/actionBar"}, {"$ref": "#/components/statusBanner"}, {"$ref": "#/components/alertBanner"}, {"$ref": "#/components/confirmDialog"}, {"$ref": "#/components/calendarView"}, {"$ref": "#/components/liveDiagram"}, {"$ref": "#/components/documentPane"}, {"$ref": "#/components/documentViewer"}, {"$ref": "#/components/filterPicker"}, {"$ref": "#/components/saveBar"}, {"$ref": "#/components/helpArticle"}, {"$ref": "#/components/flowProgress"}, {"$ref": "#/components/stepBar"}, {"$ref": "#/components/pinnedActs"}, {"$ref": "#/components/shortcutSheet"}, {"$ref": "#/components/fileUpload"}, {"$ref": "#/components/editableDocument"}, {"$ref": "#/components/TextField"}, {"$ref": "#/components/CheckBox"}, {"$ref": "#/components/ChoicePicker"}, {"$ref": "#/components/DateTimeInput"}, {"$ref": "#/components/Modal"}, {"$ref": "#/components/chart"}, {"$ref": "#/components/splitView"}, {"$ref": "#/components/timeScrubber"}, {"$ref": "#/components/receiptDrawer"}, {"$ref": "#/components/logTail"}, {"$ref": "#/components/worldPicker"}, {"$ref": "#/components/treeView"}, {"$ref": "#/components/diffView"}, {"$ref": "#/components/graphView"}, {"$ref": "#/components/matrixGrid"}, {"$ref": "#/components/chosenRecord"}]
+      "oneOf": [{"$ref": "#/components/entityPage"}, {"$ref": "#/components/dataGrid"}, {"$ref": "#/components/emptyState"}, {"$ref": "#/components/pagination"}, {"$ref": "#/components/recordPanel"}, {"$ref": "#/components/fieldDisplay"}, {"$ref": "#/components/formSection"}, {"$ref": "#/components/actionBar"}, {"$ref": "#/components/statusBanner"}, {"$ref": "#/components/alertBanner"}, {"$ref": "#/components/confirmDialog"}, {"$ref": "#/components/calendarView"}, {"$ref": "#/components/liveDiagram"}, {"$ref": "#/components/documentPane"}, {"$ref": "#/components/documentViewer"}, {"$ref": "#/components/filterPicker"}, {"$ref": "#/components/saveBar"}, {"$ref": "#/components/helpArticle"}, {"$ref": "#/components/flowProgress"}, {"$ref": "#/components/stepBar"}, {"$ref": "#/components/pinnedActs"}, {"$ref": "#/components/shortcutSheet"}, {"$ref": "#/components/fileUpload"}, {"$ref": "#/components/editableDocument"}, {"$ref": "#/components/TextField"}, {"$ref": "#/components/CheckBox"}, {"$ref": "#/components/ChoicePicker"}, {"$ref": "#/components/DateTimeInput"}, {"$ref": "#/components/Modal"}, {"$ref": "#/components/chart"}, {"$ref": "#/components/splitView"}, {"$ref": "#/components/timeScrubber"}, {"$ref": "#/components/receiptDrawer"}, {"$ref": "#/components/logTail"}, {"$ref": "#/components/worldPicker"}, {"$ref": "#/components/treeView"}, {"$ref": "#/components/diffView"}, {"$ref": "#/components/graphView"}, {"$ref": "#/components/matrixGrid"}, {"$ref": "#/components/chosenRecord"}, {"$ref": "#/components/presetTabs"}]
     },
     "anyFunction": {
       "oneOf": [

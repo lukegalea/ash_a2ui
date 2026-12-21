@@ -277,7 +277,8 @@ test("recordLists finds the rows of a list in a write, and nothing elsewhere", (
   assert.deepEqual(recordLists("/records/steps", rows), [["/records/steps", rows]]);
   assert.deepEqual(recordLists("/records", {steps: rows, notes: "x"}), [["/records/steps", rows]]);
   assert.deepEqual(recordLists("/form/steps", rows), []);
-  assert.deepEqual(recordLists("/records/steps/0", {id: 1}), []);
+  assert.deepEqual(recordLists("/records/steps/0", {id: 1}), [[ "/records/steps/0", {id: 1}]]);
+  assert.deepEqual(recordLists("/records/3", {id: 1}), [["/records/3", {id: 1}]]);
 });
 
 test("keepCellEdits puts what was typed into a cell back on its record, wherever the record is now", () => {

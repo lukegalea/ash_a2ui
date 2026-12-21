@@ -283,3 +283,20 @@ Notes:
 
 Anything else that speaks A2UI 1.0 — including agent canvases that accept
 A2UI surfaces — can consume the same messages without changes on the server.
+
+## The client-only `/ui/*` paths (admin catalog 3.89)
+
+A renderer that uses the shipped hook gets these for free; one that speaks the protocol itself
+should know them:
+
+* `/ui/pending/<scope>` — what a call is waiting for, written by the hook the moment it
+  dispatches an `ashAction` (`scope` is `name|target|record`). A rowActions entry with
+  `optimistic` also carries its overlay here; the answer replaces the entry. An entry whose
+  `action` is `context_select` and whose `recordId` matches the record a retained inspector
+  (`splitView` column `preset`) is about to show puts that column's slot in `loading`.
+* `/ui/outcomes/<scope>` — a failed call's settled error, `{kind, code, message, recordId}`;
+  the grid draws it beside the record's row.
+* `/ui/feedback` — unchanged: the surface-wide banner state.
+
+A renderer that ignores the two scoped paths draws rows positionally and feedback
+surface-wide, as before.

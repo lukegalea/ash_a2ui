@@ -28,6 +28,18 @@ export function arrange(columns) {
   };
 }
 
+/**
+ * 3.87: whether `row` leaves out `column`, which says so (`hideEmpty`) and has no value there: no caption and no dash.
+ * A value that does not apply and says why (3.82) is not left out, since the reason is something to read.
+ */
+export function leftOut(row, column, getByPath) {
+  if (column?.hideEmpty !== true) return false;
+  const value = getByPath(row, column.path);
+  const empty = value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
+  const reason = typeof column.emptyReason?.path === "string" ? getByPath(row, column.emptyReason.path) : "";
+  return empty && (reason === null || reason === undefined || reason === "");
+}
+
 /** Each run of consecutive rows with the same value of the group's column. */
 export function runs(rows, valueOf) {
   const result = [];
@@ -210,8 +222,9 @@ export function gridLayouts({html, css, nothing, str, getByPath, cellIcon}) {
       : grid.renderCell(row, column);
   };
 
-  const fields = (grid, row, columns) =>
-    columns.length === 0
+  const fields = (grid, row, all) => {
+    const columns = all.filter((column) => !leftOut(row, column, getByPath));
+    return columns.length === 0
       ? nothing
       : html`<dl class="card-fields">
           ${columns.map(
@@ -221,6 +234,7 @@ export function gridLayouts({html, css, nothing, str, getByPath, cellIcon}) {
             </div>`,
           )}
         </dl>`;
+  };
 
   // A value beside the title has no caption to see, so its label is there to be heard.
   const bare = (grid, row, column, name) =>
@@ -230,13 +244,15 @@ export function gridLayouts({html, css, nothing, str, getByPath, cellIcon}) {
 
   const foot = (grid, row, title) => (title ? grid.renderFootGauges(row, title) : nothing);
 
-  const more = (grid, row, columns) =>
-    columns.length === 0
+  const more = (grid, row, all) => {
+    const columns = all.filter((column) => !leftOut(row, column, getByPath));
+    return columns.length === 0
       ? nothing
       : html`<details class="row-more">
           <summary>${str(grid.controller?.props?.expandLabel) || "Show more"}</summary>
           ${fields(grid, row, columns)}
         </details>`;
+  };
 
   const listRow = (grid, {row, index}, columns, rowActions, places) =>
     html`<li
@@ -257,7 +273,7 @@ export function gridLayouts({html, css, nothing, str, getByPath, cellIcon}) {
         </div>
         ${places.trailing.length > 0
           ? html`<div class="list-row-trailing">
-              ${places.trailing.map((column) => bare(grid, row, column, "list-row-value"))}
+              ${places.trailing.filter((column) => !leftOut(row, column, getByPath)).map((column) => bare(grid, row, column, "list-row-value"))}
             </div>`
           : nothing}
         ${grid.renderCardActions(row, index, rowActions)}

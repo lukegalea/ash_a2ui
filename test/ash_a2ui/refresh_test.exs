@@ -113,7 +113,7 @@ defmodule AshA2ui.RefreshTest do
       for title <- ["Alpha", "Beta"], do: item!(%{title: title})
       page = open(ItemsUI)
       page = call(page, "query", %{"query" => %{"search" => "alp"}})
-      assert [%{"title" => "Alpha"}] = page.model["records"]
+      assert ["Alpha"] = Enum.map(page.model["records"], & &1["title"])
       page = typed(page, ["query", "search"], "alpha and more")
       page = typed(page, ["query", "filters", "state"], ["done"])
 
@@ -249,6 +249,37 @@ defmodule AshA2ui.RefreshTest do
 
     test "a read that fails says nothing of the record" do
       assert ActionHandler.refresh_panel(ItemsUI, "edit", "no id", @opts) == :unknown
+    end
+
+    # The desk's ETS table is shared with the other tests of this module, so
+    # these hold to what they wrote: one per-row write for the row they
+    # changed, the whole array when the rows' ids moved.
+    test "a refresh that finds one row changed writes only that row" do
+      alpha = item!(%{title: "Sole Alpha"})
+      page = open(ItemsUI)
+
+      change!(alpha, %{title: "Sole Alpha II"})
+      page = refresh(page)
+      assert [path] = Enum.filter(page.wrote, &String.starts_with?(&1, "/records"))
+      assert [index] = Regex.run(~r|^/records/(\d+)$|, path, capture: :all_but_first)
+      index = String.to_integer(index)
+
+      assert Enum.at(page.model["records"], index)["id"] == alpha.id
+      assert Enum.at(page.model["records"], index)["title"] == "Sole Alpha II"
+    end
+
+    test "a refresh that finds a row added keeps the whole-array write" do
+      item!(%{title: "Sole Alpha"})
+      page = open(ItemsUI)
+
+      beta = item!(%{title: "Sole Beta"})
+      page = refresh(page)
+      assert "/records" in page.wrote
+      assert beta.id in Enum.map(page.model["records"], & &1["id"])
+
+      # And the next refresh, the rows settled, the records are not written.
+      page = refresh(page)
+      refute "/records" in page.wrote
     end
   end
 

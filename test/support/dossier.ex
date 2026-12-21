@@ -3,7 +3,10 @@ defmodule AshA2ui.Test.Dossier do
   Fixture resource for record pages (admin catalog 3.5): a dossier whose
   page header names it and its state, links to its file, and offers
   "Close" to a manager while it is open. `:close` is the header action;
-  only an actor with `role: :manager` may run it.
+  only an actor with `role: :manager` may run it. `:reopen` is offered by its
+  `action` entity's `visible_when` (`AshA2ui.Test.DossierActsUI`). `:sign`
+  closes it only as it was shown: its `shown_as` argument must be the record's
+  `shown_as` now (`AshA2ui.Test.Dossier.SignsWhatWasShown`).
   """
 
   use Ash.Resource,
@@ -40,6 +43,23 @@ defmodule AshA2ui.Test.Dossier do
 
     update :close do
       accept []
+      change set_attribute(:state, :closed)
+    end
+
+    update :reopen do
+      accept []
+      change set_attribute(:state, :open)
+    end
+
+    update :sign do
+      accept []
+      require_atomic? false
+
+      argument :shown_as, :string do
+        allow_nil? false
+      end
+
+      change AshA2ui.Test.Dossier.SignsWhatWasShown
       change set_attribute(:state, :closed)
     end
   end
@@ -88,6 +108,10 @@ defmodule AshA2ui.Test.Dossier do
     end
 
     calculate :has_summary?, :boolean, expr(not is_nil(summary)) do
+      public? true
+    end
+
+    calculate :shown_as, :string, expr(name <> " / " <> (owner || "")) do
       public? true
     end
   end

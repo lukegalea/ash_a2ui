@@ -164,6 +164,9 @@ defmodule AshA2ui.Verifiers.VerifySurfaceLayout do
       column.expanded and column.collapse ->
         error(module, column, "the expanded column cannot collapse")
 
+      message = inspector_message(column, columns) ->
+        error(module, column, message)
+
       Enum.uniq(column.components) != column.components ->
         error(module, column, "a component appears twice in one column")
 
@@ -182,16 +185,53 @@ defmodule AshA2ui.Verifiers.VerifySurfaceLayout do
     end
   end
 
+  # What is wrong with a column as a retained inspector, or nil.
+  defp inspector_message(column, columns) do
+    cond do
+      column.preset == :retained_inspector and length(column.contexts) != 1 ->
+        "a preset :retained_inspector column names exactly one context"
+
+      column.preset == :retained_inspector and column.collapse ->
+        "a preset :retained_inspector column cannot collapse"
+
+      preset_taken?(column, columns) ->
+        "the layout already has a preset :retained_inspector column"
+
+      true ->
+        nil
+    end
+  end
+
+  # The shared context is fine when a retained inspector is one of the two
+  # columns that name it: the slot shows the context the list selects.
+  defp slot_sharing?(column, columns) do
+    column.preset == :retained_inspector or
+      Enum.any?(columns, fn
+        %AshA2ui.Layout.Column{preset: :retained_inspector, contexts: contexts} ->
+          Enum.any?(contexts, &(&1 in column.contexts))
+
+        _other ->
+          false
+      end)
+  end
+
+  defp preset_taken?(column, columns) do
+    column.preset != nil and
+      Enum.any?(columns, &(&1 != column and &1.preset == column.preset))
+  end
+
   defp context_error(column, columns, entities, module) do
     cond do
       unknown_context = Enum.find(column.contexts, &(not context?(entities, &1))) ->
         error(module, column, "context #{inspect(unknown_context)} is not a declared context")
 
-      shared_context = shared_context(column, columns) ->
+      # A retained inspector names the context whose value it shows; the
+      # picker of that context lives in the list column beside it.
+      shared = shared_context(column, columns) |> then(&(&1 && !slot_sharing?(column, columns))) ->
         error(
           module,
           column,
-          "context #{inspect(shared_context)} is already placed in another column"
+          "context #{inspect(shared)} is already placed in another column"
         )
 
       true ->

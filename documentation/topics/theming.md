@@ -278,6 +278,7 @@ it is higher than `--ash-admin-matrix-height` (`40rem`). A theme sets its headin
 | `--ash-admin-matrix-cell-height` (3.80) | `0px` | the least height of what is in a cell, its mark included |
 | `--ash-admin-matrix-row-width` (3.80) | `auto`, with lines of `12rem` | how wide the headings of the rows are; a narrow matrix keeps them narrow |
 | `--ash-admin-matrix-column-width` (3.80) | `auto` | how wide every other column is, whatever the sign in it; the headings of the rows take the rest. `4rem` holds every mark with its sign at the default sizes. What does not fit makes its column wider |
+| `--ash-admin-matrix-header-width` (3.86) | `12rem` | how wide a heading of a column gets before its words wrap; a narrower one lets a matrix with long headings fit its place |
 
 Where a theme sets a no apart (`--ash-admin-mark-no-ink` or `-no-ground`), what is under the matrix has the mark of a
 no as well as that of a yes (3.80).
