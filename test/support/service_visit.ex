@@ -7,6 +7,8 @@ defmodule AshA2ui.Test.ServiceVisit do
   (`shown_notes`, an act's `inputs`): it refuses a visit whose notes changed since
   (`AshA2ui.Test.ServiceVisit.SignsOffWhatWasShown`), and is not offered where
   they were shown as "Sealed" (`AshA2ui.Test.ServiceVisit.NotSealed`).
+  Also, `:put_off` does the same as a generic action given the visit's id, as an act may run one; `:remind`
+  is a generic action that takes no id, which an act cannot run.
   """
 
   use Ash.Resource,
@@ -59,6 +61,26 @@ defmodule AshA2ui.Test.ServiceVisit do
       change set_attribute(:state, :dismissed)
       change set_attribute(:dismiss_reason, arg(:reason))
     end
+
+    action :put_off do
+      argument :record_id, :uuid, allow_nil?: false
+      argument :reason, :string, allow_nil?: false, constraints: [min_length: 3]
+
+      run fn input, _context ->
+        __MODULE__
+        |> Ash.get!(input.arguments.record_id, authorize?: false)
+        |> Ash.Changeset.for_update(:dismiss, %{reason: "Put off: " <> input.arguments.reason},
+          authorize?: false
+        )
+        |> Ash.update!()
+
+        :ok
+      end
+    end
+
+    action :remind do
+      run fn _input, _context -> :ok end
+    end
   end
 
   policies do
@@ -68,6 +90,15 @@ defmodule AshA2ui.Test.ServiceVisit do
 
     policy action(:sign_off) do
       authorize_if AshA2ui.Test.ServiceVisit.NotSealed
+    end
+
+    # Asked with the visit's id, as it is run: a manager may put off the visit it names.
+    policy action(:put_off) do
+      authorize_if AshA2ui.Test.ServiceVisit.NamesAVisit
+    end
+
+    policy action(:remind) do
+      authorize_if always()
     end
 
     policy action_type([:read, :create, :update, :destroy]) do

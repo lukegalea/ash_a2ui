@@ -887,7 +887,13 @@ defmodule AshA2ui.Dynamic do
               "type" => "object",
               "properties" => %{
                 "name" => @own_name,
-                "run" => Map.put(name, "description", "An update action, run with no input."),
+                "run" =>
+                  Map.put(
+                    name,
+                    "description",
+                    "An update action, or a generic action that takes the record's id as " <>
+                      "record_id, run with no input."
+                  ),
                 "label" => text("The button's words (default: the action's)."),
                 "visible" =>
                   Map.put(name, "description", "A boolean field: the button is there while true."),

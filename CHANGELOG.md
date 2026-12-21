@@ -123,6 +123,13 @@ Requires Elixir 1.20 or later.
   it, the server checks the act with them both times, and no value of the prompt replaces one of its arguments.
 - The basic catalog draws neither the header nor the bar.
 
+### Added: an act runs a generic action of its record
+
+- A `header_action` or an `act` of `pinned_acts` may `run` a generic action of its context's resource that takes the
+  record's id as `record_id`, as a row action's generic action does, with or without `prompt_fields`. Its policies are
+  asked with that id when the act is offered and when it runs, and the id is always that of the act's record. A
+  generic action that takes no `record_id` does not compile there. The wire is unchanged.
+
 ### Changed: an act asks for the fields its action's row asks for
 
 - An act on a context of the surface's resource that runs an action whose `action` entity already declared

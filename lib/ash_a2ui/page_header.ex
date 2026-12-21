@@ -13,6 +13,7 @@ defmodule AshA2ui.PageHeader do
   `Ash.can?/3` lets the person run it. See `data/3`.
   """
 
+  alias Ash.Resource.Info, as: ResourceInfo
   alias AshA2ui.PageHeader.{Action, Item}
 
   defstruct [
@@ -146,7 +147,7 @@ defmodule AshA2ui.PageHeader do
     visible?(action, record) and
       AshA2ui.Conditions.visible?(resource, action.visible_when, record) and
       Ash.can?(
-        {record, run, inputs},
+        subject(record, run, inputs),
         opts[:actor],
         Keyword.merge([tenant: opts[:tenant], maybe_is: false], in_world(opts, resource, run))
       ) == true
@@ -154,6 +155,30 @@ defmodule AshA2ui.PageHeader do
     # What the action must carry in this world is not known: it cannot run.
     AshA2ui.World.Refused -> false
   end
+
+  # A generic action is asked about with the record's id, as it is run (`record_id/1`), so a
+  # policy that reads the argument decides on the record the act names.
+  defp subject(%resource{} = record, run, inputs) do
+    case ResourceInfo.action(resource, run) do
+      %{type: :action} -> {record, run, Map.put(inputs, :record_id, record_id(record))}
+      _update -> {record, run, inputs}
+    end
+  end
+
+  @doc """
+  Whether a generic action takes a record's id, as `record_id`: the generic
+  action an act runs (`run`) must, as it is run on the act's record.
+  """
+  @spec takes_record_id?(Ash.Resource.Actions.Action.t()) :: boolean
+  def takes_record_id?(%{arguments: arguments}),
+    do: Enum.any?(arguments, &(&1.name == :record_id))
+
+  @doc """
+  The id of `record` as an act sends it (`recordId`, the `id` the detail of
+  its context holds), which a generic action receives as `record_id`.
+  """
+  @spec record_id(struct()) :: String.t()
+  def record_id(record), do: record |> Map.get(:id) |> to_string()
 
   defp in_world(opts, resource, run) do
     if AshA2ui.World.of(opts),

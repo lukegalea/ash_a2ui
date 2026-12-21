@@ -4206,7 +4206,8 @@ defmodule AshA2ui do
     describe: """
     A button in the page header. With `href` it is a link to the address a
     field of the record holds (no address, no button). With `run` it runs
-    an update action of the record as the person: offered only while
+    an update action of the record, or a generic action of its
+    resource that takes the record's id as `record_id`: offered only while
     `visible` holds, the `visible_when` of its `action` entity holds on the
     record and `Ash.can?/3` says the person may run it, re-checked
     on the server when chosen (the `page_action` handler action). When that
@@ -4243,7 +4244,8 @@ defmodule AshA2ui do
       run: [
         type: :atom,
         doc: """
-        An update action of the header's context record, run with no input
+        An update action of the header's context record, or a generic action
+        of its resource that takes the record's id as `record_id`, run with no input
         other than its `inputs`, and the values of its prompt when its
         `action` entity declares `prompt_fields`.
         """
@@ -4432,7 +4434,8 @@ defmodule AshA2ui do
       describe: """
       A button of `pinned_acts`, as a `header_action` is one of the page
       header: a link to the address that a field of the record holds (`href`),
-      or an update action of the record (`run`), offered only while `visible`
+      or an update action of the record (`run`, or a generic action given its
+      id as `record_id`), offered only while `visible`
       holds and the person may run it, and checked again on the server. An
       action whose `action` entity declares `prompt_fields` is asked for first.
       """,
