@@ -7,7 +7,7 @@
 # at `/records`.
 if Code.ensure_loaded?(Phoenix.LiveView) do
   defmodule AshA2ui.LiveRendererRefreshGranularityTest do
-    use ExUnit.Case, async: false
+    use ExUnit.Case, async: true
 
     import Phoenix.ConnTest
     import Phoenix.LiveViewTest
@@ -18,11 +18,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     @endpoint AshA2ui.Test.Endpoint
 
     setup do
-      Application.put_env(:ash_a2ui, :live_renderer_test_listener, self())
+      ScopedEnv.Test.put_env(:ash_a2ui, :live_renderer_test_listener, self())
 
       on_exit(fn ->
-        Application.delete_env(:ash_a2ui, :live_renderer_test_listener)
-        Application.delete_env(:ash_a2ui, :live_renderer_test_records)
         Ets.stop(Minimal)
       end)
 
@@ -72,7 +70,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     defp seed_rows do
-      Application.put_env(
+      ScopedEnv.Test.put_env(
         :ash_a2ui,
         :live_renderer_test_records,
         Enum.map(Ash.read!(Minimal), &%{"id" => &1.id, "name" => &1.name})

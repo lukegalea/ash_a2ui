@@ -59,7 +59,7 @@ defmodule AshA2ui.LinkResolver do
   @spec resolve(target, context) :: String.t() | nil
   def resolve(target, context) do
     :ash_a2ui
-    |> Application.get_env(:link_resolver)
+    |> ScopedEnv.get_env(:link_resolver)
     |> call(target, context)
     |> surface_key()
   end

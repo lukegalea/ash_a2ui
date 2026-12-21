@@ -6,7 +6,7 @@ defmodule AshA2ui.ActionHandlerChartTest do
   finds no rows writes an empty list.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Test.ChartSurfaceUI

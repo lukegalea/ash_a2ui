@@ -43,10 +43,9 @@ defmodule AshA2ui.ActInputsTest.SignUI do
 end
 
 defmodule AshA2ui.ActInputsTest do
-  # The surface's catalog is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActInputsTest.SignUI
@@ -56,10 +55,9 @@ defmodule AshA2ui.ActInputsTest do
   @person %{id: "p1", role: :clerk}
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Dossier)
     end)
 
@@ -196,7 +194,7 @@ defmodule AshA2ui.ActInputsTest do
   defp output(act) do
     module = "AshA2ui.ActInputsTest.Refused#{System.unique_integer([:positive])}"
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Code.compile_string("""
       defmodule #{module} do
         @moduledoc false

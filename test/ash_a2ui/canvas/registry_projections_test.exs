@@ -17,7 +17,7 @@ defmodule AshA2ui.Canvas.RegistryProjectionsTest do
   becomes the host's to answer.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @base Canvas.Test.Registry
   @ref "resource:blog.post"

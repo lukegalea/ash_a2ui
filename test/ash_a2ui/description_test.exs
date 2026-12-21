@@ -6,11 +6,9 @@ defmodule AshA2ui.DescriptionTest do
   values and the context's record, which is read for them.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.Description
@@ -21,7 +19,6 @@ defmodule AshA2ui.DescriptionTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Dossier)
     end)
 
@@ -31,7 +28,7 @@ defmodule AshA2ui.DescriptionTest do
 
   defp surface(catalog, dossier, opts \\ []) do
     {ui, opts} = Keyword.pop(opts, :ui, DossierDescribedUI)
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     selection = %{"dossier" => %{"search" => "", "value" => dossier.id, "label" => dossier.name}}
 
@@ -126,7 +123,7 @@ defmodule AshA2ui.DescriptionTest do
 
   describe "the verifier" do
     defp compile(name, body) do
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Code.eval_quoted(
           quote do
             defmodule unquote(Module.concat(__MODULE__, name)) do

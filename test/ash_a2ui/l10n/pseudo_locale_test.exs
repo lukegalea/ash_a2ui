@@ -23,8 +23,7 @@ defmodule AshA2ui.L10n.PseudoLocaleTest do
   initial build shows exactly the collected set.
   """
 
-  # async: false — the scenarios flip the global :ash_a2ui :catalog env.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Gettext.Metadata
   alias AshA2ui.Info
@@ -46,7 +45,6 @@ defmodule AshA2ui.L10n.PseudoLocaleTest do
   @choice_cells ~w(status priority severity stage status_text)
 
   setup do
-    on_exit(fn -> Application.delete_env(:ash_a2ui, :catalog) end)
     :ok
   end
 

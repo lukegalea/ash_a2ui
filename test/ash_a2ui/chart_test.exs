@@ -6,15 +6,14 @@ defmodule AshA2ui.ChartTest do
   the Run button dispatching `"chart"`, the root's `chart_<name>` entry).
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.Test.ChartSurfaceUI
 
   defp components(catalog) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     ChartSurfaceUI
     |> AshA2ui.Info.build_surface(authorize?: false)
@@ -93,7 +92,7 @@ defmodule AshA2ui.ChartTest do
 
   test "a band on a stacked bar does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ChartBandOnBars do
           @moduledoc false
           use AshA2ui.Standalone
@@ -117,7 +116,7 @@ defmodule AshA2ui.ChartTest do
 
   test "a chart without a type does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ChartNoType do
           @moduledoc false
           use AshA2ui.Standalone
@@ -139,7 +138,7 @@ defmodule AshA2ui.ChartTest do
 
   test "a chart without x does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ChartNoX do
           @moduledoc false
           use AshA2ui.Standalone
@@ -161,7 +160,7 @@ defmodule AshA2ui.ChartTest do
 
   test "a chart without y does not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ChartNoY do
           @moduledoc false
           use AshA2ui.Standalone
@@ -183,7 +182,7 @@ defmodule AshA2ui.ChartTest do
 
   test "params that are not the action's arguments do not compile" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ChartBadParams do
           @moduledoc false
           use AshA2ui.Standalone
@@ -207,7 +206,7 @@ defmodule AshA2ui.ChartTest do
 
   test "two band row keys compile" do
     log =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ChartBandKeys do
           @moduledoc false
           use AshA2ui.Standalone
@@ -231,7 +230,7 @@ defmodule AshA2ui.ChartTest do
 
   test "a field override may label the chart, a series or a param" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ChartLabels do
           @moduledoc false
           use AshA2ui.Standalone

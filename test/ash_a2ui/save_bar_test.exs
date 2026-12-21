@@ -7,11 +7,9 @@ defmodule AshA2ui.SaveBarTest do
   the save bar `confirm`'s `then_action` after them on `"then"`.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
@@ -19,7 +17,6 @@ defmodule AshA2ui.SaveBarTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Statement)
     end)
 
@@ -35,7 +32,7 @@ defmodule AshA2ui.SaveBarTest do
     do: %{"statement" => %{"value" => statement.id, "label" => statement.title}}
 
   defp surface(catalog, statement) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(StatementEditUI,
@@ -52,7 +49,7 @@ defmodule AshA2ui.SaveBarTest do
   end
 
   defp save(statement, values, opts \\ []) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     edits =
       Keyword.get(opts, :edits, %{
@@ -317,7 +314,7 @@ defmodule AshA2ui.SaveBarTest do
   describe "the verifiers" do
     test "an editable detail card needs a save bar" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule EditableWithoutBar do
             @moduledoc false
             use AshA2ui.Standalone
@@ -348,7 +345,7 @@ defmodule AshA2ui.SaveBarTest do
 
     test "an edited attribute the update action does not accept does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule EditableNotAccepted do
             @moduledoc false
             use AshA2ui.Standalone
@@ -385,7 +382,7 @@ defmodule AshA2ui.SaveBarTest do
 
     test "a confirm's then_action must be an update action of the bar's record" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BarThenUnknown do
             @moduledoc false
             use AshA2ui.Standalone
@@ -425,7 +422,7 @@ defmodule AshA2ui.SaveBarTest do
 
     test "show_while_waiting names a field of the bar's record" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BarShowUnknown do
             @moduledoc false
             use AshA2ui.Standalone

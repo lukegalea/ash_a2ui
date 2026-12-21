@@ -5,6 +5,7 @@ defmodule AshA2ui.Board.BoardCountsTest do
   is not known drawn as 0, and a count of rows the reader may not read.
   """
 
+  # Not async: it writes the shared (public ETS) counted-task table.
   use ExUnit.Case, async: false
 
   import AshA2ui.Test.SchemaHelper

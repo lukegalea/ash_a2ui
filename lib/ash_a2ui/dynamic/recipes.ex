@@ -13,7 +13,7 @@ defmodule AshA2ui.Dynamic.Recipes do
   def all do
     recipes =
       :ash_a2ui
-      |> Application.get_env(:recipes, [])
+      |> ScopedEnv.get_env(:recipes, [])
       |> Enum.flat_map(fn module -> Enum.map(module.recipes(), &valid!(&1, module)) end)
 
     names = Enum.map(recipes, & &1.name)

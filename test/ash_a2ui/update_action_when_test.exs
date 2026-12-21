@@ -7,8 +7,7 @@ defmodule AshA2ui.UpdateActionWhenTest do
   and a save naming another is refused.
   """
 
-  # Not async: the catalog is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
@@ -16,7 +15,6 @@ defmodule AshA2ui.UpdateActionWhenTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Listing)
     end)
 
@@ -32,7 +30,7 @@ defmodule AshA2ui.UpdateActionWhenTest do
   defp contexts(listing), do: %{"listing" => %{"value" => listing.id, "label" => listing.title}}
 
   defp surface(listing) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(ListingEditUI,
@@ -46,7 +44,7 @@ defmodule AshA2ui.UpdateActionWhenTest do
   end
 
   defp save(listing, values) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     context = %{
       "edits" => %{"facts" => %{"recordId" => listing.id, "values" => values}},
@@ -158,14 +156,13 @@ defmodule AshA2ui.UpdateActionWhenVerifierTest do
   `AshA2ui.Verifiers.VerifyEditable`.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   test "on a table it does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule TableUpdateActionWhen do
           @moduledoc false
           use AshA2ui.Standalone
@@ -191,7 +188,7 @@ defmodule AshA2ui.UpdateActionWhenVerifierTest do
 
   test "a field the record does not have does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule UnknownWhenField do
           @moduledoc false
           use AshA2ui.Standalone
@@ -227,7 +224,7 @@ defmodule AshA2ui.UpdateActionWhenVerifierTest do
 
   test "an action that is not an update does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ReadWhenAction do
           @moduledoc false
           use AshA2ui.Standalone
@@ -263,7 +260,7 @@ defmodule AshA2ui.UpdateActionWhenVerifierTest do
 
   test "an action that takes none of the editable fields does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule EditTakesNoField do
           @moduledoc false
           use AshA2ui.Standalone

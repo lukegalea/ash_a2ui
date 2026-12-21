@@ -1,9 +1,9 @@
 defmodule AshA2ui.NoRecordTextTest do
   @moduledoc "A detail card that says in one line that its context has no record (`no_record_text`)."
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.Gettext.Metadata
@@ -111,7 +111,7 @@ defmodule AshA2ui.NoRecordTextTest do
       end
       """
 
-      assert capture_io(:stderr, fn -> Code.eval_string(code) end) =~ message
+      assert Warnings.capture(fn -> Code.eval_string(code) end) =~ message
     end
   end
 end

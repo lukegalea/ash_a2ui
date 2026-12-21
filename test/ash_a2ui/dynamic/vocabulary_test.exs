@@ -4,6 +4,7 @@ defmodule AshA2ui.Dynamic.VocabularyTest do
   layout and beside a document; as the reader it is built for, and as source.
   """
 
+  # Not async: setup_all writes the shared (public ETS) parts table.
   use ExUnit.Case, async: false
 
   import AshA2ui.Test.SchemaHelper

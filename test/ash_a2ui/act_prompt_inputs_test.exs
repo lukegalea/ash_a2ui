@@ -98,8 +98,7 @@ defmodule AshA2ui.ActPromptInputsTest do
   prompt replaces one of its arguments.
   """
 
-  # The surface's catalog is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
@@ -111,10 +110,9 @@ defmodule AshA2ui.ActPromptInputsTest do
   @shown "Gate code 4411"
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(ServiceVisit)
     end)
 

@@ -10,10 +10,11 @@ defmodule AshA2ui.Adoption.PromptScopeTest do
   write.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  alias AshA2ui.Test.Warnings
 
   import AshA2ui.Test.SchemaHelper
-  import ExUnit.CaptureIO
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Test.Messages
@@ -184,8 +185,7 @@ defmodule AshA2ui.Adoption.PromptScopeTest do
     end
 
     test "the admin catalog's prompt dialog holds the same option list" do
-      Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-      on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
       {by_id, _data} = surface(TasksUI, validate?: false)
       prompt = by_id["row_action_delegate_prompt"]
@@ -453,7 +453,7 @@ defmodule AshA2ui.Adoption.PromptScopeTest do
 
   describe "verification" do
     defp define(body) do
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Module.create(
           Module.concat(__MODULE__, :"Fixture#{System.unique_integer([:positive])}"),
           body,

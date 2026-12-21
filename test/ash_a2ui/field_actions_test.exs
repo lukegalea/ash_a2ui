@@ -6,11 +6,9 @@ defmodule AshA2ui.FieldActionsTest do
   `field_action` ashAction with the field's name as its `:field` argument.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
@@ -19,7 +17,6 @@ defmodule AshA2ui.FieldActionsTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Finding)
     end)
 
@@ -30,7 +27,7 @@ defmodule AshA2ui.FieldActionsTest do
   defp contexts(finding), do: %{"finding" => %{"value" => finding.id, "label" => finding.title}}
 
   defp surface(catalog, finding) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(FindingFieldsUI,
@@ -45,7 +42,7 @@ defmodule AshA2ui.FieldActionsTest do
   end
 
   defp field_action(finding, field, opts \\ []) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     context =
       %{
@@ -165,7 +162,7 @@ defmodule AshA2ui.FieldActionsTest do
     end
 
     test "a surface pinned to an earlier moment refuses it", %{finding: finding} do
-      Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
       context = %{
         "component" => "facts",
@@ -200,7 +197,7 @@ defmodule AshA2ui.FieldActionsTest do
 
   describe "compile-time checks" do
     defp compile(name, field_body) do
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Code.eval_quoted(
           quote do
             defmodule unquote(Module.concat(__MODULE__, name)) do

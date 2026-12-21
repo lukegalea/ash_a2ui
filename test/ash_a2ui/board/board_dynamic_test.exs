@@ -10,7 +10,7 @@ defmodule AshA2ui.Board.BoardDynamicTest do
   `AshA2ui.Board.cell_count/2` as the declared limit.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

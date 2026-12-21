@@ -146,11 +146,9 @@ defmodule AshA2ui.PinnedActsTest do
   pressed, and what does not compile.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.{ActionHandler, Info, Manifest}
@@ -162,10 +160,9 @@ defmodule AshA2ui.PinnedActsTest do
   @clerk %{id: "c1", role: :clerk}
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Dossier)
     end)
 
@@ -321,7 +318,7 @@ defmodule AshA2ui.PinnedActsTest do
     end
 
     test "is not in the basic catalog", %{dossier: dossier} do
-      Application.put_env(:ash_a2ui, :catalog, :basic)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
       [%{"createSurface" => surface}] = Info.build_surface(DossierUI, actor: @manager)
       refute Enum.any?(surface["components"], &(&1["id"] == "pinned_acts"))
       refute Map.has_key?(Manifest.for_surface(DossierUI, catalog: :basic), :pinned_acts)
@@ -402,7 +399,7 @@ defmodule AshA2ui.PinnedActsTest do
   defp output(body) do
     module = "AshA2ui.PinnedActsTest.Refused#{System.unique_integer([:positive])}"
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Code.compile_string("""
       defmodule #{module} do
         @moduledoc false

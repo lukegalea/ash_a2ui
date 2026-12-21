@@ -5,24 +5,21 @@ defmodule AshA2ui.StepBarFollowTest do
   (`until_selected :hidden`).
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.Test.{Dossier, DossierStepBarFollowUI, DossierStepBarUI, SchemaHelper}
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Dossier)
     end)
   end
 
   defp bar(module) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(module, actor: %{id: "m1", role: :manager})
@@ -57,7 +54,7 @@ defmodule AshA2ui.StepBarFollowTest do
 
   describe "the verifier" do
     defp compile(name, action) do
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Code.eval_quoted(
           quote do
             defmodule unquote(Module.concat(__MODULE__, name)) do

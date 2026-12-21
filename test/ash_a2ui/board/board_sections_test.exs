@@ -6,6 +6,7 @@ defmodule AshA2ui.Board.BoardSectionsTest do
   with no read issued to enumerate them; empty lanes are kept.
   """
 
+  # Not async: the read counter is a node-global telemetry handler.
   use ExUnit.Case, async: false
 
   import AshA2ui.Test.SchemaHelper

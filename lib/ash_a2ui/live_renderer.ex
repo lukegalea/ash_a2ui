@@ -955,7 +955,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     defp bind_task(fun) do
-      case Application.get_env(:ash_a2ui, :task_wrapper) do
+      case ScopedEnv.get_env(:ash_a2ui, :task_wrapper) do
         nil -> fun
         {module, function} -> apply(module, function, [fun])
         wrapper when is_function(wrapper, 1) -> wrapper.(fun)
@@ -1237,7 +1237,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp navigates?(config) do
       is_function(config.open_surface, 2) or
-        is_binary(config.open_surface_url || Application.get_env(:ash_a2ui, :open_surface_url))
+        is_binary(config.open_surface_url || ScopedEnv.get_env(:ash_a2ui, :open_surface_url))
     end
 
     defp initial_state_opts(ui, url_state, opts) do
@@ -1504,7 +1504,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         is_function(config.open_surface, 2) ->
           config.open_surface.(args, socket)
 
-        template = config.open_surface_url || Application.get_env(:ash_a2ui, :open_surface_url) ->
+        template = config.open_surface_url || ScopedEnv.get_env(:ash_a2ui, :open_surface_url) ->
           record_id = Map.get(args, "recordId")
           record_id = if is_binary(record_id) or is_integer(record_id), do: to_string(record_id)
           path = AshA2ui.Links.href(template, surface, record_id)

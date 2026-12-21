@@ -15,7 +15,7 @@ defmodule AshA2ui.EncoderTest do
       snake_case).
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
   import AshA2ui.Test.Surface

@@ -7,7 +7,7 @@ defmodule AshA2ui.Board.BoardEncoderTest do
   golden payloads captured from the pre-board base commit (08f8173).
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
   import AshA2ui.Test.Surface, only: [unqualified: 1]
@@ -20,10 +20,6 @@ defmodule AshA2ui.Board.BoardEncoderTest do
   @golden_dir Path.expand("golden", __DIR__)
 
   setup do
-    on_exit(fn ->
-      Application.delete_env(:ash_a2ui, :catalog)
-    end)
-
     :ok
   end
 
@@ -185,7 +181,7 @@ defmodule AshA2ui.Board.BoardEncoderTest do
     assert create["dataModel"]["_lane_total_board_claimed"] == "1"
 
     # --- the admin catalog falls back to the basic board composition ---
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
     admin_messages = AshA2ui.Info.build_surface(AshA2ui.Test.BoardTaskUI, authorize?: false)
 
     admin =
@@ -197,7 +193,7 @@ defmodule AshA2ui.Board.BoardEncoderTest do
     assert "board_board" in admin["root"]["children"]
     assert unqualified(admin["board_board_lanes"]) == components["board_board_lanes"]
     assert unqualified(admin["lane_board_open"]) == components["lane_board_open"]
-    Application.delete_env(:ash_a2ui, :catalog)
+    ScopedEnv.Test.delete_env(:ash_a2ui, :catalog)
 
     # --- display :list output is unchanged ---
     # List-mode sectioned surfaces encode exactly as on the pre-board base.

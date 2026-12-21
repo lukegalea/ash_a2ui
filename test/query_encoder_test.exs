@@ -7,7 +7,7 @@ defmodule AshA2ui.QueryEncoderTest do
   `submit_form`/`invoke` contexts. Every message is schema-validated.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
   import AshA2ui.Test.Surface, only: [data_model: 1]

@@ -3,14 +3,13 @@ defmodule AshA2ui.ArgumentLabelsTest do
   The `argument` entity: an action argument's label, help and placeholder,
   and those of a list-of-maps argument's item keys (`column`), on the
   surfaces that draw arguments as inputs, in the metadata template, and
-  the compile-time rules. Verifier cases use the `capture_io(:stderr)` +
+  the compile-time rules. Verifier cases use the `AshA2ui.Test.Warnings.capture/1` +
   regex pattern of the other verifier suites.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.Gettext.Metadata
   alias AshA2ui.ResolvedView
@@ -163,7 +162,7 @@ defmodule AshA2ui.ArgumentLabelsTest do
     defp compile_ui(body) do
       name = "AshA2ui.ArgumentLabelsTest.Ui#{System.unique_integer([:positive])}"
 
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         try do
           Code.compile_string("""
           defmodule #{name} do
@@ -177,7 +176,7 @@ defmodule AshA2ui.ArgumentLabelsTest do
           end
           """)
         rescue
-          error -> IO.puts(:stderr, Exception.message(error))
+          error -> IO.warn(Exception.message(error), [])
         end
       end)
     end

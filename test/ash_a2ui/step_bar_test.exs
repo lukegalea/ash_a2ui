@@ -7,11 +7,9 @@ defmodule AshA2ui.StepBarTest do
   the table's row actions on it through the row's own invoke.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
@@ -22,7 +20,6 @@ defmodule AshA2ui.StepBarTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Dossier)
     end)
 
@@ -35,7 +32,7 @@ defmodule AshA2ui.StepBarTest do
   end
 
   defp surface(catalog, opts \\ []) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(DossierStepBarUI, [actor: @manager] ++ opts)
@@ -149,7 +146,7 @@ defmodule AshA2ui.StepBarTest do
   test "the action's envelope closes the selected row, re-read as the actor", %{
     dossier: dossier
   } do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     context = %{"action" => "close", "recordId" => dossier.id, "component" => "table"}
 
@@ -180,7 +177,7 @@ defmodule AshA2ui.StepBarTest do
 
   describe "the verifier" do
     defp compile(name, body, table \\ quote(do: select_row(true))) do
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Code.eval_quoted(
           quote do
             defmodule unquote(Module.concat(__MODULE__, name)) do

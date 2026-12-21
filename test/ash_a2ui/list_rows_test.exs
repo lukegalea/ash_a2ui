@@ -4,21 +4,15 @@ defmodule AshA2ui.ListRowsTest do
   `expand` fields, on the admin dataGrid and in the basic card fallback.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.Dynamic.Importer
   alias AshA2ui.Test.{OwnerVisitsUI, SchemaHelper, Surface}
 
-  setup do
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
-  end
-
   defp surface(catalog) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
     opts = if catalog == :admin_v1, do: [catalogs: SchemaHelper.admin_catalogs()], else: []
 
     OwnerVisitsUI
@@ -63,7 +57,7 @@ defmodule AshA2ui.ListRowsTest do
   end
 
   test "a plain list keeps its grid" do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     grid =
       AshA2ui.Test.RecordPageUI
@@ -85,7 +79,7 @@ defmodule AshA2ui.ListRowsTest do
 
   describe "compile-time checks" do
     test "display :rows without a row layout" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule RowsWithoutLayout do
                  @moduledoc false
                  use AshA2ui.Standalone
@@ -103,7 +97,7 @@ defmodule AshA2ui.ListRowsTest do
     end
 
     test "a trailing field the table does not show" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule TrailingUnknown do
                  @moduledoc false
                  use AshA2ui.Standalone

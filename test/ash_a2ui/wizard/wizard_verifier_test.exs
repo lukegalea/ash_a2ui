@@ -1,14 +1,13 @@
 defmodule AshA2ui.Wizard.WizardVerifierTest do
   @moduledoc """
   A2UI-106/AC-8: compile-time failures from `AshA2ui.Verifiers.VerifySteps`,
-  using the `capture_io(:stderr)` + regex pattern of the existing verifier
+  using the `AshA2ui.Test.Warnings.capture/1` + regex pattern of the existing verifier
   suites.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   @cases [
     {"a form field left out of every step", ~r/\[:team\] belong to no step/,
@@ -125,7 +124,7 @@ defmodule AshA2ui.Wizard.WizardVerifierTest do
           end
         end
 
-      result = capture_io(:stderr, fn -> Code.eval_quoted(ast) end)
+      result = Warnings.capture(fn -> Code.eval_quoted(ast) end)
       assert result =~ pattern, "#{description}: expected #{inspect(pattern)} in:\n#{result}"
     end
   end
@@ -133,7 +132,7 @@ defmodule AshA2ui.Wizard.WizardVerifierTest do
   @tag ac: "A2UI-106/AC-8"
   test "a valid stepped form compiles cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule ValidSteps do
           @moduledoc false
           use AshA2ui.Standalone

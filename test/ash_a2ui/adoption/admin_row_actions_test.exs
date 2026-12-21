@@ -14,7 +14,7 @@ defmodule AshA2ui.Adoption.AdminRowActionsTest do
   `priv/js/probe/admin_rows_probe.mjs`.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Test.Adoption.{Job, JobsUI}
@@ -24,8 +24,7 @@ defmodule AshA2ui.Adoption.AdminRowActionsTest do
   @red %{id: "u-red", team: "red"}
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     Job
     |> Ash.read!(actor: @red, authorize?: false)

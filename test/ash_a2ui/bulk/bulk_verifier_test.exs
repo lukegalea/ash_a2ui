@@ -1,18 +1,17 @@
 defmodule AshA2ui.Bulk.BulkVerifierTest do
   @moduledoc """
-  A2UI-104: compile-time checks of `bulk_actions` (capture_io(:stderr) +
+  A2UI-104: compile-time checks of `bulk_actions` (`AshA2ui.Test.Warnings.capture/1` +
   regex pattern, like the other verifier tests).
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   @tag ac: "A2UI-104/AC-8"
   test "rejects invalid bulk actions" do
     read_action =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule BulkReadAction do
           @moduledoc false
           use AshA2ui.Standalone
@@ -33,7 +32,7 @@ defmodule AshA2ui.Bulk.BulkVerifierTest do
 
     # One prompt for the whole run: a field scoped per row has no row.
     scoped =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule BulkScopedPrompt do
           @moduledoc false
           use AshA2ui.Standalone
@@ -63,7 +62,7 @@ defmodule AshA2ui.Bulk.BulkVerifierTest do
              ~r/bulk action :delegate scopes a prompt field per row \(prompt_options\)/
 
     related =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule BulkRelatedTable do
           @moduledoc false
           use AshA2ui.Standalone
@@ -88,7 +87,7 @@ defmodule AshA2ui.Bulk.BulkVerifierTest do
              ~r/related table :projects: a related table is read-only, so it cannot declare bulk_actions/
 
     missing =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule BulkMissingAction do
           @moduledoc false
           use AshA2ui.Standalone
@@ -107,7 +106,7 @@ defmodule AshA2ui.Bulk.BulkVerifierTest do
     assert missing =~ ~r/bulk action :no_such_action does not exist on the resource/
 
     generic_without_record_id =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule BulkGenericWithoutRecordId do
           @moduledoc false
           use AshA2ui.Standalone
@@ -127,7 +126,7 @@ defmodule AshA2ui.Bulk.BulkVerifierTest do
              ~r/bulk action :ping is a generic action without a :record_id argument: a generic bulk action runs once per selected record/
 
     on_board =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule BulkOnBoard do
           @moduledoc false
           use AshA2ui.Standalone
@@ -156,7 +155,7 @@ defmodule AshA2ui.Bulk.BulkVerifierTest do
 
   test "a valid bulk table with per-record visible_when compiles cleanly" do
     output =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule BulkValid do
           @moduledoc false
           use AshA2ui.Standalone

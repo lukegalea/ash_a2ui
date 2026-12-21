@@ -128,7 +128,7 @@ defmodule AshA2ui.Links do
 
     case specs do
       [] -> nil
-      specs -> %{specs: specs, url: Application.get_env(:ash_a2ui, :open_surface_url)}
+      specs -> %{specs: specs, url: ScopedEnv.get_env(:ash_a2ui, :open_surface_url)}
     end
   end
 

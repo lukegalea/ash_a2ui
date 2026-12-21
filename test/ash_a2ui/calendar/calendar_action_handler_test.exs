@@ -7,7 +7,7 @@ defmodule AshA2ui.Calendar.CalendarActionHandlerTest do
   rejected before any read.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

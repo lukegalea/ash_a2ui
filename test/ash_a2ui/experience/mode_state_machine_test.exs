@@ -5,7 +5,7 @@ defmodule AshA2ui.Experience.ModeStateMachineTest do
   path back to browse.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

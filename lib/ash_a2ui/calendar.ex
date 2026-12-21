@@ -380,7 +380,7 @@ defmodule AshA2ui.Calendar do
   """
   @spec time_zone() :: String.t()
   def time_zone do
-    case Application.get_env(:ash_a2ui, :calendar_time_zone, "Etc/UTC") do
+    case ScopedEnv.get_env(:ash_a2ui, :calendar_time_zone, "Etc/UTC") do
       zone when is_binary(zone) ->
         zone
 

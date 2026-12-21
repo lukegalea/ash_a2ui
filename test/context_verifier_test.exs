@@ -6,15 +6,14 @@ defmodule AshA2ui.ContextVerifierTest do
   `require_context` / `select_context`, and `:detail` components.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   describe "context entities" do
     test "duplicate context names do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule DuplicateContexts do
             @moduledoc false
             use AshA2ui.Standalone
@@ -39,7 +38,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "a non-resource context resource does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule NotAResource do
             @moduledoc false
             use AshA2ui.Standalone
@@ -60,7 +59,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "private or missing option attributes do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BadOptionLabel do
             @moduledoc false
             use AshA2ui.Standalone
@@ -82,7 +81,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "non-string option_search entries do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BadOptionSearch do
             @moduledoc false
             use AshA2ui.Standalone
@@ -105,7 +104,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "depends_on without depends_on_path does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule MissingPath do
             @moduledoc false
             use AshA2ui.Standalone
@@ -131,7 +130,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "depending on a later-declared context does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ForwardDependency do
             @moduledoc false
             use AshA2ui.Standalone
@@ -158,7 +157,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "an invalid depends_on_path step does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BadPathStep do
             @moduledoc false
             use AshA2ui.Standalone
@@ -187,7 +186,7 @@ defmodule AshA2ui.ContextVerifierTest do
   describe "table context options" do
     test "a context_filter naming an undeclared context does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule UndeclaredFilterContext do
             @moduledoc false
             use AshA2ui.Standalone
@@ -209,7 +208,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "a context_filter over a non-attribute does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BadFilterAttribute do
             @moduledoc false
             use AshA2ui.Standalone
@@ -235,7 +234,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "require_context outside the context_filter does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule RequireOutsideFilter do
             @moduledoc false
             use AshA2ui.Standalone
@@ -261,7 +260,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "context_record outside the context_filter does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule RecordOutsideFilter do
             @moduledoc false
             use AshA2ui.Standalone
@@ -288,7 +287,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "context_record on a non-table component does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule RecordOnForm do
             @moduledoc false
             use AshA2ui.Standalone
@@ -314,7 +313,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "select_context over a foreign resource does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ForeignSelectContext do
             @moduledoc false
             use AshA2ui.Standalone
@@ -340,7 +339,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "context options on a form component do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ContextOnForm do
             @moduledoc false
             use AshA2ui.Standalone
@@ -369,7 +368,7 @@ defmodule AshA2ui.ContextVerifierTest do
   describe "detail components" do
     test "a detail without a context does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule DetailWithoutContext do
             @moduledoc false
             use AshA2ui.Standalone
@@ -390,7 +389,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "a detail referencing an undeclared context does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule DetailUndeclaredContext do
             @moduledoc false
             use AshA2ui.Standalone
@@ -412,7 +411,7 @@ defmodule AshA2ui.ContextVerifierTest do
 
     test "detail fields are validated against the context's resource" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule DetailForeignField do
             @moduledoc false
             use AshA2ui.Standalone

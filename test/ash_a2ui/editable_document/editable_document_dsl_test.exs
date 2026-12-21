@@ -2,13 +2,12 @@ defmodule AshA2ui.EditableDocumentDslTest do
   @moduledoc """
   The `editable_document` entity (admin catalog 3.22): resolution onto the
   view, and the compile-time rules. Verifier cases use the
-  `capture_io(:stderr)` + regex pattern of the other verifier suites.
+  `AshA2ui.Test.Warnings.capture/1` + regex pattern of the other verifier suites.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.ResolvedView
 
@@ -29,7 +28,7 @@ defmodule AshA2ui.EditableDocumentDslTest do
   defp compile_ui(body) do
     name = "AshA2ui.EditableDocumentDslTest.Ui#{System.unique_integer([:positive])}"
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       try do
         Code.compile_string("""
         defmodule #{name} do
@@ -43,7 +42,7 @@ defmodule AshA2ui.EditableDocumentDslTest do
         end
         """)
       rescue
-        error -> IO.puts(:stderr, Exception.message(error))
+        error -> IO.warn(Exception.message(error), [])
       end
     end)
   end

@@ -7,9 +7,9 @@ defmodule AshA2ui.QueryHubTest do
   the fields' column order, and the compile-time checks for each.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.QueryRunner
   alias AshA2ui.ResolvedView
@@ -17,8 +17,7 @@ defmodule AshA2ui.QueryHubTest do
   alias AshA2ui.Test.Surface
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
     :ok
   end
 
@@ -236,7 +235,7 @@ defmodule AshA2ui.QueryHubTest do
 
   describe "the controls (basic catalog)" do
     setup do
-      Application.put_env(:ash_a2ui, :catalog, :basic)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
       :ok
     end
 
@@ -269,7 +268,7 @@ defmodule AshA2ui.QueryHubTest do
     # `RECORD_HUB_GOLDEN=1 mix test test/ash_a2ui/query_hub_test.exs`.
     for catalog <- [:admin_v1, :basic] do
       test "the hub components match the #{catalog} golden" do
-        Application.put_env(:ash_a2ui, :catalog, unquote(catalog))
+        ScopedEnv.Test.put_env(:ash_a2ui, :catalog, unquote(catalog))
 
         [%{"createSurface" => %{"components" => components, "dataModel" => _data}}] =
           AshA2ui.Info.build_surface(HubUI, authorize?: false)
@@ -512,7 +511,7 @@ defmodule AshA2ui.QueryHubTest do
 
   describe "compile-time checks" do
     defp compile(query_body, table_body \\ quote(do: nil)) do
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Module.create(
           Module.concat(__MODULE__, :"Fixture#{System.unique_integer([:positive])}"),
           quote do

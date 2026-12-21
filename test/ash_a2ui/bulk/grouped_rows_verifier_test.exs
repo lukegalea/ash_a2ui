@@ -3,19 +3,18 @@ defmodule AshA2ui.Bulk.GroupedRowsVerifierTest do
   Compile-time rules for a list grouped by its own rows (`from_rows? true`):
   no source, no board, nothing that picks from or relabels an enumeration,
   an attribute to group by, no context scope; `select_context` is allowed.
-  Uses the `capture_io(:stderr)` + regex pattern of the other verifier
+  Uses the `AshA2ui.Test.Warnings.capture/1` + regex pattern of the other verifier
   suites.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   defp compile_ui(table_body, extra \\ "") do
     name = "AshA2ui.Bulk.GroupedRowsVerifierTest.Ui#{System.unique_integer([:positive])}"
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Code.compile_string("""
       defmodule #{name} do
         @moduledoc false

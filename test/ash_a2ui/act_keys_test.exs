@@ -4,10 +4,9 @@ defmodule AshA2ui.ActKeysTest do
   that is made from that, and the keys that do not compile.
   """
 
-  # Not async: the catalog is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.Dynamic.Importer
   alias AshA2ui.{Info, Keys}
@@ -16,8 +15,7 @@ defmodule AshA2ui.ActKeysTest do
   @manager %{id: "m1", role: :manager}
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
   end
 
   defp components(ui, opts \\ []) do
@@ -82,7 +80,7 @@ defmodule AshA2ui.ActKeysTest do
   end
 
   test "the basic catalog has no keys" do
-    Application.put_env(:ash_a2ui, :catalog, :basic)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
     components = components(KeyedParcelsUI)
     refute is_map_key(components, "shortcuts")
     refute Enum.any?(components, fn {_id, each} -> is_map_key(each, "key") end)
@@ -147,7 +145,7 @@ defmodule AshA2ui.ActKeysTest do
     name = Module.concat(__MODULE__, "Case#{System.unique_integer([:positive])}")
     key = fn at -> if value = opts[at], do: quote(do: key(unquote(value))) end
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Code.compile_quoted(
         quote do
           defmodule unquote(name) do

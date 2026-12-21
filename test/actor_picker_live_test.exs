@@ -11,6 +11,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     it lands), and coexists with the on_mount assigns on the same socket.
     """
 
+    # Not async: it writes the shared (public ETS) actor roster table.
     use ExUnit.Case, async: false
 
     import Phoenix.ConnTest

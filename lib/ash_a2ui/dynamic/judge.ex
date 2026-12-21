@@ -31,7 +31,7 @@ defmodule AshA2ui.Dynamic.Judge do
   @doc "The verdict of the configured judge on a spec."
   @spec judge(map, keyword) :: verdict
   def judge(spec, opts \\ []) when is_map(spec) and is_list(opts) do
-    case Application.get_env(:ash_a2ui, :judge) do
+    case ScopedEnv.get_env(:ash_a2ui, :judge) do
       nil -> {:not_judged, "no judge is configured"}
       judge -> ask(judge, spec, opts)
     end

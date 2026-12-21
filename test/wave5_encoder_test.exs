@@ -4,7 +4,7 @@ defmodule AshA2ui.Wave5EncoderTest do
   sections, all messages validated against the vendored A2UI 1.0 JSON Schemas.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

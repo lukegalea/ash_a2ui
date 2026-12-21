@@ -47,6 +47,7 @@ defmodule AshA2ui.Dynamic.RecipesTest do
   A spec that names a recipe. Its bindings are untrusted, and so is what is made of them.
   """
 
+  # Not async: it writes the shared (public ETS) parts table.
   use ExUnit.Case, async: false
 
   import AshA2ui.Test.SchemaHelper

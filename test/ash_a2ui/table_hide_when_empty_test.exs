@@ -5,11 +5,9 @@ defmodule AshA2ui.TableHideWhenEmptyTest do
   re-read returns some.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
@@ -17,7 +15,6 @@ defmodule AshA2ui.TableHideWhenEmptyTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       for resource <- [Appointment, Clinic, Owner], do: Ets.stop(resource)
     end)
 
@@ -28,7 +25,7 @@ defmodule AshA2ui.TableHideWhenEmptyTest do
   end
 
   defp build(catalog, owner) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(OptionalVisitsUI,
@@ -94,7 +91,7 @@ defmodule AshA2ui.TableHideWhenEmptyTest do
   end
 
   test "a re-read rewrites the sentinel: the table comes back with rows", %{ada: ada, bob: bob} do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     select = fn owner ->
       {:ok, messages} =
@@ -120,7 +117,7 @@ defmodule AshA2ui.TableHideWhenEmptyTest do
 
   describe "compile-time checks" do
     test "on a detail card" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule HideWhenEmptyOnDetail do
                  @moduledoc false
                  use AshA2ui.Standalone
@@ -144,7 +141,7 @@ defmodule AshA2ui.TableHideWhenEmptyTest do
     end
 
     test "with a query that searches" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule HideWhenEmptyWithSearch do
                  @moduledoc false
                  use AshA2ui.Standalone
@@ -167,7 +164,7 @@ defmodule AshA2ui.TableHideWhenEmptyTest do
     end
 
     test "with display :calendar" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule HideWhenEmptyOnCalendar do
                  @moduledoc false
                  use AshA2ui.Standalone

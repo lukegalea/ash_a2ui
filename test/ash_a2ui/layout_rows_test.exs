@@ -56,9 +56,9 @@ defmodule AshA2ui.LayoutRowsTest do
   split view carries, and that a layout of one row sends nothing new.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.LayoutRowsTest.RowsUI
   alias AshA2ui.Test.SchemaHelper
@@ -95,7 +95,7 @@ defmodule AshA2ui.LayoutRowsTest do
     end
     """
 
-    capture_io(:stderr, fn -> Code.compile_string(source) end)
+    Warnings.capture(fn -> Code.compile_string(source) end)
   end
 
   defp column(key, opts \\ []) do
@@ -103,8 +103,7 @@ defmodule AshA2ui.LayoutRowsTest do
   end
 
   defp split(ui) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
     messages = AshA2ui.Info.build_surface(ui, authorize?: false)
 
     SchemaHelper.assert_valid_agent_messages(messages, catalogs: SchemaHelper.admin_catalogs())

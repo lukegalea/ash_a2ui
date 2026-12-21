@@ -10,7 +10,7 @@ defmodule AshA2ui.Adoption.BoardLanesTest do
   `priv/js/probe/adoption_probe.mjs`.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -56,8 +56,7 @@ defmodule AshA2ui.Adoption.BoardLanesTest do
   test "the admin catalog keeps the same lanes" do
     basic = components(JobBoardUI)
 
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
     admin = components(JobBoardUI)
 
     assert Surface.unqualified(admin["board_board_lanes"]) ==

@@ -4,6 +4,7 @@ defmodule AshA2ui.Dynamic.PageHeaderTest do
   the links left to the host.
   """
 
+  # Not async: it writes the shared (public ETS) host-words account table.
   use ExUnit.Case, async: false
 
   import AshA2ui.Test.SchemaHelper

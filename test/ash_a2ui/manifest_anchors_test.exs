@@ -8,11 +8,9 @@ defmodule AshA2ui.ManifestAnchorsTest do
   commit before them).
   """
 
-  # Not async: the card fixtures print their refusals to standard error, which
-  # the async tests that capture it to prove a clean compile would read.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.Manifest
   alias AshA2ui.Test.{HubUI, ManifestNote}
@@ -233,17 +231,11 @@ defmodule AshA2ui.ManifestAnchorsTest do
 
   defp canonical(other), do: other
 
-  # What compiling a fixture with `card` warned about it. Standard error is
-  # shared with the other async tests, so only the warnings that name this
-  # fixture are its own.
+  # What compiling a fixture with `card` warned about it, read from this
+  # process's diagnostics only.
   defp define_card(card) do
     fixture = Module.concat(__MODULE__, :"Fixture#{System.unique_integer([:positive])}")
-
-    :stderr
-    |> capture_io(fn -> define_card(fixture, card) end)
-    |> String.split(~r/(?=warning: )/)
-    |> Enum.filter(&String.contains?(&1, inspect(fixture)))
-    |> Enum.join()
+    Warnings.capture(fn -> define_card(fixture, card) end)
   end
 
   defp define_card(fixture, card) do

@@ -83,7 +83,7 @@ defmodule AshA2ui.Canvas.GraphBuilderTest do
   the revision hash covers, and no Mermaid or SVG anywhere.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # This file lives under `AshA2ui.Canvas.*`, so a bare `Canvas.*` would
   # expand into the wrong namespace — pin the fixture namespace explicitly.

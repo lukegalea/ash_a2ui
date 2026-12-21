@@ -380,7 +380,7 @@ defmodule AshA2ui.Diagram do
         link = %{"surface" => surface, "recordId" => record_id, "label" => label}
 
         link =
-          case Application.get_env(:ash_a2ui, :open_surface_url) do
+          case ScopedEnv.get_env(:ash_a2ui, :open_surface_url) do
             template when is_binary(template) ->
               Map.put(link, "href", AshA2ui.Links.href(template, surface, record_id))
 

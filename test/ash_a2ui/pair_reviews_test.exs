@@ -8,11 +8,9 @@ defmodule AshA2ui.PairReviewsTest do
   review summary counts each waiting item.
   """
 
-  # Not async: the catalog is application config, and capture_io(:stderr)
-  # captures a global device.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.{ActionHandler, Pairs}
@@ -24,7 +22,6 @@ defmodule AshA2ui.PairReviewsTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Dossier)
       Ets.stop(DossierNote)
     end)
@@ -80,7 +77,7 @@ defmodule AshA2ui.PairReviewsTest do
   defp contexts(dossier), do: %{"dossier" => %{"value" => dossier.id, "label" => dossier.name}}
 
   defp surface(dossier) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(DossierNotesReviewUI,
@@ -102,7 +99,7 @@ defmodule AshA2ui.PairReviewsTest do
   end
 
   defp check(dossier, record_id, item, opts \\ []) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     context =
       %{
@@ -309,7 +306,7 @@ defmodule AshA2ui.PairReviewsTest do
 
   describe "compile-time checks" do
     defp compile(name, action, components) do
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Code.eval_quoted(
           quote do
             defmodule unquote(Module.concat(__MODULE__, name)) do

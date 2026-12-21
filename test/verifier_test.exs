@@ -1,20 +1,19 @@
 defmodule AshA2ui.VerifierTest do
   @moduledoc """
   Compile-time failure tests for `AshA2ui.Verifiers.VerifyFields` and
-  `AshA2ui.Verifiers.VerifyActions`, using the `capture_io(:stderr)` + regex
+  `AshA2ui.Verifiers.VerifyActions`, using the `AshA2ui.Test.Warnings.capture/1` + regex
   pattern from ash_state_machine (Spark converts verifier `DslError`s into
   stderr warnings at compile time).
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   describe "VerifyFields" do
     test "unknown table field does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule UnknownTableField do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -42,7 +41,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "private attribute referenced as a field does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule PrivateAttributeField do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -70,7 +69,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "field override with an unknown name does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule UnknownFieldOverride do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -102,7 +101,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "field override naming a field of a context's record compiles cleanly and labels it" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ContextFieldOverride do
             @moduledoc false
             use AshA2ui.Standalone
@@ -142,7 +141,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "field override naming a field of no resource the surface reads still fails" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ContextFieldOverrideUnknown do
             @moduledoc false
             use AshA2ui.Standalone
@@ -172,7 +171,7 @@ defmodule AshA2ui.VerifierTest do
     @tag ac: "A2UI-NEW/AC-5"
     test "field override naming a report param compiles cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ReportParamOverride do
             @moduledoc false
             use AshA2ui.Standalone
@@ -200,7 +199,7 @@ defmodule AshA2ui.VerifierTest do
     @tag ac: "A2UI-NEW/AC-5"
     test "field override naming an argument of a report without declared params compiles cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ReportDefaultParamOverride do
             @moduledoc false
             use AshA2ui.Standalone
@@ -227,7 +226,7 @@ defmodule AshA2ui.VerifierTest do
     @tag ac: "A2UI-NEW/AC-5"
     test "field override naming a report row key compiles cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ReportRowKeyOverride do
             @moduledoc false
             use AshA2ui.Standalone
@@ -255,7 +254,7 @@ defmodule AshA2ui.VerifierTest do
     @tag ac: "A2UI-NEW/AC-5"
     test "field override naming an argument the report does not render does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ReportArgumentNotRendered do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -296,7 +295,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "form field outside the action's accepts does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule FormFieldNotAccepted do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -330,7 +329,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "form fields may come from action arguments" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule FormFieldFromArgument do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -369,7 +368,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "calculation as a form field does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule CalculationFormField do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -408,7 +407,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "aggregate as a form field does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule AggregateFormField do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -454,7 +453,7 @@ defmodule AshA2ui.VerifierTest do
   describe "VerifyComponents" do
     test "two unnamed tables do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule DuplicateUnnamedTables do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -486,7 +485,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "two tables with the same name do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule DuplicateNamedTables do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -517,7 +516,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "two form components do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule DuplicateForms do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -551,7 +550,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "action entity refreshing an unknown table does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule RefreshesUnknownTable do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -583,7 +582,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "action entity for an unreachable action does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule UnreachableActionEntity do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -615,7 +614,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "action entities for the form's defaulted actions compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule DefaultedFormActionEntity do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -650,7 +649,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "duplicate action entities do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule DuplicateActionEntities do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -688,7 +687,7 @@ defmodule AshA2ui.VerifierTest do
   describe "VerifyActionFeedback" do
     test "optimistic without on_failure does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule OptimisticWithoutRestore do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -720,7 +719,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "on_failure without optimistic does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule RestoreWithoutOptimistic do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -752,7 +751,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "a confirmed action is never optimistic" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ConfirmedOptimistic do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -786,7 +785,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "optimistic set names a public field and a declared prompt field" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule OptimisticUnknownField do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -822,7 +821,7 @@ defmodule AshA2ui.VerifierTest do
       assert result =~ "names a field the resource does not have"
 
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule OptimisticUnknownPrompt do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -862,7 +861,7 @@ defmodule AshA2ui.VerifierTest do
   describe "VerifyActions" do
     test "missing read_action does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule MissingReadAction do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -890,7 +889,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "read_action of the wrong type does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule WrongReadActionType do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -919,7 +918,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "create_action of the wrong type does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule WrongCreateActionType do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -947,7 +946,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "missing update_action does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule MissingUpdateAction do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -976,7 +975,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "row_action that does not exist does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule MissingRowAction do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1004,7 +1003,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "row_actions accept any action type, including destroy and generic actions" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule AnyTypeRowActions do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1038,7 +1037,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "via on a non-row action does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ViaOnNonRowAction do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1073,7 +1072,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "via and prompt_fields are mutually exclusive" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ViaWithPromptFields do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1108,7 +1107,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "confirm on a non-row action does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ConfirmOnNonRowAction do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1143,7 +1142,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "confirm and prompt_fields are refused together" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule ConfirmWithPromptFields do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1205,7 +1204,7 @@ defmodule AshA2ui.VerifierTest do
   describe "VerifyRelationships (form selects)" do
     test "relationship naming a nonexistent relationship does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule UnknownRelationship do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1236,7 +1235,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "option_label that is not a public destination attribute does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BadOptionLabel do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1278,7 +1277,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "option_* options on a field without a relationship do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule OptionWithoutRelationship do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1310,7 +1309,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "composite destination primary key without option_value does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule CompositePkSelect do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1352,7 +1351,7 @@ defmodule AshA2ui.VerifierTest do
   describe "VerifyRelationships (source columns)" do
     test "source whose first step is not a relationship does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BadSourceStep do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1384,7 +1383,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "source with a non-attribute terminal step does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BadSourceTerminal do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1420,7 +1419,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "a source field listed in a form component does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule SourceFieldInForm do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1457,7 +1456,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "a source field listed in a query's sortable does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule SortableSourceField do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1498,7 +1497,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "a valid inferred select plus source column compiles cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule CleanRelationships do
             @moduledoc false
             use Ash.Resource, domain: nil, extensions: [AshA2ui]
@@ -1547,7 +1546,7 @@ defmodule AshA2ui.VerifierTest do
   describe "standalone modules" do
     test "verifiers check fields against for_resource" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BadStandalone do
             @moduledoc false
             use AshA2ui.Standalone
@@ -1567,7 +1566,7 @@ defmodule AshA2ui.VerifierTest do
 
     test "verifiers check actions against for_resource" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BadStandaloneAction do
             @moduledoc false
             use AshA2ui.Standalone

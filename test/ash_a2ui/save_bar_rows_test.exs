@@ -7,8 +7,7 @@ defmodule AshA2ui.SaveBarRowsTest do
   row waits.
   """
 
-  # Not async: the catalog is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
@@ -20,7 +19,6 @@ defmodule AshA2ui.SaveBarRowsTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Dossier)
       Ets.stop(DossierLine)
     end)
@@ -53,7 +51,7 @@ defmodule AshA2ui.SaveBarRowsTest do
   end
 
   defp detail(ui, dossier) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(ui,

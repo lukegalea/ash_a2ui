@@ -8,11 +8,11 @@ defmodule AshA2ui.Adoption.BoardSelectContextTest do
   table; boards are now allowed, list-mode sections still are not.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  alias AshA2ui.Test.Warnings
 
   import AshA2ui.Test.SchemaHelper
-  import ExUnit.CaptureIO
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Test.Adoption.{Job, SelectBoardUI}
@@ -28,7 +28,7 @@ defmodule AshA2ui.Adoption.BoardSelectContextTest do
   defp compile_ui(display) do
     name = "AshA2ui.Adoption.BoardSelectContextTest.Ui#{System.unique_integer([:positive])}"
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Code.compile_string("""
       defmodule #{name} do
         @moduledoc false

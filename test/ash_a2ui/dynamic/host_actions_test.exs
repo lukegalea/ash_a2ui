@@ -5,6 +5,7 @@ defmodule AshA2ui.Dynamic.HostActionsTest do
   that away from one the host says it of.
   """
 
+  # Not async: it writes the shared (public ETS) host-words account table.
   use ExUnit.Case, async: false
 
   import AshA2ui.Test.SchemaHelper

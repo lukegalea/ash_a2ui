@@ -8,9 +8,9 @@ defmodule AshA2ui.PrimaryActionTest do
   browser by `priv/js/probe/primary_action_probe.mjs`.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   require Ash.Query
 
@@ -30,8 +30,7 @@ defmodule AshA2ui.PrimaryActionTest do
   alias AshA2ui.Test.SchemaHelper
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     Submission |> Ash.read!(authorize?: false) |> Enum.each(&Ash.destroy!(&1, authorize?: false))
 
@@ -264,7 +263,7 @@ defmodule AshA2ui.PrimaryActionTest do
 
   describe "verifier" do
     defp define(body) do
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Module.create(
           Module.concat(__MODULE__, :"Fixture#{System.unique_integer([:positive])}"),
           body,

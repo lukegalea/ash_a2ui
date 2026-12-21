@@ -6,6 +6,8 @@ defmodule AshA2ui.EditableDocumentTest do
   Set `UPDATE_FIXTURES=1` to rewrite the fixture from the encoder.
   """
 
+  # Not async: a test refutes a common word ("missing") in captured logs, which
+  # holds what every concurrent test logs.
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureLog

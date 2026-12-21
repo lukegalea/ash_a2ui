@@ -6,10 +6,11 @@ defmodule AshA2ui.RangeFilterTest do
   compile-time verification.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  alias AshA2ui.Test.Warnings
 
   import AshA2ui.Test.SchemaHelper
-  import ExUnit.CaptureIO
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.{ActionHandler, Info}
@@ -180,7 +181,7 @@ defmodule AshA2ui.RangeFilterTest do
   describe "verification" do
     test "range_filters over unknown fields do not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule UnknownRangeField do
             @moduledoc false
             use AshA2ui.Standalone

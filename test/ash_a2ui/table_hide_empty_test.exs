@@ -6,10 +6,9 @@ defmodule AshA2ui.TableHideEmptyTest do
   and the dataGrid stories).
   """
 
-  # Not async: the catalog is an application setting, and capture_io(:stderr) a global device.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.Dynamic
@@ -37,7 +36,6 @@ defmodule AshA2ui.TableHideEmptyTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Appointment)
     end)
 
@@ -51,7 +49,7 @@ defmodule AshA2ui.TableHideEmptyTest do
   end
 
   defp columns(catalog) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
     surface = AshA2ui.Info.build_surface(DueUI, authorize?: false)
     opts = if catalog == :admin_v1, do: [catalogs: SchemaHelper.admin_catalogs()], else: []
     SchemaHelper.assert_valid_agent_messages(surface, opts)
@@ -78,7 +76,7 @@ defmodule AshA2ui.TableHideEmptyTest do
   end
 
   test "a surface written as data says it too, and the table's own DSL reads back with it" do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     spec = %{
       "resource" => "Appointment",
@@ -108,7 +106,7 @@ defmodule AshA2ui.TableHideEmptyTest do
 
   describe "refused" do
     test "on a table that draws its records as a board, a calendar or a timeline" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule OnBoard do
                  @moduledoc false
                  use AshA2ui.Standalone
@@ -136,7 +134,7 @@ defmodule AshA2ui.TableHideEmptyTest do
     end
 
     test "naming the row layout's title, which a row always shows" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule OnTitle do
                  @moduledoc false
                  use AshA2ui.Standalone
@@ -158,7 +156,7 @@ defmodule AshA2ui.TableHideEmptyTest do
     end
 
     test "naming a field the table does not show" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule NotShown do
                  @moduledoc false
                  use AshA2ui.Standalone

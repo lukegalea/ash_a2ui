@@ -8,6 +8,16 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Changed: configuration reads go through scoped_env
+
+- Every `config :ash_a2ui` read (`:catalog`, `:judge`, `:world_provider`, `:actor`, `:task_wrapper`,
+  `:open_surface_url`, `:link_resolver`, `:calendar_time_zone`, `:recipes`) now goes through
+  `ScopedEnv.get_env/3` from [scoped_env](https://github.com/lukegalea/scoped_env) (a new git
+  dependency, tag v0.1.0). Outside a test build that is `Application.get_env/3`, so nothing
+  changes at runtime. A host whose test build sets `config :scoped_env, process_overrides?: true`
+  can change one of these keys for one test's process tree with `ScopedEnv.Test.put_env/3`, and
+  run that test async.
+
 ### Fixed: a read that finishes after a newer one of its surface no longer overrides it
 
 - Reads run beside each other, so the older of two can finish last. Its answer was applied after

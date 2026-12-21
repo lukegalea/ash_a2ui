@@ -6,9 +6,9 @@ defmodule AshA2ui.QueryHiddenFiltersTest do
   round-trips through dynamic specs.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.Dynamic
   alias AshA2ui.Dynamic.Importer
@@ -51,7 +51,7 @@ defmodule AshA2ui.QueryHiddenFiltersTest do
 
   test "hidden_filters must name entries of filters" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         Module.create(
           Module.concat(__MODULE__, :"Fixture#{System.unique_integer([:positive])}"),
           quote do

@@ -4,9 +4,9 @@ defmodule AshA2ui.QuietRowsTest do
   of its title is, and a value that says that it has no mark.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.Dynamic.Importer
   alias AshA2ui.{Info, Mark, ResolvedView}
@@ -16,8 +16,7 @@ defmodule AshA2ui.QuietRowsTest do
   @reader %{role: :reader}
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
   end
 
   defp create(attrs), do: Ash.create!(MarkedValue, Map.new(attrs), authorize?: false)
@@ -138,7 +137,7 @@ defmodule AshA2ui.QuietRowsTest do
   end
 
   test "the basic catalog draws an empty word" do
-    Application.put_env(:ash_a2ui, :catalog, :basic)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
     create(name: "Harbour", name_mark: "none")
     view = ResolvedView.resolve(QuietRowsUI)
     assert view.surface_id == "quiet_rows"
@@ -149,7 +148,7 @@ defmodule AshA2ui.QuietRowsTest do
     name = Module.concat(__MODULE__, "Case#{System.unique_integer([:positive])}")
     options = for {option, value} <- options, do: {option, [], [value]}
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Code.compile_quoted(
         quote do
           defmodule unquote(name) do

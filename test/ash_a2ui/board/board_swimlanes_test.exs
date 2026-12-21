@@ -8,6 +8,7 @@ defmodule AshA2ui.Board.BoardSwimlanesTest do
   a cell.
   """
 
+  # Not async: the read counter is a node-global telemetry handler.
   use ExUnit.Case, async: false
 
   import AshA2ui.Test.SchemaHelper

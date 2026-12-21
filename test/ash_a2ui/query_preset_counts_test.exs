@@ -7,9 +7,9 @@ defmodule AshA2ui.QueryPresetCountsTest do
   in each label. The compile-time checks for both.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Calendar
@@ -31,8 +31,7 @@ defmodule AshA2ui.QueryPresetCountsTest do
   @reader %{id: "u1"}
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
     :ok
   end
 
@@ -404,7 +403,7 @@ defmodule AshA2ui.QueryPresetCountsTest do
 
   describe "the basic catalog" do
     setup do
-      Application.put_env(:ash_a2ui, :catalog, :basic)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
       :ok
     end
 
@@ -530,6 +529,6 @@ defmodule AshA2ui.QueryPresetCountsTest do
   defp fixture(query_body), do: fixture_module(query_body, @presets)
 
   defp compile(query_body, presets \\ @presets) do
-    capture_io(:stderr, fn -> fixture_module(query_body, presets) end)
+    Warnings.capture(fn -> fixture_module(query_body, presets) end)
   end
 end

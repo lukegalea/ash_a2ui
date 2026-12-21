@@ -5,10 +5,11 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
   DSL and composed-surface rules; and a requested sort still winning.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  alias AshA2ui.Test.Warnings
 
   import AshA2ui.Test.SchemaHelper
-  import ExUnit.CaptureIO
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Dynamic
@@ -42,7 +43,6 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
   end
 
   setup do
-    on_exit(fn -> Application.delete_env(:ash_a2ui, :catalog) end)
     :ok
   end
 
@@ -136,7 +136,7 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
 
     test "keeps the basic composition under the admin catalog" do
       seed()
-      Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
       messages = AshA2ui.Info.build_surface(TimelineUI, authorize?: false)
 
@@ -168,7 +168,7 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
       seed()
 
       for catalog <- [:basic, :admin_v1] do
-        Application.put_env(:ash_a2ui, :catalog, catalog)
+        ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
         spec =
           spec(%{
@@ -193,7 +193,7 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
 
     test "under the admin catalog, a surface written as data writes its moments alike" do
       seed()
-      Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
       assert {:ok, surface} = Dynamic.resolve(spec(%{}), allowlist: @allowlist)
 
@@ -265,7 +265,7 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
     defp compile_ui(body) do
       name = "AshA2ui.TableDisplays.TimelineTest.Ui#{System.unique_integer([:positive])}"
 
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         try do
           Code.compile_string("""
           defmodule #{name} do
@@ -283,7 +283,7 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
           end
           """)
         rescue
-          error -> IO.puts(:stderr, Exception.message(error))
+          error -> IO.warn(Exception.message(error), [])
         end
       end)
     end

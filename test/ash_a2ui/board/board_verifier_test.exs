@@ -5,21 +5,20 @@ defmodule AshA2ui.Board.BoardVerifierTest do
   two lanes may share a runtime name, `limit` may not drop lanes,
   `label`/`value`/`sort`/`read_action` require a source (and
   `values`/`labels` its absence), and `display :board` needs a `:table`
-  with `sections` and a `row_layout`. Uses the `capture_io(:stderr)` +
+  with `sections` and a `row_layout`. Uses the `AshA2ui.Test.Warnings.capture/1` +
   regex pattern of the existing verifier suites.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   # Compiles one standalone UI module over AshA2ui.Test.BoardTask whose
   # `a2ui` body is `body`, returning the compile diagnostics.
   defp compile_ui(body) do
     name = "AshA2ui.Board.BoardVerifierTest.Ui#{System.unique_integer([:positive])}"
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Code.compile_string("""
       defmodule #{name} do
         @moduledoc false

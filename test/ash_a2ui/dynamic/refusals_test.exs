@@ -51,7 +51,7 @@ defmodule AshA2ui.Dynamic.RefusalsTest do
   allowed.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Dynamic
   alias AshA2ui.Dynamic.{Error, Parser}
