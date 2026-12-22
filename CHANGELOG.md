@@ -8,6 +8,21 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: a table named after the preset it shows (admin catalog 3.97.0)
+
+- A preset's `table_label` names the table while the preset is selected, e.g. `table_label
+  "Archived orders"`. The runner writes the selected preset's name, translated, to
+  `/query/tableLabel` (`/query/<table>/tableLabel` on a surface of several tables; `""` under a
+  preset without one). `mix ash_a2ui.gettext.extract_metadata` extracts the names.
+- The admin catalog's `dataGrid` gains an optional `presetLabel`, a `DynamicString` bound to it.
+  The renderer names the table (and a scrolling grid's frame) by it when it has words, and by
+  `label`, unchanged, otherwise: a preset without a name keeps the table's own. The basic
+  catalog's heading binds to it only when every preset names the table and the query has a
+  `default_preset`.
+- The verifier refuses a blank `table_label`, a named query that is the query of two tables, and
+  one on a calendar, matrix, board or sectioned table (ADR 0063).
+- A query whose presets declare no `table_label` sends what it did.
+
 ### Added: a record choice in an editable card (admin catalog 3.96.0)
 
 - A `record_choice` inside `editable` on a `:detail` card makes a field whose value names another

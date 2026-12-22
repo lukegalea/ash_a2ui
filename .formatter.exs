@@ -365,6 +365,7 @@ spark_locals_without_parens = [
   swimlane_values: 1,
   swimlanes_by: 1,
   synthetic: 1,
+  table_label: 1,
   tag: 1,
   tag: 2,
   tag_labels: 1,

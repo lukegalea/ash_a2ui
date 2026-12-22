@@ -46,7 +46,10 @@ defmodule AshA2ui.Encoder do
       without scrolling
     * `context_<name>` — the pickers of declared contexts
     * then, per `:table` (in declaration order):
-    * `table_heading` — `Text` (h2) with the humanized resource name
+    * `table_heading` — `Text` (h2) with the humanized resource name (bound
+      to `/query/tableLabel`, the selected preset's name for the table, when
+      every preset of the query declares `table_label` and the query has a
+      `default_preset`)
     * `query_controls` — only when the table declares a `query` with search,
       presets, filters or range filters (a query for sort and page size
       alone gets no controls): a `Row` of a
@@ -2098,6 +2101,7 @@ defmodule AshA2ui.Encoder do
         "rowActions" => row_actions,
         "children" => ["empty_state#{sfx}" | pagination_children] ++ prompt_ids
       }
+      |> maybe_put("presetLabel", preset_label_binding(table))
       |> maybe_put("actionsLabel", if(row_actions != [], do: t(view, msg("Actions"))))
       |> maybe_put(
         "moreActionsLabel",
@@ -4046,11 +4050,32 @@ defmodule AshA2ui.Encoder do
         %{
           "id" => "table_heading#{sfx}",
           "component" => "Text",
-          "text" => heading(2, heading)
+          "text" => heading(2, basic_table_label(table, heading))
         }
         | card_header_components(view, table.component, sfx) ++
             collection_components(view, table, sfx)
       ] ++ table_footer_components(view, table, sfx) ++ bulk_toolbar_components(view, table, sfx)
+  end
+
+  # Catalog 3.97: a table whose query's presets name it (`table_label`)
+  # carries `presetLabel`, bound to `<query>/tableLabel`, which the runner
+  # writes for the selected preset ("" for a preset without a name). The
+  # renderer prefers it, and falls back to the literal `label`.
+  defp preset_label_binding(table) do
+    if table.query != nil and AshA2ui.Query.table_labels?(table.query),
+      do: %{"@path" => "#{table.query_path}/tableLabel"}
+  end
+
+  # The basic heading is one Text, with no fallback between a binding and a
+  # literal: it binds the preset's name only when every state of the query
+  # has one (every preset names the table and a default_preset rules out
+  # "All"); otherwise it keeps the literal heading. A section never gets
+  # here with a named query (the verifier refuses one).
+  defp basic_table_label(table, static) do
+    if Map.get(table, :section) == nil and table.query != nil and
+         AshA2ui.Query.every_state_named?(table.query),
+       do: %{"@path" => "#{table.query_path}/tableLabel"},
+       else: static
   end
 
   # A group of a list grouped by its own rows (`from_rows? true`) is headed

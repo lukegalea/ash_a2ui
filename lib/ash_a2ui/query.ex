@@ -106,6 +106,25 @@ defmodule AshA2ui.Query do
   def faceted_filters(%__MODULE__{facet_counts: names}) when is_list(names), do: names
   def faceted_filters(_query), do: []
 
+  @doc """
+  Whether any of the query's presets names the table (`table_label`): the
+  `/query` state then carries `"tableLabel"` (`""` under a preset without
+  one), and the admin grid's `presetLabel` binds to it.
+  """
+  @spec table_labels?(t()) :: boolean
+  def table_labels?(%__MODULE__{presets: presets}), do: Enum.any?(presets, & &1.table_label)
+
+  @doc """
+  Whether every state of the query names the table: every preset declares
+  `table_label`, and a `default_preset` rules out the state with no preset.
+  """
+  @spec every_state_named?(t()) :: boolean
+  def every_state_named?(%__MODULE__{presets: [_ | _] = presets, default_preset: default})
+      when not is_nil(default),
+      do: Enum.all?(presets, & &1.table_label)
+
+  def every_state_named?(_query), do: false
+
   @doc "A preset's label, as its picker and its tabs say it: its humanized name, translated with `l10n`."
   @spec preset_label(AshA2ui.Preset.t(), AshA2ui.L10n.t() | nil) :: String.t()
   def preset_label(preset, l10n), do: AshA2ui.Label.resolve(l10n, nil, preset.name)

@@ -18,6 +18,11 @@ defmodule AshA2ui.Preset do
   On a `display :calendar` table a preset may also set `calendar_anchor`:
   switching to it moves the window to the one holding today plus that many
   days (see `AshA2ui.Calendar`).
+
+  A preset may name the table while it is selected (`table_label`): the
+  `/query` state carries it as `"tableLabel"`, and the admin grid's
+  `presetLabel` binds to it. A preset without one keeps the table's own
+  name.
   """
 
   defstruct [
@@ -26,6 +31,7 @@ defmodule AshA2ui.Preset do
     :read_action,
     :calendar_anchor,
     :empty_state,
+    :table_label,
     hide_controls: false,
     __spark_metadata__: nil
   ]
@@ -36,6 +42,7 @@ defmodule AshA2ui.Preset do
           read_action: atom | nil,
           calendar_anchor: integer | nil,
           empty_state: keyword | nil,
+          table_label: String.t() | nil,
           hide_controls: boolean
         }
 end

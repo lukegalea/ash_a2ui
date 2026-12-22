@@ -1936,6 +1936,23 @@ defmodule AshA2ui do
         (only on queries with such a preset); renderers that honour it hide
         the controls row.
         """
+      ],
+      table_label: [
+        type: :string,
+        doc: """
+        The table's name while this preset is selected, e.g. `table_label
+        "Archived orders"`, translated like a label. The `/query` state
+        carries it as `"tableLabel"` (only on queries whose presets declare
+        one; `""` under a preset without one), and the admin grid's
+        `presetLabel` (catalog 3.97) binds to it: the table's accessible name
+        follows the selected preset, and a preset without a name keeps the
+        table's own. The basic catalog's heading, and an admin table drawn
+        with basic components (a timeline, an `editable` table, bulk actions
+        off the grid), bind to it only when every preset names the table and
+        the query has a `default_preset`. Not
+        blank. The query must be the query of one table, and not of a
+        calendar, matrix, board or sectioned table.
+        """
       ]
     ]
   }
