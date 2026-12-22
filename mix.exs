@@ -215,7 +215,7 @@ defmodule AshA2ui.MixProject do
       # test build that is Application.get_env/3, and a test build with
       # `config :scoped_env, process_overrides?: true` lets a test change a key
       # for its own process tree and run async.
-      {:scoped_env, github: "lukegalea/scoped_env", tag: "v0.1.0"},
+      {:scoped_env, github: "lukegalea/scoped_env", tag: "v0.2.0"},
       # State-machine introspection for the canvas graph (A2UI-102) — strictly
       # optional, exactly like phoenix_live_view below: the canvas
       # introspects AshStateMachine resources only when the extension is
