@@ -257,6 +257,22 @@ defmodule AshA2ui.DocumentPaneTest do
                %{"tab" => "x"}
     end
 
+    test "the address: =hidden closes a pane, and url_state/2 says so" do
+      [pane] = DocumentPane.panes(VisitDocumentUI)
+
+      assert DocumentPane.address(pane, %{"document" => "shown"}) == true
+      assert DocumentPane.address(pane, %{"document" => "hidden"}) == false
+
+      for params <- [%{}, %{"document" => "1"}, %{"document" => "HIDDEN"}, nil],
+          do: assert(DocumentPane.address(pane, params) == nil)
+
+      assert DocumentPane.url_state(VisitDocumentUI, %{"document" => "hidden"}) ==
+               %{"referral" => false}
+
+      # a pane without shown_when: closing still leaves nothing behind
+      assert DocumentPane.put_param(%{"document" => "hidden"}, pane, false) == %{}
+    end
+
     test "a pane's url_param defaults to its name" do
       assert DocumentPane.url_param(%DocumentPane{name: :policy}) == "policy"
     end
@@ -299,7 +315,7 @@ defmodule AshA2ui.DocumentPaneTest do
 
     test "the region states" do
       assert DocumentPane.states() ==
-               ~w(pending reviewed selected reviewed-selected linked empty)
+               ~w(pending reviewed selected reviewed-selected linked empty placed)
     end
 
     test "the words are library strings" do
@@ -307,6 +323,119 @@ defmodule AshA2ui.DocumentPaneTest do
 
       for words <- Map.values(DocumentPane.strings(nil)) ++ ["Show document"],
           do: assert(pot =~ ~s(msgid "#{words}"), "#{words} is not in the shipped catalog")
+    end
+  end
+
+  describe "shown_when: open by default on some records (catalog 3.94)" do
+    alias AshA2ui.Test.{FilledDraft, FilledDraftUI}
+
+    defp draft(filled) do
+      Ash.create!(
+        FilledDraft,
+        %{title: "Draft #{System.unique_integer([:positive])}", filled: filled},
+        authorize?: false
+      )
+    end
+
+    defp draft_surface(draft, opts \\ []) do
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
+
+      [%{"createSurface" => surface} = message] =
+        AshA2ui.Info.build_surface(
+          FilledDraftUI,
+          [
+            authorize?: false,
+            context_state: %{"draft" => %{"search" => "", "value" => draft.id, "label" => "x"}}
+          ] ++ opts
+        )
+
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+      surface["dataModel"]
+    end
+
+    defp shown(data), do: data["ui"]["documents"]["document"]["shown"]
+
+    test "a record whose field is true opens the pane; one whose field is false does not" do
+      filled = draft_surface(draft(true))
+      assert shown(filled) == true
+      assert filled["detail"]["draft"]["_document_document"]["shownByDefault"] == true
+
+      blank = draft_surface(draft(false))
+      assert shown(blank) == false
+      assert blank["detail"]["draft"]["_document_document"]["shownByDefault"] == false
+    end
+
+    test "the address wins either way" do
+      filled = draft(true)
+      blank = draft(false)
+
+      hidden = DocumentPane.url_state(FilledDraftUI, %{"document" => "hidden"})
+      assert hidden == %{"document" => false}
+      assert shown(draft_surface(filled, document_state: hidden)) == false
+
+      open = DocumentPane.url_state(FilledDraftUI, %{"document" => "shown"})
+      assert shown(draft_surface(blank, document_state: open)) == true
+    end
+
+    test "url_state/3 reports the pane as drawn, from the record as read or as sent" do
+      filled = draft(true)
+      blank = draft(false)
+
+      assert DocumentPane.url_state(FilledDraftUI, %{}, %{draft: filled}) == %{"document" => true}
+      assert DocumentPane.url_state(FilledDraftUI, %{}, %{draft: blank}) == %{}
+      assert DocumentPane.url_state(FilledDraftUI, %{}, %{}) == %{}
+
+      assert DocumentPane.url_state(FilledDraftUI, %{"document" => "hidden"}, %{draft: filled}) ==
+               %{}
+
+      assert DocumentPane.url_state(FilledDraftUI, %{"document" => "shown"}, %{draft: blank}) ==
+               %{"document" => true}
+
+      sent = draft_surface(filled)["detail"]
+      assert DocumentPane.url_state(FilledDraftUI, %{}, sent) == %{"document" => true}
+    end
+
+    test "the switch writes both words, so the address decides once it is used" do
+      [pane] = DocumentPane.panes(FilledDraftUI)
+
+      assert pane.shown_when == :filled
+
+      assert DocumentPane.put_param(%{"tab" => "x"}, pane, false) == %{
+               "tab" => "x",
+               "document" => "hidden"
+             }
+
+      assert DocumentPane.put_param(%{"tab" => "x"}, pane, true) == %{
+               "tab" => "x",
+               "document" => "shown"
+             }
+    end
+
+    test "a pane without shown_when sends no default" do
+      [pane] = DocumentPane.panes(VisitDocumentUI)
+      refute DocumentPane.shown_by_default?(pane, %{filled: true})
+    end
+
+    test "a context change re-sends the record's default" do
+      blank = draft(false)
+
+      {:ok, messages} =
+        ActionHandler.handle(
+          FilledDraftUI,
+          Messages.call("context_select", "filled_draft", %{
+            "context" => "draft",
+            "value" => blank.id
+          }),
+          authorize?: false
+        )
+
+      detail =
+        Enum.find_value(messages, fn
+          %{"updateDataModel" => %{"path" => "/detail/draft", "value" => value}} -> value
+          _other -> nil
+        end)
+
+      assert detail["_document_document"]["shownByDefault"] == false
     end
   end
 
@@ -417,6 +546,42 @@ defmodule AshA2ui.DocumentPaneTest do
                  end
                end
              ) =~ ~r/at most one document pane/
+    end
+
+    test "shown_when that is not a field of the context's resource" do
+      assert compile(
+               "PaneBadShownWhen",
+               quote do
+                 component :detail, :card do
+                   context :appointment
+                   fields [:title]
+                 end
+
+                 document_pane :doc do
+                   context :appointment
+                   source :referral_document
+                   shown_when(:nope)
+                 end
+               end
+             ) =~ ~r/shown_when names :nope, which is not a public attribute/
+    end
+
+    test "shown_when that is not a boolean" do
+      assert compile(
+               "PaneShownWhenNotBoolean",
+               quote do
+                 component :detail, :card do
+                   context :appointment
+                   fields [:title]
+                 end
+
+                 document_pane :doc do
+                   context :appointment
+                   source :referral_document
+                   shown_when(:title)
+                 end
+               end
+             ) =~ ~r/shown_when names :title, which is not a boolean/
     end
 
     test "an undeclared context" do

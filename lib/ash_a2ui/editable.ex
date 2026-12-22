@@ -13,7 +13,7 @@ defmodule AshA2ui.Editable do
   action (see the editing-a-record-in-place section of the
   contexts-and-details topic). `visible` gates editing per record, and
   `update_action_when` names the records that save through another update
-  action. A `record_choice` (a `:detail` card's, admin catalog 3.92) makes a
+  action. A `record_choice` (a `:detail` card's, admin catalog 3.96) makes a
   field's value one record the person picks, its options read as the actor.
   """
 

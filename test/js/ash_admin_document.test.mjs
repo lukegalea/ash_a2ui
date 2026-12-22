@@ -64,7 +64,7 @@ test("regions: a box on a page is kept, anything else dropped; unknown states ar
     ["term", "pending", ""],
   ]);
   assert.deepEqual(parseRegions(null), []);
-  assert.deepEqual(REGION_STATES, ["pending", "reviewed", "selected", "reviewed-selected", "linked", "empty"]);
+  assert.deepEqual(REGION_STATES, ["pending", "reviewed", "selected", "reviewed-selected", "linked", "empty", "placed"]);
 });
 
 test("drawn state: the selected region is selected, or reviewed-selected once reviewed", () => {
@@ -150,7 +150,19 @@ const REGIONS = [
   {id: "name", page: 2, x: 0.1, y: 0.1, width: 0.3, height: 0.03, state: "reviewed", label: "Contract name"},
 ];
 
-function surfaceMessages({document = {src: "/doc.pdf", fileName: "contract.pdf", regions: REGIONS}, shown = false} = {}) {
+const PENDING_REVIEW = {
+  state: "pending",
+  stateLabel: "Not reviewed",
+  page: 1,
+  pageLabel: "p. 1",
+  href: "#document=payment_term",
+};
+
+function surfaceMessages({
+  document = {src: "/doc.pdf", fileName: "contract.pdf", regions: REGIONS},
+  shown = false,
+  review = PENDING_REVIEW,
+} = {}) {
   return [
     {
       version: "1.0",
@@ -188,7 +200,12 @@ function surfaceMessages({document = {src: "/doc.pdf", fileName: "contract.pdf",
             regions: {"@path": "/detail/contract/_document_document/regions"},
             selected: {"@path": "/ui/documents/document/selected"},
             regionAction: {name: "document_region", context: {pane: "document"}},
-            strings: {pending: "Not reviewed", reviewed: "Reviewed", pageOf: "%{page} of %{count}"},
+            strings: {
+              pending: "Not reviewed",
+              reviewed: "Reviewed",
+              placed: "Placed in the document",
+              pageOf: "%{page} of %{count}",
+            },
           },
         ],
         dataModel: {
@@ -196,13 +213,7 @@ function surfaceMessages({document = {src: "/doc.pdf", fileName: "contract.pdf",
             contract: {
               id: "c1",
               payment_term: "Net 30",
-              _review_payment_term: {
-                state: "pending",
-                stateLabel: "Not reviewed",
-                page: 1,
-                pageLabel: "p. 1",
-                href: "#document=payment_term",
-              },
+              _review_payment_term: review,
               _document_document: document,
             },
           },
@@ -672,4 +683,94 @@ test("a fractional usable width: the fitted page never reaches past the scroll a
   assert.ok(drawn <= real, `${drawn}px fits in ${real}px`);
   assert.ok(drawn + 2 * 15.8 <= area.clientWidth);
   assert.equal(area.style.overflowX, "hidden");
+});
+
+// --- 3.95: a value the application placed in the document ---------------------
+
+const PLACED_REVIEW = {
+  state: "placed",
+  stateLabel: "Placed in the document",
+  page: 1,
+  pageLabel: "p. 1",
+  href: "#document=payment_term",
+};
+
+const PLACED_REGIONS = [
+  {...REGIONS[0], state: "placed"},
+  {id: "signature", page: 2, x: 0.1, y: 0.8, width: 0.3, height: 0.05, state: "placed", label: "Signature"},
+];
+
+const placedPane = (options = {}) =>
+  mountPane({
+    review: PLACED_REVIEW,
+    document: {src: "/doc.pdf", fileName: "contract.pdf", regions: PLACED_REGIONS},
+    ...options,
+  });
+
+test("3.95 drawn state: a placed region stays placed; selected it is placed-selected; linked it is linked", () => {
+  const placed = {id: "p", state: "placed"};
+  assert.ok(REGION_STATES.includes("placed"));
+  assert.equal(selectedState("placed"), "placed-selected");
+  assert.equal(selectedState("placed-selected"), "placed-selected");
+  assert.equal(drawnState(placed, null), "placed");
+  assert.equal(drawnState(placed, "p"), "placed-selected");
+  assert.equal(drawnState(placed, null, {linked: ["p"]}), "linked");
+  assert.equal(drawnState(placed, null, {linked: ["p"], linkedState: (region) => selectedState(region.state)}), "placed-selected");
+  assert.deepEqual(parseRegions([{id: "p", page: 1, x: 0, y: 0, width: 0.1, height: 0.1, state: "placed"}])[0].state, "placed");
+});
+
+test("3.95: a placed value draws a neutral page tag that opens its region, with nothing to review", async () => {
+  const {pane, hook} = await placedPane();
+  const field = fieldOf(pane);
+  const row = fieldRow(pane);
+  assert.equal(row.dataset.review, "placed");
+  assert.equal(row.getAttribute(REGION_ATTRIBUTE), "#document=payment_term");
+
+  const badge = field.renderRoot.querySelector(".field-review .am-badge");
+  assert.equal(badge.dataset.tone, "neutral");
+  assert.equal(badge.textContent.trim(), "Placed in the document");
+  // no review action of its own: the state, the page tag and nothing else
+  assert.equal(field.renderRoot.querySelector(".field-review button"), null);
+  assert.equal(field.renderRoot.querySelector(".field-action"), null);
+  // never highlighted as a value to review
+  const css = field.constructor.elementStyles.map((style) => style.cssText ?? String(style)).join("\n");
+  assert.match(css, /\.field\[data-review="pending"\] \.field-value/);
+  assert.doesNotMatch(css, /data-review="placed"/);
+
+  const link = field.renderRoot.querySelector("a.field-review-page");
+  assert.equal(link.getAttribute("href"), "#document=payment_term");
+  assert.equal(link.textContent.trim(), "p. 1");
+  link.click();
+  await settle(20);
+  assert.equal(shownIn(hook), true);
+  assert.equal(regionState(pane, "payment_term"), "placed-selected");
+});
+
+test("3.95: a placed region draws neutral, named by its state, and links both ways", async () => {
+  const {pane} = await placedPane({shown: true});
+  await settle(20);
+  const viewer = pane.renderRoot.querySelector("ash-admin-document-viewer");
+  const signature = viewer.renderRoot.querySelector("[data-region='signature']");
+  assert.equal(signature.dataset.state, "placed");
+  assert.equal(signature.getAttribute("aria-label"), "Signature, Placed in the document");
+
+  const css = viewer.constructor.elementStyles.map((style) => style.cssText ?? String(style)).join("\n");
+  const rule = css.match(/\.region\[data-state="placed"\],\s*\.region\[data-state="placed-selected"\]\s*\{([^}]*)\}/);
+  assert.ok(rule, "a rule of its own");
+  assert.match(rule[1], /--ash-admin-region-placed, transparent/);
+  assert.doesNotMatch(rule[1], /pending|warning|success/);
+
+  // pointing at the value highlights its region; leaving puts it back
+  fire(fieldRow(pane), "pointerover", {pointerType: "mouse"});
+  await settle();
+  assert.equal(regionState(pane, "payment_term"), "linked");
+  fire(fieldRow(pane), "pointerout", {pointerType: "mouse", relatedTarget: document.body});
+  await settle();
+  assert.equal(regionState(pane, "payment_term"), "placed");
+
+  // activating the region goes to the value
+  viewer.renderRoot.querySelector("[data-region='payment_term']").click();
+  await settle();
+  assert.equal(regionState(pane, "payment_term"), "placed-selected");
+  assert.equal(viewer.renderRoot.querySelector("[data-region='payment_term']").getAttribute("aria-label"), "Payment term, Placed in the document");
 });

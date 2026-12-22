@@ -68,6 +68,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       live("/live-renderer/report-deep-link", AshA2ui.Test.ReportDeepLinkLive)
       live("/live-renderer/people-deep-link", AshA2ui.Test.PeopleDeepLinkLive)
       live("/live-renderer/document-pane", AshA2ui.Test.DocumentPaneLive)
+      live("/live-renderer/filled-draft", AshA2ui.Test.FilledDraftLive)
       live("/live-renderer/open-surface-callback", AshA2ui.Test.OpenSurfaceCallbackLive)
       live("/live-renderer/document-submit", AshA2ui.Test.DocumentSubmitLive)
       live("/live-renderer/packet", AshA2ui.Test.PacketLive)

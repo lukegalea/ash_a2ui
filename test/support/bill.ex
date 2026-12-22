@@ -1,7 +1,7 @@
 defmodule AshA2ui.Test.Bill do
   @moduledoc """
   Fixture resource for a record choice on an editable detail card (admin
-  catalog 3.92): a bill whose payee (a `belongs_to`, edited as its source
+  catalog 3.96): a bill whose payee (a `belongs_to`, edited as its source
   attribute `:payee_id`) and approver (an argument of `:correct` that the
   action passes to the `:approver` relationship) a person picks in place.
   `:correct` requires a payee.

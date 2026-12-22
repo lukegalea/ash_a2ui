@@ -8,9 +8,12 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.92.0",
+        "version": "3.96.0",
         "changelog": {
-          "3.92.0": "Additive: record on a fieldDisplay's edit input, a value that is one record the person picks: a search over editOptions (bound to /options/<card>.<field>, read as the actor), sent to the server as edit.search when it declares one, else narrowed by label. A pick writes the option's value to editDraft and its label to editLabel (/ui/edits/<card>/labels/<field>), and sends edit.select (option_select) with the value; the server reads the record again and writes a refusal to editError. The save reads it again too. Sent only for a field that declares a record_choice, so every other payload is unchanged. A renderer that does not know the input draws it as text. The catalogId is unchanged.",
+          "3.96.0": "Additive: record on a fieldDisplay's edit input, a value that is one record the person picks: a search over editOptions (bound to /options/<card>.<field>, read as the actor), sent to the server as edit.search when it declares one, else narrowed by label. A pick writes the option's value to editDraft and its label to editLabel (/ui/edits/<card>/labels/<field>), and sends edit.select (option_select) with the value; the server reads the record again and writes a refusal to editError. The save reads it again too. Sent only for a field that declares a record_choice, so every other payload is unchanged. A renderer that does not know the input draws it as text. The catalogId is unchanged.",
+          "3.95.0": "Additive: the placed review state, for a value the application wrote into the document (a template filled from the record) rather than read from it. The review a fieldDisplay binds as review, a dataGrid column binds as review or a subtitle as reviewPath, and a pairs item carries may have state placed, with stateLabel its words (\"Placed in the document\", translated) and the citation of the others (page, pageLabel, href, quote). It is drawn neutral: its state as a neutral badge and its page tag, the value never highlighted, and no review action. With boxes, its page tag and its regions in a documentPane link both ways (3.8) as a cited value's do. A saveBar counts it neither in status (it does not wait) nor in statusReviewed, and a review summary (_review_rows, _review_summary_<component>) never counts it. A documentViewer region may have state placed too (a region no field cites), drawn outlined in a neutral border with no fill; selected it keeps its border in the focus colour (drawn placed-selected), and linked it is drawn linked as any region. strings gains placed, its state word. A renderer that does not know the state draws the value with no review (fieldDisplay, dataGrid) and the region as pending (documentViewer). The catalogId is unchanged.",
+          "3.94.0": "Additive: shownByDefault on a documentPane's document (/detail/<context>/_document_<name>), a boolean sent only for a pane that declares shown_when: whether the record opens the pane by default. The server writes shown from it (true where the address names no state), and an address may now close a pane as well as open it (?<url_param>=hidden), which such a pane's switch writes. Every other payload is unchanged. A renderer reads shown as before and needs no change: it may ignore shownByDefault. The catalogId is unchanged.",
+          "3.93.0": "Additive: saveBar's optional showAlways, messageSaved and leaveGuard. showAlways (true, or the name of a field of the bar's record that must be true) keeps the bar on the record while nothing changed: it reads messageSaved, Save is disabled and Discard is not drawn, and a change turns it into the unsaved bar; with showWhileWaiting, fields under review waiting take precedence over that saved state. leaveGuard {title, body?, keepLabel, discardLabel} asks, as an editableDocument's (3.31), before a link out of the page or LiveView's back and forward while /ui/edits holds a change, and the browser's own prompt asks on close or reload; a successful save or Discard stands it down. A renderer that ignores them draws the bar as before. The catalogId is unchanged.",
           "3.90.0": "Additive: the presetTabs component, the presets of a query drawn as a row of tabs over its grid in place of the preset picker: one tab for each option, the chosen one marked, the arrow keys, Home and End moving between them as for any tabs. A tab that is chosen writes its value to the query state's preset and sends action, the query event at page 1; a query that applies on change sends no action, its Apply button applies the preset. counts binds the count of records under each preset, {preset: count}, drawn after its label; a preset without one has none. With counts and without tabs the preset picker is a filterPicker that binds the same counts. Sent only for a query that asks for tabs, so every other payload is unchanged. A renderer that does not know the component draws nothing in its place, and has no way to choose a preset. The catalogId is unchanged.",
           "3.89.0": "Additive: the client-only /ui/pending and /ui/outcomes paths (a call's pending entry and its settled error — the server learns nothing of them); splitView columns carry preset (retained_inspector) with its context; a rowActions entry may carry optimistic (remove, or set with field and from). A renderer that ignores them draws rows positionally, draws no slot states and no optimistic overlays, as before. The catalogId is unchanged.",
           "3.65.0": "Additive: the matrixGrid component, a matrix whose cells have something beside their text: a mark, an assurance, a disagreement or a receipt. matrix binds the whole grid at /_matrix_<table>. Without those a matrix is drawn with basic components, as before, and its payload is unchanged. The catalogId is unchanged.",
@@ -101,7 +104,7 @@
           "3.4.0": "Additive: document panes. New documentPane (a record's source document beside the surface's sections, with its own show/hide switch: document, shown and selected bind /detail/<context>/_document_<name> and /ui/documents/<name>; toggleAction is the document_pane event, sent with shown; a link in the children whose href starts with regionHref opens the pane at that region) and documentViewer (the PDF at src drawn with pdf.js, loaded only when a document opens, a text layer per page, zoom and page navigation, and regions {id, page, x, y, width, height, state, label?} as fractions of the page in the states pending, reviewed, selected, reviewed-selected, linked and empty; activating a region sends regionAction, the document_region event, with regionId). A review field's review may carry boxes ([{page, x, y, width, height}]), the regions its citation has. Renderers that do not know the new kinds report them as unknown; the catalogId is unchanged.",
           "3.3.0": "Additive: review fields in tables. dataGrid columns gain an optional review (row-relative, {path: \"_review_<field>\"}: the row's review of a review field the column draws, the same object fieldDisplay's review binds, {state, stateLabel, page?, pageLabel?, href?, quote?}, or null for none) and the subtitle binding an optional reviewPath (row-relative, the _review_<field> key of the subtitle's field). A renderer highlights a pending value and writes the state out beside the page tag (a link when href is present), in grids, list rows and cards alike. Renderers that ignore them draw the value. The catalogId is unchanged.",
           "3.2.0": "Additive: field actions. fieldDisplay gains an optional action (a button beside the value: {label, action, context, icon?}, shaped like a dataGrid rowActions entry and sent the same way, as the ash_a2ui catalog's ashAction; action is field_action and the context names the card (component) and the field, with recordId and contexts bound to the card's record and the selections; label is the action's name in words, translated, and icon an optional icon name the button may draw as, the label becoming its accessible name and tooltip) and an optional actionVisible (a binding to whether the record offers it, /detail/<context>/_action_<field>, a boolean). A renderer draws the button only while actionVisible is true and dispatches the entry with its bindings resolved; the server re-checks every call. Renderers that ignore them draw no button. The catalogId is unchanged.",
-          "3.1.0": "Additive: review fields. fieldDisplay gains an optional review (a binding to a review field's review, /detail/<context>/_review_<field>: an object {state, stateLabel, page?, pageLabel?, href?, quote?}, state one of pending, reviewed or missing and stateLabel its words, translated; page the source page the value came from, pageLabel its tag (\"p. 3\"), href an address opening the source there and quote the words the value was read from; null for no review). A renderer highlights a pending value and writes the state out beside the page tag, linked when there is an href. Renderers that ignore it draw the value. The catalogId is unchanged.",
+          "3.1.0": "Additive: review fields. fieldDisplay gains an optional review (a binding to a review field's review, /detail/<context>/_review_<field>: an object {state, stateLabel, page?, pageLabel?, href?, quote?}, state one of pending, reviewed, missing or (3.95) placed and stateLabel its words, translated; page the source page the value came from, pageLabel its tag (\"p. 3\"), href an address opening the source there and quote the words the value was read from; null for no review). A renderer highlights a pending value and writes the state out beside the page tag, linked when there is an href. Renderers that ignore it draw the value. The catalogId is unchanged.",
           "3.0.0": "Breaking: the basic kinds this catalog renders itself move into it. TextField, CheckBox, ChoicePicker, DateTimeInput and Modal are declared here, with the basic catalog's definitions unchanged, and on an admin surface they carry no @catalogId: they resolve from this catalog, so a renderer draws its accessible inputs (a real label, the field's error beside the control) and the prompt Modal. Under 2.0.0 they carried the basic catalog's id and rendered from the basic catalog. Every other basic kind still carries the basic catalog's id. A function call inside a component on an admin surface names the basic catalog when its function is the basic catalog's. A renderer of 2.0.0 does not declare these kinds in the admin catalog and would reject or misplace them, so the catalogId moves to https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3. openSurface states its allowedCallers (rendererOnly, the default). 3.0.0 includes every 2.0.0 component and property unchanged.",
           "2.0.0": "Breaking: the A2UI 1.0 wire (protocolVersion \"1.0\"). Bindings are {\"@path\": ...} and function calls {\"@call\": ...}; an admin surface names this catalog as its catalogId and its basic components carry the basic catalog's id as @catalogId; every envelope (row actions, row click, sort, pagination, calendar window) is sent as the ash_a2ui catalog's ashAction function. The catalogId moves to https://github.com/lukegalea/ash_a2ui/catalogs/admin/v2, and this contract metadata moves under metadata.extensions.ash_a2ui. New: filterPicker, a query filter's picker (the ChoicePicker with hint, counts, dynamicOptions and grouped options). dataGrid columns' more declares textPath, captionPath and labelPath (the server-written tag text, list caption and accessible label). 2.0.0 includes every 1.x addition, up to and including 1.12 (record pages), 1.13 (plain links), 1.14 (grouped list rows), 1.15 (document rows and table footers), 1.16 (card rows), 1.17 (step fields) and 1.18 (table card headers).",
           "1.18.0": "Additive: table card headers. dataGrid gains an optional heading (the header of the table's own card, translated, present only when the table declares one; label stays the collection's accessible name and is not a heading) and an optional description (a one-line caption under the heading, above the rows, translated). A renderer draws both inside the table's card in every layout, and above the empty state when there are no rows. Renderers that ignore them leave them out. The catalogId is unchanged.",
@@ -513,7 +516,7 @@
               },
               "review": {
                 "type": "object",
-                "description": "Optional (3.3): row-relative binding ({path: \"_review_<field>\"}) to the row's review of the column's field: {state, stateLabel, page?, pageLabel?, href?, quote?} or null, as fieldDisplay's review. state is pending (filled in automatically, not checked yet), reviewed (a person checked it) or missing (looked for, not found), stateLabel the state in words (translated), page the source page the value came from (from 1), pageLabel its tag (translated), href an address opening the source at that place and quote the words the value was read from. When present a pending value is highlighted and the state is written out, not only coloured, beside the page tag (a link when href is present). Null or absent on a row = no review for that row.",
+                "description": "Optional (3.3): row-relative binding ({path: \"_review_<field>\"}) to the row's review of the column's field: {state, stateLabel, page?, pageLabel?, href?, quote?} or null, as fieldDisplay's review. state is pending (filled in automatically, not checked yet), reviewed (a person checked it), missing (looked for, not found) or (3.95) placed (written into the document by the application: drawn neutral, no review action, never counted), stateLabel the state in words (translated), page the source page the value came from (from 1), pageLabel its tag (translated), href an address opening the source at that place and quote the words the value was read from. When present a pending value is highlighted and the state is written out, not only coloured, beside the page tag (a link when href is present). Null or absent on a row = no review for that row.",
                 "properties": {
                   "path": {
                     "type": "string"
@@ -1694,7 +1697,7 @@
         },
         "review": {
           "$ref": "common_types.json#/$defs/DataBinding",
-          "description": "Optional (3.1): binding to a review field's review (/detail/<context>/_review_<field>), an object {state, stateLabel, page?, pageLabel?, href?, quote?} or null: state is pending (filled in automatically, not checked yet), reviewed (a person checked it) or missing (looked for, not found), stateLabel the state in words (translated), page the source page the value came from (from 1), pageLabel its tag (translated), href an address opening the source at that place and quote the words the value was read from. When present a pending value is highlighted and the state is written out, not only coloured, beside the page tag (a link when href is present). From 3.4 it may carry boxes ([{page, x, y, width, height}], fractions of the page): where the value sits in a documentPane's document; its href then opens the pane there."
+          "description": "Optional (3.1): binding to a review field's review (/detail/<context>/_review_<field>), an object {state, stateLabel, page?, pageLabel?, href?, quote?} or null: state is pending (filled in automatically, not checked yet), reviewed (a person checked it), missing (looked for, not found) or (3.95) placed (written into the document by the application: drawn neutral, no review action, never counted), stateLabel the state in words (translated), page the source page the value came from (from 1), pageLabel its tag (translated), href an address opening the source at that place and quote the words the value was read from. When present a pending value is highlighted and the state is written out, not only coloured, beside the page tag (a link when href is present). From 3.4 it may carry boxes ([{page, x, y, width, height}], fractions of the page): where the value sits in a documentPane's document; its href then opens the pane there."
         },
         "edit": {
           "type": "object",
@@ -1722,11 +1725,11 @@
                 "choice",
                 "record"
               ],
-              "description": "The input: text, a whole number, a number, a date (YYYY-MM-DD), one of options, or (3.92) a record: a search over editOptions whose pick writes the option's value to editDraft and its label to editLabel."
+              "description": "The input: text, a whole number, a number, a date (YYYY-MM-DD), one of options, or (3.96) a record: a search over editOptions whose pick writes the option's value to editDraft and its label to editLabel."
             },
             "select": {
               "type": "object",
-              "description": "Optional (3.92), a record input's: the envelope a pick sends with the option's value added to its context as value (option_select, with the card as component and the field). The server reads the record again as the actor; one it cannot read is refused and its message written to editError. A renderer that ignores it keeps the pick, and the save reads it again.",
+              "description": "Optional (3.96), a record input's: the envelope a pick sends with the option's value added to its context as value (option_select, with the card as component and the field). The server reads the record again as the actor; one it cannot read is refused and its message written to editError. A renderer that ignores it keeps the pick, and the save reads it again.",
               "properties": {
                 "action": {
                   "type": "string"
@@ -1741,7 +1744,7 @@
             },
             "search": {
               "type": "object",
-              "description": "Optional (3.92), a record input's that the server searches: the envelope typing sends with the text added to its context as search (option_search); the server writes the options to editOptions. Without it the input narrows editOptions by label.",
+              "description": "Optional (3.96), a record input's that the server searches: the envelope typing sends with the text added to its context as search (option_search); the server writes the options to editOptions. Without it the input narrows editOptions by label.",
               "properties": {
                 "action": {
                   "type": "string"
@@ -1756,7 +1759,7 @@
             },
             "noOptionsLabel": {
               "type": "string",
-              "description": "Optional (3.92), a record input's words while no option matches. Translated."
+              "description": "Optional (3.96), a record input's words while no option matches. Translated."
             },
             "options": {
               "type": "array",
@@ -1804,11 +1807,11 @@
         },
         "editOptions": {
           "$ref": "common_types.json#/$defs/DataBinding",
-          "description": "Optional (3.92), with a record input: binding to its options (/options/<card>.<field>), a list of {label, value} read as the actor, which a search replaces."
+          "description": "Optional (3.96), with a record input: binding to its options (/options/<card>.<field>), a list of {label, value} read as the actor, which a search replaces."
         },
         "editLabel": {
           "$ref": "common_types.json#/$defs/DataBinding",
-          "description": "Optional (3.92), with a record input: binding to the label of the record picked (/ui/edits/<card>/labels/<field>), absent while there is none. While editDraft is present the value shows it in place of the id."
+          "description": "Optional (3.96), with a record input: binding to the label of the record picked (/ui/edits/<card>/labels/<field>), absent while there is none. While editDraft is present the value shows it in place of the id."
         },
         "preview": {
           "$ref": "common_types.json#/$defs/DataBinding",
@@ -1830,7 +1833,7 @@
       "allowedParents": [
         "entityPage"
       ],
-      "description": "3.11: the bar pinned to the bottom of the page while a person has unsaved changes (/ui/edits holds a draft). It counts the fields under review still waiting, discards the changes, or saves them all through its action (the ash_a2ui catalog's ashAction save_changes, its context's bindings resolved at click time, choice added). A confirm opens a dialog first while fields still wait.",
+      "description": "3.11: the bar pinned to the bottom of the page while a person has unsaved changes (/ui/edits holds a draft). It counts the fields under review still waiting, discards the changes, or saves them all through its action (the ash_a2ui catalog's ashAction save_changes, its context's bindings resolved at click time, choice added). A confirm opens a dialog first while fields still wait. 3.93: showAlways keeps it on the record in a saved state while nothing changed, and leaveGuard asks before leaving the page while a change waits.",
       "properties": {
         "component": {
           "const": "saveBar"
@@ -1904,6 +1907,41 @@
             "string"
           ],
           "description": "Optional (3.14): the bar also shows while fields under review still wait, before anything changed. true on every record; a string names a field of the bar's record that must be true. Discard shows only while a change waits; Save with no change sends nothing but the confirm's then choice."
+        },
+        "showAlways": {
+          "type": [
+            "boolean",
+            "string"
+          ],
+          "description": "Optional (3.93): the bar stays on the record while nothing changed. true on every record; a string names a field of the bar's record that must be true. With nothing changed (and, with showWhileWaiting, no field under review waiting) it reads messageSaved, Save is disabled and Discard is not drawn; a change turns it into the unsaved bar, and Discard or a save turns it back."
+        },
+        "messageSaved": {
+          "type": "string",
+          "description": "Optional (3.93): the bar's message in its saved state (showAlways, nothing changed). Translated."
+        },
+        "leaveGuard": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "keepLabel": {
+              "type": "string"
+            },
+            "discardLabel": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "keepLabel",
+            "discardLabel"
+          ],
+          "additionalProperties": false,
+          "description": "Optional (3.93): the dialog a link out of the page (and LiveView's back and forward) opens while /ui/edits holds a change, as an editableDocument's leaveGuard (3.31): keepLabel, Escape and the backdrop stay on the page; discardLabel drops the changes and goes on. Closing or reloading the page asks with the browser's own prompt. A successful save or Discard stands it down. Translated. Present only when declared."
         },
         "preview": {
           "type": "object",
@@ -2329,7 +2367,7 @@
         },
         "document": {
           "$ref": "common_types.json#/$defs/DataBinding",
-          "description": "Binding to the record's document (/detail/<context>/_document_<name>): {src, fileName, regions} or null when the record has none."
+          "description": "Binding to the record's document (/detail/<context>/_document_<name>): {src, fileName, regions, shownByDefault? (3.94)} or null when the record has none. shownByDefault is whether the record opens the pane by default (shown_when); the server writes shown from it."
         },
         "shown": {
           "$ref": "common_types.json#/$defs/DynamicBoolean",
@@ -2374,7 +2412,7 @@
       "allowedParents": [
         "documentPane"
       ],
-      "description": "A document viewer (3.4): the pages of the PDF at src, drawn by the renderer (pdf.js, loaded only when a viewer has a document to open), each with a text layer assistive technology reads, with zoom and page navigation, and regions outlined on the pages. A region is {id, page, x, y, width, height, state, label?}: its box as fractions of its page from the top-left corner, state one of pending, reviewed, selected, reviewed-selected, linked or empty, and label what it holds (translated). Regions sharing an id are one region drawn in several places. The region whose id is selected is drawn selected (pending) or reviewed-selected (reviewed) and scrolled into view. Activating a region (click, Enter or Space) writes selected and sends regionAction with regionId added. No editing and no signing happen in the viewer.",
+      "description": "A document viewer (3.4): the pages of the PDF at src, drawn by the renderer (pdf.js, loaded only when a viewer has a document to open), each with a text layer assistive technology reads, with zoom and page navigation, and regions outlined on the pages. A region is {id, page, x, y, width, height, state, label?}: its box as fractions of its page from the top-left corner, state one of pending, reviewed, selected, reviewed-selected, linked, empty or (3.95) placed (a value the application wrote into the document: drawn neutral, outlined with no fill), and label what it holds (translated). Regions sharing an id are one region drawn in several places. The region whose id is selected is drawn selected (pending), reviewed-selected (reviewed) or, 3.95, with the focus border and still neutral (placed), and scrolled into view. Activating a region (click, Enter or Space) writes selected and sends regionAction with regionId added. No editing and no signing happen in the viewer.",
       "properties": {
         "component": {
           "const": "documentViewer"
@@ -2404,7 +2442,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "The viewer's own words, translated: loading, failed, pageOf and pageLabel (with %{page} and %{count} for the renderer to fill), previousPage, nextPage, zoomIn, zoomOut, and the state words pending, reviewed and empty."
+          "description": "The viewer's own words, translated: loading, failed, pageOf and pageLabel (with %{page} and %{count} for the renderer to fill), previousPage, nextPage, zoomIn, zoomOut, and the state words pending, reviewed, empty and (3.95) placed."
         },
         "weight": {
           "type": "number"

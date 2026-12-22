@@ -12,8 +12,11 @@ defmodule AshA2ui.SaveBar do
   count too (admin catalog 3.16): the ones a `review_summary` would count,
   carried on the record at `rows_key/0`. With `status_reviewed` (3.17) it
   also counts the fields and rows reviewed so far, beside the ones still
-  waiting. See the editing-a-record-in-place
-  section of the contexts-and-details topic.
+  waiting. With `show_always` (3.93) it stays on the record, reading
+  `message_saved` with Save disabled while nothing changed, and with a
+  `leave_guard` (3.93, `AshA2ui.EditableDocument.LeaveGuard`) it asks
+  before the person leaves the page with changes it holds. See the
+  editing-a-record-in-place section of the contexts-and-details topic.
   """
 
   defstruct [
@@ -29,8 +32,11 @@ defmodule AshA2ui.SaveBar do
     :save_label,
     :discard_label,
     :saved_message,
+    :message_saved,
+    :leave_guard,
     edit_reviews: false,
     show_while_waiting: false,
+    show_always: false,
     __spark_metadata__: nil
   ]
 
@@ -47,14 +53,19 @@ defmodule AshA2ui.SaveBar do
           save_label: String.t() | nil,
           discard_label: String.t() | nil,
           saved_message: String.t() | nil,
+          message_saved: String.t() | nil,
+          leave_guard: AshA2ui.EditableDocument.LeaveGuard.t() | nil,
           edit_reviews: boolean,
-          show_while_waiting: boolean | atom
+          show_while_waiting: boolean | atom,
+          show_always: boolean | atom
         }
 
   @doc """
   The review states that count as waiting: a value nobody has reviewed yet
   (`pending`) and a value the source did not hold (`missing`), as
-  `AshA2ui.Review` normalizes them.
+  `AshA2ui.Review` normalizes them. A `placed` value (admin catalog 3.95,
+  written into the document by the application) neither waits nor counts
+  as reviewed.
   """
   @spec waiting_states() :: [String.t()]
   def waiting_states, do: ["pending", "missing"]
@@ -78,4 +89,15 @@ defmodule AshA2ui.SaveBar do
       do: field
 
   def show_field(_bar), do: nil
+
+  @doc """
+  The field of the bar's record gating `show_always` (admin catalog 3.93),
+  or `nil` when the option is off or `true` (no field to read).
+  """
+  @spec always_field(t()) :: atom | nil
+  def always_field(%__MODULE__{show_always: field})
+      when is_atom(field) and field not in [nil, true, false],
+      do: field
+
+  def always_field(_bar), do: nil
 end

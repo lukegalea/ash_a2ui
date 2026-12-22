@@ -221,8 +221,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.92.0"
-    assert Experience.admin_catalog_version() == "3.92.0"
+    assert contract(catalog)["version"] == "3.96.0"
+    assert Experience.admin_catalog_version() == "3.96.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -246,7 +246,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.92.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.96.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -395,10 +395,10 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     for purpose <- AshA2ui.Layout.purposes(), do: assert(purposes =~ to_string(purpose))
   end
 
-  test "catalog 3.92 adds a record input to a field edited in place, under the same id" do
+  test "catalog 3.96 adds a record input to a field edited in place, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
-    assert changelog(catalog)["3.92.0"] =~ "Additive: record on a fieldDisplay's edit input"
+    assert changelog(catalog)["3.96.0"] =~ "Additive: record on a fieldDisplay's edit input"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
 
     display = catalog["components"]["fieldDisplay"]["properties"]
@@ -409,6 +409,52 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert Map.has_key?(edit, "noOptionsLabel")
     assert display["editOptions"]["$ref"] == "common_types.json#/$defs/DataBinding"
     assert display["editLabel"]["$ref"] == "common_types.json#/$defs/DataBinding"
+  end
+
+  test "catalog 3.95 adds the placed review state, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.95.0"] =~ "Additive: the placed review state"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    assert catalog["components"]["fieldDisplay"]["properties"]["review"]["description"] =~
+             "placed"
+
+    assert catalog["components"]["documentViewer"]["description"] =~ "(3.95) placed"
+    assert "placed" in AshA2ui.Review.states()
+    assert "placed" in AshA2ui.DocumentPane.states()
+  end
+
+  test "catalog 3.94 opens a document pane by default on some records, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.94.0"] =~ "Additive: shownByDefault on a documentPane's document"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    pane = catalog["components"]["documentPane"]
+    assert pane["properties"]["document"]["description"] =~ "shownByDefault? (3.94)"
+    refute "shownByDefault" in pane["required"]
+  end
+
+  test "catalog 3.93 keeps a save bar on a record and guards leaving it, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.93.0"] =~ "Additive: saveBar's optional showAlways"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    bar = catalog["components"]["saveBar"]
+    assert bar["properties"]["showAlways"]["type"] == ["boolean", "string"]
+    assert bar["properties"]["messageSaved"]["type"] == "string"
+
+    # the leave guard is worded as an editable document's (3.31)
+    assert bar["properties"]["leaveGuard"] ==
+             Map.put(
+               catalog["components"]["editableDocument"]["properties"]["leaveGuard"],
+               "description",
+               bar["properties"]["leaveGuard"]["description"]
+             )
+
+    for key <- ~w(showAlways messageSaved leaveGuard), do: refute(key in (bar["required"] || []))
   end
 
   test "catalog 3.91 adds the prompt of an act, under the same id" do
@@ -1306,7 +1352,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     viewer = catalog["components"]["documentViewer"]
     assert viewer["allowedParents"] == ["documentPane"]
     assert viewer["required"] == ~w(component src regions)
-    assert viewer["description"] =~ "reviewed-selected, linked or empty"
+    assert viewer["description"] =~ "reviewed-selected, linked, empty"
 
     for kind <- ~w(documentPane documentViewer) do
       assert %{"$ref" => "#/components/" <> kind} in catalog["$defs"]["anyComponent"]["oneOf"]

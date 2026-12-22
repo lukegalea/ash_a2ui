@@ -763,7 +763,7 @@ defmodule AshA2ui.Info do
   # initial page; the `"option_search"` action refreshes them.
   #
   # A source naming a `read_action` (an editable card's record choice,
-  # catalog 3.92) reads through it, as its search and its re-reads do.
+  # catalog 3.96) reads through it, as its search and its re-reads do.
   #
   # Picker contexts load through `AshA2ui.ContextRunner.load_options/5`
   # (dependency-filtered by the carried selections; a dependent context

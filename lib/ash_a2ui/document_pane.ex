@@ -55,14 +55,29 @@ defmodule AshA2ui.DocumentPane do
   address: `?<url_param>=shown` while open, no parameter while closed (the
   default).
 
+  ## Open by default on some records (`shown_when`)
+
+  A pane with `shown_when :field` (admin catalog 3.94) opens by default on a
+  record whose `field` (a boolean of the context's resource) is `true`: a
+  record whose document is the point of the page. The address still
+  decides when it says so: `?<url_param>=shown` opens the pane and
+  `?<url_param>=hidden` closes it, on any record. Without either the record
+  decides. The record's document carries its answer as `"shownByDefault"`
+  (`%{"src", "fileName", "regions", "shownByDefault"}`), and the pane is
+  built open where it is `true` and the address says nothing. Such a pane's
+  switch writes both words to the address (`=shown`, `=hidden`), so once a
+  person has used it the address decides, and back and forward replay it.
+
   ## Region states
 
   `pending` (read automatically, nobody has checked it), `reviewed` (a
   person checked it), `selected` and `reviewed-selected` (the one a person
   went to, the renderer's), `linked` (the region of the field a person is
-  on) and `empty` (looked for and not found, with a place in the
-  document). A review field's region takes `pending` or `reviewed` from its
-  review state (`missing` is `empty`).
+  on), `empty` (looked for and not found, with a place in the
+  document) and `placed` (admin catalog 3.95: a value the application wrote
+  into the document, with nothing to review; drawn neutral). A review
+  field's region takes `pending`, `reviewed` or `placed` from its review
+  state (`missing` is `empty`).
   """
 
   import AshA2ui.Gettext, only: [msg: 1]
@@ -80,6 +95,7 @@ defmodule AshA2ui.DocumentPane do
     :label,
     :description,
     :url_param,
+    :shown_when,
     __spark_metadata__: nil
   ]
 
@@ -90,16 +106,19 @@ defmodule AshA2ui.DocumentPane do
           regions: atom | nil,
           label: String.t() | nil,
           description: String.t() | nil,
-          url_param: String.t() | nil
+          url_param: String.t() | nil,
+          shown_when: atom | nil
         }
 
   @typedoc "One region on the wire."
   @type region :: %{String.t() => String.t() | number}
 
-  @states ~w(pending reviewed selected reviewed-selected linked empty)
+  @states ~w(pending reviewed selected reviewed-selected linked empty placed)
 
-  # The value the address carries while a pane is open.
+  # The values the address carries while a pane is open, and while one
+  # that opens by default (`shown_when`) is closed.
   @shown "shown"
+  @hidden "hidden"
 
   @doc "The region states."
   @spec states() :: [String.t()]
@@ -158,24 +177,95 @@ defmodule AshA2ui.DocumentPane do
   def shown?(_pane, _params), do: false
 
   @doc """
-  The pane state of `resource_or_ui_module` the address `params` ask for:
-  `%{"<name>" => true}` for each pane they hold open. Pass it to
-  `AshA2ui.Info.build_surface/2` as `:document_state`.
+  What the address `params` say of `pane`: `true` for
+  `?<url_param>=shown`, `false` for `?<url_param>=hidden`, `nil` for
+  anything else (the pane's default: closed, or its record's `shown_when`).
   """
-  @spec url_state(module, map) :: %{String.t() => boolean}
+  @spec address(t(), map) :: boolean | nil
+  def address(pane, params) when is_map(params) do
+    case Map.get(params, url_param(pane)) do
+      @shown -> true
+      @hidden -> false
+      _default -> nil
+    end
+  end
+
+  def address(_pane, _params), do: nil
+
+  @doc """
+  The pane state of `resource_or_ui_module` the address `params` ask for:
+  `%{"<name>" => true}` for each pane they hold open and, from catalog
+  3.94, `%{"<name>" => false}` for each they close (`=hidden`). A pane the
+  address says nothing of is left out: its record decides (`shown_when`),
+  else it is closed. Pass it to `AshA2ui.Info.build_surface/2` as
+  `:document_state`; the surface then draws each pane as `url_state/3`
+  reports it.
+  """
+  @spec url_state(module | Spark.Dsl.t(), map) :: %{String.t() => boolean}
   def url_state(resource_or_ui_module, params) do
-    for pane <- panes(resource_or_ui_module), shown?(pane, params), into: %{} do
-      {Atom.to_string(pane.name), true}
+    for pane <- panes(resource_or_ui_module),
+        word <- [address(pane, params)],
+        is_boolean(word),
+        into: %{} do
+      {Atom.to_string(pane.name), word}
     end
   end
 
   @doc """
+  The panes of `resource_or_ui_module` drawn open for the address `params`
+  and the context records `records` (`%{context => record}`, each the
+  record as read or as the wire carries it): `%{"<name>" => true}` for
+  each. The address decides where it says `shown` or `hidden`; otherwise a
+  pane with `shown_when` is open when its record's field is `true`
+  (`shown_by_default?/2`). The page around a surface follows the drawn
+  pane with this one.
+  """
+  @spec url_state(module | Spark.Dsl.t(), map, map) :: %{String.t() => true}
+  def url_state(resource_or_ui_module, params, records) when is_map(records) do
+    for pane <- panes(resource_or_ui_module),
+        drawn?(address(pane, params), pane, record(records, pane.context)),
+        into: %{} do
+      {Atom.to_string(pane.name), true}
+    end
+  end
+
+  defp drawn?(nil, pane, record), do: shown_by_default?(pane, record)
+  defp drawn?(word, _pane, _record), do: word == true
+
+  defp record(records, context),
+    do: Map.get(records, context, Map.get(records, Atom.to_string(context)))
+
+  @doc """
+  Whether `pane` opens by default on `record`: it declares `shown_when`
+  and the record's field is `true`. `record` is the record as read (the
+  field by name) or as the wire carries it (its document's
+  `"shownByDefault"`). Always `false` without `shown_when`.
+  """
+  @spec shown_by_default?(t(), map | nil) :: boolean
+  def shown_by_default?(%__MODULE__{shown_when: nil}, _record), do: false
+
+  def shown_by_default?(%__MODULE__{shown_when: field} = pane, record) when is_map(record) do
+    case Map.get(record, data_key(pane)) do
+      %{"shownByDefault" => shown} -> shown == true
+      _not_on_the_wire -> get(record, field) == true
+    end
+  end
+
+  def shown_by_default?(_pane, _record), do: false
+
+  @doc """
   The address parameters of `params` with `pane` open or closed: open adds
   `<url_param>=shown`, closed removes the parameter (closed is the
-  default, so it leaves nothing behind).
+  default, so it leaves nothing behind). A pane with `shown_when` opens by
+  default on some records, so closing it writes `<url_param>=hidden`: the
+  address decides once a person has used the switch.
   """
   @spec put_param(map, t(), boolean) :: map
   def put_param(params, pane, true), do: Map.put(params, url_param(pane), @shown)
+
+  def put_param(params, %__MODULE__{shown_when: field} = pane, false) when not is_nil(field),
+    do: Map.put(params, url_param(pane), @hidden)
+
   def put_param(params, pane, false), do: Map.delete(params, url_param(pane))
 
   @doc "The switch's label: `label`, else \"Show document\", translated."
@@ -211,7 +301,8 @@ defmodule AshA2ui.DocumentPane do
       "zoomOut" => L10n.t(l10n, msg("Zoom out")),
       "pending" => L10n.t(l10n, msg("Not reviewed")),
       "reviewed" => L10n.t(l10n, msg("Reviewed")),
-      "empty" => L10n.t(l10n, msg("Not found in the document"))
+      "empty" => L10n.t(l10n, msg("Not found in the document")),
+      "placed" => L10n.t(l10n, msg("Placed in the document"))
     }
   end
 
@@ -233,13 +324,18 @@ defmodule AshA2ui.DocumentPane do
         nil
 
       source ->
-        Map.put(
-          source,
-          "regions",
-          field_regions(view, record, fields) ++ host_regions(pane, record)
-        )
+        source
+        |> Map.put("regions", field_regions(view, record, fields) ++ host_regions(pane, record))
+        |> put_shown_by_default(pane, record)
     end
   end
+
+  # Catalog 3.94: a `shown_when` pane's document says whether its record
+  # opens it by default. Other panes' documents are unchanged.
+  defp put_shown_by_default(document, %{shown_when: nil}, _record), do: document
+
+  defp put_shown_by_default(document, %{shown_when: field}, record),
+    do: Map.put(document, "shownByDefault", Map.get(record, field) == true)
 
   @doc """
   The document a pane's `source` holds, as the wire carries it
@@ -322,22 +418,29 @@ defmodule AshA2ui.DocumentPane do
   @doc """
   The initial `/ui/documents` state of `view`'s panes: `%{"<name>" =>
   %{"shown" => boolean, "selected" => nil}}`, open where `document_state`
-  (`url_state/2`'s shape) says so.
+  (`url_state/2`'s shape) says so. A pane it says nothing of is open when
+  its record opens it by default (`shown_by_default?/2`): `detail` is the
+  `/detail` data the surface carries, by context.
   """
-  @spec ui_state(AshA2ui.ResolvedView.t(), map) :: %{String.t() => map}
-  def ui_state(view, document_state) do
+  @spec ui_state(AshA2ui.ResolvedView.t(), map, map) :: %{String.t() => map}
+  def ui_state(view, document_state, detail \\ %{}) do
     document_state = if is_map(document_state), do: document_state, else: %{}
+    detail = if is_map(detail), do: detail, else: %{}
 
     Map.new(view.document_panes, fn pane ->
       name = Atom.to_string(pane.name)
-      {name, %{"shown" => Map.get(document_state, name) == true, "selected" => nil}}
+      shown = drawn?(Map.get(document_state, name), pane, record(detail, pane.context))
+      {name, %{"shown" => shown, "selected" => nil}}
     end)
   end
 
-  @doc "The loads a pane needs on its context's record: its source and regions."
+  @doc """
+  The loads a pane needs on its context's record: its source, its regions
+  and its `shown_when`.
+  """
   @spec loads(t(), module) :: [atom]
   def loads(pane, resource) do
-    for field <- [pane.source, pane.regions],
+    for field <- [pane.source, pane.regions, pane.shown_when],
         field,
         calculation_or_aggregate?(resource, field),
         do: field

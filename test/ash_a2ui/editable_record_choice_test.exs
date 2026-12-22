@@ -1,6 +1,6 @@
 defmodule AshA2ui.EditableRecordChoiceTest do
   @moduledoc """
-  A record choice on an editable detail card (admin catalog 3.92): a field
+  A record choice on an editable detail card (admin catalog 3.96): a field
   whose value names another record opens as a search over the records the
   actor can read. The chosen id waits at `/ui/edits/<card>/values/<field>`
   until the save bar saves it through the card's update action. The server
@@ -103,6 +103,12 @@ defmodule AshA2ui.EditableRecordChoiceTest do
       approver = components["detail_facts_field_approver_name"]["edit"]
       assert approver["input"] == "record"
       refute Map.has_key?(approver, "search")
+
+      # the bar the choice saves through stays on the record and guards leaving it
+      bar = components["save_bar"]
+      assert bar["showAlways"] == true
+      assert bar["leaveGuard"]["title"] == "Leave without saving?"
+      assert bar["action"]["action"] == "save_changes"
 
       # a field that is no record choice is unchanged
       refute Map.has_key?(components["detail_facts_field_title"], "editOptions")

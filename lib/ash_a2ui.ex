@@ -264,7 +264,9 @@ defmodule AshA2ui do
         that says how this field's value was filled in, for `:detail`
         cards and table rows: a map with a `state`, one of `"pending"` (filled in
         automatically, nobody has checked it yet), `"reviewed"` (a person
-        checked it) or `"missing"` (looked for and not found), and an
+        checked it), `"missing"` (looked for and not found) or `"placed"`
+        (admin catalog 3.95: written into the document by the application,
+        nothing to review; drawn neutral, never counted), and an
         optional citation: `page` (a positive integer, the page of the
         source document the value came from), `href` (an address that
         opens the source at that place), `quote` (the words the value
@@ -744,6 +746,8 @@ defmodule AshA2ui do
     in the fields' review states, and each field's page tag opens the pane at
     its box. The pane has its own show/hide switch, off by default; on is
     written to the address (`?<url_param>=shown`) by `AshA2ui.LiveRenderer`.
+    With `shown_when` (catalog 3.94) it is on by default on a record whose
+    boolean field is true, unless the address says `=hidden`.
     The admin catalog draws it (catalog 3.4): the document with pdf.js,
     loaded only when a document opens, with a text layer, zoom and page
     navigation. The basic catalog leaves it out. See the Document Panes
@@ -763,6 +767,13 @@ defmodule AshA2ui do
         context :policy
         source :current_version_file
         regions :signature_fields
+      end
+      """,
+      """
+      document_pane :document do
+        context :agreement
+        source :generated_file
+        shown_when :generated?
       end
       """
     ],
@@ -806,7 +817,9 @@ defmodule AshA2ui do
         cites (a signature field, a table value): a list of maps with `id`,
         `page`, `x`, `y`, `width`, `height` (the box, as fractions of the
         page), `state` (`pending`, `reviewed`, `selected`,
-        `reviewed_selected`, `linked` or `empty`) and an optional `label`.
+        `reviewed_selected`, `linked`, `empty` or `placed`, admin catalog
+        3.95: a value written into the document, drawn neutral) and an
+        optional `label`.
         Bad regions are dropped (see `AshA2ui.DocumentPane.region/1`).
         """
       ],
@@ -826,6 +839,18 @@ defmodule AshA2ui do
         doc: """
         The address parameter that holds the pane open (`?<url_param>=shown`).
         Defaults to the pane's name.
+        """
+      ],
+      shown_when: [
+        type: :atom,
+        doc: """
+        Optional (admin catalog 3.94): a public boolean attribute, calculation
+        or aggregate of the context's resource. The pane opens by default on
+        a record where it is `true` (one whose document is the point of the
+        page) and stays closed where it is not. The address still wins:
+        `?<url_param>=shown` or `?<url_param>=hidden` opens or closes it on
+        any record, and the switch writes both, so back, forward and shared
+        links keep the person's choice.
         """
       ]
     ]
@@ -3154,7 +3179,7 @@ defmodule AshA2ui do
   @editable_record_choice %Spark.Dsl.Entity{
     name: :record_choice,
     describe: """
-    `:detail` only (admin catalog 3.92): an editable field whose value is one
+    `:detail` only (admin catalog 3.96): an editable field whose value is one
     record the person picks, such as a `belongs_to` source attribute or an
     argument the update action passes to a relationship. It names one of the
     `editable` block's `fields`. The options are a read of `resource`
@@ -3220,7 +3245,7 @@ defmodule AshA2ui do
     transaction). A field's `edit` names the attribute it edits when the
     field shown is a display calculation. `visible` gates editing per
     record, on the server too, and `update_action_when` saves some records
-    through another update action. A `record_choice` (admin catalog 3.92)
+    through another update action. A `record_choice` (admin catalog 3.96)
     makes a field's value a record the person picks from a searchable list.
     The basic catalog draws the card read-only.
     """,
@@ -3565,6 +3590,34 @@ defmodule AshA2ui do
     ]
   }
 
+  # Admin catalog 3.93: the document's leave guard (3.31), on a save bar.
+  @save_bar_leave_guard %Spark.Dsl.Entity{
+    @editable_document_leave_guard
+    | describe: """
+      Asks before the person leaves the page with changes the bar holds
+      (admin catalog 3.93), as an `editable_document`'s `leave_guard` does
+      (3.31): once any change waits under the bar, a click on any link out
+      of the page (a LiveView patch or navigate link, a live link the
+      surface drew, a plain link) and LiveView's back and forward open a
+      dialog with the host's words, whose keep choice (with Escape and the
+      backdrop) stays on the page and whose discard choice drops the
+      changes and goes on. Leaving the page by the browser (closing the
+      tab, reloading, typing an address) asks with the browser's own
+      prompt. A successful save or Discard stands it down. A navigation
+      the server starts (`push_navigate` from an event) is not asked about.
+      """,
+      examples: [
+        """
+        leave_guard do
+          title "Leave without saving?"
+          body "Your changes to this order will be lost."
+          keep_label "Keep editing"
+          discard_label "Discard and leave"
+        end
+        """
+      ]
+  }
+
   @save_bar %Spark.Dsl.Entity{
     name: :save_bar,
     describe: """
@@ -3581,6 +3634,9 @@ defmodule AshA2ui do
     rows of the context's tables count with its fields, as a
     `review_summary` counts them (3.16).
     With `status_reviewed` it also counts the fields reviewed so far (3.17).
+    With `show_always` it stays on the record while nothing changed, reading
+    `message_saved` with Save disabled (3.93); with a `leave_guard` it asks
+    before the person leaves the page with changes it holds (3.93).
     """,
     examples: [
       """
@@ -3600,11 +3656,24 @@ defmodule AshA2ui do
         status_reviewed "%{count} checked"
         show_while_waiting :correctable
       end
+      """,
+      """
+      save_bar do
+        context :order
+        message "You have unsaved changes"
+        message_saved "All changes saved"
+        show_always :drafting
+
+        leave_guard do
+          title "Leave without saving?"
+          body "Your changes to this order will be lost."
+        end
+      end
       """
     ],
     target: AshA2ui.SaveBar,
-    entities: [confirm: [@save_bar_confirm]],
-    singleton_entity_keys: [:confirm],
+    entities: [confirm: [@save_bar_confirm], leave_guard: [@save_bar_leave_guard]],
+    singleton_entity_keys: [:confirm, :leave_guard],
     schema: [
       context: [
         type: :atom,
@@ -3682,6 +3751,29 @@ defmodule AshA2ui do
         while a change waits, and a save with no change sends nothing but
         the `confirm`'s `then` choice. Off by default: the bar shows only
         while a change waits.
+        """
+      ],
+      show_always: [
+        type: {:or, [:boolean, :atom]},
+        default: false,
+        doc: """
+        Admin catalog 3.93: whether the bar stays on the record while nothing
+        changed, for a record a person is still drafting. With nothing
+        changed it reads `message_saved` with Save disabled and no Discard;
+        a change turns it into the usual unsaved bar (`message`, Save and
+        Discard), and Discard or a save turns it back. `true` keeps it on
+        every record; a public attribute, calculation or aggregate of the
+        bar's record keeps it where that is `true`. Where `show_while_waiting`
+        also holds, fields under review waiting take precedence over the
+        saved state. Off by default.
+        """
+      ],
+      message_saved: [
+        type: :string,
+        doc: """
+        Admin catalog 3.93: the bar's message while `show_always` keeps it
+        up with nothing changed (e.g. "All changes saved"). Translated.
+        Defaults to the library's "All changes saved".
         """
       ],
       id: [type: :string, doc: "A DOM id for the bar."]

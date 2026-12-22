@@ -21,7 +21,7 @@ defmodule AshA2ui.Verifiers.VerifyEditable do
       resource and an update action of it that accepts at least one of the
       editable fields; the fields it does not accept stay read-only on the
       records it saves.
-    * a `record_choice` (a detail card's, admin catalog 3.92) names one of
+    * a `record_choice` (a detail card's, admin catalog 3.96) names one of
       the editable fields, once; that field edits an attribute or argument
       of the record (not a related record's, `[relationship, attribute]`)
       that is not a list; and its `resource` and options are sound, as an
@@ -70,7 +70,7 @@ defmodule AshA2ui.Verifiers.VerifyEditable do
     end
   end
 
-  # Catalog 3.92: a detail card's record choices.
+  # Catalog 3.96: a detail card's record choices.
   defp verify_record_choices(%{editable: %{record_choices: []}}, _key, _dsl_state, _module),
     do: :ok
 

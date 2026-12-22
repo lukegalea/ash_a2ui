@@ -89,5 +89,6 @@ defmodule AshA2ui.Test.Domain do
     resource AshA2ui.Test.Parcel
     resource AshA2ui.Test.ParcelBox
     resource AshA2ui.Test.ServiceVisit
+    resource AshA2ui.Test.FilledAgreement
   end
 end

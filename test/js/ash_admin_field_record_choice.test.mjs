@@ -1,4 +1,4 @@
-// Admin catalog 3.92: a record input on a field edited in place. A
+// Admin catalog 3.96: a record input on a field edited in place. A
 // fieldDisplay whose `edit.input` is "record" opens as a search over the
 // options bound at `editOptions` (narrowed by label, or searched on the
 // server through `edit.search`). A pick keeps the option's value as the

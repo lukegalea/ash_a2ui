@@ -5,7 +5,8 @@ defmodule AshA2ui.Test.Statement do
   (`:correct`) and then marks reviewed (`:review`). A locked statement is
   never corrected (`correctable`); `amount_text` is the amount as shown,
   edited as `:amount`; `title_review` and `amount_review` say whether each
-  value still waits for a person.
+  value still waits for a person. A statement not yet reviewed is still
+  being drafted (`drafting`, admin catalog 3.93).
   """
 
   use Ash.Resource,
@@ -93,6 +94,7 @@ defmodule AshA2ui.Test.Statement do
               public?: true
 
     calculate :review_open, :boolean, expr(not reviewed), public?: true
+    calculate :drafting, :boolean, expr(not reviewed), public?: true
 
     calculate :amount_text,
               :string,

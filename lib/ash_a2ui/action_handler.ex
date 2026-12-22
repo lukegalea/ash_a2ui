@@ -239,7 +239,7 @@ defmodule AshA2ui.ActionHandler do
 
     * `"option_select"` with `"component" => card` — a record picked for a
       `record_choice` field of an editable `:detail` card (admin catalog
-      3.92): context `"field"` and `"value"`. Reads the record again
+      3.96): context `"field"` and `"value"`. Reads the record again
       through the choice's read action as the actor; one it does not return
       is refused, its message written to `/ui/edit_errors/<card>/<field>`
       and the outcome. Writes nothing else: the pick waits at `/ui/edits`.
@@ -1449,7 +1449,7 @@ defmodule AshA2ui.ActionHandler do
     select = is_binary(name) && option_select_target(view, name, Map.get(context, "prompt"))
 
     cond do
-      # An editable card's record choice (catalog 3.92).
+      # An editable card's record choice (catalog 3.96).
       Map.has_key?(context, "component") ->
         edit_option_select(context, env)
 
@@ -1961,7 +1961,7 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  # Catalog 3.92: a record picked for an editable card's field, read again
+  # Catalog 3.96: a record picked for an editable card's field, read again
   # as the actor: one the actor cannot read (or that was never offered) is
   # refused at the field's input. Nothing else is written: the pick waits
   # at /ui/edits until Save, which reads it again.
@@ -3112,7 +3112,7 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  # Catalog 3.92: the record choices of a save whose picked record the actor
+  # Catalog 3.96: the record choices of a save whose picked record the actor
   # cannot read (or whose read failed), or nil. A cleared choice is no pick.
   defp unreadable_choices(%{detail: detail, values: values}, ash_opts) do
     refused =

@@ -1,7 +1,7 @@
 defmodule AshA2ui.Test.Payee do
   @moduledoc """
   Fixture resource for a record choice on an editable detail card (admin
-  catalog 3.92): the records a bill is paid to or approved by. Only active
+  catalog 3.96): the records a bill is paid to or approved by. Only active
   payees are offered (`:active`); an archived one is never a valid pick.
   """
 

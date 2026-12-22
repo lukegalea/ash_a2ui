@@ -181,8 +181,10 @@ at most two rows, two or three columns in each, and one column `expanded`:
 }
 ```
 
-A `document_pane` (`name`, `context`, `source`, `regions`, `label`,
-`description`) shows the document a field of the selected record holds. The
+A `document_pane` (`name`, `context`, `source`, `regions`, `shown_when`,
+`label`, `description`) shows the document a field of the selected record
+holds; `shown_when` names a true/false field of that record that opens it by
+default. The
 address parameter that opens it is the host's, so it is no key of a spec.
 
 A `page_header` is the heading of a page over one record, drawn as the DSL's:

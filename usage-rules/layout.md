@@ -557,8 +557,9 @@ topics for the full contracts.
   ```
 
 - A review: `state`, one of `pending` (filled in automatically, nobody has
-  checked it yet), `reviewed` (a person checked it) or `missing` (looked for
-  and not found), and an optional citation: `page` (a positive integer),
+  checked it yet), `reviewed` (a person checked it), `missing` (looked for
+  and not found) or `placed` (admin catalog 3.95: the application wrote it
+  into the document, so there is nothing to review), and an optional citation: `page` (a positive integer),
   `href` (an address that opens the source there) and `quote` (the words
   the value was read from). Keys and the state may be atoms or strings.
 - Bad values never fail the page: `nil`, a value that is not a map, or a
@@ -567,13 +568,20 @@ topics for the full contracts.
   non-text `href` or `quote`, are left out.
 - The detail data carries the normalized review at `_review_<field>`:
   `{state, stateLabel, page?, pageLabel?, href?, quote?}`, where
-  `stateLabel` is the state in words ("Not reviewed", "Reviewed", "Not found
-  in the document") and `pageLabel` the page tag ("p. 3"), both library
-  strings, translated. `nil` when the field has none.
+  `stateLabel` is the state in words ("Not reviewed", "Reviewed", "Not
+  found in the document", "Placed in the document") and `pageLabel` the
+  page tag ("p. 3"), both library strings, translated. `nil` when the field
+  has none.
 - Admin catalog 3.1: the `fieldDisplay` binds it as `review`; the stock
   renderer highlights a pending value and writes the state out as a badge
   beside the page tag, a link when there is an `href`, with the quote as
   its tooltip. The basic catalog draws the value alone.
+- Admin catalog 3.95: a `placed` value (a generated document filled from
+  the record) draws its state as a neutral badge beside its page tag, with
+  no highlight; with `boxes` it links to its document-pane region both
+  ways. There is no review to do: do not declare a review `field_action`
+  for it (or hide it with `field_action_visible`, or `action: false` on a
+  pairs item), and nothing counts it.
 - Admin catalog 3.3: a table drawing a review field carries each row's
   review at the same `_review_<field>` key (`nil` for a row with none), and
   the `dataGrid` column binds it as `review` (`{path: "_review_<field>"}`,
@@ -949,7 +957,9 @@ end
   until Save. A refresh of the whole data model keeps the changes.
 - The bar shows while a change waits. It counts the fields under review
   (`review` fields of the bar's context) still pending or missing, leaving
-  out edited ones with `edit_reviews`. Discard drops every change. Save
+  out edited ones with `edit_reviews`. A `placed` field (3.95) never counts,
+  in `status` or in `status_reviewed`, and neither does a placed table row
+  in `_review_rows` or a `review_summary`. Discard drops every change. Save
   sends `save_changes`; with a `confirm` and fields still waiting it asks
   first (Cancel / `save_label` / `then_label`). `then_when_clear` runs the
   `then_action` without asking once nothing waits.
@@ -962,6 +972,48 @@ end
   opens the `confirm`; its `save_label` then sends nothing (there is
   nothing to write) and its `then_label` runs the `then_action` alone. The
   bar goes once nothing waits and nothing changed.
+- `show_always` (admin catalog 3.93) keeps the bar on a record a person is
+  still drafting, so it does not come and go as they type and clear. With
+  nothing changed it reads `message_saved` (default: the library's "All
+  changes saved"), Save is disabled and Discard is not drawn; a change
+  turns it into the usual bar (`message`, Discard and Save), and Discard or
+  a successful save turns it back. `true` keeps it on every record; a field
+  of the bar's record (`show_always :drafting`) keeps it where that is
+  `true`, and elsewhere it shows only while a change waits. Where
+  `show_while_waiting` holds too, fields under review waiting take
+  precedence over the saved state: the bar reads `message_waiting` and Save
+  opens the `confirm`. A swap reads `saveBarState(props).saved`.
+
+  ```elixir
+  save_bar do
+    context :agreement
+    message "You have unsaved changes"
+    message_saved "All changes saved"
+    show_always :drafting
+
+    leave_guard do
+      title "Leave without saving?"
+      body "Your changes to this agreement will be lost."
+      keep_label "Keep editing"         # default: the library's
+      discard_label "Discard and leave" # default: the library's
+    end
+  end
+  ```
+
+- `leave_guard` on a `save_bar` (admin catalog 3.93) asks before the
+  person leaves the page with changes waiting under the bar, with the same
+  options and behaviour as an `editable_document`'s (3.31, see the
+  documents rules): any link off the page (LiveView `patch`/`navigate`
+  links, live links, plain links) and back and forward with LiveView 1.2.8
+  or later open a dialog whose keep choice stays and whose discard choice
+  drops the changes and goes on; closing or reloading the tab shows the
+  browser's own prompt. A successful save or Discard stands it down. A
+  navigation your server starts (`push_navigate` from an event) is not
+  asked about. A swap of the bar draws the dialog from `dialog() ===
+  "leave"` and `dialogTexts()` and calls `discardAndLeave()` or
+  `closeDialog()`, the document's hooks.
+- ❌ A host `beforeunload` or click handler of your own for the bar's
+  changes: declare `leave_guard` on the `save_bar`.
 - The rows of the context's tables count with its fields (admin catalog
   3.16), the ones a `review_summary` counts: a table filtered by the
   context alone, each row waiting once. The server carries them on the
@@ -1034,7 +1086,7 @@ end
 
   The related record's errors land at the field's input too.
 - A value that names another record is picked from a list (admin catalog
-  3.92): a `record_choice` inside `editable` names an editable field whose
+  3.96): a `record_choice` inside `editable` names an editable field whose
   `edit` (or the field itself) is a `belongs_to` source attribute or an
   argument of the update action (one named after a `belongs_to` starts
   from the related record's key). It takes the same options as an

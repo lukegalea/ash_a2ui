@@ -55,6 +55,10 @@ end
   `description` the words beside it, both translated in the metadata domain.
 - `url_param` is the address parameter that holds the pane open (default:
   the pane's name).
+- `shown_when` (optional, admin catalog 3.94) names a public boolean
+  attribute, calculation or aggregate of the context's resource: the pane
+  opens by default on a record where it is true. See "Open by default"
+  below.
 
 A surface has at most one pane, and the pane holds all its sections.
 
@@ -73,15 +77,33 @@ corner.
 ```
 
 Each field with boxes is a region of the pane, named by the field, drawn in
-its review state (`pending`, `reviewed`; a `missing` value with a box draws
-`empty`) and labelled by the field's label. Its review's `href` becomes
+its review state (`pending`, `reviewed`, `placed`; a `missing` value with a
+box draws `empty`) and labelled by the field's label. Its review's `href` becomes
 `#<url_param>=<field>`, so the page tag opens the pane at the box. Convert
 your extraction's coordinates to fractions on the server, and never send the
 words the box covers: the pane draws the page itself.
 
 Regions from `regions` are maps with `id`, `page`, `x`, `y`, `width`,
 `height`, `state` (`pending`, `reviewed`, `selected`, `reviewed_selected`,
-`linked` or `empty`) and an optional `label`. Bad ones are dropped.
+`linked`, `empty` or `placed`) and an optional `label`. Bad ones are dropped.
+
+### Values written into the document (`placed`)
+
+A document the application generated (a template filled from the record)
+has values with a place on the page but nothing to review. Give their
+reviews the state `placed` (admin catalog 3.95), with the page and boxes
+the template put them at:
+
+```elixir
+%{state: :placed, page: 2, boxes: [%{page: 2, x: 0.4, y: 0.3, width: 0.2, height: 0.02}]}
+```
+
+The field draws its state, "Placed in the document", as a neutral badge
+beside its page tag, and the value is not highlighted. Its region is drawn
+neutral (outlined, no fill) and linked to the value both ways, as any
+cited value's is. There is no review to do: the save bar's `status` and
+`status_reviewed`, and every `review_summary`, leave it out. A region from
+`regions` can be `placed` too, for a value no field shows.
 
 The document travels with the record, at `/detail/<context>/_document_<name>`,
 so a context change or a field action re-sends the regions in their new
@@ -124,8 +146,40 @@ nothing, and the server writes them to `/ui/documents/<name>`.
 
 A LiveView without `deep_link: true` records the address by calling
 `AshA2ui.LiveRenderer.handle_params/4` from its own `handle_params/3`. The
-page around the surface can follow the pane with
-`AshA2ui.DocumentPane.url_state/2` on its params.
+page around the surface can follow the pane with the
+`:ash_a2ui_document_state` assign, or `AshA2ui.DocumentPane.url_state/3` on
+its params and the context's record.
+
+## Open by default (`shown_when`)
+
+On some records the document is the point of the page: a draft whose values
+were just filled into it, where the person checks the values against the
+document. Declare `shown_when` and the pane opens there on arrival:
+
+```elixir
+document_pane :document do
+  context :agreement
+  source :generated_file
+  shown_when :generated?
+end
+```
+
+- With no `?<url_param>` in the address, the pane opens on a record where
+  the field is true and stays closed on any other.
+- `?<url_param>=shown` opens it and `?<url_param>=hidden` closes it, on any
+  record: the address wins either way. The pane's switch writes both words,
+  so once a person has used it the address decides, and back, forward and
+  shared links keep their choice.
+- The record's document carries the record's answer as `shownByDefault`,
+  and the surface is built with the pane open where it is true and the
+  address says nothing. A context change to a record that opens or closes it
+  shows or hides the pane.
+- `AshA2ui.DocumentPane.url_state/2` reports what the address says (`true`
+  for `=shown`, `false` for `=hidden`); pass it to
+  `AshA2ui.Info.build_surface/2` as `:document_state`. `url_state/3` takes
+  the context records too, `url_state(MyUI, params, %{agreement: record})`,
+  and reports the panes as drawn, as the `:ash_a2ui_document_state` and
+  `:ash_a2ui_document_shown` assigns do.
 
 ## Wiring pdf.js
 

@@ -86,6 +86,7 @@ defmodule AshA2ui.Dynamic.Promoter do
     context: :name,
     source: :name,
     regions: :name,
+    shown_when: :name,
     label: :raw,
     description: :raw
   ]

@@ -120,6 +120,42 @@ export const Saving = {
   },
 };
 
+const draft = {...base, messageSaved: "All changes saved", showAlways: true};
+
+/** 3.93: kept on a record being drafted, with nothing changed the bar says so and Save is disabled. */
+export const Saved = {
+  args: draft,
+  parameters: {data: dataWith()},
+  play: async ({canvasElement}) => {
+    const bar = await find(await drawn(canvasElement), "ash-admin-save-bar");
+    await expect(bar).not.toHaveAttribute("hidden");
+    await expect(textOf(bar)).toContain("All changes saved");
+    await expect(textOf(bar)).not.toContain("Discard changes");
+    await expect(await find(bar, "button.am-btn-primary")).toBeDisabled();
+  },
+};
+
+/** 3.93: on a record being drafted, an edit turns the bar unsaved and Discard turns it back. */
+export const DraftEditAndDiscard = {
+  args: draft,
+  parameters: {editable: true, data: dataWith()},
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const bar = await find(surface, "ash-admin-save-bar");
+    await expect(textOf(bar)).toContain("All changes saved");
+    const value = await find(surface, "[data-a2ui-edit=title]");
+    await userEvent.click(value);
+    const input = await find(surface, "[data-a2ui-edit-input]");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Annual review 2027{Enter}");
+    await expect(textOf(bar)).toContain("You have unsaved changes");
+    await expect(await find(bar, "button.am-btn-primary")).toBeEnabled();
+    await userEvent.click(await find(bar, "button.am-btn-quiet"));
+    await expect(bar).not.toHaveAttribute("hidden");
+    await expect(textOf(bar)).toContain("All changes saved");
+  },
+};
+
 const review = {
   ...base,
   message: "You have unsaved changes",
