@@ -300,3 +300,37 @@ defmodule AshA2ui.Test.TicketNamedTablesUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.TicketPartlyNamedTabsUI do
+  @moduledoc """
+  Tabs where only `:closed` names the table: under `:open` (and "All", with
+  no `default_preset`) the table keeps its own name.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.TabTicket
+    surface_id "ticket_partly_named_tabs"
+
+    query :default do
+      sortable [:title]
+      default_sort title: :asc
+      preset_display :tabs
+
+      preset :open do
+        filter status: :open
+      end
+
+      preset :closed do
+        filter status: :closed
+        table_label "Closed tickets"
+      end
+    end
+
+    component :table do
+      fields [:title, :status]
+      query :default
+    end
+  end
+end

@@ -105,12 +105,15 @@ end
 - **A table named after its preset.** `table_label "Archived orders"` on a
   preset names the table while that preset is selected: the runner writes
   the (translated) name to `/query/tableLabel`, and the admin grid's
-  accessible name (`dataGrid` `label`, catalog 3.97) and the basic heading
-  bind to it, so a screen reader hears "Archived orders" on the Archived
-  tab and "Orders" on the other. Every preset of the query declares one or
-  none does, and the query needs a `default_preset` (the verifier says so):
-  every state names the table. A query whose presets declare none sends
-  what it did.
+  `presetLabel` (catalog 3.97) binds to it, so a screen reader hears
+  "Archived orders" on the Archived tab. A preset without a `table_label`
+  keeps the table's own name (`label`, which is always sent). The basic
+  heading (and a table the admin catalog draws with basic components)
+  follows the preset only when every preset names the table and the query
+  has a `default_preset`; otherwise it keeps its own name. The verifier
+  refuses a blank name, a named query shared by two tables, and one on a
+  calendar, matrix, board or sectioned table. A query whose presets
+  declare none sends what it did.
 - `apply_on_change true` applies the query as its controls change (search
   after a 300 ms pause) instead of on Apply. The Apply button stays in the
   tree; renderers that honour the `/query` state's `autoApply` hide it.

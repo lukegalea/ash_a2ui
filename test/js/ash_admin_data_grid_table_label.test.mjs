@@ -1,7 +1,8 @@
-// Admin catalog 3.97: a dataGrid's label may be a binding. A query whose
-// presets name the table (`table_label`) binds the label to the query
-// state's tableLabel, so the table's accessible name follows the selected
-// preset. A literal label is drawn as before.
+// Admin catalog 3.97: presetLabel on dataGrid. A query whose presets name
+// the table (`table_label`) binds presetLabel to the query state's
+// tableLabel; the table (and a scrolling frame) is named by it when it has
+// words, and by its literal label otherwise. A grid without it is named by
+// label, as before.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -24,7 +25,7 @@ function deep(root, selector) {
   return null;
 }
 
-async function mountGrid(label, query = {}) {
+async function mountGrid(props, query = {}) {
   const hook = mountHook({catalogs: [mergedCatalog, admin]});
   hook.processMessages([
     {
@@ -40,7 +41,7 @@ async function mountGrid(label, query = {}) {
             columns: [{label: "Title", path: "title"}],
             rows: {"@path": "/rows"},
             rowId: "id",
-            label,
+            ...props,
           },
         ],
         dataModel: {rows: [{id: "r1", title: "One"}], query, ui: {feedback: feedback()}},
@@ -57,31 +58,61 @@ async function mountGrid(label, query = {}) {
 }
 
 const tableName = (grid) => grid.renderRoot.querySelector("table.grid-table").getAttribute("aria-label");
+const bound = {label: "Order", presetLabel: {"@path": "/query/tableLabel"}};
 
-test("a literal label names the table, as before", async () => {
-  const {grid} = await mountGrid("Orders");
+function choose(hook, preset, tableLabel) {
+  hook.processMessages([
+    {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/query", value: {preset, tableLabel}}},
+  ]);
+}
+
+test("a grid without presetLabel is named by its label, as before", async () => {
+  const {grid} = await mountGrid({label: "Orders"});
   assert.equal(tableName(grid), "Orders");
 });
 
-test("a label bound to tableLabel names the table after the selected preset", async () => {
-  const {grid} = await mountGrid({"@path": "/query/tableLabel"}, {preset: "open", tableLabel: "Open orders"});
+test("presetLabel names the table after the selected preset", async () => {
+  const {grid} = await mountGrid(bound, {preset: "open", tableLabel: "Open orders"});
   assert.equal(tableName(grid), "Open orders");
 });
 
 test("the name follows tableLabel when the preset changes", async () => {
-  const {hook, grid} = await mountGrid({"@path": "/query/tableLabel"}, {preset: "open", tableLabel: "Open orders"});
+  const {hook, grid} = await mountGrid(bound, {preset: "open", tableLabel: "Open orders"});
 
-  hook.processMessages([
-    {
-      version: "1.0",
-      updateDataModel: {
-        surfaceId: "s1",
-        path: "/query",
-        value: {preset: "archived", tableLabel: "Archived orders"},
-      },
-    },
-  ]);
+  choose(hook, "archived", "Archived orders");
   await settle();
 
   assert.equal(tableName(grid), "Archived orders");
+});
+
+test("a preset without a name (an empty tableLabel) leaves the table its own label", async () => {
+  const {hook, grid} = await mountGrid(bound, {preset: "open", tableLabel: ""});
+  assert.equal(tableName(grid), "Order");
+
+  choose(hook, "archived", "Archived orders");
+  await settle();
+  assert.equal(tableName(grid), "Archived orders");
+
+  choose(hook, "open", "");
+  await settle();
+  assert.equal(tableName(grid), "Order");
+});
+
+test("a scrolling frame is named as its table is, and follows the preset", async () => {
+  const {hook, grid} = await mountGrid(bound, {preset: "open", tableLabel: "Open orders"});
+  const frame = grid.renderRoot.querySelector(".grid-frame");
+  // happy-dom lays nothing out: pin a frame narrower than its table.
+  Object.defineProperty(frame, "scrollWidth", {get: () => 1000, configurable: true});
+  Object.defineProperty(frame, "clientWidth", {get: () => 100, configurable: true});
+  grid.syncScrollStop();
+  assert.equal(frame.getAttribute("aria-label"), "Open orders");
+  assert.equal(frame.tabIndex, 0);
+
+  choose(hook, "archived", "Archived orders");
+  await settle();
+  grid.syncScrollStop();
+
+  const now = grid.renderRoot.querySelector(".grid-frame");
+  assert.equal(now.getAttribute("aria-label"), "Archived orders");
+  assert.equal(now.getAttribute("aria-label"), tableName(grid));
 });

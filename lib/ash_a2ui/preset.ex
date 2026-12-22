@@ -20,9 +20,9 @@ defmodule AshA2ui.Preset do
   days (see `AshA2ui.Calendar`).
 
   A preset may name the table while it is selected (`table_label`): the
-  `/query` state carries it as `"tableLabel"`, and the table's accessible
-  name (and the basic catalog's heading) bind to it. Every preset of the
-  query names it or none does.
+  `/query` state carries it as `"tableLabel"`, and the admin grid's
+  `presetLabel` binds to it. A preset without one keeps the table's own
+  name.
   """
 
   defstruct [

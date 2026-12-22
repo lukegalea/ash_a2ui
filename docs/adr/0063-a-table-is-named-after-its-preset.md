@@ -15,17 +15,23 @@ literal label cannot follow it.
 ## Decision
 
 1. **A preset may name the table**: `table_label "Archived orders"`, translated like a label and extracted as metadata.
+   It is not blank.
 2. **The name is query state.** The runner writes the selected preset's name to `<query>/tableLabel`, beside
-   `emptyState` and `controlsHidden`, and the `dataGrid`'s `label` and the basic heading bind to it. A section is
-   headed by its value and keeps it.
-3. **Every state names the table.** Every preset of a query declares `table_label` or none does, and a query whose
-   presets declare it needs a `default_preset`, so there is no state ("All") without a name. The verifier says so.
-4. **Nothing changes for a query without it**: no `tableLabel`, and the label stays a literal.
+   `emptyState` and `controlsHidden`, and `""` under a preset without one.
+3. **The wire stays additive.** The `dataGrid`'s `label` stays the table's own literal name. A new optional prop,
+   `presetLabel` (3.97), binds `<query>/tableLabel`; the renderer names the table by it when it resolves to words, and
+   by `label` otherwise. Changing `label`'s type would have been a major (0001 section 8, 0004 point 1).
+4. **A preset without a name keeps the table's own** (fallback). Because `label` is always on the wire, a host may name
+   one tab only. The basic catalog's heading is one `Text` with no fallback between a binding and a literal, so it binds
+   only when every state has a name: every preset declares `table_label` and the query has a `default_preset`.
+   Otherwise it keeps its literal heading.
+5. **One table, drawn as a grid.** A query whose presets declare `table_label` is the query of one table: two tables
+   would share one name. It is not the query of a calendar, matrix, board or sectioned table, whose names (the
+   `calendarView`, the `matrixGrid`, lanes and sections) the preset would not reach. The verifier says so.
 
 ## Consequences
 
-- The admin catalog's `dataGrid` `label` is a `DynamicString` (3.97). The renderer already resolved it as one.
-- A strict all-or-none rule is a choice. A fallback (a preset without a name keeps the table's own label) would allow
-  naming one tab only, at the cost of a runner that knows the table's static label. It can be relaxed later without
-  breaking a host that declares every preset.
-- The manifest and the "No ... records yet." text keep the static name.
+- A renderer that does not know `presetLabel` names the table by `label`, as before.
+- A strict rule (every preset or none) was considered and dropped: with the static name always sent, a fallback costs
+  nothing on the wire, and only the basic heading needs every state named.
+- The manifest's table label and the "No ... records yet." text keep the static name.

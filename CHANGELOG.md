@@ -12,13 +12,16 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 - A preset's `table_label` names the table while the preset is selected, e.g. `table_label
   "Archived orders"`. The runner writes the selected preset's name, translated, to
-  `/query/tableLabel` (`/query/<table>/tableLabel` on a surface of several tables), and the
-  `dataGrid`'s `label` (its accessible name) and the basic catalog's table heading bind to it, so
-  the name follows the chosen tab. `mix ash_a2ui.gettext.extract_metadata` extracts the names.
-- Every preset of a query declares `table_label` or none does, and the query needs a
-  `default_preset`: the verifier says so (ADR 0063).
-- The admin catalog's `dataGrid` `label` is a `DynamicString`. A query whose presets declare no
-  `table_label` sends what it did.
+  `/query/tableLabel` (`/query/<table>/tableLabel` on a surface of several tables; `""` under a
+  preset without one). `mix ash_a2ui.gettext.extract_metadata` extracts the names.
+- The admin catalog's `dataGrid` gains an optional `presetLabel`, a `DynamicString` bound to it.
+  The renderer names the table (and a scrolling grid's frame) by it when it has words, and by
+  `label`, unchanged, otherwise: a preset without a name keeps the table's own. The basic
+  catalog's heading binds to it only when every preset names the table and the query has a
+  `default_preset`.
+- The verifier refuses a blank `table_label`, a named query that is the query of two tables, and
+  one on a calendar, matrix, board or sectioned table (ADR 0063).
+- A query whose presets declare no `table_label` sends what it did.
 
 ### Added: a record choice in an editable card (admin catalog 3.96.0)
 

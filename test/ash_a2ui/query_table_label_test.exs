@@ -2,9 +2,11 @@ defmodule AshA2ui.QueryTableLabelTest do
   @moduledoc """
   A preset's `table_label` names the table while the preset is selected
   (admin catalog 3.97): the `/query` state carries it as `"tableLabel"`, the
-  dataGrid's label and the basic heading bind to it, and a query without the
-  option sends what it did. The compile-time checks: every preset or none,
-  and a `default_preset`.
+  dataGrid's `presetLabel` binds to it beside its literal `label`, a preset
+  without one keeps the table's own name, and a query without the option
+  sends what it did. The basic heading binds only when every state has a
+  name. The compile-time checks: a name has words, a named query is the
+  query of one table, drawn as a grid.
   """
 
   use ExUnit.Case, async: true
@@ -21,6 +23,7 @@ defmodule AshA2ui.QueryTableLabelTest do
     TabTicket,
     TicketNamedTablesUI,
     TicketNamedTabsUI,
+    TicketPartlyNamedTabsUI,
     TicketTabsUI
   }
 
@@ -77,26 +80,41 @@ defmodule AshA2ui.QueryTableLabelTest do
   end
 
   describe "the admin catalog" do
-    test "the dataGrid's label binds the query state's tableLabel" do
+    test "the dataGrid keeps its literal label and binds presetLabel to tableLabel" do
       {components, data} = components(TicketNamedTabsUI)
 
-      assert components["data_grid"]["label"] == %{"@path" => "/query/tableLabel"}
+      assert is_binary(components["data_grid"]["label"])
+      assert components["data_grid"]["presetLabel"] == %{"@path" => "/query/tableLabel"}
       assert data["query"]["tableLabel"] == "Open tickets"
     end
 
-    test "a query without the option keeps the literal label" do
+    test "a query without the option sends no presetLabel" do
       {components, data} = components(TicketTabsUI)
 
       assert is_binary(components["data_grid"]["label"])
+      refute Map.has_key?(components["data_grid"], "presetLabel")
       refute Map.has_key?(data["query"], "tableLabel")
+    end
+
+    test "a preset without a name leaves tableLabel empty, so the table keeps its own label" do
+      {components, data} = components(TicketPartlyNamedTabsUI)
+
+      assert components["data_grid"]["presetLabel"] == %{"@path" => "/query/tableLabel"}
+      assert data["query"]["tableLabel"] == ""
+
+      assert state(TicketPartlyNamedTabsUI, %{"preset" => "closed"})["tableLabel"] ==
+               "Closed tickets"
     end
 
     test "on a surface of several tables, each table's name is under its own query" do
       {components, data} = components(TicketNamedTablesUI)
 
-      assert components["data_grid_tickets"]["label"] == %{"@path" => "/query/tickets/tableLabel"}
+      assert components["data_grid_tickets"]["presetLabel"] == %{
+               "@path" => "/query/tickets/tableLabel"
+             }
+
       assert data["query"]["tickets"]["tableLabel"] == "Open tickets"
-      assert is_binary(components["data_grid_all_tickets"]["label"])
+      refute Map.has_key?(components["data_grid_all_tickets"], "presetLabel")
     end
 
     test "choosing a tab writes the chosen preset's name" do
@@ -118,7 +136,7 @@ defmodule AshA2ui.QueryTableLabelTest do
     end
 
     test "what is sent is valid in the catalog" do
-      for ui <- [TicketNamedTabsUI, TicketNamedTablesUI] do
+      for ui <- [TicketNamedTabsUI, TicketNamedTablesUI, TicketPartlyNamedTabsUI] do
         SchemaHelper.assert_valid_agent_messages(
           AshA2ui.Info.build_surface(ui, authorize?: false),
           catalogs: SchemaHelper.admin_catalogs()
@@ -142,13 +160,19 @@ defmodule AshA2ui.QueryTableLabelTest do
              }
     end
 
-    test "a query without the option keeps the literal heading, and what is sent is valid" do
-      {components, _data} = components(TicketTabsUI)
-      assert "## " <> _name = components["table_heading"]["text"]
+    test "a query without the option, or with a preset without a name, keeps the literal heading" do
+      for ui <- [TicketTabsUI, TicketPartlyNamedTabsUI] do
+        {components, _data} = components(ui)
+        assert "## " <> _name = components["table_heading"]["text"]
+      end
+    end
 
-      TicketNamedTabsUI
-      |> AshA2ui.Info.build_surface(authorize?: false)
-      |> Enum.each(&SchemaHelper.assert_valid_agent_message/1)
+    test "what is sent is valid" do
+      for ui <- [TicketNamedTabsUI, TicketPartlyNamedTabsUI] do
+        ui
+        |> AshA2ui.Info.build_surface(authorize?: false)
+        |> Enum.each(&SchemaHelper.assert_valid_agent_message/1)
+      end
     end
   end
 
@@ -159,8 +183,29 @@ defmodule AshA2ui.QueryTableLabelTest do
     assert "Closed tickets" in texts
   end
 
+  test "the manifest names the table by its own label" do
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
+    [table] = AshA2ui.Manifest.for_surface(TicketNamedTabsUI).tables
+
+    assert is_binary(table.label)
+    refute table.label in ["Open tickets", "Closed tickets"]
+  end
+
   describe "compile-time checks" do
-    test "every preset names the table or none does" do
+    test "a table_label is not blank" do
+      presets =
+        quote do
+          preset :open do
+            filter(status: :open)
+            table_label("  ")
+          end
+        end
+
+      assert compile(quote(do: nil), presets) =~
+               ~r/preset :open of query :default: table_label is blank/
+    end
+
+    test "a preset may leave its name out, and no default_preset is needed" do
       presets =
         quote do
           preset :open do
@@ -173,17 +218,136 @@ defmodule AshA2ui.QueryTableLabelTest do
           end
         end
 
-      assert compile(quote(do: default_preset(:open)), presets) =~
-               ~r/preset :closed of query :default: declares no table_label, but \[:open\] do/
-    end
-
-    test "presets that name the table need a default_preset" do
-      assert compile(quote(do: nil), named_presets()) =~
-               ~r/query :default has presets with a table_label but no default_preset/
+      assert compile(quote(do: nil), presets) == ""
     end
 
     test "every preset naming the table, with a default_preset, compiles cleanly" do
       assert compile(quote(do: default_preset(:open)), named_presets()) == ""
+    end
+
+    test "a named query is the query of one table" do
+      tables =
+        quote do
+          component :table, :a do
+            fields([:title, :status])
+            query(:default)
+          end
+
+          component :table, :b do
+            fields([:title, :status])
+            query(:default)
+          end
+        end
+
+      assert compile_ui(AshA2ui.Test.TabTicket, named_query(), tables) =~
+               ~r/query :default has presets with a table_label, which names one table, but it is the query of 2 tables/
+    end
+
+    test "a calendar's query names no table" do
+      query =
+        quote do
+          query :default do
+            default_preset(:booked)
+
+            preset :booked do
+              filter(status: :booked)
+              table_label("Booked events")
+            end
+          end
+        end
+
+      table =
+        quote do
+          component :table, :schedule do
+            fields([:title, :status, :starts_on])
+            display(:calendar)
+            date_field(:starts_on)
+            granularity(:month)
+            query(:default)
+          end
+        end
+
+      assert compile_ui(AshA2ui.Test.Calendar.Event, query, table) =~
+               ~r/query :default has presets with a table_label, but it is the query of a display :calendar table/
+    end
+
+    test "a board's or a sectioned table's query names no table" do
+      query =
+        quote do
+          query :default do
+            sortable([:name])
+
+            preset :all do
+              read_action(:read)
+              table_label("Every task")
+            end
+          end
+        end
+
+      board =
+        quote do
+          component :table, :board do
+            fields([:name, :priority, :status])
+            display(:board)
+            query(:default)
+
+            row_layout do
+              title(:name)
+            end
+
+            sections do
+              scope_by(:status)
+              values([:open, :claimed])
+            end
+          end
+        end
+
+      sectioned =
+        quote do
+          component :table, :tasks do
+            fields([:name, :status])
+            query(:default)
+
+            sections do
+              scope_by(:status)
+              values([:open, :claimed])
+            end
+          end
+        end
+
+      assert compile_ui(AshA2ui.Test.BoardTask, query, board) =~
+               ~r/it is the query of a display :board table/
+
+      assert compile_ui(AshA2ui.Test.BoardTask, query, sectioned) =~
+               ~r/it is the query of a sectioned table/
+    end
+
+    test "a matrix's query names no table" do
+      query =
+        quote do
+          query :default do
+            preset :late do
+              read_action(:late)
+              table_label("Late stock")
+            end
+          end
+        end
+
+      matrix =
+        quote do
+          component :table, :matrix do
+            display(:matrix)
+            fields([:shelf, :week, :checked])
+            read_action(:late)
+            row_field(:shelf)
+            column_field(:week)
+            cell_field(:checked)
+            query(:default)
+          end
+        end
+
+      assert compile_ui(AshA2ui.Test.Stock.Item, query, matrix) =~
+               ~r/it is the query of a display :matrix table/
     end
   end
 
@@ -199,6 +363,34 @@ defmodule AshA2ui.QueryTableLabelTest do
         table_label("Closed tickets")
       end
     end
+  end
+
+  defp named_query do
+    quote do
+      query :default do
+        sortable([:title])
+        default_preset(:open)
+        unquote(named_presets())
+      end
+    end
+  end
+
+  defp compile_ui(resource, query, components) do
+    Warnings.capture(fn ->
+      Module.create(
+        Module.concat(__MODULE__, :"Ui#{System.unique_integer([:positive])}"),
+        quote do
+          use AshA2ui.Standalone
+
+          a2ui do
+            for_resource unquote(resource)
+            unquote(query)
+            unquote(components)
+          end
+        end,
+        Macro.Env.location(__ENV__)
+      )
+    end)
   end
 
   defp compile(query_body, presets) do

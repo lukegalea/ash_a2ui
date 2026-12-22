@@ -395,15 +395,18 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     for purpose <- AshA2ui.Layout.purposes(), do: assert(purposes =~ to_string(purpose))
   end
 
-  test "catalog 3.97 lets a dataGrid's label be a binding, under the same id" do
+  test "catalog 3.97 adds presetLabel to dataGrid, its label unchanged, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
-    assert changelog(catalog)["3.97.0"] =~ "Additive: a dataGrid's label may be a binding"
+    assert changelog(catalog)["3.97.0"] =~ "Additive: presetLabel on dataGrid"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
 
-    label = catalog["components"]["dataGrid"]["properties"]["label"]
-    assert label["$ref"] == "common_types.json#/$defs/DynamicString"
-    assert label["description"] =~ "tableLabel"
+    grid = catalog["components"]["dataGrid"]["properties"]
+    # label keeps its type: a literal string (a change of type is a major).
+    assert grid["label"]["type"] == "string"
+    assert grid["presetLabel"]["$ref"] == "common_types.json#/$defs/DynamicString"
+    assert grid["presetLabel"]["description"] =~ "tableLabel"
+    refute "presetLabel" in (catalog["components"]["dataGrid"]["required"] || [])
   end
 
   test "catalog 3.96 adds a record input to a field edited in place, under the same id" do

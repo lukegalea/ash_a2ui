@@ -1226,6 +1226,9 @@ export function buildSchemas(basicCatalog = null) {
       rows: DynamicValueSchema.optional(),
       rowId: Str.optional(),
       label: DynamicStringSchema.nullable().optional(),
+      // 3.97: the name the selected preset gives the table (bound to the
+      // query state's tableLabel); label when it is empty.
+      presetLabel: DynamicStringSchema.nullable().optional(),
       // 3.18: the row actions column's accessible name, translated.
       actionsLabel: Str.optional(),
       // 3.22: the row's "More actions" menu button label, translated
@@ -5034,6 +5037,16 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       }
 
       /**
+       * 3.97: the table's name. presetLabel, the name the selected preset
+       * gives the table (a binding to the query state's tableLabel), when it
+       * resolves to words; else label, the table's own name.
+       */
+      tableName() {
+        const props = this.controller?.props;
+        return str(props?.presetLabel) || str(props?.label);
+      }
+
+      /**
        * A table that does not fit its frame is a tab stop, so the keyboard can
        * scroll it: its rows may hold nothing that takes focus. One that fits
        * is none, which is why this is measured and not declared.
@@ -5042,12 +5055,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const frame = this.renderRoot?.querySelector(".grid-frame");
         if (!frame) return;
         const scrolls = frame.scrollWidth > frame.clientWidth + 1 || frame.scrollHeight > frame.clientHeight + 1;
-        if (scrolls === (frame.tabIndex === 0)) return;
-        frame.tabIndex = scrolls ? 0 : -1;
+        // 3.97: the frame is named as its table is, and the name may change
+        // (a preset's presetLabel) while the frame keeps scrolling.
         if (scrolls) {
+          frame.tabIndex = 0;
           frame.setAttribute("role", "group");
-          frame.setAttribute("aria-label", str(this.controller?.props?.label) || "Records");
-        } else {
+          frame.setAttribute("aria-label", this.tableName() || "Records");
+        } else if (frame.tabIndex === 0) {
+          frame.tabIndex = -1;
           frame.removeAttribute("role");
           frame.removeAttribute("aria-label");
         }
@@ -5287,7 +5302,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const columns = Array.isArray(props.columns) ? props.columns : [];
         const rows = this.displayedRows(Array.isArray(props.rows) ? props.rows : []);
         const rowActions = Array.isArray(props.rowActions) ? props.rowActions : [];
-        const label = str(props.label);
+        const label = this.tableName();
         const {empty, pagination, prompts, rest} = this.partitionChildren();
 
         const body =
