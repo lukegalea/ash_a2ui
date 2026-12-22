@@ -21,6 +21,7 @@ defmodule AshA2ui.QueryTableLabelTest do
     Messages,
     SchemaHelper,
     TabTicket,
+    TicketNamedNoDefaultUI,
     TicketNamedTablesUI,
     TicketNamedTabsUI,
     TicketPartlyNamedTabsUI,
@@ -167,8 +168,16 @@ defmodule AshA2ui.QueryTableLabelTest do
       end
     end
 
+    test "every preset named but no default_preset: the All state has no name, the heading stays literal" do
+      {components, data} = components(TicketNamedNoDefaultUI)
+
+      assert "## " <> _name = components["table_heading"]["text"]
+      assert data["query"]["preset"] == ""
+      assert data["query"]["tableLabel"] == ""
+    end
+
     test "what is sent is valid" do
-      for ui <- [TicketNamedTabsUI, TicketPartlyNamedTabsUI] do
+      for ui <- [TicketNamedTabsUI, TicketPartlyNamedTabsUI, TicketNamedNoDefaultUI] do
         ui
         |> AshA2ui.Info.build_surface(authorize?: false)
         |> Enum.each(&SchemaHelper.assert_valid_agent_message/1)

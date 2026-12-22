@@ -291,8 +291,10 @@ defmodule AshA2ui.Experience do
   its changes (`leave_guard`); 3.94 a document pane open by default on the
   records whose field says so (`shown_when`); 3.95 the `placed` review
   state, for a value the application wrote into the document: drawn
-  neutral, linked to its regions, never counted; and 3.96 a record picked in
-  place on an editable detail card (`record_choice` inside `editable`).
+  neutral, linked to its regions, never counted; 3.96 a record picked in
+  place on an editable detail card (`record_choice` inside `editable`); and
+  3.97 a table named after the selected preset (`presetLabel` on dataGrid,
+  from a preset's `table_label`).
   """
   @spec admin_catalog_version() :: String.t()
   def admin_catalog_version, do: "3.97.0"

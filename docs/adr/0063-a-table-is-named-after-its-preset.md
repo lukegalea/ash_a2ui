@@ -24,7 +24,8 @@ literal label cannot follow it.
 4. **A preset without a name keeps the table's own** (fallback). Because `label` is always on the wire, a host may name
    one tab only. The basic catalog's heading is one `Text` with no fallback between a binding and a literal, so it binds
    only when every state has a name: every preset declares `table_label` and the query has a `default_preset`.
-   Otherwise it keeps its literal heading.
+   Otherwise it keeps its literal heading. The same holds for an admin table drawn with basic components (a timeline,
+   an `editable` table, bulk actions off the grid).
 5. **One table, drawn as a grid.** A query whose presets declare `table_label` is the query of one table: two tables
    would share one name. It is not the query of a calendar, matrix, board or sectioned table, whose names (the
    `calendarView`, the `matrixGrid`, lanes and sections) the preset would not reach. The verifier says so.
@@ -35,3 +36,5 @@ literal label cannot follow it.
 - A strict rule (every preset or none) was considered and dropped: with the static name always sent, a fallback costs
   nothing on the wire, and only the basic heading needs every state named.
 - The manifest's table label and the "No ... records yet." text keep the static name.
+- The name follows the server's answer, as `emptyState` does: it lags the clicked tab until the read returns.
+- Two tables that share a named query are refused, even when only one of them shows at a time.

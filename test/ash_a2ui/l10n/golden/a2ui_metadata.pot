@@ -753,6 +753,7 @@ msgstr ""
 #: test/support/ticket_tabs_ui.ex:227
 #: test/support/ticket_tabs_ui.ex:264
 #: test/support/ticket_tabs_ui.ex:304
+#: test/support/ticket_tabs_ui.ex:338
 #: test/support/ticket_tabs_ui.ex:43
 #: test/support/ticket_tabs_ui.ex:77
 msgid "Closed"
@@ -768,6 +769,7 @@ msgstr ""
 #: test/support/ticket_tabs_ui.ex:227
 #: test/support/ticket_tabs_ui.ex:264
 #: test/support/ticket_tabs_ui.ex:304
+#: test/support/ticket_tabs_ui.ex:338
 #: test/support/ticket_tabs_ui.ex:43
 #: test/support/ticket_tabs_ui.ex:77
 #: test/support/worlds.ex:368
@@ -780,6 +782,7 @@ msgstr ""
 #: test/support/ticket_tabs_ui.ex:227
 #: test/support/ticket_tabs_ui.ex:264
 #: test/support/ticket_tabs_ui.ex:304
+#: test/support/ticket_tabs_ui.ex:338
 msgid "Closed tickets"
 msgstr ""
 
@@ -2159,6 +2162,7 @@ msgstr ""
 #: test/support/ticket_tabs_ui.ex:227
 #: test/support/ticket_tabs_ui.ex:264
 #: test/support/ticket_tabs_ui.ex:304
+#: test/support/ticket_tabs_ui.ex:338
 #: test/support/ticket_tabs_ui.ex:43
 #: test/support/ticket_tabs_ui.ex:77
 msgid "Open"
@@ -2206,6 +2210,7 @@ msgstr ""
 #: test/support/ticket_tabs_ui.ex:227
 #: test/support/ticket_tabs_ui.ex:264
 #: test/support/ticket_tabs_ui.ex:304
+#: test/support/ticket_tabs_ui.ex:338
 #: test/support/ticket_tabs_ui.ex:43
 #: test/support/ticket_tabs_ui.ex:77
 #: test/support/worlds.ex:368
@@ -2230,6 +2235,7 @@ msgstr ""
 
 #: test/support/ticket_tabs_ui.ex:227
 #: test/support/ticket_tabs_ui.ex:264
+#: test/support/ticket_tabs_ui.ex:338
 msgid "Open tickets"
 msgstr ""
 
@@ -3347,6 +3353,7 @@ msgstr ""
 #: test/support/ticket_tabs_ui.ex:227
 #: test/support/ticket_tabs_ui.ex:264
 #: test/support/ticket_tabs_ui.ex:304
+#: test/support/ticket_tabs_ui.ex:338
 #: test/support/ticket_tabs_ui.ex:43
 #: test/support/ticket_tabs_ui.ex:77
 #: test/support/value_receipt.ex:75
@@ -3447,6 +3454,7 @@ msgstr ""
 #: test/support/ticket_tabs_ui.ex:118
 #: test/support/ticket_tabs_ui.ex:227
 #: test/support/ticket_tabs_ui.ex:304
+#: test/support/ticket_tabs_ui.ex:338
 #: test/support/ticket_tabs_ui.ex:43
 msgid "Tab ticket"
 msgstr ""
@@ -3653,6 +3661,7 @@ msgstr ""
 #: test/support/ticket_tabs_ui.ex:227
 #: test/support/ticket_tabs_ui.ex:264
 #: test/support/ticket_tabs_ui.ex:304
+#: test/support/ticket_tabs_ui.ex:338
 #: test/support/ticket_tabs_ui.ex:43
 #: test/support/ticket_tabs_ui.ex:77
 #: test/support/visit_document_ui.ex:1

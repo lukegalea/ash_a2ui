@@ -108,9 +108,9 @@ test("a scrolling frame is named as its table is, and follows the preset", async
   assert.equal(frame.getAttribute("aria-label"), "Open orders");
   assert.equal(frame.tabIndex, 0);
 
+  // updated() refits on every render: no manual syncScrollStop here.
   choose(hook, "archived", "Archived orders");
   await settle();
-  grid.syncScrollStop();
 
   const now = grid.renderRoot.querySelector(".grid-frame");
   assert.equal(now.getAttribute("aria-label"), "Archived orders");

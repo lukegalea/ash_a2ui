@@ -334,3 +334,37 @@ defmodule AshA2ui.Test.TicketPartlyNamedTabsUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.TicketNamedNoDefaultUI do
+  @moduledoc """
+  Every preset names the table, but there is no `default_preset`: the "All"
+  state has no name, so the basic heading keeps its literal.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.TabTicket
+    surface_id "ticket_named_no_default"
+
+    query :default do
+      sortable [:title]
+      default_sort title: :asc
+
+      preset :open do
+        filter status: :open
+        table_label "Open tickets"
+      end
+
+      preset :closed do
+        filter status: :closed
+        table_label "Closed tickets"
+      end
+    end
+
+    component :table do
+      fields [:title, :status]
+      query :default
+    end
+  end
+end

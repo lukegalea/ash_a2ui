@@ -108,9 +108,11 @@ end
   `presetLabel` (catalog 3.97) binds to it, so a screen reader hears
   "Archived orders" on the Archived tab. A preset without a `table_label`
   keeps the table's own name (`label`, which is always sent). The basic
-  heading (and a table the admin catalog draws with basic components)
-  follows the preset only when every preset names the table and the query
-  has a `default_preset`; otherwise it keeps its own name. The verifier
+  heading, and an admin table drawn with basic components (a timeline, an
+  `editable` table, bulk actions off the grid), follow the preset only when
+  every preset names the table and the query has a `default_preset`;
+  otherwise they keep the table's own name. A host that swaps `dataGrid`
+  names its table `presetLabel || label`. The verifier
   refuses a blank name, a named query shared by two tables, and one on a
   calendar, matrix, board or sectioned table. A query whose presets
   declare none sends what it did.
