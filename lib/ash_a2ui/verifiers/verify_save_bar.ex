@@ -8,7 +8,8 @@ defmodule AshA2ui.Verifiers.VerifySaveBar do
       (nothing else would write its changes),
     * when the context's resource is resolvable: its `confirm`'s
       `then_action` is an update action of it, `then_visible` a field
-      of it, and a `show_while_waiting` field (3.14) a field of it.
+      of it, a `show_while_waiting` field (3.14) a field of it, and so is
+      a `show_always` field (3.93).
 
   Raises `Spark.Error.DslError` on failure.
   """
@@ -69,15 +70,20 @@ defmodule AshA2ui.Verifiers.VerifySaveBar do
          )}
 
       context ->
-        with :ok <- verify_show_field(bar, context.resource, module) do
+        with :ok <- verify_show_field(bar, context.resource, module),
+             :ok <- verify_always_field(bar, context.resource, module) do
           verify_confirm(bar.confirm, context.resource, module)
         end
     end
   end
 
-  defp verify_show_field(bar, resource, module) do
-    field = AshA2ui.SaveBar.show_field(bar)
+  defp verify_show_field(bar, resource, module),
+    do: verify_gate(AshA2ui.SaveBar.show_field(bar), :show_while_waiting, resource, module)
 
+  defp verify_always_field(bar, resource, module),
+    do: verify_gate(AshA2ui.SaveBar.always_field(bar), :show_always, resource, module)
+
+  defp verify_gate(field, option, resource, module) do
     cond do
       is_nil(field) ->
         :ok
@@ -92,9 +98,9 @@ defmodule AshA2ui.Verifiers.VerifySaveBar do
         {:error,
          DslError.exception(
            module: module,
-           path: [:a2ui, :save_bar, :show_while_waiting],
+           path: [:a2ui, :save_bar, option],
            message:
-             "save_bar show_while_waiting #{inspect(field)} is not an attribute, " <>
+             "save_bar #{option} #{inspect(field)} is not an attribute, " <>
                "calculation or aggregate of #{inspect(resource)}"
          )}
     end

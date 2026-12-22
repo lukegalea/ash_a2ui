@@ -1911,10 +1911,15 @@ defmodule AshA2ui.ResolvedView do
   # written to /detail/<context>, never drawn as a card's rows.
   # Catalog 3.11: a save bar's confirm reads whether its then_action is
   # offered with the bar's record, as a page header reads its fields; 3.14:
-  # so does the field gating `show_while_waiting`.
+  # so does the field gating `show_while_waiting`, and 3.93 the one gating
+  # `show_always`.
   defp resolve_save_bar_reads(%AshA2ui.SaveBar{context: context} = bar, contexts, fields) do
     reads =
-      [bar.confirm && bar.confirm.then_visible, AshA2ui.SaveBar.show_field(bar)]
+      [
+        bar.confirm && bar.confirm.then_visible,
+        AshA2ui.SaveBar.show_field(bar),
+        AshA2ui.SaveBar.always_field(bar)
+      ]
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq()
 
@@ -2160,9 +2165,31 @@ defmodule AshA2ui.ResolvedView do
               translate(l10n, bar.discard_label) || L10n.t(l10n, msg("Discard changes")),
             saved_message:
               translate(l10n, bar.saved_message) || L10n.t(l10n, msg("Changes saved.")),
-            confirm: resolve_confirm(bar.confirm, l10n)
+            message_saved: resolve_message_saved(bar, l10n),
+            confirm: resolve_confirm(bar.confirm, l10n),
+            leave_guard: resolve_leave_guard(bar.leave_guard, l10n)
         }
     end
+  end
+
+  # Catalog 3.93: the saved state's words, only on a bar that stays up.
+  defp resolve_message_saved(%{show_always: false}, _l10n), do: nil
+
+  defp resolve_message_saved(bar, l10n),
+    do: translate(l10n, bar.message_saved) || L10n.t(l10n, msg("All changes saved"))
+
+  # Catalog 3.93: the leave guard's words, as an editable document's (3.31).
+  defp resolve_leave_guard(nil, _l10n), do: nil
+
+  defp resolve_leave_guard(guard, l10n) do
+    %{
+      guard
+      | title: translate(l10n, guard.title),
+        body: translate(l10n, guard.body),
+        keep_label: translate(l10n, guard.keep_label) || L10n.t(l10n, msg("Keep editing")),
+        discard_label:
+          translate(l10n, guard.discard_label) || L10n.t(l10n, msg("Discard and leave"))
+    }
   end
 
   defp resolve_confirm(nil, _l10n), do: nil
