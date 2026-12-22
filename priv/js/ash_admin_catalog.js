@@ -237,6 +237,8 @@ import {defineTreeElement} from "./ash_admin_tree.js";
 // 3.22: the editable document, and the pure helpers a host's swap draws from.
 import {defineEditableDocumentElement} from "./ash_admin_editable_document.js";
 import {defineFileUploadElement} from "./ash_admin_file_upload.js";
+// 3.93: the leave guard an editableDocument has (3.31), on a saveBar too.
+import {followLeave, leaveConfirm as leaveGuardTexts, syncConfirmDialog, watchLeaving} from "./ash_admin_leave_guard.js";
 export {
   HOLE_ATTRIBUTE,
   HOLE_STATES,
@@ -569,25 +571,46 @@ export function showsWhileWaiting(props) {
 }
 
 /**
+ * Whether a saveBar stays on its record while nothing changed (3.93): its
+ * `showAlways` is true, or names a field of the bar's record that is true.
+ */
+export function showsAlways(props) {
+  const show = props?.showAlways;
+  if (show === true) return true;
+  if (typeof show !== "string" || show === "") return false;
+  return props?.record?.[show] === true;
+}
+
+/**
  * What a saveBar draws, from its props: `shown` (a change waits, or, with
- * `showWhileWaiting`, fields under review wait), the change and waiting
- * counts, its message (`messageWaiting` while fields wait), its status tag
- * ("" when none waits), its reviewed tag (3.17: `statusReviewed`, "" unless
- * the review is open and a field is reviewed) and whether it offers Discard
- * (only while a change waits). The stock bar and a host's swap both draw
- * from it.
+ * `showWhileWaiting`, fields under review wait, or, 3.93, `showAlways`
+ * keeps it up), the change and waiting counts, its message
+ * (`messageWaiting` while fields wait, `messageSaved` when saved), its
+ * status tag ("" when none waits), its reviewed tag (3.17:
+ * `statusReviewed`, "" unless the review is open and a field is reviewed),
+ * whether it offers Discard (only while a change waits), and (3.93)
+ * `saved`: kept up by `showAlways` with nothing changed and, with
+ * `showWhileWaiting`, nothing waiting, which disables Save. The stock bar
+ * and a host's swap both draw from it.
  */
 export function saveBarState(props) {
   const edits = editCount(props?.edits);
   const {waiting, reviewed, open} = reviewCounts(props);
   const reviewedShown = open && reviewed > 0 && typeof props?.statusReviewed === "string";
-  const shown = edits > 0 || (waiting > 0 && showsWhileWaiting(props));
-  const message = waiting > 0 && props?.messageWaiting ? props.messageWaiting : props?.message;
+  const whileWaiting = waiting > 0 && showsWhileWaiting(props);
+  const saved = edits === 0 && !whileWaiting && showsAlways(props);
+  const shown = edits > 0 || whileWaiting || saved;
+  const message = saved
+    ? props?.messageSaved
+    : waiting > 0 && props?.messageWaiting
+      ? props.messageWaiting
+      : props?.message;
   return {
     shown,
     edits,
     waiting,
     reviewed,
+    saved,
     message: typeof message === "string" ? message : "",
     status: waiting > 0 ? countText(props?.status, props?.statusOne, waiting) : "",
     statusReviewed: reviewedShown ? countText(props.statusReviewed, props.statusReviewedOne, reviewed) : "",
@@ -680,7 +703,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.91.0";
+export const ADMIN_CATALOG_VERSION = "3.93.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1397,6 +1420,11 @@ export function buildSchemas(basicCatalog = null) {
       editReviews: Bool.optional(),
       // 3.14: also shown while reviews wait: true, or the record's field gating it.
       showWhileWaiting: Any.optional(),
+      // 3.93: kept up in a saved state while nothing changed: true, or the record's field gating it.
+      showAlways: Any.optional(),
+      messageSaved: Str.optional(),
+      // 3.93: the dialog a link off the page opens while a change waits.
+      leaveGuard: RecordAny.optional(),
       // The save_changes envelope (static: the bar adds the choice and the
       // context's bindings resolve at click time).
       action: RecordAny.optional(),
@@ -8097,10 +8125,16 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   // while fields under review wait (`saveBarState`). Save sends
   // save_changes (choice "save"), or first opens the confirm dialog while
   // fields under review still wait (`saveDecision`); a save with no change
-  // sends nothing (`choiceSends`). A swap draws its own bar and dialog from
-  // `saveBarState` and `confirmTexts` and calls `onSave`, `onDiscard`,
-  // `choose(choice)` and `closeConfirm`; it reads `confirmOpen()` and
-  // `busy()`.
+  // sends nothing (`choiceSends`). With showAlways (3.93) it also stays up
+  // while nothing changed, in its saved state (`saveBarState(props).saved`:
+  // messageSaved, Save disabled, no Discard). With a leaveGuard (3.93) it
+  // asks before the page is left while a change waits, through the leave
+  // guard an editableDocument has (ash_admin_leave_guard.js), in the
+  // catalog's confirm dialog. A swap draws its own bar and dialog from
+  // `saveBarState`, `confirmTexts` and `dialogTexts()` and calls `onSave`,
+  // `onDiscard`, `choose(choice)`, `closeConfirm`, `discardAndLeave` and
+  // `closeDialog`; it reads `confirmOpen()`, `dialog()` ("confirm",
+  // "leave" or null) and `busy()`.
 
   function defineSaveBar() {
     const tag = TAGS.saveBar;
@@ -8199,10 +8233,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (dataModel && !this._amSaveBusy) discardEdits(dataModel);
       }
 
-      /** Save: sends at once, or opens the dialog while fields still wait. */
+      /** Save: sends at once, or opens the dialog while fields still wait. Disabled while saved (3.93). */
       onSave() {
         const props = this.controller?.props;
-        if (!props || this._amSaveBusy) return;
+        if (!props || this._amSaveBusy || saveBarState(props).saved) return;
         const decision = saveDecision(props);
         if (decision === "confirm") {
           this._amConfirmOpen = true;
@@ -8239,6 +8273,82 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this._amSaveBusy = false;
       }
 
+      // --- leaving with unsaved changes (3.93) ---------------------------------
+
+      connectedCallback() {
+        super.connectedCallback?.();
+        if (!this._amStopLeaving) {
+          this._amStopLeaving = watchLeaving({
+            dirty: () => this.dirty(),
+            asking: () => this.dialog() !== null,
+            ask: (to) => {
+              this._amLeaveTo = to;
+              this.requestUpdate();
+            },
+          });
+        }
+      }
+
+      disconnectedCallback() {
+        super.disconnectedCallback?.();
+        this._amStopLeaving?.();
+        this._amStopLeaving = null;
+      }
+
+      /**
+       * Whether leaving now would drop changes: the bar has a leave guard
+       * and /ui/edits holds a change (a successful save or Discard empties
+       * it).
+       */
+      dirty() {
+        const props = this.controller?.props;
+        return Boolean(props?.leaveGuard) && !this._amLeaving && editCount(props.edits) > 0;
+      }
+
+      /** The dialog open over the bar: "confirm", "leave" (3.93), or null. */
+      dialog() {
+        if (this._amLeaveTo) return "leave";
+        return this._amConfirmOpen ? "confirm" : null;
+      }
+
+      /** The open leave dialog's words for the catalog's confirm dialog, or null. */
+      dialogTexts() {
+        return this._amLeaveTo ? leaveGuardTexts(this.controller?.props) : null;
+      }
+
+      /** Closes the open dialog with nothing sent (the leave dialog: keeps editing). */
+      closeDialog() {
+        if (this._amLeaveTo) {
+          this._amLeaveTo = null;
+          this.requestUpdate();
+        }
+        this.closeConfirm();
+      }
+
+      /** The leave dialog's discard: drops every change and goes where the person was going. */
+      discardAndLeave() {
+        const to = this._amLeaveTo;
+        if (!to) return;
+        this._amLeaveTo = null;
+        const dataModel = this.surface?.dataModel;
+        if (dataModel) discardEdits(dataModel);
+        this.requestUpdate();
+        this._amLeaving = true;
+        try {
+          followLeave(to);
+        } finally {
+          this._amLeaving = false;
+        }
+      }
+
+      onDialogConfirm() {
+        this.discardAndLeave();
+      }
+
+      onDialogCancel() {
+        this.closeDialog();
+      }
+
       /**
        * 3.15: sends the bar's preview envelope (preview_changes, quiet) once
        * the unsaved changes differ from the ones last sent, emptied ones
@@ -8258,6 +8368,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       updated(changed) {
         super.updated?.(changed);
         this.sendPreview();
+        syncConfirmDialog(this, TAGS.confirmDialog, this.dialogTexts());
         const dialog = this.renderRoot?.querySelector?.("dialog");
         if (!dialog) return;
         if (this._amConfirmOpen && !dialog.open && typeof dialog.showModal === "function") dialog.showModal();
@@ -8296,7 +8407,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const {message, status, statusReviewed} = state;
         const busy = Boolean(this._amSaveBusy);
 
-        return html`<div class="bar" id=${props.domId || nothing} data-edit-count=${state.edits} data-waiting=${state.waiting} data-reviewed=${state.reviewed}>
+        return html`<div class="bar" id=${props.domId || nothing} data-edit-count=${state.edits} data-waiting=${state.waiting} data-reviewed=${state.reviewed} data-saved=${state.saved ? "true" : nothing}>
             ${message ? html`<p class="bar-message" aria-live="polite">${message}</p>` : nothing}
             ${status ? html`<span class="am-badge" data-tone="warning">${status}</span>` : nothing}
             ${statusReviewed ? html`<span class="am-badge" data-tone="success">${statusReviewed}</span>` : nothing}
@@ -8304,7 +8415,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               ${state.discard
                 ? renderActionButton({label: str(props.discardLabel), tone: "quiet", disabled: busy, onClick: () => this.onDiscard()})
                 : nothing}
-              ${renderActionButton({label: str(props.saveLabel), tone: "primary", busy, onClick: () => this.onSave()})}
+              ${renderActionButton({label: str(props.saveLabel), tone: "primary", busy, disabled: state.saved, onClick: () => this.onSave()})}
             </div>
           </div>
           ${this.renderConfirm(props)}`;

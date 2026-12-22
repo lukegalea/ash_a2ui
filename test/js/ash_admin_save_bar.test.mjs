@@ -21,6 +21,7 @@ const {
   saveDecision,
   saveBarState,
   showsWhileWaiting,
+  showsAlways,
   choiceSends,
   thenOffered,
   confirmTexts,
@@ -140,6 +141,58 @@ test("3.14: showWhileWaiting is true, or the record's field that is true", () =>
   assert.equal(showsWhileWaiting({showWhileWaiting: "open"}), false);
 });
 
+test("3.93: showAlways is true, or the record's field that is true", () => {
+  assert.equal(showsAlways({}), false);
+  assert.equal(showsAlways({showAlways: false}), false);
+  assert.equal(showsAlways({showAlways: true}), true);
+  assert.equal(showsAlways({showAlways: "drafting", record: {drafting: true}}), true);
+  assert.equal(showsAlways({showAlways: "drafting", record: {drafting: false}}), false);
+  assert.equal(showsAlways({showAlways: "drafting"}), false);
+});
+
+test("3.93: kept up with nothing changed, the bar is saved; a change makes it unsaved", () => {
+  const base = {
+    reviews,
+    message: "You have unsaved changes",
+    messageWaiting: "Reviewing the statement",
+    messageSaved: "All changes saved",
+    status: "%{count} to check",
+    statusOne: "1 to check",
+    showAlways: "drafting",
+  };
+
+  const clean = {...base, record: record("reviewed", "reviewed", {drafting: true})};
+  assert.deepEqual(saveBarState(clean), {
+    shown: true,
+    edits: 0,
+    waiting: 0,
+    reviewed: 2,
+    saved: true,
+    message: "All changes saved",
+    status: "",
+    statusReviewed: "",
+    discard: false,
+  });
+  assert.equal(saveDecision(clean), "none", "nothing to save");
+
+  const edited = {...clean, edits: {facts: {recordId: "s1", values: {title: "x"}}}};
+  assert.equal(saveBarState(edited).saved, false);
+  assert.equal(saveBarState(edited).message, "You have unsaved changes");
+  assert.equal(saveBarState(edited).discard, true);
+
+  // where the record's field is false: no bar
+  assert.equal(saveBarState({...base, record: record("reviewed", "reviewed", {drafting: false})}).shown, false);
+
+  // showWhileWaiting keeps its meaning: values waiting take precedence over the saved state
+  const waiting = {...base, showWhileWaiting: true, record: record("pending", "reviewed", {drafting: true})};
+  assert.equal(saveBarState(waiting).saved, false);
+  assert.equal(saveBarState(waiting).message, "Reviewing the statement");
+  // without showWhileWaiting, waiting values do not end the saved state
+  const quiet = {...base, record: record("pending", "reviewed", {drafting: true})};
+  assert.equal(saveBarState(quiet).saved, true);
+  assert.equal(saveBarState(quiet).message, "All changes saved");
+});
+
 test("3.14: what the bar draws, with and without a change, while fields wait and once none does", () => {
   const base = {
     reviews,
@@ -159,6 +212,7 @@ test("3.14: what the bar draws, with and without a change, while fields wait and
     edits: 0,
     waiting: 2,
     reviewed: 0,
+    saved: false,
     message: "Reviewing the statement",
     status: "2 to check",
     statusReviewed: "",
@@ -429,6 +483,10 @@ async function mountPage({
   editReviews = true,
   showWhileWaiting = undefined,
   statusReviewed = undefined,
+  showAlways = undefined,
+  messageSaved = undefined,
+  leaveGuard = undefined,
+  drafting = true,
 } = {}) {
   const hook = mountHook({catalogs: [mergedCatalog, admin]});
   hook.processMessages([
@@ -451,6 +509,9 @@ async function mountPage({
             editReviews,
             ...(showWhileWaiting === undefined ? {} : {showWhileWaiting}),
             ...(statusReviewed === undefined ? {} : {statusReviewed}),
+            ...(showAlways === undefined ? {} : {showAlways}),
+            ...(messageSaved === undefined ? {} : {messageSaved}),
+            ...(leaveGuard === undefined ? {} : {leaveGuard}),
           },
         ],
         dataModel: {
@@ -461,6 +522,7 @@ async function mountPage({
               _edit_title: "Annual fee",
               _editable_facts: editable,
               correctable: editable,
+              drafting,
               _review_title: {state: review, stateLabel: "Not reviewed"},
               review_open: reviewOpen,
             },
@@ -695,4 +757,227 @@ test("3.14: Save with no change opens the dialog; its save sends nothing, its th
   assert.equal(call.name, "save_changes");
   assert.equal(call.context.choice, "then");
   assert.equal(call.context.recordId, "s1");
+});
+
+// --- 3.93: the bar kept on a record a person is drafting ------------------------
+
+const saveButton = (saveBar) =>
+  [...saveBar.renderRoot.querySelectorAll("button")].find((b) => b.textContent.trim() === "Save changes");
+
+test("3.93: showAlways keeps the bar saved with Save disabled; an edit unsaves it, Discard saves it back", async () => {
+  const {hook, field, saveBar} = await mountPage({showAlways: "drafting", messageSaved: "All changes saved", review: "reviewed"});
+  assert.equal(saveBar.hidden, false, "the bar shows with nothing changed");
+  assert.equal(saveBar.renderRoot.querySelector(".bar").dataset.saved, "true");
+  assert.match(saveBar.renderRoot.textContent, /All changes saved/);
+  assert.deepEqual(buttons(saveBar), ["Save changes"], "no Discard");
+  assert.equal(saveButton(saveBar).disabled, true, "Save is disabled");
+
+  const before = sent(hook).length;
+  saveBar.onSave();
+  await settle();
+  assert.equal(sent(hook).length, before, "a disabled Save sends nothing");
+
+  await type(field, "Yearly fee", "Enter");
+  assert.equal(saveBar.renderRoot.querySelector(".bar").dataset.saved, undefined);
+  assert.match(saveBar.renderRoot.textContent, /You have unsaved changes/);
+  assert.deepEqual(buttons(saveBar), ["Discard changes", "Save changes"]);
+  assert.equal(saveButton(saveBar).disabled, false);
+
+  saveBar.onDiscard();
+  await settle();
+  assert.equal(saveBar.hidden, false, "the bar stays");
+  assert.match(saveBar.renderRoot.textContent, /All changes saved/);
+  assert.equal(saveButton(saveBar).disabled, true);
+});
+
+test("3.93: a save returns the bar to its saved state", async () => {
+  const {hook, field, saveBar} = await mountPage({showAlways: true, messageSaved: "All changes saved", review: "reviewed"});
+  await type(field, "Yearly fee", "Enter");
+  saveBar.onSave();
+  await settle();
+  const {functionCallId} = sent(hook).at(-1).callAgentFunction;
+  hook.processMessages([
+    {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/ui/edits", value: {}}},
+    {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/ui/feedback", value: feedback("success", "Changes saved.")}},
+    {version: "1.0", agentFunctionResponse: {functionCallId, value: {}}},
+  ]);
+  await settle();
+  assert.equal(saveBar.hidden, false);
+  assert.match(saveBar.renderRoot.textContent, /All changes saved/);
+  assert.equal(saveButton(saveBar).disabled, true);
+});
+
+test("3.93: where the record's field is false there is no bar until a change", async () => {
+  const {field, saveBar} = await mountPage({showAlways: "drafting", drafting: false, review: "reviewed"});
+  assert.equal(saveBar.hidden, true);
+  await type(field, "Yearly fee", "Enter");
+  assert.equal(saveBar.hidden, false, "a change still shows the bar");
+});
+
+test("3.93: with showWhileWaiting too, values waiting take precedence over the saved state", async () => {
+  const {saveBar} = await mountPage({showAlways: "drafting", showWhileWaiting: "correctable", messageSaved: "All changes saved"});
+  assert.match(saveBar.renderRoot.textContent, /Reviewing the statement/);
+  assert.equal(saveButton(saveBar).disabled, false, "Save opens the review's dialog");
+});
+
+// --- 3.93: asking before leaving with the bar's changes -------------------------
+
+const leaveGuard = {title: "Leave without saving?", body: "Your changes will be lost.", keepLabel: "Keep editing", discardLabel: "Discard and leave"};
+const leaveDialog = (saveBar) => saveBar.renderRoot.querySelector("ash-admin-confirm-dialog");
+
+function watchedLink(href = "/statements") {
+  const link = document.createElement("a");
+  link.setAttribute("href", href);
+  document.body.appendChild(link);
+  link.followed = 0;
+  link.addEventListener("click", (event) => {
+    link.followed += 1;
+    event.preventDefault();
+  });
+  return link;
+}
+
+const unload = () => {
+  const event = new Event("beforeunload", {cancelable: true});
+  globalThis.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+
+test("3.93: with nothing changed, a link is followed without asking", async () => {
+  const {saveBar} = await mountPage({leaveGuard});
+  const link = watchedLink();
+  assert.equal(saveBar.dirty(), false);
+  link.click();
+  await settle();
+  assert.equal(link.followed, 1);
+  assert.equal(saveBar.dialog(), null);
+  assert.equal(unload(), false);
+});
+
+test("3.93: with a change, a link asks; keep editing stays, discard and leave follows it", async () => {
+  const {field, saveBar, model} = await mountPage({leaveGuard});
+  const link = watchedLink();
+  await type(field, "Yearly fee", "Enter");
+  assert.equal(saveBar.dirty(), true);
+
+  link.click();
+  await settle();
+  assert.equal(link.followed, 0, "the click is stopped before anything follows it");
+  assert.equal(saveBar.dialog(), "leave");
+  let dialog = leaveDialog(saveBar);
+  assert.equal(dialog.title, "Leave without saving?");
+  assert.equal(dialog.body, "Your changes will be lost.");
+  assert.equal(dialog.confirmLabel, "Discard and leave");
+  assert.equal(dialog.cancelLabel, "Keep editing");
+  assert.equal(dialog.destructive, true);
+
+  dialog.cancel();
+  await settle();
+  assert.equal(saveBar.dialog(), null);
+  assert.equal(leaveDialog(saveBar), null);
+  assert.equal(link.followed, 0);
+  assert.equal(model.get("/ui/edits/facts/values/title"), "Yearly fee", "the change is still there");
+
+  link.click();
+  await settle();
+  dialog = leaveDialog(saveBar);
+  dialog.confirm();
+  await settle();
+  assert.equal(link.followed, 1, "discard follows the link");
+  assert.equal(saveBar.dialog(), null);
+  assert.deepEqual(model.get("/ui/edits"), {}, "the changes are dropped");
+  assert.equal(saveBar.dirty(), false);
+});
+
+test("3.93: a swap's hooks: dialog(), discardAndLeave() and closeDialog()", async () => {
+  const {field, saveBar} = await mountPage({leaveGuard});
+  const link = watchedLink();
+  await type(field, "Yearly fee", "Enter");
+  link.click();
+  await settle();
+  assert.equal(saveBar.dialog(), "leave");
+  assert.deepEqual(saveBar.dialogTexts(), {
+    title: "Leave without saving?",
+    body: "Your changes will be lost.",
+    confirmLabel: "Discard and leave",
+    cancelLabel: "Keep editing",
+    destructive: true,
+  });
+  saveBar.closeDialog();
+  await settle();
+  assert.equal(saveBar.dialog(), null);
+
+  link.click();
+  await settle();
+  saveBar.discardAndLeave();
+  await settle();
+  assert.equal(link.followed, 1);
+});
+
+test("3.93: closing or reloading asks with the browser's prompt while a change waits; a save stands it down", async () => {
+  const {hook, field, saveBar} = await mountPage({leaveGuard});
+  const link = watchedLink();
+  assert.equal(unload(), false);
+  await type(field, "Yearly fee", "Enter");
+  assert.equal(unload(), true);
+
+  saveBar.onSave();
+  await settle();
+  const {functionCallId} = sent(hook).at(-1).callAgentFunction;
+  hook.processMessages([
+    {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/ui/edits", value: {}}},
+    {version: "1.0", updateDataModel: {surfaceId: "s1", path: "/ui/feedback", value: feedback("success", "Changes saved.")}},
+    {version: "1.0", agentFunctionResponse: {functionCallId, value: {}}},
+  ]);
+  await settle();
+  assert.equal(saveBar.dirty(), false);
+  assert.equal(unload(), false);
+  link.click();
+  await settle();
+  assert.equal(link.followed, 1, "after a save, a link does not ask");
+  assert.equal(saveBar.dialog(), null);
+});
+
+test("3.93: Discard stands the guard down", async () => {
+  const {field, saveBar} = await mountPage({leaveGuard});
+  await type(field, "Yearly fee", "Enter");
+  saveBar.onDiscard();
+  await settle();
+  assert.equal(saveBar.dirty(), false);
+  assert.equal(unload(), false);
+});
+
+test("3.93: LiveView's back and forward ask too; discard goes again", async () => {
+  const {field, saveBar} = await mountPage({leaveGuard});
+  await type(field, "Yearly fee", "Enter");
+  const calls = [];
+  const original = globalThis.history.back;
+  globalThis.history.back = () => calls.push("back");
+  try {
+    const navigate = new CustomEvent("phx:before-navigate", {cancelable: true, detail: {href: "http://localhost/statements", patch: false, pop: true, direction: "backward"}});
+    globalThis.dispatchEvent(navigate);
+    assert.equal(navigate.defaultPrevented, true);
+    await settle();
+    assert.equal(saveBar.dialog(), "leave");
+    leaveDialog(saveBar).confirm();
+    await settle();
+    assert.deepEqual(calls, ["back"]);
+
+    const again = new CustomEvent("phx:before-navigate", {cancelable: true, detail: {pop: true, direction: "backward"}});
+    globalThis.dispatchEvent(again);
+    assert.equal(again.defaultPrevented, false, "after a discard nothing is asked");
+  } finally {
+    globalThis.history.back = original;
+  }
+});
+
+test("3.93: without a leave guard nothing is asked", async () => {
+  const {field, saveBar} = await mountPage();
+  const link = watchedLink();
+  await type(field, "Yearly fee", "Enter");
+  assert.equal(saveBar.dirty(), false);
+  link.click();
+  await settle();
+  assert.equal(link.followed, 1);
+  assert.equal(unload(), false);
 });

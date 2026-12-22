@@ -221,8 +221,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.91.0"
-    assert Experience.admin_catalog_version() == "3.91.0"
+    assert contract(catalog)["version"] == "3.93.0"
+    assert Experience.admin_catalog_version() == "3.93.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -246,7 +246,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.91.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.93.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -393,6 +393,27 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
     purposes = catalog["components"]["splitView"]["properties"]["columns"]["description"]
     for purpose <- AshA2ui.Layout.purposes(), do: assert(purposes =~ to_string(purpose))
+  end
+
+  test "catalog 3.93 keeps a save bar on a record and guards leaving it, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.93.0"] =~ "Additive: saveBar's optional showAlways"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    bar = catalog["components"]["saveBar"]
+    assert bar["properties"]["showAlways"]["type"] == ["boolean", "string"]
+    assert bar["properties"]["messageSaved"]["type"] == "string"
+
+    # the leave guard is worded as an editable document's (3.31)
+    assert bar["properties"]["leaveGuard"] ==
+             Map.put(
+               catalog["components"]["editableDocument"]["properties"]["leaveGuard"],
+               "description",
+               bar["properties"]["leaveGuard"]["description"]
+             )
+
+    for key <- ~w(showAlways messageSaved leaveGuard), do: refute(key in (bar["required"] || []))
   end
 
   test "catalog 3.91 adds the prompt of an act, under the same id" do

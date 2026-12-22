@@ -13,7 +13,7 @@ defmodule AshA2ui.SaveBarTest do
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
-  alias AshA2ui.Test.{Messages, SchemaHelper, Statement, StatementEditUI}
+  alias AshA2ui.Test.{Messages, SchemaHelper, Statement, StatementDraftUI, StatementEditUI}
 
   setup do
     on_exit(fn ->
@@ -31,11 +31,11 @@ defmodule AshA2ui.SaveBarTest do
   defp contexts(statement),
     do: %{"statement" => %{"value" => statement.id, "label" => statement.title}}
 
-  defp surface(catalog, statement) do
+  defp surface(catalog, statement, ui \\ StatementEditUI) do
     ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     [%{"createSurface" => surface} = message] =
-      AshA2ui.Info.build_surface(StatementEditUI,
+      AshA2ui.Info.build_surface(ui,
         authorize?: false,
         context_state: %{
           "statement" => %{"search" => "", "value" => statement.id, "label" => "x"}
@@ -492,6 +492,155 @@ defmodule AshA2ui.SaveBarTest do
       assert bar.status_reviewed == nil and bar.status_reviewed_one == nil
       assert AshA2ui.SaveBar.show_field(AshA2ui.Info.save_bar(BarShowAlways)) == nil
       assert AshA2ui.Info.save_bar(StatementEditUI).show_while_waiting == :correctable
+    end
+  end
+
+  describe "catalog 3.93: a bar kept on a record being drafted, and a leave guard" do
+    test "the bar says it stays on the record where its field holds, with its saved words",
+         %{statement: statement} do
+      {components, detail} = surface(:admin_v1, statement, StatementDraftUI)
+      bar = components["save_bar"]
+
+      assert bar["showAlways"] == "drafting"
+      assert bar["messageSaved"] == "All changes saved"
+      assert bar["message"] == "You have unsaved changes"
+      # the record carries the field keeping it up, read with the bar's record
+      assert detail["drafting"] == true
+
+      reviewed = Ash.update!(statement, %{}, action: :review, authorize?: false)
+      {_components, detail} = surface(:admin_v1, reviewed, StatementDraftUI)
+      assert detail["drafting"] == false
+    end
+
+    test "the leave guard is sent with the bar, its choices worded by the library by default",
+         %{statement: statement} do
+      {components, _detail} = surface(:admin_v1, statement, StatementDraftUI)
+
+      assert components["save_bar"]["leaveGuard"] == %{
+               "title" => "Leave without saving?",
+               "body" => "Your changes to this statement will be lost.",
+               "keepLabel" => "Keep editing",
+               "discardLabel" => "Discard and leave"
+             }
+    end
+
+    test "a bar declaring neither sends neither", %{statement: statement} do
+      {components, _detail} = surface(:admin_v1, statement)
+      bar = components["save_bar"]
+
+      refute Map.has_key?(bar, "showAlways")
+      refute Map.has_key?(bar, "messageSaved")
+      refute Map.has_key?(bar, "leaveGuard")
+    end
+
+    test "show_always true keeps the bar on every record, with the library's saved words",
+         %{statement: statement} do
+      defmodule BarAlwaysOn do
+        @moduledoc false
+        use AshA2ui.Standalone
+
+        a2ui do
+          for_resource AshA2ui.Test.Statement
+
+          context :statement do
+            resource AshA2ui.Test.Statement
+            picker false
+          end
+
+          component :detail, :facts do
+            context :statement
+            fields [:title]
+
+            editable do
+              fields [:title]
+              update_action :correct
+            end
+          end
+
+          save_bar do
+            context :statement
+            show_always(true)
+
+            leave_guard do
+              title "Leave?"
+              keep_label "Stay"
+              discard_label "Leave anyway"
+            end
+          end
+        end
+      end
+
+      bar = AshA2ui.Info.save_bar(BarAlwaysOn)
+      assert bar.show_always == true
+      assert AshA2ui.SaveBar.always_field(bar) == nil
+      assert AshA2ui.SaveBar.always_field(AshA2ui.Info.save_bar(StatementDraftUI)) == :drafting
+
+      {components, _detail} = surface(:admin_v1, statement, BarAlwaysOn)
+      assert components["save_bar"]["showAlways"] == true
+      assert components["save_bar"]["messageSaved"] == "All changes saved"
+
+      assert components["save_bar"]["leaveGuard"] == %{
+               "title" => "Leave?",
+               "keepLabel" => "Stay",
+               "discardLabel" => "Leave anyway"
+             }
+    end
+
+    test "show_always names a field of the bar's record" do
+      result =
+        Warnings.capture(fn ->
+          defmodule BarAlwaysUnknown do
+            @moduledoc false
+            use AshA2ui.Standalone
+
+            a2ui do
+              for_resource AshA2ui.Test.Statement
+
+              context :statement do
+                resource AshA2ui.Test.Statement
+                picker false
+              end
+
+              component :detail, :facts do
+                context :statement
+                fields [:title]
+
+                editable do
+                  fields [:title]
+                  update_action :correct
+                end
+              end
+
+              save_bar do
+                context :statement
+                show_always(:nowhere)
+              end
+            end
+          end
+        end)
+
+      assert result =~ ~r/show_always :nowhere is not an attribute/
+    end
+
+    test "a draft's bar saves its changes as any bar does", %{statement: statement} do
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
+
+      context = %{
+        "edits" => %{
+          "facts" => %{"recordId" => statement.id, "values" => %{"title" => "Yearly fee"}}
+        },
+        "choice" => "save",
+        "recordId" => statement.id,
+        "contexts" => contexts(statement)
+      }
+
+      ActionHandler.handle(
+        StatementDraftUI,
+        Messages.call("save_changes", "statement_draft", context),
+        authorize?: false
+      )
+
+      assert reload(statement).title == "Yearly fee"
     end
   end
 end
