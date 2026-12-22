@@ -352,6 +352,10 @@ of an action's inputs edited where they sit, submitted through that action
   asked about: do not start one while the document may hold edits.
 - ❌ A host `beforeunload` or click handler of your own for the same
   document: declare `leave_guard`.
+- A page that edits records in place through `editable` detail cards and a
+  `save_bar` declares the same `leave_guard` on its `save_bar` (admin
+  catalog 3.93, see the layout rules): it asks while a change waits under
+  the bar, and a successful save or Discard stands it down.
 
 ## Aids to the review
 

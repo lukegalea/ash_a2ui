@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.91.0",
+        "version": "3.93.0",
         "changelog": {
+          "3.93.0": "Additive: saveBar's optional showAlways, messageSaved and leaveGuard. showAlways (true, or the name of a field of the bar's record that must be true) keeps the bar on the record while nothing changed: it reads messageSaved, Save is disabled and Discard is not drawn, and a change turns it into the unsaved bar; with showWhileWaiting, fields under review waiting take precedence over that saved state. leaveGuard {title, body?, keepLabel, discardLabel} asks, as an editableDocument's (3.31), before a link out of the page or LiveView's back and forward while /ui/edits holds a change, and the browser's own prompt asks on close or reload; a successful save or Discard stands it down. A renderer that ignores them draws the bar as before. The catalogId is unchanged.",
           "3.90.0": "Additive: the presetTabs component, the presets of a query drawn as a row of tabs over its grid in place of the preset picker: one tab for each option, the chosen one marked, the arrow keys, Home and End moving between them as for any tabs. A tab that is chosen writes its value to the query state's preset and sends action, the query event at page 1; a query that applies on change sends no action, its Apply button applies the preset. counts binds the count of records under each preset, {preset: count}, drawn after its label; a preset without one has none. With counts and without tabs the preset picker is a filterPicker that binds the same counts. Sent only for a query that asks for tabs, so every other payload is unchanged. A renderer that does not know the component draws nothing in its place, and has no way to choose a preset. The catalogId is unchanged.",
           "3.89.0": "Additive: the client-only /ui/pending and /ui/outcomes paths (a call's pending entry and its settled error — the server learns nothing of them); splitView columns carry preset (retained_inspector) with its context; a rowActions entry may carry optimistic (remove, or set with field and from). A renderer that ignores them draws rows positionally, draws no slot states and no optimistic overlays, as before. The catalogId is unchanged.",
           "3.65.0": "Additive: the matrixGrid component, a matrix whose cells have something beside their text: a mark, an assurance, a disagreement or a receipt. matrix binds the whole grid at /_matrix_<table>. Without those a matrix is drawn with basic components, as before, and its payload is unchanged. The catalogId is unchanged.",
@@ -1786,7 +1787,7 @@
       "allowedParents": [
         "entityPage"
       ],
-      "description": "3.11: the bar pinned to the bottom of the page while a person has unsaved changes (/ui/edits holds a draft). It counts the fields under review still waiting, discards the changes, or saves them all through its action (the ash_a2ui catalog's ashAction save_changes, its context's bindings resolved at click time, choice added). A confirm opens a dialog first while fields still wait.",
+      "description": "3.11: the bar pinned to the bottom of the page while a person has unsaved changes (/ui/edits holds a draft). It counts the fields under review still waiting, discards the changes, or saves them all through its action (the ash_a2ui catalog's ashAction save_changes, its context's bindings resolved at click time, choice added). A confirm opens a dialog first while fields still wait. 3.93: showAlways keeps it on the record in a saved state while nothing changed, and leaveGuard asks before leaving the page while a change waits.",
       "properties": {
         "component": {
           "const": "saveBar"
@@ -1860,6 +1861,41 @@
             "string"
           ],
           "description": "Optional (3.14): the bar also shows while fields under review still wait, before anything changed. true on every record; a string names a field of the bar's record that must be true. Discard shows only while a change waits; Save with no change sends nothing but the confirm's then choice."
+        },
+        "showAlways": {
+          "type": [
+            "boolean",
+            "string"
+          ],
+          "description": "Optional (3.93): the bar stays on the record while nothing changed. true on every record; a string names a field of the bar's record that must be true. With nothing changed (and, with showWhileWaiting, no field under review waiting) it reads messageSaved, Save is disabled and Discard is not drawn; a change turns it into the unsaved bar, and Discard or a save turns it back."
+        },
+        "messageSaved": {
+          "type": "string",
+          "description": "Optional (3.93): the bar's message in its saved state (showAlways, nothing changed). Translated."
+        },
+        "leaveGuard": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "keepLabel": {
+              "type": "string"
+            },
+            "discardLabel": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "keepLabel",
+            "discardLabel"
+          ],
+          "additionalProperties": false,
+          "description": "Optional (3.93): the dialog a link out of the page (and LiveView's back and forward) opens while /ui/edits holds a change, as an editableDocument's leaveGuard (3.31): keepLabel, Escape and the backdrop stay on the page; discardLabel drops the changes and goes on. Closing or reloading the page asks with the browser's own prompt. A successful save or Discard stands it down. Translated. Present only when declared."
         },
         "preview": {
           "type": "object",

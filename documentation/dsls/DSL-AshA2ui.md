@@ -80,6 +80,7 @@ for the resource named by `for_resource`).
    * column
  * [save_bar](#a2ui-save_bar)
    * confirm
+   * leave_guard
  * [step_bar](#a2ui-step_bar)
    * previous
    * step_action
@@ -2012,10 +2013,14 @@ under review wait, before anything changed (admin catalog 3.14). The
 rows of the context's tables count with its fields, as a
 `review_summary` counts them (3.16).
 With `status_reviewed` it also counts the fields reviewed so far (3.17).
+With `show_always` it stays on the record while nothing changed, reading
+`message_saved` with Save disabled (3.93); with a `leave_guard` it asks
+before the person leaves the page with changes it holds (3.93).
 
 
 ### Nested DSLs
  * [confirm](#a2ui-save_bar-confirm)
+ * [leave_guard](#a2ui-save_bar-leave_guard)
 
 
 ### Examples
@@ -2041,6 +2046,21 @@ end
 
 ```
 
+```
+save_bar do
+  context :order
+  message "You have unsaved changes"
+  message_saved "All changes saved"
+  show_always :drafting
+
+  leave_guard do
+    title "Leave without saving?"
+    body "Your changes to this order will be lost."
+  end
+end
+
+```
+
 
 
 
@@ -2060,6 +2080,8 @@ end
 | [`saved_message`](#a2ui-save_bar-saved_message){: #a2ui-save_bar-saved_message } | `String.t` |  | The outcome's message after a save. Translated. Defaults to the library's "Changes saved." |
 | [`edit_reviews`](#a2ui-save_bar-edit_reviews){: #a2ui-save_bar-edit_reviews } | `boolean` | `false` | Whether saving an edited field reviews it (the host's update action records the review), so the count of fields still waiting leaves out the ones being edited. |
 | [`show_while_waiting`](#a2ui-save_bar-show_while_waiting){: #a2ui-save_bar-show_while_waiting } | `boolean \| atom` | `false` | Admin catalog 3.14: whether the bar also shows while fields under review still wait, before anything changed (a review the person works through: the bar reads `message_waiting` with its `status`, and Save opens the `confirm`). `true` shows it on every record; a public attribute, calculation or aggregate of the bar's record shows it where that is `true` (who may save there). Discard shows only while a change waits, and a save with no change sends nothing but the `confirm`'s `then` choice. Off by default: the bar shows only while a change waits. |
+| [`show_always`](#a2ui-save_bar-show_always){: #a2ui-save_bar-show_always } | `boolean \| atom` | `false` | Admin catalog 3.93: whether the bar stays on the record while nothing changed, for a record a person is still drafting. With nothing changed it reads `message_saved` with Save disabled and no Discard; a change turns it into the usual unsaved bar (`message`, Save and Discard), and Discard or a save turns it back. `true` keeps it on every record; a public attribute, calculation or aggregate of the bar's record keeps it where that is `true`. Where `show_while_waiting` also holds, fields under review waiting take precedence over the saved state. Off by default. |
+| [`message_saved`](#a2ui-save_bar-message_saved){: #a2ui-save_bar-message_saved } | `String.t` |  | Admin catalog 3.93: the bar's message while `show_always` keeps it up with nothing changed (e.g. "All changes saved"). Translated. Defaults to the library's "All changes saved". |
 | [`id`](#a2ui-save_bar-id){: #a2ui-save_bar-id } | `String.t` |  | A DOM id for the bar. |
 
 
@@ -2119,6 +2141,55 @@ end
 ### Introspection
 
 Target: `AshA2ui.SaveBar.Confirm`
+
+### a2ui.save_bar.leave_guard
+
+
+Asks before the person leaves the page with changes the bar holds
+(admin catalog 3.93), as an `editable_document`'s `leave_guard` does
+(3.31): once any change waits under the bar, a click on any link out
+of the page (a LiveView patch or navigate link, a live link the
+surface drew, a plain link) and LiveView's back and forward open a
+dialog with the host's words, whose keep choice (with Escape and the
+backdrop) stays on the page and whose discard choice drops the
+changes and goes on. Leaving the page by the browser (closing the
+tab, reloading, typing an address) asks with the browser's own
+prompt. A successful save or Discard stands it down. A navigation
+the server starts (`push_navigate` from an event) is not asked about.
+
+
+
+
+### Examples
+```
+leave_guard do
+  title "Leave without saving?"
+  body "Your changes to this order will be lost."
+  keep_label "Keep editing"
+  discard_label "Discard and leave"
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`title`](#a2ui-save_bar-leave_guard-title){: #a2ui-save_bar-leave_guard-title .spark-required} | `String.t` |  | The dialog's title. Translated. |
+| [`body`](#a2ui-save_bar-leave_guard-body){: #a2ui-save_bar-leave_guard-body } | `String.t` |  | The dialog's text. Translated. |
+| [`keep_label`](#a2ui-save_bar-leave_guard-keep_label){: #a2ui-save_bar-leave_guard-keep_label } | `String.t` |  | The choice that stays on the document. Translated. Defaults to the library's "Keep editing". |
+| [`discard_label`](#a2ui-save_bar-leave_guard-discard_label){: #a2ui-save_bar-leave_guard-discard_label } | `String.t` |  | The choice that drops the edits and leaves. Translated. Defaults to the library's "Discard and leave". |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.LeaveGuard`
 
 
 

@@ -71,6 +71,8 @@
  * `data-a2ui-hole-value`.
  */
 
+import {followLeave, leaveConfirm, syncConfirmDialog, watchLeaving} from "./ash_admin_leave_guard.js";
+
 /** The states a value can be in. */
 export const HOLE_STATES = Object.freeze(["filled", "missing", "reviewed", "typed", "empty"]);
 
@@ -421,55 +423,9 @@ export function draftChanged(loaded, draft) {
   return false;
 }
 
-/**
- * 3.31: the leave guard's words for the confirm dialog: `{title, body,
- * confirmLabel, cancelLabel, destructive}` (confirm discards and leaves,
- * cancel keeps editing), or null when the document declares none.
- */
-export function leaveConfirm(props) {
-  const guard = props?.leaveGuard;
-  if (!guard || typeof guard !== "object") return null;
-  return {
-    title: str(guard.title),
-    body: str(guard.body),
-    confirmLabel: str(guard.discardLabel),
-    cancelLabel: str(guard.keepLabel),
-    destructive: true,
-  };
-}
-
-/**
- * 3.31: the link a click would follow off the page, or null: the first
- * `<a href>` in the click's composed path (so a link inside a shadow root
- * counts), for a plain primary click that the browser or LiveView would
- * follow in this tab. Not a modified or middle click, a `target` other
- * than `_self`, a `download`, an address that is not http(s), or a
- * fragment of the page at `location`.
- */
-export function leavingLink(click, location) {
-  if (!click || click.defaultPrevented) return null;
-  if (click.button > 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return null;
-  const path = typeof click.composedPath === "function" ? click.composedPath() : [];
-  const link = path.find(
-    (node) => node && typeof node.getAttribute === "function" && node.localName === "a" && node.hasAttribute("href"),
-  );
-  if (!link) return null;
-  const target = link.getAttribute("target");
-  if ((target && target !== "_self") || link.hasAttribute("download")) return null;
-
-  let url;
-  try {
-    url = new URL(link.getAttribute("href"), location?.href);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-  const here = location?.href ? new URL(location.href) : null;
-  const samePage =
-    here && url.origin === here.origin && url.pathname === here.pathname && url.search === here.search;
-  if (samePage && url.hash !== "") return null;
-  return link;
-}
+// 3.31: the leave guard's words (`leaveConfirm`) and the link a click would
+// follow off the page (`leavingLink`), shared with the saveBar's (3.93).
+export {leaveConfirm, leavingLink} from "./ash_admin_leave_guard.js";
 
 /**
  * The draft with `text` kept at `address`: unchanged (the same object) when
@@ -1300,57 +1256,30 @@ export function defineEditableDocumentElement({
       return draftChanged(obj(props.document).loaded, props.draft);
     }
 
-    // On the window, in the capture phase: a link's click is stopped here,
-    // before LiveView's link handler and the AshA2ui hook's live links.
+    // The window's clicks, LiveView's navigation and beforeunload, through
+    // the leave guard shared with the saveBar (ash_admin_leave_guard.js).
     listenForLeaving() {
-      if (this._amLeaveListeners || typeof globalThis.addEventListener !== "function") return;
-      this._amLeaveListeners = [
-        ["click", (event) => this.onLeaveClick(event), true],
-        ["phx:before-navigate", (event) => this.onBeforeNavigate(event), false],
-        ["beforeunload", (event) => this.onBeforeUnload(event), false],
-      ];
-      for (const [type, listener, capture] of this._amLeaveListeners) globalThis.addEventListener(type, listener, capture);
+      if (this._amStopLeaving) return;
+      this._amStopLeaving = watchLeaving({
+        dirty: () => this.dirty(),
+        asking: () => Boolean(this._amDialog),
+        keeps: (link) => {
+          // 3.40: a carried page's way back to its document keeps the carried
+          // drafts: it is not leaving them.
+          if (!link.hasAttribute?.("data-a2ui-carry") || !this.renderRoot?.contains?.(link)) return false;
+          this._amCarrying = true;
+          return true;
+        },
+        ask: (to) => {
+          this._amLeaveTo = to;
+          this.openDialog("leave");
+        },
+      });
     }
 
     stopListeningForLeaving() {
-      for (const [type, listener, capture] of this._amLeaveListeners || []) {
-        globalThis.removeEventListener(type, listener, capture);
-      }
-      this._amLeaveListeners = null;
-    }
-
-    onLeaveClick(event) {
-      if (this._amDialog || !this.dirty()) return;
-      const link = leavingLink(event, globalThis.location);
-      if (!link) return;
-      // 3.40: a carried page's way back to its document keeps the carried
-      // drafts: it is not leaving them.
-      if (link.hasAttribute?.("data-a2ui-carry") && this.renderRoot?.contains?.(link)) {
-        this._amCarrying = true;
-        return;
-      }
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      this._amLeaveTo = {link};
-      this.openDialog("leave");
-    }
-
-    // LiveView 1.2.8 and later: back and forward (and a navigation link the
-    // click listener did not see) can be cancelled here.
-    onBeforeNavigate(event) {
-      if (!this.dirty()) return;
-      event.preventDefault();
-      if (this._amDialog) return;
-      const detail = obj(event.detail);
-      this._amLeaveTo = {href: str(detail.href), pop: detail.pop === true, direction: str(detail.direction)};
-      this.openDialog("leave");
-    }
-
-    // The browser's own prompt: no page can word it.
-    onBeforeUnload(event) {
-      if (!this.dirty()) return;
-      event.preventDefault();
-      event.returnValue = "";
+      this._amStopLeaving?.();
+      this._amStopLeaving = null;
     }
 
     /**
@@ -1366,9 +1295,7 @@ export function defineEditableDocumentElement({
       // 3.40: discarding drops what a step carried too.
       carriedStore.clear(this.carryKey());
       this.closeDialog();
-      if (to.link) to.link.click();
-      else if (to.pop) to.direction === "backward" ? globalThis.history?.back() : globalThis.history?.forward();
-      else if (to.href) globalThis.location?.assign(to.href);
+      followLeave(to);
     }
 
     // --- dialogs (3.30) --------------------------------------------------------
@@ -1444,34 +1371,8 @@ export function defineEditableDocumentElement({
      */
     syncDialog() {
       const texts = this._amDialog ? this.dialogTexts() : null;
-      let dialog = this._amDialogEl;
-
-      if (!texts) {
-        if (this._amDialog) this._amDialog = null;
-        if (dialog) {
-          dialog.open = false;
-          dialog.remove();
-        }
-        return;
-      }
-
-      if (!confirmDialogTag || !customElements.get(confirmDialogTag)) return;
-      if (!dialog) {
-        dialog = document.createElement(confirmDialogTag);
-        dialog.addEventListener("confirm", () => this.onDialogConfirm());
-        dialog.addEventListener("cancel", () => this.onDialogCancel());
-        this._amDialogEl = dialog;
-      }
-      dialog.dataset.dialog = this._amDialog;
-      dialog.title = texts.title;
-      dialog.body = texts.body;
-      dialog.confirmLabel = texts.confirmLabel;
-      dialog.cancelLabel = texts.cancelLabel;
-      dialog.destructive = Boolean(texts.destructive);
-      dialog.blocking = Boolean(texts.blocking);
-      if (!dialog.parentNode) this.renderRoot.appendChild(dialog);
-      // Open last: the dialog focuses its heading once mounted.
-      if (!dialog.open) dialog.open = true;
+      if (!texts && this._amDialog) this._amDialog = null;
+      if (syncConfirmDialog(this, confirmDialogTag, texts)) this._amDialogEl.dataset.dialog = this._amDialog;
     }
 
     focusHole(key, {scroll = false} = {}) {

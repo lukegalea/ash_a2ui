@@ -254,6 +254,25 @@ fields still pending or missing, and its `confirm` asks before a save while
 any wait. See the `save_bar` entity docs and the admin catalog's 3.11
 changelog entry for the wire.
 
+On a record a person is still drafting, `show_always` (admin catalog 3.93)
+keeps the bar up while nothing changed: it reads `message_saved` with Save
+disabled, and turns into the unsaved bar once a change waits. A
+`leave_guard` on the bar (3.93) asks before the page is left while a change
+waits, as an `editable_document`'s does:
+
+```elixir
+save_bar do
+  context :statement
+  message "You have unsaved changes"
+  message_saved "All changes saved"
+  show_always :drafting
+
+  leave_guard do
+    title "Leave without saving?"
+  end
+end
+```
+
 ## Refreshes and transports
 
 Every action context on a context-enabled surface carries the current

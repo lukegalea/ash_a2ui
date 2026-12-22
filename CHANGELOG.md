@@ -8,6 +8,25 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: a save bar that stays on a record, and asks before the page is left
+
+Admin catalog 3.93.0.
+
+- `show_always` on a `save_bar` (`true`, or a boolean field of the bar's record, as `show_while_waiting` takes)
+  keeps the bar on a record a person is still drafting, so it no longer appears and disappears as they type and
+  clear. With nothing changed it reads `message_saved` (default "All changes saved"), Save is disabled and Discard
+  is not drawn; a change turns it into the unsaved bar, and Discard or a successful save turns it back. Where
+  `show_while_waiting` holds too, values waiting for review take precedence over the saved state. The renderer's
+  `saveBarState(props)` gains `saved`.
+- `leave_guard` on a `save_bar`, with the options and behaviour of an `editable_document`'s (3.31): once a change
+  waits under the bar, any link off the page and LiveView's back and forward ask first, closing or reloading the tab
+  shows the browser's prompt, and a successful save or Discard stands it down. A swap of the bar uses the document's
+  hooks: `dialog() === "leave"`, `dialogTexts()`, `discardAndLeave()` and `closeDialog()`.
+- The document and the bar share one leave guard (`priv/js/ash_admin_leave_guard.js`); the document's behaviour is
+  unchanged.
+- The catalog's `saveBar` gains the optional `showAlways`, `messageSaved` and `leaveGuard`. A renderer that ignores
+  them draws the bar as before.
+
 ### Changed: configuration reads go through scoped_env
 
 - Every `config :ash_a2ui` read (`:catalog`, `:judge`, `:world_provider`, `:actor`, `:task_wrapper`,
