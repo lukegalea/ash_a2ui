@@ -13,7 +13,8 @@ defmodule AshA2ui.Editable do
   action (see the editing-a-record-in-place section of the
   contexts-and-details topic). `visible` gates editing per record, and
   `update_action_when` names the records that save through another update
-  action.
+  action. A `record_choice` (a `:detail` card's, admin catalog 3.92) makes a
+  field's value one record the person picks, its options read as the actor.
   """
 
   defstruct [
@@ -21,6 +22,7 @@ defmodule AshA2ui.Editable do
     :visible,
     fields: [],
     update_action_when: [],
+    record_choices: [],
     __spark_metadata__: nil
   ]
 
@@ -28,6 +30,7 @@ defmodule AshA2ui.Editable do
           fields: [atom],
           update_action: atom | nil,
           visible: atom | nil,
-          update_action_when: [{atom, atom}]
+          update_action_when: [{atom, atom}],
+          record_choices: [AshA2ui.EditableDocument.RecordChoice.t()]
         }
 end

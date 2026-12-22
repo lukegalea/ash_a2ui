@@ -234,8 +234,9 @@ import {defineMatrixElement} from "./ash_admin_matrix.js";
 // 3.56: the entries of a `:tree`.
 import {defineTreeElement} from "./ash_admin_tree.js";
 
-// 3.22: the editable document, and the pure helpers a host's swap draws from.
-import {defineEditableDocumentElement} from "./ash_admin_editable_document.js";
+// 3.22: the editable document, and the pure helpers a host's swap draws from. A record input on a field edited in
+// place (3.92) searches and narrows its options as a record choice does.
+import {choiceOptions, defineEditableDocumentElement, searchSpec} from "./ash_admin_editable_document.js";
 import {defineFileUploadElement} from "./ash_admin_file_upload.js";
 export {
   HOLE_ATTRIBUTE,
@@ -377,7 +378,7 @@ export {EDITS_PATH, PREVIEW_PATH};
 /** Where a refused save writes each edited field's message. */
 export const EDIT_ERRORS_PATH = "/ui/edit_errors";
 
-const EDIT_INPUTS = ["text", "integer", "number", "date", "choice"];
+const EDIT_INPUTS = ["text", "integer", "number", "date", "choice", "record"];
 
 /** A fieldDisplay's `edit`, its `input` defaulted to text, or null. */
 export function editEntry(edit) {
@@ -401,22 +402,37 @@ export function editText(value) {
  * holds, `stored` the value it started from (`editValue`): a value back at
  * it drops the field's draft (and the card's entry once it holds none);
  * anything else is the draft, as text, with the card's `recordId`. Either
- * way the field's message from a refused save goes.
+ * way the field's message from a refused save goes. A record input's pick
+ * (3.92) passes the option's `label`, kept beside the value at
+ * `/ui/edits/<card>/labels/<field>` for the value to show; it goes with
+ * the draft.
  *
  * Each map is written whole (`/ui/edits`, `/ui/edit_errors`), never a path
  * inside it: a binding of the whole map (the saveBar's `edits`) sees only
  * the writes of its own path and its descendants' bindings.
  */
-export function writeDraft(dataModel, edit, {recordId, value, stored}) {
+export function writeDraft(dataModel, edit, {recordId, value, stored, label}) {
   const edits = jsonCopy(dataModel.get(EDITS_PATH));
   const card = edits[edit.component] && typeof edits[edit.component] === "object" ? edits[edit.component] : {};
   const values = card.values && typeof card.values === "object" ? {...card.values} : {};
+  const labels = card.labels && typeof card.labels === "object" ? {...card.labels} : {};
 
-  if (editText(value) === editText(stored)) delete values[edit.field];
-  else values[edit.field] = editText(value);
+  if (editText(value) === editText(stored)) {
+    delete values[edit.field];
+    delete labels[edit.field];
+  } else {
+    values[edit.field] = editText(value);
+    if (label === undefined || label === null) delete labels[edit.field];
+    else labels[edit.field] = String(label);
+  }
 
   if (Object.keys(values).length === 0) delete edits[edit.component];
-  else edits[edit.component] = {...card, recordId, values};
+  else {
+    const next = {...card, recordId, values};
+    if (Object.keys(labels).length === 0) delete next.labels;
+    else next.labels = labels;
+    edits[edit.component] = next;
+  }
   dataModel.set(EDITS_PATH, edits);
 
   const errors = jsonCopy(dataModel.get(EDIT_ERRORS_PATH));
@@ -680,7 +696,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.91.0";
+export const ADMIN_CATALOG_VERSION = "3.92.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1375,6 +1391,9 @@ export function buildSchemas(basicCatalog = null) {
       editVisible: DynamicValueSchema.nullable().optional(),
       editDraft: DynamicValueSchema.nullable().optional(),
       editError: DynamicValueSchema.nullable().optional(),
+      // 3.92: a record input's options ({label, value}) and the label of the record picked.
+      editOptions: DynamicValueSchema.nullable().optional(),
+      editLabel: DynamicValueSchema.nullable().optional(),
       // 3.15: the field worked out again with the unsaved changes ({value, steps?}).
       preview: DynamicValueSchema.nullable().optional(),
       weight: Num.optional(),
@@ -7685,6 +7704,34 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .field-edit-input[aria-invalid="true"] {
             border-color: var(--am-error);
           }
+          /* 3.92: a record input's options, under it. */
+          .field-edit-record {
+            display: inline-flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 24rem;
+          }
+          .field-edit-options {
+            list-style: none;
+            margin: var(--am-space-2xs) 0 0;
+            padding: var(--am-space-2xs) 0;
+            max-height: 16rem;
+            overflow-y: auto;
+            border: var(--am-border-width) solid var(--am-border);
+            border-radius: var(--am-radius-s);
+            background: var(--am-surface);
+          }
+          .field-edit-options li {
+            padding: var(--am-space-2xs) var(--am-space-xs);
+            cursor: pointer;
+          }
+          .field-edit-options li[aria-selected="true"] {
+            background: var(--am-surface-sunken);
+          }
+          .field-edit-options li[data-empty] {
+            cursor: default;
+            color: var(--am-text-muted);
+          }
           .field-edit-error {
             grid-column: 2;
             margin: 0;
@@ -7783,6 +7830,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       openEdit() {
         if (this._amEditing) return;
         this._amEditing = true;
+        this.openRecordEdit();
         this.requestUpdate();
         this.updateComplete.then(() => {
           const input = this.renderRoot?.querySelector?.("[data-a2ui-edit-input]");
@@ -7811,7 +7859,157 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       cancelEdit() {
         if (!this._amEditing) return;
         this._amEditing = false;
+        clearTimeout(this._amSearchTimer);
         this.requestUpdate();
+      }
+
+      // --- 3.92: a record input ------------------------------------------
+      //
+      // A search over the options the server read as the actor
+      // (`editOptions`), sent to the server as `edit.search` when it
+      // searches them, else narrowed by label. A pick keeps the option's
+      // value as the draft and its label beside it (`writeDraft`), and sends
+      // `edit.select`, for the server to read the record again. A swap
+      // calls `recordOptions`, `searchRecords` and `pickRecord`.
+
+      /** 3.92: the options a record input offers for what is typed. */
+      recordOptions(props, query = this._amQuery) {
+        const edit = editEntry(props?.edit);
+        const options = (Array.isArray(props?.editOptions) ? props.editOptions : [])
+          .filter((option) => option && option.value !== undefined && option.value !== null)
+          .map((option) => ({label: str(option.label) || str(option.value), value: str(option.value)}));
+        return choiceOptions({options, searchable: Boolean(edit?.search)}, query);
+      }
+
+      /** 3.92: opening a record input starts from no text, and a searched one from the first page again. */
+      openRecordEdit() {
+        const edit = editEntry(this.controller?.props?.edit);
+        if (edit?.input !== "record") return;
+        const searched = str(this._amQuery) !== "";
+        this._amQuery = "";
+        this._amActive = 0;
+        if (searched && edit.search) this.searchRecords("");
+      }
+
+      /** 3.92: has the server search a record input's options for `text`. */
+      searchRecords(text) {
+        const edit = editEntry(this.controller?.props?.edit);
+        const key = edit?.search?.context?.field;
+        const spec = searchSpec({searchAction: edit?.search}, key, text, ASH_A2UI_CATALOG_ID);
+        if (!spec || !this.context?.componentModel) return null;
+        return dispatchActionSpec(this.context, spec);
+      }
+
+      /** 3.92: keeps the record `option` ({label, value}; null clears the value) and has the server read it again. */
+      pickRecord(option) {
+        if (!this._amEditing) return;
+        this._amEditing = false;
+        clearTimeout(this._amSearchTimer);
+        const props = this.controller?.props;
+        const edit = editEntry(props?.edit);
+        const dataModel = this.context?.dataContext?.surface?.dataModel;
+        if (edit && dataModel) {
+          writeDraft(dataModel, edit, {
+            recordId: resolveEventContext(edit.recordId, dataModel),
+            value: option ? option.value : "",
+            stored: props.editValue,
+            label: option ? option.label : undefined,
+          });
+          const select = edit.select;
+          const changed = option && editText(option.value) !== editText(props.editValue);
+          if (changed && select && typeof select.action === "string" && this.context?.componentModel) {
+            dispatchActionSpec(this.context, {
+              name: select.action,
+              context: {...(select.context || {}), value: option.value},
+              catalogId: ASH_A2UI_CATALOG_ID,
+            });
+          }
+        }
+        this.requestUpdate();
+      }
+
+      onRecordInput(event, props) {
+        this._amQuery = event.currentTarget.value;
+        this._amActive = 0;
+        if (editEntry(props.edit).search) {
+          clearTimeout(this._amSearchTimer);
+          const text = this._amQuery;
+          this._amSearchTimer = setTimeout(() => this.searchRecords(text), 250);
+        }
+        this.requestUpdate();
+      }
+
+      onRecordKey(event, props) {
+        const options = this.recordOptions(props);
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          if (options.length === 0) return;
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          this._amActive = ((((this._amActive ?? 0) + step) % options.length) + options.length) % options.length;
+          this.requestUpdate();
+        } else if (event.key === "Enter") {
+          event.preventDefault();
+          const option = options[Math.min(this._amActive ?? 0, options.length - 1)];
+          if (option) this.pickRecord(option);
+          else if (str(this._amQuery).trim() === "") this.pickRecord(null);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          this.cancelEdit();
+        }
+      }
+
+      /** 3.92: a record input: a combobox over the options, and the options as a listbox (the empty words when none). */
+      renderRecordInput(props) {
+        const edit = editEntry(props.edit);
+        const options = this.recordOptions(props);
+        const active = Math.min(this._amActive ?? 0, options.length - 1);
+        const base = `${str(edit.component)}-${str(edit.field)}`;
+        const listId = `${base}-options`;
+        const optionId = (index) => `${base}-option-${index}`;
+        const label = str(props.label);
+        const invalid = str(props.editError) !== "";
+        return html`<span class="field-edit-record"
+          ><input
+            class="field-edit-input"
+            data-a2ui-edit-input
+            type="text"
+            role="combobox"
+            aria-label=${label}
+            aria-expanded="true"
+            aria-controls=${listId}
+            aria-autocomplete="list"
+            aria-activedescendant=${options.length > 0 ? optionId(active) : nothing}
+            aria-invalid=${invalid ? "true" : "false"}
+            placeholder=${this.shownText(props)}
+            .value=${str(this._amQuery)}
+            @input=${(event) => this.onRecordInput(event, props)}
+            @keydown=${(event) => this.onRecordKey(event, props)}
+            @blur=${() => this.cancelEdit()}
+          /><ul class="field-edit-options" id=${listId} role="listbox" aria-label=${label}>
+            ${options.length === 0
+              ? html`<li data-empty role="presentation">${str(edit.noOptionsLabel)}</li>`
+              : options.map(
+                  (option, index) => html`<li
+                    id=${optionId(index)}
+                    role="option"
+                    data-value=${option.value}
+                    aria-selected=${index === active ? "true" : "false"}
+                    @mousedown=${(event) => {
+                      event.preventDefault();
+                      this.pickRecord(option);
+                    }}
+                  >${option.label}</li>`,
+                )}
+          </ul></span
+        >`;
+      }
+
+      /** 3.92: the words the value is shown in while it has a draft: a record's label, else the draft. */
+      shownText(props) {
+        if (!hasDraft(props?.editDraft)) return str(props?.value);
+        const label = str(props.editLabel);
+        return label !== "" ? label : editText(props.editDraft);
       }
 
       /** 3.11: Enter keeps the input's value, Escape drops it. */
@@ -7834,6 +8032,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const invalid = str(props.editError) !== "";
         const keydown = (event) => this.onEditKeydown(event);
         const blur = (event) => this.commitEdit(event.target.value);
+
+        if (edit.input === "record") return this.renderRecordInput(props);
 
         if (edit.input === "choice") {
           const options = Array.isArray(edit.options) ? edit.options : [];
@@ -7859,7 +8059,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const error = str(props.editError);
         const empty = props.value == null || props.value === "";
         const shown = draft
-          ? editText(props.editDraft)
+          ? this.shownText(props)
           : empty
             ? str(props.emptyReason) || str(props.emptyText) || (review?.stateLabel ?? "")
             : renderValue(props.value, props.format);

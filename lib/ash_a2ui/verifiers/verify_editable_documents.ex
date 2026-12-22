@@ -295,6 +295,13 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
     end
   end
 
+  @doc false
+  # What is wrong with a record choice's resource and its options, or nil.
+  # Shared with the record choices of editable detail cards (catalog 3.92,
+  # `AshA2ui.Verifiers.VerifyEditable`).
+  @spec record_choice_error(AshA2ui.EditableDocument.RecordChoice.t()) :: String.t() | nil
+  def record_choice_error(choice), do: choice_resource_error(choice)
+
   defp choice_resource_error(%{resource: resource} = choice) do
     cond do
       not Code.ensure_loaded?(resource) ->

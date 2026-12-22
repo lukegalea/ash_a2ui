@@ -3477,7 +3477,7 @@ defmodule AshA2ui.Encoder do
           "field" => to_string(field),
           "recordId" => %{"@path" => "#{base}/id"}
         }
-        |> Map.merge(edit_input(view, resource, editable.edits[field]))
+        |> Map.merge(field_edit_input(view, resource, detail, field))
 
       display
       |> Map.put("edit", edit)
@@ -3487,6 +3487,7 @@ defmodule AshA2ui.Encoder do
       })
       |> Map.put("editDraft", %{"@path" => "/ui/edits/#{detail.name}/values/#{field}"})
       |> Map.put("editError", %{"@path" => "/ui/edit_errors/#{detail.name}/#{field}"})
+      |> put_edit_choice(detail, field)
     else
       display
     end
@@ -3513,9 +3514,53 @@ defmodule AshA2ui.Encoder do
       else: display
   end
 
+  # Catalog 3.92: a record choice binds its options (`/options/<card>.<field>`,
+  # read as the actor; searched there) and the label of the record picked
+  # (`/ui/edits/<card>/labels/<field>`, beside its value, absent while there
+  # is none).
+  defp put_edit_choice(display, detail, field) do
+    if ResolvedView.edit_choice(detail, field) do
+      display
+      |> Map.put("editOptions", %{
+        "@path" => "/options/#{ResolvedView.edit_choice_key(detail.name, field)}"
+      })
+      |> Map.put("editLabel", %{"@path" => "/ui/edits/#{detail.name}/labels/#{field}"})
+    else
+      display
+    end
+  end
+
   # The input an edited attribute takes, from its type: a choice of an
   # enum's or `one_of`'s values, a number, a date, else text. A field
-  # edited through a relationship takes the related attribute's.
+  # edited through a relationship takes the related attribute's. A record
+  # choice (catalog 3.92) is a record input: its search, when it declares
+  # `option_search`, and the pick the server reads again.
+  defp field_edit_input(view, resource, detail, field) do
+    case ResolvedView.edit_choice(detail, field) do
+      nil -> edit_input(view, resource, detail.editable.edits[field])
+      source -> record_edit_input(view, detail, field, source)
+    end
+  end
+
+  defp record_edit_input(view, detail, field, source) do
+    key = ResolvedView.edit_choice_key(detail.name, field)
+
+    %{
+      "input" => "record",
+      "select" => %{
+        "action" => "option_select",
+        "context" => %{"component" => to_string(detail.name), "field" => to_string(field)}
+      },
+      "noOptionsLabel" => L10n.t(view.l10n, msg("No matches"))
+    }
+    |> maybe_put(
+      "search",
+      if(source.search_fields != [],
+        do: %{"action" => "option_search", "context" => %{"field" => key}}
+      )
+    )
+  end
+
   defp edit_input(view, resource, edit) do
     {resource, attr} = ResolvedView.edit_target(resource, edit)
 

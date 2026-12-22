@@ -3151,6 +3151,51 @@ defmodule AshA2ui do
     ]
   }
 
+  @editable_record_choice %Spark.Dsl.Entity{
+    name: :record_choice,
+    describe: """
+    `:detail` only (admin catalog 3.92): an editable field whose value is one
+    record the person picks, such as a `belongs_to` source attribute or an
+    argument the update action passes to a relationship. It names one of the
+    `editable` block's `fields`. The options are a read of `resource`
+    through `read_action` run as the actor (and tenant), so a record the
+    actor cannot read is never offered; each is labelled by `option_label`
+    and stands for its `option_value` (the primary key by default); with
+    `option_search` the person searches them by text. The chosen value waits
+    at `/ui/edits/<card>/values/<field>` until the save bar saves it. The
+    server reads the chosen record again as the actor when it is picked and
+    when it is saved: a value the actor cannot read is refused at the
+    field's input. The same entity as `record_choice` in `editable_document`.
+    """,
+    examples: [
+      """
+      editable do
+        fields [:title, :payee_name]
+        update_action :correct
+
+        record_choice :payee_name do
+          resource MyApp.Payee
+          read_action :active
+          option_label :name
+          option_search [:name, :city]
+        end
+      end
+      """
+    ],
+    target: AshA2ui.EditableDocument.RecordChoice,
+    args: [:name],
+    schema:
+      Keyword.put(@editable_document_record_choice.schema, :name,
+        type: :atom,
+        required: true,
+        doc: """
+        The editable field the choice fills. The attribute or argument it
+        edits (the field's `edit`, else the field) takes the chosen value,
+        cast by its own type.
+        """
+      )
+  }
+
   @editable %Spark.Dsl.Entity{
     name: :editable,
     describe: """
@@ -3175,8 +3220,9 @@ defmodule AshA2ui do
     transaction). A field's `edit` names the attribute it edits when the
     field shown is a display calculation. `visible` gates editing per
     record, on the server too, and `update_action_when` saves some records
-    through another update action. The basic catalog draws the card
-    read-only.
+    through another update action. A `record_choice` (admin catalog 3.92)
+    makes a field's value a record the person picks from a searchable list.
+    The basic catalog draws the card read-only.
     """,
     examples: [
       """
@@ -3199,6 +3245,7 @@ defmodule AshA2ui do
       """
     ],
     target: AshA2ui.Editable,
+    entities: [record_choices: [@editable_record_choice]],
     schema: [
       fields: [
         type: {:list, :atom},

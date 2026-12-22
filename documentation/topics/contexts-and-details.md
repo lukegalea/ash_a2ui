@@ -254,6 +254,48 @@ fields still pending or missing, and its `confirm` asks before a save while
 any wait. See the `save_bar` entity docs and the admin catalog's 3.11
 changelog entry for the wire.
 
+#### A value that names another record
+
+A field whose value is another record's id (a `belongs_to` source attribute,
+or an argument the update action passes to a relationship) is picked from a
+list with a `record_choice` inside `editable` (admin catalog 3.92):
+
+```elixir
+component :detail, :facts do
+  context :bill
+  fields [:title, :payee_name]
+
+  editable do
+    fields [:title, :payee_name]
+    update_action :correct
+
+    record_choice :payee_name do
+      resource MyApp.Payee
+      read_action :active
+      option_label :name
+      option_search [:name, :city]
+    end
+  end
+end
+
+field :payee_name do
+  edit :payee_id
+end
+```
+
+The options are read through `read_action` as the actor, with the surface's
+tenant, into `/options/<card>.<field>`; `option_search` makes typing search
+them on the server (`"option_search"` with `"field" => "<card>.<field>"`),
+else the input narrows them by label. A pick waits like any other change, at
+`/ui/edits/<card>/values/<field>`, with its label at
+`/ui/edits/<card>/labels/<field>` for the card to show. It sends
+`"option_select"` (`"component"`, `"field"`, `"value"`), which reads the
+record again as the actor and writes a refusal to
+`/ui/edit_errors/<card>/<field>`; `"save_changes"` reads every picked record
+again before the update action runs, so an id the actor cannot read is
+refused at the field's input and nothing is saved. A "create new" entry at
+the foot of the options is not offered yet.
+
 ## Refreshes and transports
 
 Every action context on a context-enabled surface carries the current
