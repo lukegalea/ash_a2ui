@@ -102,6 +102,15 @@ end
   draws with basic components keeps the admin picker, with the counts.
   Prefer these to tabs of your own that link to
   `?q[preset]=...`.
+- **A table named after its preset.** `table_label "Archived orders"` on a
+  preset names the table while that preset is selected: the runner writes
+  the (translated) name to `/query/tableLabel`, and the admin grid's
+  accessible name (`dataGrid` `label`, catalog 3.97) and the basic heading
+  bind to it, so a screen reader hears "Archived orders" on the Archived
+  tab and "Orders" on the other. Every preset of the query declares one or
+  none does, and the query needs a `default_preset` (the verifier says so):
+  every state names the table. A query whose presets declare none sends
+  what it did.
 - `apply_on_change true` applies the query as its controls change (search
   after a 300 ms pause) instead of on Apply. The Apply button stays in the
   tree; renderers that honour the `/query` state's `autoApply` hide it.

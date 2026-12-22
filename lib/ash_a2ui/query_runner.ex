@@ -22,6 +22,7 @@ defmodule AshA2ui.QueryRunner do
         "ranges" => %{"inserted_at" => %{"from" => "", "to" => ""}},
                                                             # only when the query declares range_filters
         "preset" => "pending",                              # only when the query declares presets
+        "tableLabel" => "Pending orders",                   # only when its presets declare table_label
         "autoApply" => %{"debounceMs" => 300},              # only on apply_on_change queries
         "facets" => %{"status" => %{"open" => 3}},          # only with facet_counts
         "presetCounts" => %{"open" => 12, "closed" => 40},  # only with preset_counts
@@ -289,6 +290,7 @@ defmodule AshA2ui.QueryRunner do
     |> put_window_state(params)
     |> put_auto_apply_state(query)
     |> put_controls_hidden(query, params)
+    |> put_table_label(query, params, l10n)
     |> put_facets_state(query)
     |> put_preset_counts_state(query, l10n)
     |> put_options_state(query)
@@ -326,6 +328,23 @@ defmodule AshA2ui.QueryRunner do
     if Enum.any?(query.presets, &Map.get(&1, :hide_controls, false)) do
       preset = preset_entity(query, params.preset)
       Map.put(state, "controlsHidden", !!(preset && Map.get(preset, :hide_controls, false)))
+    else
+      state
+    end
+  end
+
+  # "tableLabel" exists only on queries whose presets name the table: the
+  # selected preset's `table_label`, translated. The table's accessible name
+  # (and the basic heading) bind to it, so the name follows the preset.
+  defp put_table_label(state, query, params, l10n) do
+    if AshA2ui.Query.table_labels?(query) do
+      label =
+        case preset_entity(query, params.preset) do
+          %{table_label: text} when is_binary(text) -> AshA2ui.Label.translate(l10n, text)
+          _none -> ""
+        end
+
+      Map.put(state, "tableLabel", label)
     else
       state
     end

@@ -46,7 +46,9 @@ defmodule AshA2ui.Encoder do
       without scrolling
     * `context_<name>` — the pickers of declared contexts
     * then, per `:table` (in declaration order):
-    * `table_heading` — `Text` (h2) with the humanized resource name
+    * `table_heading` — `Text` (h2) with the humanized resource name (bound
+      to `/query/tableLabel`, the selected preset's name for the table, when
+      the query's presets declare `table_label`)
     * `query_controls` — only when the table declares a `query` with search,
       presets, filters or range filters (a query for sort and page size
       alone gets no controls): a `Row` of a
@@ -2094,7 +2096,7 @@ defmodule AshA2ui.Encoder do
         "columns" => admin_columns(view, table),
         "rows" => %{"@path" => table.records_path},
         "rowId" => "id",
-        "label" => Experience.collection_label(view, table),
+        "label" => table_label(table, Experience.collection_label(view, table)),
         "rowActions" => row_actions,
         "children" => ["empty_state#{sfx}" | pagination_children] ++ prompt_ids
       }
@@ -4046,11 +4048,21 @@ defmodule AshA2ui.Encoder do
         %{
           "id" => "table_heading#{sfx}",
           "component" => "Text",
-          "text" => heading(2, heading)
+          "text" => heading(2, table_label(table, heading))
         }
         | card_header_components(view, table.component, sfx) ++
             collection_components(view, table, sfx)
       ] ++ table_footer_components(view, table, sfx) ++ bulk_toolbar_components(view, table, sfx)
+  end
+
+  # A table whose query's presets name it (`table_label`) is named by the
+  # selected preset: its name binds `<query>/tableLabel`, which the runner
+  # writes. A section is headed by its value, never by a preset.
+  defp table_label(table, static) do
+    if Map.get(table, :section) == nil and table.query != nil and
+         AshA2ui.Query.table_labels?(table.query),
+       do: %{"@path" => "#{table.query_path}/tableLabel"},
+       else: static
   end
 
   # A group of a list grouped by its own rows (`from_rows? true`) is headed

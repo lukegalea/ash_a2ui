@@ -69,3 +69,4 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0060](0060-an-address-naming-a-single-table-may-wrap-its-query-in-the-tables-name.md) | An address naming a single table may wrap its query in the table's name | proposed |
 | [0061](0061-presets-are-tabs-with-their-counts.md) | A query's presets are tabs, each with its count | proposed |
 | [0062](0062-an-act-asks-for-what-it-needs.md) | An act asks for what it needs before it is run | proposed |
+| [0063](0063-a-table-is-named-after-its-preset.md) | A table is named after the preset it shows | proposed |

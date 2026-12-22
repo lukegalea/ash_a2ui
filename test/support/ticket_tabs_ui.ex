@@ -223,3 +223,80 @@ defmodule AshA2ui.Test.Calendar.CountedPresetUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.TicketNamedTabsUI do
+  @moduledoc """
+  `AshA2ui.Test.TicketTabsUI` with each preset naming the table
+  (`table_label`): the table's name follows the chosen tab.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.TabTicket
+    surface_id "ticket_named_tabs"
+
+    query :default do
+      search_fields [:title]
+      sortable [:title]
+      default_sort title: :asc
+      default_preset :open
+      preset_display :tabs
+
+      preset :open do
+        filter status: :open
+        table_label "Open tickets"
+      end
+
+      preset :closed do
+        filter status: :closed
+        table_label "Closed tickets"
+      end
+    end
+
+    component :table do
+      fields [:title, :status]
+      query :default
+    end
+  end
+end
+
+defmodule AshA2ui.Test.TicketNamedTablesUI do
+  @moduledoc """
+  Two tables on one surface: `:tickets`, whose presets name it, and
+  `:all_tickets` without a query. The name of `:tickets` is at
+  `/query/tickets/tableLabel`.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.TabTicket
+    surface_id "ticket_named_tables"
+
+    query :default do
+      sortable [:title]
+      default_sort title: :asc
+      default_preset :open
+
+      preset :open do
+        filter status: :open
+        table_label "Open tickets"
+      end
+
+      preset :closed do
+        filter status: :closed
+        table_label "Closed tickets"
+      end
+    end
+
+    component :table, :tickets do
+      fields [:title, :status]
+      query :default
+    end
+
+    component :table, :all_tickets do
+      fields [:title, :status]
+    end
+  end
+end

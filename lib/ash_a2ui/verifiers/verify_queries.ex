@@ -21,6 +21,8 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
       public expression calculations with castable values, and `read_action`
       must name a `:read` action of the resource,
     * `default_preset` must name a declared preset,
+    * a preset `table_label` is declared on every preset of the query or on
+      none, and needs a `default_preset`,
     * `preset_counts` and `preset_display :tabs` need presets, and tabs need
       the picker they are drawn in place of (not `preset_picker false`),
     * `card` entities must have unique names, and each must set at least one
@@ -792,8 +794,45 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
   defp verify_presets(query, ctx) do
     with :ok <- verify_unique_preset_names(query, ctx.module),
          :ok <- verify_preset_definitions(query, ctx),
-         :ok <- verify_default_preset(query, ctx.module) do
+         :ok <- verify_default_preset(query, ctx.module),
+         :ok <- verify_table_labels(query, ctx.module) do
       verify_preset_display(query, ctx.module)
+    end
+  end
+
+  # A preset's table_label names the table while it is selected. Every state
+  # of the query must name it: every preset declares one or none does, and a
+  # default_preset rules out the state with no preset ("All").
+  defp verify_table_labels(query, module) do
+    {named, unnamed} = Enum.split_with(query.presets, & &1.table_label)
+
+    cond do
+      named == [] ->
+        :ok
+
+      unnamed != [] ->
+        {:error,
+         preset_error(
+           query,
+           hd(unnamed).name,
+           module,
+           "declares no table_label, but #{inspect(Enum.map(named, & &1.name))} do: " <>
+             "every preset of a query names the table or none does"
+         )}
+
+      query.default_preset == nil ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :query, query.name, :default_preset],
+           message:
+             "query #{inspect(query.name)} has presets with a table_label but no " <>
+               "default_preset: without one, the state with no preset (\"All\") " <>
+               "has no name for the table"
+         )}
+
+      true ->
+        :ok
     end
   end
 

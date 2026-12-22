@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.96.0",
+        "version": "3.97.0",
         "changelog": {
+          "3.97.0": "Additive: a dataGrid's label may be a binding as well as a literal, {\"@path\": \"/query/tableLabel\"} (or /query/<table>/tableLabel), the name the selected preset gives the table, so the table's accessible name follows the preset. Sent bound only for a query whose presets declare table_label, so every other payload is unchanged. A renderer that resolves the label as a DynamicString needs no change; one that reads it as a plain string has no name for the table and says what it says without one. The catalogId is unchanged.",
           "3.96.0": "Additive: record on a fieldDisplay's edit input, a value that is one record the person picks: a search over editOptions (bound to /options/<card>.<field>, read as the actor), sent to the server as edit.search when it declares one, else narrowed by label. A pick writes the option's value to editDraft and its label to editLabel (/ui/edits/<card>/labels/<field>), and sends edit.select (option_select) with the value; the server reads the record again and writes a refusal to editError. The save reads it again too. Sent only for a field that declares a record_choice, so every other payload is unchanged. A renderer that does not know the input draws it as text. The catalogId is unchanged.",
           "3.95.0": "Additive: the placed review state, for a value the application wrote into the document (a template filled from the record) rather than read from it. The review a fieldDisplay binds as review, a dataGrid column binds as review or a subtitle as reviewPath, and a pairs item carries may have state placed, with stateLabel its words (\"Placed in the document\", translated) and the citation of the others (page, pageLabel, href, quote). It is drawn neutral: its state as a neutral badge and its page tag, the value never highlighted, and no review action. With boxes, its page tag and its regions in a documentPane link both ways (3.8) as a cited value's do. A saveBar counts it neither in status (it does not wait) nor in statusReviewed, and a review summary (_review_rows, _review_summary_<component>) never counts it. A documentViewer region may have state placed too (a region no field cites), drawn outlined in a neutral border with no fill; selected it keeps its border in the focus colour (drawn placed-selected), and linked it is drawn linked as any region. strings gains placed, its state word. A renderer that does not know the state draws the value with no review (fieldDisplay, dataGrid) and the region as pending (documentViewer). The catalogId is unchanged.",
           "3.94.0": "Additive: shownByDefault on a documentPane's document (/detail/<context>/_document_<name>), a boolean sent only for a pane that declares shown_when: whether the record opens the pane by default. The server writes shown from it (true where the address names no state), and an address may now close a pane as well as open it (?<url_param>=hidden), which such a pane's switch writes. Every other payload is unchanged. A renderer reads shown as before and needs no change: it may ignore shownByDefault. The catalogId is unchanged.",
@@ -1035,8 +1036,8 @@
           "description": "Row-relative data path for row identity (\"id\")."
         },
         "label": {
-          "type": "string",
-          "description": "Accessible collection name (e.g. \"Appointments\")."
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Accessible collection name (e.g. \"Appointments\"): a literal, or (3.97) a binding to the query state's tableLabel, the selected preset's name for the table."
         },
         "rowActions": {
           "type": "array",

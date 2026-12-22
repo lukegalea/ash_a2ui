@@ -397,8 +397,10 @@ defmodule AshA2ui.Gettext.Metadata do
           text != "",
           do: text
 
+    table_labels = for preset <- query.presets, preset.table_label, do: preset.table_label
+
     Enum.reject([query.search_placeholder, clear_action(query)], &is_nil/1) ++
-      Keyword.values(query.filter_hints) ++ state_texts
+      Keyword.values(query.filter_hints) ++ state_texts ++ table_labels
   end
 
   defp clear_action(%{no_results_state: nil}), do: nil

@@ -1936,6 +1936,18 @@ defmodule AshA2ui do
         (only on queries with such a preset); renderers that honour it hide
         the controls row.
         """
+      ],
+      table_label: [
+        type: :string,
+        doc: """
+        The table's name while this preset is selected, e.g. `table_label
+        "Archived orders"`, translated like a label. The `/query` state
+        carries it as `"tableLabel"` (only on queries whose presets declare
+        one), and the table's accessible name, and the basic catalog's
+        heading, bind to it, so the name follows the selected preset. Every
+        preset of the query declares one or none does, and the query needs a
+        `default_preset`, so that every state names the table.
+        """
       ]
     ]
   }
