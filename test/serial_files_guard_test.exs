@@ -76,23 +76,10 @@ defmodule AshA2ui.SerialFilesGuardTest do
       test/world_live_test.exs
       test/world_plug_test.exs
     ),
-    # Writing helpers an async file may call, and why that is safe.
+    # Writing helpers an async file may call, and why that is safe. Each names the function that
+    # makes the write; the helpers that reach it only through that function need no entry.
     helper_write_allow: %{
-      {AshA2ui.Test.SchemaHelper, :assert_valid_agent_message} =>
-        "memoises the parsed schema in :persistent_term: the same value for every test",
-      {AshA2ui.Test.SchemaHelper, :assert_valid_agent_messages} =>
-        "memoises the parsed schema in :persistent_term: the same value for every test",
-      {AshA2ui.Test.SchemaHelper, :assert_valid_catalog} =>
-        "memoises the parsed schema in :persistent_term: the same value for every test",
-      {AshA2ui.Test.SchemaHelper, :assert_valid_renderer_message} =>
-        "memoises the parsed schema in :persistent_term: the same value for every test",
       {AshA2ui.Test.SchemaHelper, :spec_schema} =>
-        "memoises the parsed schema in :persistent_term: the same value for every test",
-      {AshA2ui.Test.SchemaHelper, :validate_agent_message} =>
-        "memoises the parsed schema in :persistent_term: the same value for every test",
-      {AshA2ui.Test.SchemaHelper, :validate_catalog} =>
-        "memoises the parsed schema in :persistent_term: the same value for every test",
-      {AshA2ui.Test.SchemaHelper, :validate_renderer_message} =>
         "memoises the parsed schema in :persistent_term: the same value for every test"
     }
 end
