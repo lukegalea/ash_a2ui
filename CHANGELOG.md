@@ -8,6 +8,25 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: a document pane open by default on some records (admin catalog 3.94.0)
+
+- `document_pane` takes `shown_when :field`, a public boolean attribute, calculation or aggregate of its context's
+  resource. With no `?<url_param>` in the address, the pane opens on a record where the field is true (a draft whose
+  values were just filled into its document, checked against it) and stays closed on any other.
+- The address still wins: `?<url_param>=shown` opens the pane and `?<url_param>=hidden` closes it, on any record.
+  Such a pane's switch writes both words, so once a person has used it the address decides, and back, forward and
+  shared links keep their choice. A pane without `shown_when` is unchanged: closing it leaves no parameter.
+- The record's document carries the record's answer as `shownByDefault` (sent only for a pane with `shown_when`), and
+  the surface is built with the pane open where it is true and the address says nothing. In
+  `AshA2ui.LiveRenderer`, `:ash_a2ui_document_state` and `:ash_a2ui_document_shown` report the pane as drawn, and a
+  context change to a record that opens or closes it shows or hides the pane.
+- `AshA2ui.DocumentPane.url_state/2` now also reports a pane the address closes (`%{"<name>" => false}`), so
+  `build_surface/2` keeps it closed; `url_state/3` takes the context records and reports the panes as drawn.
+  `address/2` and `shown_by_default?/2` are new.
+- The compiler refuses a `shown_when` that is not a public field of the context's resource, or an attribute or
+  calculation that is not a boolean. A composed surface's `document_pane` takes `shown_when` as well.
+- A renderer needs no change: it draws `shown` as before.
+
 ### Added: a save bar that stays on a record, and asks before the page is left
 
 Admin catalog 3.93.0.

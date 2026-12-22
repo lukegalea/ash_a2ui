@@ -810,6 +810,7 @@ defmodule AshA2ui.Dynamic.Importer do
               "source" => to_string(pane.source)
             }
             |> put_opt("regions", pane.regions)
+            |> put_opt("shown_when", pane.shown_when)
             |> put_value("label", pane.label)
             |> put_value("description", pane.description)
 

@@ -1133,6 +1133,10 @@ msgstr ""
 msgid "Dossiers of %{owner} in %{group}."
 msgstr ""
 
+#: test/support/filled_draft_ui.ex:1
+msgid "Draft"
+msgstr ""
+
 #: test/support/manifest_note.ex:1
 msgctxt "one_of:stage"
 msgid "Draft"
@@ -1375,6 +1379,10 @@ msgstr ""
 
 #: test/support/dossier_described_by_page_ui.ex:1
 msgid "Fill in the details yourself, then continue."
+msgstr ""
+
+#: test/support/filled_draft_ui.ex:1
+msgid "Filled"
 msgstr ""
 
 #: test/support/dossier_message_link_ui.ex:1
@@ -3542,6 +3550,7 @@ msgstr ""
 #: test/support/docket.ex:57
 #: test/support/document_visits_ui.ex:1
 #: test/support/dossier_notes_review_ui.ex:1
+#: test/support/filled_draft_ui.ex:1
 #: test/support/finding_fields_ui.ex:1
 #: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/grouped_visits_ui.ex:1

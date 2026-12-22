@@ -327,6 +327,7 @@ spark_locals_without_parens = [
   show_always: 1,
   show_while_waiting: 1,
   shown: 1,
+  shown_when: 1,
   sign: 1,
   simulated: 1,
   skip_when_page: 1,
