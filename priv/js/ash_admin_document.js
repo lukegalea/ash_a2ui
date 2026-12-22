@@ -57,7 +57,10 @@
  * The pure helpers (regions, states, hrefs, zoom) are exported for tests.
  */
 
-/** The region states (catalog 3.4). */
+/**
+ * The region states (catalog 3.4; 3.95 adds `placed`, a value the
+ * application wrote into the document, drawn neutral).
+ */
 export const REGION_STATES = Object.freeze([
   "pending",
   "reviewed",
@@ -65,6 +68,7 @@ export const REGION_STATES = Object.freeze([
   "reviewed-selected",
   "linked",
   "empty",
+  "placed",
 ]);
 
 /**
@@ -157,12 +161,14 @@ export function drawnState(region, selectedId, {linked = null, linkedState = () 
 
 /**
  * A state as its selected form: pending is selected, reviewed is
- * reviewed-selected; linked and empty keep their state. A host whose
+ * reviewed-selected, placed is placed-selected (3.95: still neutral, with
+ * the focus border); linked and empty keep their state. A host whose
  * linked regions read as selected returns it from `linkedState`.
  */
 export function selectedState(state) {
   if (state === "reviewed" || state === "reviewed-selected") return "reviewed-selected";
   if (state === "pending" || state === "selected") return "selected";
+  if (state === "placed" || state === "placed-selected") return "placed-selected";
   return state;
 }
 
@@ -279,6 +285,7 @@ const DEFAULT_STRINGS = {
   pending: "Not reviewed",
   reviewed: "Reviewed",
   empty: "Not found in the document",
+  placed: "Placed in the document",
 };
 
 const sameIds = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((id, i) => id === b[i]);
@@ -290,6 +297,8 @@ const STATE_WORD = {
   reviewed: "reviewed",
   "reviewed-selected": "reviewed",
   empty: "empty",
+  placed: "placed",
+  "placed-selected": "placed",
 };
 
 /**
@@ -539,6 +548,16 @@ export function defineDocumentElements({
           }
           .region[data-state="empty"] {
             background: var(--ash-admin-region-empty, var(--am-gray-subtle));
+          }
+          /* 3.95: a value the application wrote into the document: neutral,
+             outlined rather than filled, so it never reads as one to review. */
+          .region[data-state="placed"],
+          .region[data-state="placed-selected"] {
+            background: var(--ash-admin-region-placed, transparent);
+            border-color: var(--ash-admin-region-placed-border, var(--am-border-strong));
+          }
+          .region[data-state="placed-selected"] {
+            border-color: var(--am-focus);
           }
           .region:focus-visible {
             outline: 2px solid var(--am-focus);

@@ -290,7 +290,9 @@ export {REGION_ATTRIBUTE};
 
 // 3.1: the review a review field binds, {state, stateLabel, page?,
 // pageLabel?, href?, quote?}; anything without a known state is none.
-const REVIEW_STATES = ["pending", "reviewed", "missing"];
+// 3.95: placed, a value the application wrote into the document: drawn
+// neutral, never highlighted or counted, with no review to do.
+const REVIEW_STATES = ["pending", "reviewed", "missing", "placed"];
 
 function reviewEntry(value) {
   if (!value || typeof value !== "object" || !REVIEW_STATES.includes(value.state)) return null;
@@ -703,7 +705,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.94.0";
+export const ADMIN_CATALOG_VERSION = "3.95.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -8425,7 +8427,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     customElements.define(tag, AshAdminSaveBar);
   }
 
-  const REVIEW_TONES = { pending: "warning", reviewed: "success", missing: "neutral" };
+  const REVIEW_TONES = { pending: "warning", reviewed: "success", missing: "neutral", placed: "neutral" };
 
   // The state in words as a badge, then the page tag: a link to the source
   // when there is an address, its quote as the tooltip.

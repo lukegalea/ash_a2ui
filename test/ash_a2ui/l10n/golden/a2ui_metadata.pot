@@ -11,6 +11,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Domain: a2ui_metadata\n"
 
+#: test/support/filled_agreement_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
 msgid "%{count} checked"
 msgstr ""
@@ -20,6 +21,7 @@ msgid "%{count} pending review"
 msgstr ""
 
 #: test/support/dossier_lines_save_bar_ui.ex:1
+#: test/support/filled_agreement_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
 msgid "%{count} to check"
 msgstr ""
@@ -106,6 +108,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:367
 #: test/support/agreement_document_ui.ex:427
 #: test/support/agreement_document_ui.ex:459
+#: test/support/filled_agreement_ui.ex:1
 msgid "Agreement"
 msgstr ""
 
@@ -1362,6 +1365,7 @@ msgstr ""
 #: test/support/agreement_document_ui.ex:459
 #: test/support/agreement_document_ui.ex:75
 #: test/support/desk.ex:135
+#: test/support/filled_agreement_ui.ex:1
 msgid "Fee"
 msgstr ""
 
@@ -1904,6 +1908,7 @@ msgstr ""
 #: test/support/export_contract.ex:103
 #: test/support/export_contract.ex:145
 #: test/support/export_contract.ex:164
+#: test/support/filled_agreement_ui.ex:1
 #: test/support/graph.ex:87
 #: test/support/host_word.ex:143
 #: test/support/host_word.ex:222
@@ -3462,6 +3467,7 @@ msgstr ""
 msgid "Term"
 msgstr ""
 
+#: test/support/filled_agreement_ui.ex:1
 #: test/support/lease_edit_ui.ex:1
 msgid "Terms"
 msgstr ""
@@ -3925,6 +3931,7 @@ msgid "Yearly rent"
 msgstr ""
 
 #: test/support/dossier_lines_save_bar_ui.ex:1
+#: test/support/filled_agreement_ui.ex:1
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
 msgid "You have unsaved changes"

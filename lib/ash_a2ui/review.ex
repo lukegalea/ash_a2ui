@@ -5,8 +5,10 @@ defmodule AshA2ui.Review do
 
   The named attribute or calculation holds a map with a `state`, one of
   `"pending"` (filled in automatically, nobody has checked it yet),
-  `"reviewed"` (a person checked it) or `"missing"` (looked for and not
-  found), and an optional citation: `page` (the page of the source document
+  `"reviewed"` (a person checked it), `"missing"` (looked for and not
+  found) or `"placed"` (admin catalog 3.95: the application wrote the value
+  into the document, a template filled from the record, so there is
+  nothing to review), and an optional citation: `page` (the page of the source document
   the value came from), `href` (an address that opens the source there),
   `quote` (the words the value was read from) and `boxes` (where on its
   pages the value sits, for a document pane: see `AshA2ui.DocumentPane`).
@@ -23,6 +25,11 @@ defmodule AshA2ui.Review do
         "boxes" => [%{"page" => 3, "x" => 0.1, "y" => 0.42,
                       "width" => 0.3, "height" => 0.02}]   # only when present
       }
+
+  A `placed` review is a citation only: its page tag and its boxes link to
+  the document as the others do, drawn neutral, with no review action, and
+  neither the save bar (`AshA2ui.SaveBar`) nor a review summary
+  (`AshA2ui.ReviewSummary`) counts it.
 
   Each box is a rectangle on a page, as fractions of the page from its
   top-left corner (`x` and `width` of its width, `y` and `height` of its
@@ -46,7 +53,7 @@ defmodule AshA2ui.Review do
 
   alias AshA2ui.L10n
 
-  @states ~w(pending reviewed missing)
+  @states ~w(pending reviewed missing placed)
 
   @typedoc "One review on the wire."
   @type review :: %{optional(String.t()) => String.t() | pos_integer}
@@ -153,6 +160,7 @@ defmodule AshA2ui.Review do
   defp state_label(l10n, "pending"), do: L10n.t(l10n, msg("Not reviewed"))
   defp state_label(l10n, "reviewed"), do: L10n.t(l10n, msg("Reviewed"))
   defp state_label(l10n, "missing"), do: L10n.t(l10n, msg("Not found in the document"))
+  defp state_label(l10n, "placed"), do: L10n.t(l10n, msg("Placed in the document"))
 
   defp page_label(l10n, page), do: L10n.t(l10n, msg("p. %{page}"), page: page)
 end

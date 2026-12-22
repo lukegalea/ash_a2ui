@@ -8,6 +8,23 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: a placed review state, for values written into the document (admin catalog 3.95.0)
+
+- A field's review (`AshA2ui.Review`) may now be `placed`: a value the application wrote into the
+  document (a template filled from the record) rather than read from it. It carries `page` and
+  `boxes` like the other states, and its `stateLabel` is "Placed in the document", a library string.
+- The stock `fieldDisplay` and `dataGrid` cell draw its state as a neutral badge beside the page
+  tag, without the pending highlight, and offer no review action. With boxes, its page tag and its
+  document-pane region link both ways (3.8).
+- The save bar counts it in neither `status` nor `status_reviewed`, and `_review_rows` and every
+  `review_summary` leave it out.
+- A document pane's `regions` accept `placed` too. The viewer draws a placed region outlined in a
+  neutral border with no fill (`--ash-admin-region-placed`, `--ash-admin-region-placed-border`);
+  selected, it keeps that look with the focus border (`placed-selected`). Its `strings` gain
+  `placed`.
+- A renderer that does not know the state draws the value with no review, and the region as
+  pending.
+
 ### Added: a document pane open by default on some records (admin catalog 3.94.0)
 
 - `document_pane` takes `shown_when :field`, a public boolean attribute, calculation or aggregate of its context's

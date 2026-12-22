@@ -288,11 +288,13 @@ defmodule AshA2ui.Experience do
   the page header or of the pinned acts whose action declares `prompt_fields`;
   3.93 a save bar that stays on the record in a saved state
   (`show_always`, `message_saved`) and asks before the page is left with
-  its changes (`leave_guard`); and 3.94 a document pane open by default on the
-  records whose field says so (`shown_when`).
+  its changes (`leave_guard`); 3.94 a document pane open by default on the
+  records whose field says so (`shown_when`); and 3.95 the `placed` review
+  state, for a value the application wrote into the document: drawn
+  neutral, linked to its regions, never counted.
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.94.0"
+  def admin_catalog_version, do: "3.95.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders
