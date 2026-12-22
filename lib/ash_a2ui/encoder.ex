@@ -680,14 +680,20 @@ defmodule AshA2ui.Encoder do
   end
 
   # Catalog 3.4: each document pane's own state at /ui/documents/<name>,
-  # shown where the `:document_state` option (the address) says so.
+  # shown where the `:document_state` option (the address) says so; 3.94:
+  # where it says nothing, shown when the record the data model carries
+  # opens it by default (`shown_when`).
   defp put_document_state(value, %{document_panes: []}, _opts), do: value
 
   defp put_document_state(value, view, opts) do
     put_in(
       value,
       ["ui", "documents"],
-      AshA2ui.DocumentPane.ui_state(view, Keyword.get(opts, :document_state))
+      AshA2ui.DocumentPane.ui_state(
+        view,
+        Keyword.get(opts, :document_state),
+        Map.get(value, "detail")
+      )
     )
   end
 
@@ -3640,8 +3646,35 @@ defmodule AshA2ui.Encoder do
       |> maybe_put("domId", bar.id)
       |> maybe_put("confirm", save_bar_confirm(bar.confirm))
       |> maybe_put("showWhileWaiting", show_while_waiting(bar))
+      |> maybe_put("showAlways", show_always(bar))
+      |> maybe_put("messageSaved", bar.message_saved)
+      |> maybe_put("leaveGuard", save_bar_leave_guard(bar.leave_guard))
       |> maybe_put("preview", save_bar_preview(view))
     ]
+  end
+
+  # Catalog 3.93: true, or the name of the record's field keeping the bar up.
+  defp show_always(%{show_always: true}), do: true
+
+  defp show_always(bar) do
+    case AshA2ui.SaveBar.always_field(bar) do
+      nil -> nil
+      field -> to_string(field)
+    end
+  end
+
+  # Catalog 3.93: the dialog a link out of the page opens while a change
+  # waits under the bar, worded as an editable document's (3.31). Its words
+  # were translated when the view resolved.
+  defp save_bar_leave_guard(nil), do: nil
+
+  defp save_bar_leave_guard(guard) do
+    %{
+      "title" => guard.title,
+      "keepLabel" => guard.keep_label,
+      "discardLabel" => guard.discard_label
+    }
+    |> maybe_put("body", guard.body)
   end
 
   # Catalog 3.15: the envelope the bar sends whenever the unsaved changes

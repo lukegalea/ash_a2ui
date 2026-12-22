@@ -927,6 +927,13 @@ defmodule AshA2ui.Dynamic do
           ),
         "regions" =>
           Map.put(name, "description", "The public field that holds places on its pages."),
+        "shown_when" =>
+          Map.put(
+            name,
+            "description",
+            "A public true/false field of that record: the document is shown at first " <>
+              "where it is true."
+          ),
         "label" => text("The words on the switch that shows the document."),
         "description" => text("Words beside the switch.")
       },

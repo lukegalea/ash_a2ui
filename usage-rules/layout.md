@@ -972,6 +972,48 @@ end
   opens the `confirm`; its `save_label` then sends nothing (there is
   nothing to write) and its `then_label` runs the `then_action` alone. The
   bar goes once nothing waits and nothing changed.
+- `show_always` (admin catalog 3.93) keeps the bar on a record a person is
+  still drafting, so it does not come and go as they type and clear. With
+  nothing changed it reads `message_saved` (default: the library's "All
+  changes saved"), Save is disabled and Discard is not drawn; a change
+  turns it into the usual bar (`message`, Discard and Save), and Discard or
+  a successful save turns it back. `true` keeps it on every record; a field
+  of the bar's record (`show_always :drafting`) keeps it where that is
+  `true`, and elsewhere it shows only while a change waits. Where
+  `show_while_waiting` holds too, fields under review waiting take
+  precedence over the saved state: the bar reads `message_waiting` and Save
+  opens the `confirm`. A swap reads `saveBarState(props).saved`.
+
+  ```elixir
+  save_bar do
+    context :agreement
+    message "You have unsaved changes"
+    message_saved "All changes saved"
+    show_always :drafting
+
+    leave_guard do
+      title "Leave without saving?"
+      body "Your changes to this agreement will be lost."
+      keep_label "Keep editing"         # default: the library's
+      discard_label "Discard and leave" # default: the library's
+    end
+  end
+  ```
+
+- `leave_guard` on a `save_bar` (admin catalog 3.93) asks before the
+  person leaves the page with changes waiting under the bar, with the same
+  options and behaviour as an `editable_document`'s (3.31, see the
+  documents rules): any link off the page (LiveView `patch`/`navigate`
+  links, live links, plain links) and back and forward with LiveView 1.2.8
+  or later open a dialog whose keep choice stays and whose discard choice
+  drops the changes and goes on; closing or reloading the tab shows the
+  browser's own prompt. A successful save or Discard stands it down. A
+  navigation your server starts (`push_navigate` from an event) is not
+  asked about. A swap of the bar draws the dialog from `dialog() ===
+  "leave"` and `dialogTexts()` and calls `discardAndLeave()` or
+  `closeDialog()`, the document's hooks.
+- ❌ A host `beforeunload` or click handler of your own for the bar's
+  changes: declare `leave_guard` on the `save_bar`.
 - The rows of the context's tables count with its fields (admin catalog
   3.16), the ones a `review_summary` counts: a table filtered by the
   context alone, each row waiting once. The server carries them on the

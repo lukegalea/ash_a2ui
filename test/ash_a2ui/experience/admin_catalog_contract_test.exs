@@ -409,6 +409,38 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert "placed" in AshA2ui.DocumentPane.states()
   end
 
+  test "catalog 3.94 opens a document pane by default on some records, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.94.0"] =~ "Additive: shownByDefault on a documentPane's document"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    pane = catalog["components"]["documentPane"]
+    assert pane["properties"]["document"]["description"] =~ "shownByDefault? (3.94)"
+    refute "shownByDefault" in pane["required"]
+  end
+
+  test "catalog 3.93 keeps a save bar on a record and guards leaving it, under the same id" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.93.0"] =~ "Additive: saveBar's optional showAlways"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    bar = catalog["components"]["saveBar"]
+    assert bar["properties"]["showAlways"]["type"] == ["boolean", "string"]
+    assert bar["properties"]["messageSaved"]["type"] == "string"
+
+    # the leave guard is worded as an editable document's (3.31)
+    assert bar["properties"]["leaveGuard"] ==
+             Map.put(
+               catalog["components"]["editableDocument"]["properties"]["leaveGuard"],
+               "description",
+               bar["properties"]["leaveGuard"]["description"]
+             )
+
+    for key <- ~w(showAlways messageSaved leaveGuard), do: refute(key in (bar["required"] || []))
+  end
+
   test "catalog 3.91 adds the prompt of an act, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
