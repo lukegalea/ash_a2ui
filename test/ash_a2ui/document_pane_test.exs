@@ -326,7 +326,7 @@ defmodule AshA2ui.DocumentPaneTest do
     end
   end
 
-  describe "shown_when: open by default on some records (catalog 3.93)" do
+  describe "shown_when: open by default on some records (catalog 3.94)" do
     alias AshA2ui.Test.{FilledDraft, FilledDraftUI}
 
     defp draft(filled) do

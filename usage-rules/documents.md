@@ -31,7 +31,7 @@ drawn beside the surface's sections with each value boxed on its page
   field): `%{id, page, x, y, width, height, state, label}`, states
   `pending | reviewed | selected | reviewed_selected | linked | empty`.
 - One pane per surface. The pane holds every section of the surface.
-- `shown_when :field` (admin catalog 3.93) opens the pane by default on a
+- `shown_when :field` (admin catalog 3.94) opens the pane by default on a
   record where a public boolean of the context's resource is true: a record
   whose document is the point of the page (a draft whose values were just
   filled into it). Any other record keeps it closed:

@@ -55,7 +55,7 @@ end
   `description` the words beside it, both translated in the metadata domain.
 - `url_param` is the address parameter that holds the pane open (default:
   the pane's name).
-- `shown_when` (optional, admin catalog 3.93) names a public boolean
+- `shown_when` (optional, admin catalog 3.94) names a public boolean
   attribute, calculation or aggregate of the context's resource: the pane
   opens by default on a record where it is true. See "Open by default"
   below.

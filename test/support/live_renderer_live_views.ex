@@ -550,7 +550,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     @moduledoc false
 
     # Unstubbed: a document pane that opens by default on a draft whose
-    # values were filled into it (`shown_when`, catalog 3.93), over a shared
+    # values were filled into it (`shown_when`, catalog 3.94), over a shared
     # table, the draft named in the address (`?ctx[draft]=<id>`).
     use AshA2ui.LiveRenderer, ui: AshA2ui.Test.FilledDraftUI, deep_link: true
   end

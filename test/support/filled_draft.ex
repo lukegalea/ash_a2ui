@@ -10,7 +10,7 @@ end
 
 defmodule AshA2ui.Test.FilledDraft do
   @moduledoc """
-  A draft whose document a document pane draws (catalog 3.93): one whose
+  A draft whose document a document pane draws (catalog 3.94): one whose
   values were just filled into its document (`filled`) opens the pane by
   default (`shown_when :filled`), any other keeps it closed.
 

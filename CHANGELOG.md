@@ -8,7 +8,7 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
-### Added: a document pane open by default on some records (admin catalog 3.93.0)
+### Added: a document pane open by default on some records (admin catalog 3.94.0)
 
 - `document_pane` takes `shown_when :field`, a public boolean attribute, calculation or aggregate of its context's
   resource. With no `?<url_param>` in the address, the pane opens on a record where the field is true (a draft whose

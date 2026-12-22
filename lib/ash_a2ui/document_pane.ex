@@ -57,7 +57,7 @@ defmodule AshA2ui.DocumentPane do
 
   ## Open by default on some records (`shown_when`)
 
-  A pane with `shown_when :field` (admin catalog 3.93) opens by default on a
+  A pane with `shown_when :field` (admin catalog 3.94) opens by default on a
   record whose `field` (a boolean of the context's resource) is `true`: a
   record whose document is the point of the page. The address still
   decides when it says so: `?<url_param>=shown` opens the pane and
@@ -193,7 +193,7 @@ defmodule AshA2ui.DocumentPane do
   @doc """
   The pane state of `resource_or_ui_module` the address `params` ask for:
   `%{"<name>" => true}` for each pane they hold open and, from catalog
-  3.93, `%{"<name>" => false}` for each they close (`=hidden`). A pane the
+  3.94, `%{"<name>" => false}` for each they close (`=hidden`). A pane the
   address says nothing of is left out: its record decides (`shown_when`),
   else it is closed. Pass it to `AshA2ui.Info.build_surface/2` as
   `:document_state`; the surface then draws each pane as `url_state/3`
@@ -327,7 +327,7 @@ defmodule AshA2ui.DocumentPane do
     end
   end
 
-  # Catalog 3.93: a `shown_when` pane's document says whether its record
+  # Catalog 3.94: a `shown_when` pane's document says whether its record
   # opens it by default. Other panes' documents are unchanged.
   defp put_shown_by_default(document, %{shown_when: nil}, _record), do: document
 

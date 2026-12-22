@@ -324,7 +324,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     (`%{"<pane>" => true}` while open), so the page around the surface can
     follow it.
 
-    A pane with `shown_when` (catalog 3.93) opens by default on a record
+    A pane with `shown_when` (catalog 3.94) opens by default on a record
     whose field is true. The address decides where it says so
     (`?<url_param>=shown` or `=hidden`, the words that pane's switch
     writes); where it says nothing, the record does, from the moment it
@@ -2829,7 +2829,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     # Whether each document pane's record carries a document, and whether it
-    # opens the pane by default (`shown_when`, catalog 3.93), from every
+    # opens the pane by default (`shown_when`, catalog 3.94), from every
     # message that sends the record (`/detail/<context>`, whole or in part):
     # `%{"<pane>" => boolean}` each, a pane absent until its record has
     # arrived. A message that rewrites `/ui` (the surface, a full refresh)

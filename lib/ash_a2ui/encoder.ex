@@ -680,7 +680,7 @@ defmodule AshA2ui.Encoder do
   end
 
   # Catalog 3.4: each document pane's own state at /ui/documents/<name>,
-  # shown where the `:document_state` option (the address) says so; 3.93:
+  # shown where the `:document_state` option (the address) says so; 3.94:
   # where it says nothing, shown when the record the data model carries
   # opens it by default (`shown_when`).
   defp put_document_state(value, %{document_panes: []}, _opts), do: value

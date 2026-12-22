@@ -3,7 +3,7 @@
 if Code.ensure_loaded?(Phoenix.LiveView) do
   defmodule AshA2ui.DocumentPaneShownWhenLiveTest do
     @moduledoc """
-    Admin catalog 3.93: a document pane with `shown_when` opens by default on
+    Admin catalog 3.94: a document pane with `shown_when` opens by default on
     a record whose field is true, the address still winning when it says
     `shown` or `hidden`. Unstubbed, over a shared table: each test makes its
     own drafts and names them in the address.

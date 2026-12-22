@@ -1,7 +1,7 @@
 defmodule AshA2ui.Test.FilledDraftUI do
   @moduledoc """
   Standalone UI fixture for a document pane that opens by default on some
-  records (`shown_when`, admin catalog 3.93): a draft's detail card beside
+  records (`shown_when`, admin catalog 3.94): a draft's detail card beside
   its document, open on a draft whose values were filled into it.
   """
 
