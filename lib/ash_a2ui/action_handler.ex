@@ -237,6 +237,17 @@ defmodule AshA2ui.ActionHandler do
       one the actor cannot read is refused at the value. Reads nothing
       else, writes nothing else; quiet.
 
+    * `"option_select"` with `"component" => card` — a record picked for a
+      `record_choice` field of an editable `:detail` card (admin catalog
+      3.96): context `"field"` and `"value"`. Reads the record again
+      through the choice's read action as the actor; one it does not return
+      is refused, its message written to `/ui/edit_errors/<card>/<field>`
+      and the outcome. Writes nothing else: the pick waits at `/ui/edits`.
+      `"save_changes"` reads every picked record again the same way before
+      the update action runs, and refuses the save at the field's input.
+      Its `"option_search"` names the field `"<card>.<field>"` and writes
+      the options to `/options/<card>.<field>`.
+
     * `"option_search"` with `"document" => name` — a record choice of that
       editable document (admin catalog 3.24): context `"field"` is the
       choice's key (a field, or `<rows>.<column>`) and `"search"` the text.
@@ -1432,12 +1443,16 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp dispatch("option_select", context, %{view: view, ash_opts: ash_opts}) do
+  defp dispatch("option_select", context, %{view: view, ash_opts: ash_opts} = env) do
     name = Map.get(context, "field")
     value = unwrap_picked(Map.get(context, "value"))
     select = is_binary(name) && option_select_target(view, name, Map.get(context, "prompt"))
 
     cond do
+      # An editable card's record choice (catalog 3.96).
+      Map.has_key?(context, "component") ->
+        edit_option_select(context, env)
+
       not is_binary(name) ->
         {:error, [status(view, ~s(Malformed option_select action: context is missing "field".))]}
 
@@ -1944,6 +1959,64 @@ defmodule AshA2ui.ActionHandler do
       {:error, error} ->
         {:error, error_messages(view, error)}
     end
+  end
+
+  # Catalog 3.96: a record picked for an editable card's field, read again
+  # as the actor: one the actor cannot read (or that was never offered) is
+  # refused at the field's input. Nothing else is written: the pick waits
+  # at /ui/edits until Save, which reads it again.
+  defp edit_option_select(context, %{view: view, ash_opts: ash_opts}) do
+    card = Map.get(context, "component")
+    field = Map.get(context, "field")
+    value = unwrap_picked(Map.get(context, "value"))
+
+    case edit_choice_target(view, card, field) do
+      nil ->
+        {:error,
+         [
+           status(
+             view,
+             "option_select of #{inspect(field)} on #{inspect(card)} is not allowed: it is " <>
+               "no record choice of an editable :detail."
+           )
+         ]}
+
+      _source when not is_binary(value) or value == "" ->
+        {:error, [status(view, ~s(Malformed option_select action: context is missing "value".))]}
+
+      source ->
+        case picked_record(source, value, ash_opts) do
+          {:ok, _record} -> {:ok, []}
+          :not_found -> {:error, choice_refused(view, card, field)}
+          {:error, error} -> {:error, error_messages(view, error)}
+        end
+    end
+  end
+
+  defp edit_choice_target(view, card, field) when is_binary(card) and is_binary(field) do
+    view.details
+    |> Enum.find(&(to_string(&1.name) == card and &1[:editable]))
+    |> then(&(&1 && ResolvedView.edit_choice(&1, field)))
+  end
+
+  defp edit_choice_target(_view, _card, _field), do: nil
+
+  # The record behind a picked value, read as the actor through the choice's
+  # read action. A value that does not cast to the option value's type is
+  # no record.
+  defp picked_record(source, value, ash_opts) do
+    case AshA2ui.OptionReads.fetch_all(source, [value], ash_opts) do
+      {:ok, found} when map_size(found) == 1 -> {:ok, found |> Map.values() |> hd()}
+      {:ok, _none} -> :not_found
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  # A refused pick's message at its field's input
+  # (`/ui/edit_errors/<card>/<field>`), and as the outcome.
+  defp choice_refused(view, card, field) do
+    text = t(view, msg("The selected option was not found."))
+    [update_data_model(view, "/ui/edit_errors/#{card}/#{field}", text), status(view, text)]
   end
 
   # The searchable select an option_select addresses: a form select by
@@ -3019,10 +3092,17 @@ defmodule AshA2ui.ActionHandler do
            detail.loads
          ) do
       {:ok, record} ->
-        if ResolvedView.editable_offered?(detail.editable, record) and
-             related_in_world?(target, record, ash_opts),
-           do: save_of(view, target, record),
-           else: unavailable
+        cond do
+          not (ResolvedView.editable_offered?(detail.editable, record) and
+                   related_in_world?(target, record, ash_opts)) ->
+            unavailable
+
+          refused = unreadable_choices(target, ash_opts) ->
+            {:error, refused_choices(view, detail, refused)}
+
+          true ->
+            save_of(view, target, record)
+        end
 
       :not_found ->
         unavailable
@@ -3030,6 +3110,31 @@ defmodule AshA2ui.ActionHandler do
       {:error, error} ->
         {:error, error_messages(view, error)}
     end
+  end
+
+  # Catalog 3.96: the record choices of a save whose picked record the actor
+  # cannot read (or whose read failed), or nil. A cleared choice is no pick.
+  defp unreadable_choices(%{detail: detail, values: values}, ash_opts) do
+    refused =
+      for {field, value} <- values,
+          source = ResolvedView.edit_choice(detail, field),
+          value not in [nil, ""],
+          not match?({:ok, _record}, picked_record(source, value, ash_opts)),
+          do: field
+
+    if refused == [], do: nil, else: refused
+  end
+
+  # A save naming a record the actor cannot read: nothing is saved, each such
+  # field's message at its input, the changes kept.
+  defp refused_choices(view, detail, fields) do
+    text = t(view, msg("The selected option was not found."))
+    card = to_string(detail.name)
+
+    [
+      update_data_model(view, "/ui/edit_errors", %{card => Map.new(fields, &{&1, text})}),
+      status(view, text)
+    ]
   end
 
   # A field edited through a relationship is written to the related record. In a

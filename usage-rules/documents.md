@@ -194,6 +194,8 @@ of an action's inputs edited where they sit, submitted through that action
 - When a value is one record the person picks (a property, a service),
   declare a `record_choice` of the same name: inside `editable_document`
   for a field, inside `rows` for a column (admin catalog 3.24).
+  The same entity, inside `editable` on a `:detail` card, picks a record
+  for a value edited in place (admin catalog 3.96, see the layout rules).
 
   ```elixir
   editable_document :agreement do

@@ -21,6 +21,11 @@ defmodule AshA2ui.Verifiers.VerifyEditable do
       resource and an update action of it that accepts at least one of the
       editable fields; the fields it does not accept stay read-only on the
       records it saves.
+    * a `record_choice` (a detail card's, admin catalog 3.96) names one of
+      the editable fields, once; that field edits an attribute or argument
+      of the record (not a related record's, `[relationship, attribute]`)
+      that is not a list; and its `resource` and options are sound, as an
+      editable document's record choice's are.
 
   Raises `Spark.Error.DslError` (surfaced by Spark as a compile-time
   diagnostic) on failure. Checks needing the target resource degrade
@@ -31,6 +36,7 @@ defmodule AshA2ui.Verifiers.VerifyEditable do
   use Spark.Dsl.Verifier
 
   alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.Verifiers.VerifyEditableDocuments
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -58,9 +64,77 @@ defmodule AshA2ui.Verifiers.VerifyEditable do
 
     with :ok <- verify_kind(component, key, module),
          :ok <- verify_no_row_layout(component, key, module),
-         :ok <- verify_component_fields(component, key, module) do
+         :ok <- verify_component_fields(component, key, module),
+         :ok <- verify_record_choices(component, key, dsl_state, module) do
       verify_update_action(component, key, dsl_state, module)
     end
+  end
+
+  # Catalog 3.96: a detail card's record choices.
+  defp verify_record_choices(%{editable: %{record_choices: []}}, _key, _dsl_state, _module),
+    do: :ok
+
+  defp verify_record_choices(component, key, dsl_state, module) do
+    case record_choices_error(component, dsl_state) do
+      nil ->
+        :ok
+
+      message ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :component, key, :editable, :record_choice],
+           message: message
+         )}
+    end
+  end
+
+  defp record_choices_error(%{name: :table}, _dsl_state),
+    do: "a record_choice is a :detail card's: a table's cells save one value as typed"
+
+  defp record_choices_error(%{editable: editable} = component, dsl_state) do
+    edits = edit_attributes(component, dsl_state)
+    resource = record_resource(component, dsl_state)
+
+    duplicate =
+      editable.record_choices
+      |> Enum.frequencies_by(& &1.name)
+      |> Enum.find(fn {_name, n} -> n > 1 end)
+
+    case duplicate do
+      {name, _count} ->
+        "#{inspect(name)} has two record_choice entities"
+
+      nil ->
+        Enum.find_value(editable.record_choices, &record_choice_error(&1, edits, resource))
+    end
+  end
+
+  defp record_choice_error(choice, edits, resource) do
+    edit = Map.get(edits, choice.name)
+
+    cond do
+      is_nil(edit) ->
+        "record_choice #{inspect(choice.name)} is not one of the editable fields " <>
+          inspect(Map.keys(edits))
+
+      not is_atom(edit) ->
+        "record_choice #{inspect(choice.name)} edits #{inspect(edit)}, a related record's " <>
+          "value; a record choice edits an attribute or argument of the card's record"
+
+      list_attribute?(resource, edit) ->
+        "record_choice #{inspect(choice.name)} edits #{inspect(edit)}, a list; it chooses " <>
+          "one record"
+
+      true ->
+        VerifyEditableDocuments.record_choice_error(choice)
+    end
+  end
+
+  defp list_attribute?(nil, _name), do: false
+
+  defp list_attribute?(resource, name) do
+    match?(%{type: {:array, _item}}, ResourceInfo.attribute(resource, name))
   end
 
   defp verify_kind(

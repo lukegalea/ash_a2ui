@@ -1085,6 +1085,52 @@ end
   ```
 
   The related record's errors land at the field's input too.
+- A value that names another record is picked from a list (admin catalog
+  3.96): a `record_choice` inside `editable` names an editable field whose
+  `edit` (or the field itself) is a `belongs_to` source attribute or an
+  argument of the update action (one named after a `belongs_to` starts
+  from the related record's key). It takes the same options as an
+  `editable_document`'s `record_choice`:
+
+  ```elixir
+  component :detail, :facts do
+    context :bill
+    fields [:title, :payee_name]
+
+    editable do
+      fields [:title, :payee_name]
+      update_action :correct
+
+      record_choice :payee_name do
+        resource MyApp.Payee
+        read_action :active          # default: the primary read
+        option_label :name           # default: name, title, label, username, email
+        option_search [:name, :city] # public string attributes; omit: no search
+      end
+    end
+  end
+
+  field :payee_name do
+    label "Payee"
+    edit :payee_id                   # the id is saved here
+  end
+  ```
+
+  The options are a read of `resource` through `read_action`, as the actor
+  with the surface's tenant, at `/options/<card>.<field>`. Without
+  `option_search` the first `option_limit` are offered and the input
+  narrows them by label; with it, typing sends `option_search` (`"field"`:
+  `"<card>.<field>"`) and the server writes the options there. A pick
+  keeps the chosen id at `/ui/edits/<card>/values/<field>` (and its label
+  at `/ui/edits/<card>/labels/<field>`, for the value to show) until Save,
+  and sends `option_select` (context `"component"`, `"field"`, `"value"`):
+  the server reads the record again as the actor and writes a refusal to
+  the field's input. Save reads every picked record again before the
+  update action runs: one the actor cannot read is refused at the field's
+  input and nothing is saved. Never trust an id because it was offered:
+  who may pick what belongs in the resource's policies or the read action.
+  A `record_choice` is a `:detail` card's, on a field of its own record
+  (not `edit [:rel, :attr]`), and never a list.
 - A value worked out from editable ones follows the unsaved changes with
   `recalculate true` on its field (admin catalog 3.15): a notice date from
   an end date and a notice period, a yearly amount from a monthly one.

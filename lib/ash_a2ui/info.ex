@@ -762,6 +762,9 @@ defmodule AshA2ui.Info do
   # reserved `/options/<name>` paths. Searchable sources load the same
   # initial page; the `"option_search"` action refreshes them.
   #
+  # A source naming a `read_action` (an editable card's record choice,
+  # catalog 3.96) reads through it, as its search and its re-reads do.
+  #
   # Picker contexts load through `AshA2ui.ContextRunner.load_options/5`
   # (dependency-filtered by the carried selections; a dependent context
   # whose parent is unselected loads `[]`).
@@ -773,7 +776,8 @@ defmodule AshA2ui.Info do
         records =
           source.destination
           |> World.for_read(
-            ResourceInfo.primary_action!(source.destination, :read).name,
+            Map.get(source, :read_action) ||
+              ResourceInfo.primary_action!(source.destination, :read).name,
             %{},
             option_read_opts(source.destination, opts)
           )

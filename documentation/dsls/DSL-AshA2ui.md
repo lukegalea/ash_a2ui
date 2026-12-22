@@ -92,6 +92,7 @@ for the resource named by `for_resource`).
    * column
    * sections
    * editable
+     * record_choice
    * export
    * primary_action
    * row_link
@@ -2398,6 +2399,7 @@ declare several `:table`, `:detail`, `:report`, `:chart`, `:tape`,
  * [column](#a2ui-component-column)
  * [sections](#a2ui-component-sections)
  * [editable](#a2ui-component-editable)
+   * record_choice
  * [export](#a2ui-component-export)
  * [primary_action](#a2ui-component-primary_action)
  * [row_link](#a2ui-component-row_link)
@@ -2983,10 +2985,13 @@ card's `update_action` on its record with its changed fields, all in one
 transaction). A field's `edit` names the attribute it edits when the
 field shown is a display calculation. `visible` gates editing per
 record, on the server too, and `update_action_when` saves some records
-through another update action. The basic catalog draws the card
-read-only.
+through another update action. A `record_choice` (admin catalog 3.96)
+makes a field's value a record the person picks from a searchable list.
+The basic catalog draws the card read-only.
 
 
+### Nested DSLs
+ * [record_choice](#a2ui-component-editable-record_choice)
 
 
 ### Examples
@@ -3024,6 +3029,71 @@ end
 | [`visible`](#a2ui-component-editable-visible){: #a2ui-component-editable-visible } | `atom` |  | `:detail` only: a public attribute, calculation or aggregate of the card's record saying whether a person may edit it: `true` offers editing, anything else draws the card read-only. Enforced on the server too: a save naming a record that does not offer it is refused. Without it every record offers editing. |
 | [`update_action_when`](#a2ui-component-editable-update_action_when){: #a2ui-component-editable-update_action_when } | `keyword` | `[]` | `:detail` only: records that save through another update action, as `field: action` pairs. A record on which `field` (a public boolean attribute, calculation or aggregate) is `true` offers editing whatever `visible` says, and a save of it runs `action` instead of `update_action`; the first pair that holds wins. Only the editable fields `action` accepts open as inputs on such a record, and a save naming another is refused. For records whose edits are not the same write, for instance a correction on some records and an ordinary update on others. |
 
+
+### a2ui.component.editable.record_choice
+```elixir
+record_choice name
+```
+
+
+`:detail` only (admin catalog 3.96): an editable field whose value is one
+record the person picks, such as a `belongs_to` source attribute or an
+argument the update action passes to a relationship. It names one of the
+`editable` block's `fields`. The options are a read of `resource`
+through `read_action` run as the actor (and tenant), so a record the
+actor cannot read is never offered; each is labelled by `option_label`
+and stands for its `option_value` (the primary key by default); with
+`option_search` the person searches them by text. The chosen value waits
+at `/ui/edits/<card>/values/<field>` until the save bar saves it. The
+server reads the chosen record again as the actor when it is picked and
+when it is saved: a value the actor cannot read is refused at the
+field's input. The same entity as `record_choice` in `editable_document`.
+
+
+
+
+### Examples
+```
+editable do
+  fields [:title, :payee_name]
+  update_action :correct
+
+  record_choice :payee_name do
+    resource MyApp.Payee
+    read_action :active
+    option_label :name
+    option_search [:name, :city]
+  end
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#a2ui-component-editable-record_choice-name){: #a2ui-component-editable-record_choice-name .spark-required} | `atom` |  | The editable field the choice fills. The attribute or argument it edits (the field's `edit`, else the field) takes the chosen value, cast by its own type. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`resource`](#a2ui-component-editable-record_choice-resource){: #a2ui-component-editable-record_choice-resource .spark-required} | `atom` |  | The Ash resource whose records are the options. |
+| [`read_action`](#a2ui-component-editable-record_choice-read_action){: #a2ui-component-editable-record_choice-read_action } | `atom` |  | A read action of `resource` taking no required arguments, run as the actor for the options and for every re-read of a chosen value. Defaults to the primary read. |
+| [`option_label`](#a2ui-component-editable-record_choice-option_label){: #a2ui-component-editable-record_choice-option_label } | `atom` |  | The public attribute an option reads as. Defaults to the first public attribute of `[:name, :title, :label, :username, :email]`, else `option_value`. |
+| [`option_value`](#a2ui-component-editable-record_choice-option_value){: #a2ui-component-editable-record_choice-option_value } | `atom` |  | The public attribute submitted as the value. Defaults to the primary key (required explicitly when that key is composite). |
+| [`option_sort`](#a2ui-component-editable-record_choice-option_sort){: #a2ui-component-editable-record_choice-option_sort } | `atom` |  | The public attribute the options are sorted by. Defaults to `option_label`. |
+| [`option_limit`](#a2ui-component-editable-record_choice-option_limit){: #a2ui-component-editable-record_choice-option_limit } | `pos_integer` | `100` | How many options are offered at once (and per search). Declare `option_search` rather than raising it for a large set. |
+| [`option_search`](#a2ui-component-editable-record_choice-option_search){: #a2ui-component-editable-record_choice-option_search } | `list(atom)` | `[]` | Public string attributes searched (a case-insensitive contains, OR'd) as the person types, through the `option_search` action. Without it the first `option_limit` options are offered. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.EditableDocument.RecordChoice`
 
 
 

@@ -79,6 +79,7 @@ defmodule AshA2ui.ResolvedView do
   """
 
   alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.EditableDocument.RecordChoice
   alias AshA2ui.L10n
   alias AshA2ui.Label
   alias AshA2ui.Masked
@@ -1116,7 +1117,9 @@ defmodule AshA2ui.ResolvedView do
   @doc """
   The value an edited field's input starts from: the record's attribute, or
   for a field edited through a relationship (`[relationship, attribute]`),
-  that attribute of the related record, `nil` while there is none.
+  that attribute of the related record, `nil` while there is none. An
+  argument named after a `belongs_to` relationship starts from its source
+  attribute, the related record's key.
   """
   @spec edit_value(struct(), atom | [atom]) :: term
   def edit_value(record, [relationship, attribute]) do
@@ -1126,6 +1129,15 @@ defmodule AshA2ui.ResolvedView do
 
       _none ->
         nil
+    end
+  end
+
+  # An argument named after a belongs_to relationship (the action passes it
+  # to `manage_relationship`) starts from the related record's key.
+  def edit_value(%resource{} = record, attribute) do
+    case ResourceInfo.relationship(resource, attribute) do
+      %{type: :belongs_to, source_attribute: source} -> Map.get(record, source)
+      _attribute -> Map.get(record, attribute)
     end
   end
 
@@ -1273,12 +1285,13 @@ defmodule AshA2ui.ResolvedView do
   Every option list the surface loads (and the `"option_search"` action may
   refresh), keyed by the `/options/<name>` segment: relationship selects
   (`kind: :select` — form selects and relationship prompt fields, which
-  share a field's list) plus pick_existing nested forms (`kind:
-  :nested_form`).
+  share a field's list), pick_existing nested forms (`kind:
+  :nested_form`) and the record choices of editable detail cards (`kind:
+  :edit_choice`, keyed `<card>.<field>`, admin catalog 3.96).
   Each source carries the resolved `destination` / `option_label` /
   `option_value` / `option_sort` / `option_limit` / `search_fields` keys.
   """
-  @spec option_sources(t()) :: %{atom => map}
+  @spec option_sources(t()) :: %{(atom | String.t()) => map}
   def option_sources(%__MODULE__{} = view) do
     selects =
       view.prompt_selects
@@ -1300,7 +1313,16 @@ defmodule AshA2ui.ResolvedView do
          }}
       end
 
-    Map.merge(selects, pickers)
+    selects |> Map.merge(pickers) |> Map.merge(edit_choice_sources(view))
+  end
+
+  # Catalog 3.96: the record choices of the editable detail cards, keyed
+  # `<card>.<field>` (`edit_choice_key/2`).
+  defp edit_choice_sources(view) do
+    for %{editable: %{choices: choices}, name: card} <- view.details,
+        {field, source} <- choices,
+        into: %{},
+        do: {edit_choice_key(card, field), Map.put(source, :kind, :edit_choice)}
   end
 
   @doc """
@@ -1840,9 +1862,39 @@ defmodule AshA2ui.ResolvedView do
       update_action: update_action,
       visible: editable.visible,
       update_action_when: alternatives,
-      partial: partial_fields(resource, edits, [update_action | Keyword.values(alternatives)])
+      partial: partial_fields(resource, edits, [update_action | Keyword.values(alternatives)]),
+      choices: edit_choices(editable)
     }
   end
+
+  # Catalog 3.96: each editable field whose value is a record the person
+  # picks, with its option source (the shape `AshA2ui.OptionReads` reads).
+  defp edit_choices(editable) do
+    editable
+    |> Map.get(:record_choices, [])
+    |> Map.new(&{&1.name, RecordChoice.source(&1)})
+  end
+
+  @doc """
+  The option list key of an editable card's record choice (admin catalog
+  3.96): `<card>.<field>`, its `/options/<key>` segment and the `"field"`
+  its `"option_search"` names.
+  """
+  @spec edit_choice_key(atom, atom) :: String.t()
+  def edit_choice_key(card, field), do: "#{card}.#{field}"
+
+  @doc """
+  The record choice of `card`'s editable `field` (admin catalog 3.96): its
+  option source, or nil when the field is no record choice.
+  """
+  @spec edit_choice(map, atom | String.t()) :: map | nil
+  def edit_choice(%{editable: %{choices: choices}}, field) when is_atom(field),
+    do: Map.get(choices, field)
+
+  def edit_choice(%{editable: %{choices: choices}}, field) when is_binary(field),
+    do: Enum.find_value(choices, fn {name, source} -> to_string(name) == field && source end)
+
+  def edit_choice(_detail, _field), do: nil
 
   # The editable fields some of a card's update actions do not accept (only
   # possible with `update_action_when`), each with the actions that do: on a

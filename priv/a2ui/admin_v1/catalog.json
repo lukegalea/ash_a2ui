@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.95.0",
+        "version": "3.96.0",
         "changelog": {
+          "3.96.0": "Additive: record on a fieldDisplay's edit input, a value that is one record the person picks: a search over editOptions (bound to /options/<card>.<field>, read as the actor), sent to the server as edit.search when it declares one, else narrowed by label. A pick writes the option's value to editDraft and its label to editLabel (/ui/edits/<card>/labels/<field>), and sends edit.select (option_select) with the value; the server reads the record again and writes a refusal to editError. The save reads it again too. Sent only for a field that declares a record_choice, so every other payload is unchanged. A renderer that does not know the input draws it as text. The catalogId is unchanged.",
           "3.95.0": "Additive: the placed review state, for a value the application wrote into the document (a template filled from the record) rather than read from it. The review a fieldDisplay binds as review, a dataGrid column binds as review or a subtitle as reviewPath, and a pairs item carries may have state placed, with stateLabel its words (\"Placed in the document\", translated) and the citation of the others (page, pageLabel, href, quote). It is drawn neutral: its state as a neutral badge and its page tag, the value never highlighted, and no review action. With boxes, its page tag and its regions in a documentPane link both ways (3.8) as a cited value's do. A saveBar counts it neither in status (it does not wait) nor in statusReviewed, and a review summary (_review_rows, _review_summary_<component>) never counts it. A documentViewer region may have state placed too (a region no field cites), drawn outlined in a neutral border with no fill; selected it keeps its border in the focus colour (drawn placed-selected), and linked it is drawn linked as any region. strings gains placed, its state word. A renderer that does not know the state draws the value with no review (fieldDisplay, dataGrid) and the region as pending (documentViewer). The catalogId is unchanged.",
           "3.94.0": "Additive: shownByDefault on a documentPane's document (/detail/<context>/_document_<name>), a boolean sent only for a pane that declares shown_when: whether the record opens the pane by default. The server writes shown from it (true where the address names no state), and an address may now close a pane as well as open it (?<url_param>=hidden), which such a pane's switch writes. Every other payload is unchanged. A renderer reads shown as before and needs no change: it may ignore shownByDefault. The catalogId is unchanged.",
           "3.93.0": "Additive: saveBar's optional showAlways, messageSaved and leaveGuard. showAlways (true, or the name of a field of the bar's record that must be true) keeps the bar on the record while nothing changed: it reads messageSaved, Save is disabled and Discard is not drawn, and a change turns it into the unsaved bar; with showWhileWaiting, fields under review waiting take precedence over that saved state. leaveGuard {title, body?, keepLabel, discardLabel} asks, as an editableDocument's (3.31), before a link out of the page or LiveView's back and forward while /ui/edits holds a change, and the browser's own prompt asks on close or reload; a successful save or Discard stands it down. A renderer that ignores them draws the bar as before. The catalogId is unchanged.",
@@ -1721,9 +1722,44 @@
                 "integer",
                 "number",
                 "date",
-                "choice"
+                "choice",
+                "record"
               ],
-              "description": "The input: text, a whole number, a number, a date (YYYY-MM-DD), or one of options."
+              "description": "The input: text, a whole number, a number, a date (YYYY-MM-DD), one of options, or (3.96) a record: a search over editOptions whose pick writes the option's value to editDraft and its label to editLabel."
+            },
+            "select": {
+              "type": "object",
+              "description": "Optional (3.96), a record input's: the envelope a pick sends with the option's value added to its context as value (option_select, with the card as component and the field). The server reads the record again as the actor; one it cannot read is refused and its message written to editError. A renderer that ignores it keeps the pick, and the save reads it again.",
+              "properties": {
+                "action": {
+                  "type": "string"
+                },
+                "context": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "search": {
+              "type": "object",
+              "description": "Optional (3.96), a record input's that the server searches: the envelope typing sends with the text added to its context as search (option_search); the server writes the options to editOptions. Without it the input narrows editOptions by label.",
+              "properties": {
+                "action": {
+                  "type": "string"
+                },
+                "context": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "noOptionsLabel": {
+              "type": "string",
+              "description": "Optional (3.96), a record input's words while no option matches. Translated."
             },
             "options": {
               "type": "array",
@@ -1768,6 +1804,14 @@
         "editError": {
           "$ref": "common_types.json#/$defs/DataBinding",
           "description": "Optional (3.11): binding to a refused save's message for the field (/ui/edit_errors/<card>/<field>), shown at the input."
+        },
+        "editOptions": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Optional (3.96), with a record input: binding to its options (/options/<card>.<field>), a list of {label, value} read as the actor, which a search replaces."
+        },
+        "editLabel": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Optional (3.96), with a record input: binding to the label of the record picked (/ui/edits/<card>/labels/<field>), absent while there is none. While editDraft is present the value shows it in place of the id."
         },
         "preview": {
           "$ref": "common_types.json#/$defs/DataBinding",

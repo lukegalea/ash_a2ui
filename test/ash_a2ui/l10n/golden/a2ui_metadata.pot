@@ -120,6 +120,7 @@ msgstr ""
 msgid "All"
 msgstr ""
 
+#: test/support/bill_payee_edit_ui.ex:1
 #: test/support/statement_draft_ui.ex:1
 msgid "All changes saved"
 msgstr ""
@@ -226,6 +227,10 @@ msgstr ""
 #: test/support/tabbed_presets_ui.ex:1
 msgctxt "one_of:status"
 msgid "Approved"
+msgstr ""
+
+#: test/support/bill_payee_edit_ui.ex:1
+msgid "Approver"
 msgstr ""
 
 #: test/support/host_word.ex:222
@@ -343,6 +348,10 @@ msgstr ""
 #: test/support/table_displays.ex:132
 msgctxt "one_of:arm"
 msgid "Baseline"
+msgstr ""
+
+#: test/support/bill_payee_edit_ui.ex:1
+msgid "Bill"
 msgstr ""
 
 #: test/support/kitchen_sink.ex:1
@@ -1311,6 +1320,7 @@ msgstr ""
 msgid "Export contract"
 msgstr ""
 
+#: test/support/bill_payee_edit_ui.ex:1
 #: test/support/contested_lease.ex:149
 #: test/support/dossier_acts_ui.ex:1
 #: test/support/dossier_described_page_ui.ex:1
@@ -1667,6 +1677,7 @@ msgid "Leave without generating?"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:336
+#: test/support/bill_payee_edit_ui.ex:1
 #: test/support/statement_draft_ui.ex:1
 msgid "Leave without saving?"
 msgstr ""
@@ -2359,6 +2370,10 @@ msgstr ""
 
 #: test/support/diagram_flow.ex:114
 msgid "Patient"
+msgstr ""
+
+#: test/support/bill_payee_edit_ui.ex:1
+msgid "Payee"
 msgstr ""
 
 #: test/support/referral.ex:1
@@ -3538,6 +3553,7 @@ msgstr ""
 #: test/support/appointment_page_ui.ex:1
 #: test/support/appointments_ui.ex:1
 #: test/support/article.ex:1
+#: test/support/bill_payee_edit_ui.ex:1
 #: test/support/bulk_cards_ui.ex:1
 #: test/support/bulk_presets_ui.ex:1
 #: test/support/bulk_tasks_ui.ex:1
@@ -3930,6 +3946,7 @@ msgstr ""
 msgid "Yearly rent"
 msgstr ""
 
+#: test/support/bill_payee_edit_ui.ex:1
 #: test/support/dossier_lines_save_bar_ui.ex:1
 #: test/support/filled_agreement_ui.ex:1
 #: test/support/statement_draft_ui.ex:1

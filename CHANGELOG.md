@@ -8,6 +8,33 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: a record choice in an editable card (admin catalog 3.96.0)
+
+- A `record_choice` inside `editable` on a `:detail` card makes a field whose value names another
+  record (a `belongs_to` source attribute, or an argument the update action passes to a
+  relationship) a search over the records the actor can read: the same entity and options as an
+  `editable_document`'s (`resource`, `read_action`, `option_label`, `option_value`, `option_sort`,
+  `option_limit`, `option_search`). The options are read through `read_action` as the actor and
+  tenant into `/options/<card>.<field>`; with `option_search` typing searches them on the server
+  (`"option_search"`, `"field" => "<card>.<field>"`).
+- A pick waits like any other change, at `/ui/edits/<card>/values/<field>`, with its label at
+  `/ui/edits/<card>/labels/<field>` for the card to show, until the save bar saves it through the
+  card's update action. It sends `"option_select"` with `"component"`, `"field"` and `"value"`:
+  the server reads the record again as the actor and writes a refusal to
+  `/ui/edit_errors/<card>/<field>`. `"save_changes"` reads every picked record again before the
+  update action runs: an id the actor cannot read is refused at the field's input and nothing is
+  saved. The update action's own errors land at the field's input as for any edit.
+- An argument named after a `belongs_to` relationship starts its input from the related record's
+  key.
+- A surface's first page of options (`/options/<name>`) is read through its source's
+  `read_action` when it names one, as its search and its re-reads are.
+- The compiler refuses a `record_choice` on a table, on a field that is not editable, on a field
+  edited through a relationship (`edit [:rel, :attr]`) or a list, and one whose resource or
+  options are unsound, as for an editable document.
+- Admin catalog 3.96.0: `record` on a fieldDisplay's `edit` input, with `select`, `search` and
+  `noOptionsLabel`, and the `editOptions` and `editLabel` bindings. A renderer that does not know
+  the input draws it as text. The catalogId is unchanged.
+
 ### Added: a placed review state, for values written into the document (admin catalog 3.95.0)
 
 - A field's review (`AshA2ui.Review`) may now be `placed`: a value the application wrote into the
