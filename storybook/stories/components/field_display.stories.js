@@ -33,6 +33,31 @@ export const Missing = {
   play: async ({canvasElement}) => expect(textOf(await find(await drawn(canvasElement), ".field-value"))).toBe("Not recorded"),
 };
 
+/**
+ * 3.93: a value the application wrote into the document. Its state is a neutral badge beside its page tag; the value is
+ * not highlighted, as there is nothing to review.
+ */
+export const Placed = {
+  args: {label: "Annual fee", value: at("/detail/case/fee"), review: at("/detail/case/_review_fee")},
+  parameters: {
+    data: {
+      detail: {
+        case: {
+          fee: "$14,400",
+          _review_fee: {state: "placed", stateLabel: "Placed in the document", page: 2, pageLabel: "p. 2", href: "#document=fee"},
+        },
+      },
+    },
+  },
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    await expect(await find(surface, ".field-review .am-badge")).toHaveAttribute("data-tone", "neutral");
+    await expect(textOf(await find(surface, "a.field-review-page"))).toBe("p. 2");
+    const value = await find(surface, ".field-value");
+    await expect(getComputedStyle(value).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  },
+};
+
 export const Badge = {
   args: {
     label: "Status",

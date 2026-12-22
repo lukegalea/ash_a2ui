@@ -264,7 +264,9 @@ defmodule AshA2ui do
         that says how this field's value was filled in, for `:detail`
         cards and table rows: a map with a `state`, one of `"pending"` (filled in
         automatically, nobody has checked it yet), `"reviewed"` (a person
-        checked it) or `"missing"` (looked for and not found), and an
+        checked it), `"missing"` (looked for and not found) or `"placed"`
+        (admin catalog 3.93: written into the document by the application,
+        nothing to review; drawn neutral, never counted), and an
         optional citation: `page` (a positive integer, the page of the
         source document the value came from), `href` (an address that
         opens the source at that place), `quote` (the words the value
@@ -806,7 +808,9 @@ defmodule AshA2ui do
         cites (a signature field, a table value): a list of maps with `id`,
         `page`, `x`, `y`, `width`, `height` (the box, as fractions of the
         page), `state` (`pending`, `reviewed`, `selected`,
-        `reviewed_selected`, `linked` or `empty`) and an optional `label`.
+        `reviewed_selected`, `linked`, `empty` or `placed`, admin catalog
+        3.93: a value written into the document, drawn neutral) and an
+        optional `label`.
         Bad regions are dropped (see `AshA2ui.DocumentPane.region/1`).
         """
       ],

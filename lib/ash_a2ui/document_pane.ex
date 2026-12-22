@@ -60,9 +60,11 @@ defmodule AshA2ui.DocumentPane do
   `pending` (read automatically, nobody has checked it), `reviewed` (a
   person checked it), `selected` and `reviewed-selected` (the one a person
   went to, the renderer's), `linked` (the region of the field a person is
-  on) and `empty` (looked for and not found, with a place in the
-  document). A review field's region takes `pending` or `reviewed` from its
-  review state (`missing` is `empty`).
+  on), `empty` (looked for and not found, with a place in the
+  document) and `placed` (admin catalog 3.93: a value the application wrote
+  into the document, with nothing to review; drawn neutral). A review
+  field's region takes `pending`, `reviewed` or `placed` from its review
+  state (`missing` is `empty`).
   """
 
   import AshA2ui.Gettext, only: [msg: 1]
@@ -96,7 +98,7 @@ defmodule AshA2ui.DocumentPane do
   @typedoc "One region on the wire."
   @type region :: %{String.t() => String.t() | number}
 
-  @states ~w(pending reviewed selected reviewed-selected linked empty)
+  @states ~w(pending reviewed selected reviewed-selected linked empty placed)
 
   # The value the address carries while a pane is open.
   @shown "shown"
@@ -211,7 +213,8 @@ defmodule AshA2ui.DocumentPane do
       "zoomOut" => L10n.t(l10n, msg("Zoom out")),
       "pending" => L10n.t(l10n, msg("Not reviewed")),
       "reviewed" => L10n.t(l10n, msg("Reviewed")),
-      "empty" => L10n.t(l10n, msg("Not found in the document"))
+      "empty" => L10n.t(l10n, msg("Not found in the document")),
+      "placed" => L10n.t(l10n, msg("Placed in the document"))
     }
   end
 

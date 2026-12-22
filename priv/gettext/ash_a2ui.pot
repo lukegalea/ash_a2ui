@@ -161,7 +161,7 @@ msgstr ""
 msgid "%{first}; %{rest}"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:703
+#: lib/ash_a2ui/experience.ex:705
 msgid "%{first}–%{last} of %{total}"
 msgstr ""
 
@@ -205,7 +205,7 @@ msgstr ""
 msgid "%{name}: %{problem}"
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:206
+#: lib/ash_a2ui/document_pane.ex:208
 msgid "%{page} of %{count}"
 msgstr ""
 
@@ -515,7 +515,7 @@ msgstr ""
 msgid "Could not search %{surfaces}."
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:364
+#: lib/ash_a2ui/experience.ex:366
 msgid "Create %{resource}"
 msgstr ""
 
@@ -582,7 +582,7 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:384
+#: lib/ash_a2ui/experience.ex:386
 msgid "Edit %{resource}"
 msgstr ""
 
@@ -785,7 +785,7 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:209
+#: lib/ash_a2ui/document_pane.ex:211
 msgid "Next page"
 msgstr ""
 
@@ -794,7 +794,7 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:455
+#: lib/ash_a2ui/experience.ex:457
 msgid "No %{resource} records yet."
 msgstr ""
 
@@ -864,8 +864,8 @@ msgstr ""
 msgid "Not available now:"
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:214
-#: lib/ash_a2ui/review.ex:155
+#: lib/ash_a2ui/document_pane.ex:216
+#: lib/ash_a2ui/review.ex:162
 msgid "Not found in the document"
 msgstr ""
 
@@ -899,8 +899,8 @@ msgstr ""
 msgid "Not resolved: %{count}"
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:212
-#: lib/ash_a2ui/review.ex:153
+#: lib/ash_a2ui/document_pane.ex:214
+#: lib/ash_a2ui/review.ex:160
 msgid "Not reviewed"
 msgstr ""
 
@@ -1058,7 +1058,7 @@ msgstr ""
 msgid "Open the surface launcher"
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:204
+#: lib/ash_a2ui/document_pane.ex:206
 msgid "Opening the document"
 msgstr ""
 
@@ -1074,12 +1074,17 @@ msgstr ""
 msgid "Page %{page}"
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:207
+#: lib/ash_a2ui/document_pane.ex:209
 msgid "Page %{page} of %{count}"
 msgstr ""
 
 #: lib/ash_a2ui/presence_bar.ex:89
 msgid "People viewing this surface"
+msgstr ""
+
+#: lib/ash_a2ui/document_pane.ex:217
+#: lib/ash_a2ui/review.ex:163
+msgid "Placed in the document"
 msgstr ""
 
 #: lib/ash_a2ui/upload.ex:196
@@ -1092,7 +1097,7 @@ msgstr ""
 msgid "Previous"
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:208
+#: lib/ash_a2ui/document_pane.ex:210
 msgid "Previous page"
 msgstr ""
 
@@ -1162,8 +1167,8 @@ msgstr ""
 msgid "Return to now"
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:213
-#: lib/ash_a2ui/review.ex:154
+#: lib/ash_a2ui/document_pane.ex:215
+#: lib/ash_a2ui/review.ex:161
 msgid "Reviewed"
 msgstr ""
 
@@ -1191,7 +1196,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:371
+#: lib/ash_a2ui/experience.ex:373
 msgid "Save changes"
 msgstr ""
 
@@ -1253,7 +1258,7 @@ msgstr ""
 msgid "Show all of it"
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:186
+#: lib/ash_a2ui/document_pane.ex:188
 msgid "Show document"
 msgstr ""
 
@@ -1274,7 +1279,7 @@ msgstr ""
 msgid "Show this moment"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:706
+#: lib/ash_a2ui/experience.ex:708
 msgid "Showing %{first}–%{last}"
 msgstr ""
 
@@ -1470,7 +1475,7 @@ msgstr ""
 msgid "This diagram is unavailable."
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:205
+#: lib/ash_a2ui/document_pane.ex:207
 msgid "This document can't be shown here."
 msgstr ""
 
@@ -1504,7 +1509,7 @@ msgstr ""
 msgid "This graph could not be read."
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:338
+#: lib/ash_a2ui/experience.ex:340
 msgid "This is taking longer than usual. Still working…"
 msgstr ""
 
@@ -1685,7 +1690,7 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:381
+#: lib/ash_a2ui/experience.ex:383
 msgid "View %{resource}"
 msgstr ""
 
@@ -1750,7 +1755,7 @@ msgstr ""
 msgid "Why it is unknown"
 msgstr ""
 
-#: lib/ash_a2ui/experience.ex:336
+#: lib/ash_a2ui/experience.ex:338
 msgid "Working…"
 msgstr ""
 
@@ -1779,12 +1784,12 @@ msgstr ""
 msgid "You do not have access to this value."
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:210
+#: lib/ash_a2ui/document_pane.ex:212
 #: lib/ash_a2ui/graph.ex:527
 msgid "Zoom in"
 msgstr ""
 
-#: lib/ash_a2ui/document_pane.ex:211
+#: lib/ash_a2ui/document_pane.ex:213
 #: lib/ash_a2ui/graph.ex:528
 msgid "Zoom out"
 msgstr ""
@@ -1878,7 +1883,7 @@ msgstr ""
 msgid "over {maximum} by {over}"
 msgstr ""
 
-#: lib/ash_a2ui/review.ex:157
+#: lib/ash_a2ui/review.ex:165
 msgid "p. %{page}"
 msgstr ""
 

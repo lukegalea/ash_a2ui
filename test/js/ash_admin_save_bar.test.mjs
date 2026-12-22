@@ -696,3 +696,30 @@ test("3.14: Save with no change opens the dialog; its save sends nothing, its th
   assert.equal(call.context.choice, "then");
   assert.equal(call.context.recordId, "s1");
 });
+
+test("3.93: a placed field neither waits nor counts as reviewed, whatever its changes", () => {
+  const edits = {facts: {recordId: "s1", values: {amount: "12"}}};
+  const placed = record("placed", "placed");
+  assert.equal(waitingReviews({reviews, record: placed}), 0);
+  assert.deepEqual(reviewCounts({reviews, record: placed}), {waiting: 0, reviewed: 0, open: false});
+  assert.deepEqual(reviewCounts({reviews, edits, editReviews: true, record: placed}), {
+    waiting: 0,
+    reviewed: 0,
+    open: false,
+  });
+  // beside a pending field it changes nothing: one waits, none is reviewed
+  assert.deepEqual(reviewCounts({reviews, record: record("pending", "placed")}), {waiting: 1, reviewed: 0, open: true});
+
+  const bar = {
+    reviews,
+    showWhileWaiting: true,
+    message: "You have unsaved changes",
+    status: "%{count} to check",
+    statusReviewed: "%{count} checked",
+    record: placed,
+  };
+  assert.equal(saveBarState(bar).shown, false, "nothing waits: no bar before a change");
+  assert.equal(saveBarState(bar).status, "");
+  assert.equal(saveBarState({...bar, edits}).statusReviewed, "");
+  assert.equal(saveDecision({...bar, confirm: {then: false}}), "none");
+});

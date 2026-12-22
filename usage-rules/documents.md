@@ -29,7 +29,16 @@ drawn beside the surface's sections with each value boxed on its page
   extraction's page coordinates on the server; never send the cited words.
 - Use `regions` for boxes no field cites (a table value, a signature
   field): `%{id, page, x, y, width, height, state, label}`, states
-  `pending | reviewed | selected | reviewed_selected | linked | empty`.
+  `pending | reviewed | selected | reviewed_selected | linked | empty |
+  placed`.
+- A value the application wrote into the document (a generated agreement
+  filled from the record) is `placed` (admin catalog 3.93), not `pending`
+  or `reviewed`: `%{state: :placed, page: 2, boxes: [...]}` on the field's
+  review, or `state: :placed` on a `regions` entry. It draws neutral (a
+  neutral badge and page tag, an outlined region, no highlight), links to
+  its region both ways, offers no review action, and no save bar or review
+  summary counts it. Never mark a generated value `reviewed` to keep it out
+  of the counts.
 - One pane per surface. The pane holds every section of the surface.
 
 ## The address and the actions

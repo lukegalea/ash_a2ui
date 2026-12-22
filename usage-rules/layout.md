@@ -557,8 +557,9 @@ topics for the full contracts.
   ```
 
 - A review: `state`, one of `pending` (filled in automatically, nobody has
-  checked it yet), `reviewed` (a person checked it) or `missing` (looked for
-  and not found), and an optional citation: `page` (a positive integer),
+  checked it yet), `reviewed` (a person checked it), `missing` (looked for
+  and not found) or `placed` (admin catalog 3.93: the application wrote it
+  into the document, so there is nothing to review), and an optional citation: `page` (a positive integer),
   `href` (an address that opens the source there) and `quote` (the words
   the value was read from). Keys and the state may be atoms or strings.
 - Bad values never fail the page: `nil`, a value that is not a map, or a
@@ -567,13 +568,20 @@ topics for the full contracts.
   non-text `href` or `quote`, are left out.
 - The detail data carries the normalized review at `_review_<field>`:
   `{state, stateLabel, page?, pageLabel?, href?, quote?}`, where
-  `stateLabel` is the state in words ("Not reviewed", "Reviewed", "Not found
-  in the document") and `pageLabel` the page tag ("p. 3"), both library
-  strings, translated. `nil` when the field has none.
+  `stateLabel` is the state in words ("Not reviewed", "Reviewed", "Not
+  found in the document", "Placed in the document") and `pageLabel` the
+  page tag ("p. 3"), both library strings, translated. `nil` when the field
+  has none.
 - Admin catalog 3.1: the `fieldDisplay` binds it as `review`; the stock
   renderer highlights a pending value and writes the state out as a badge
   beside the page tag, a link when there is an `href`, with the quote as
   its tooltip. The basic catalog draws the value alone.
+- Admin catalog 3.93: a `placed` value (a generated document filled from
+  the record) draws its state as a neutral badge beside its page tag, with
+  no highlight; with `boxes` it links to its document-pane region both
+  ways. There is no review to do: do not declare a review `field_action`
+  for it (or hide it with `field_action_visible`, or `action: false` on a
+  pairs item), and nothing counts it.
 - Admin catalog 3.3: a table drawing a review field carries each row's
   review at the same `_review_<field>` key (`nil` for a row with none), and
   the `dataGrid` column binds it as `review` (`{path: "_review_<field>"}`,
@@ -949,7 +957,9 @@ end
   until Save. A refresh of the whole data model keeps the changes.
 - The bar shows while a change waits. It counts the fields under review
   (`review` fields of the bar's context) still pending or missing, leaving
-  out edited ones with `edit_reviews`. Discard drops every change. Save
+  out edited ones with `edit_reviews`. A `placed` field (3.93) never counts,
+  in `status` or in `status_reviewed`, and neither does a placed table row
+  in `_review_rows` or a `review_summary`. Discard drops every change. Save
   sends `save_changes`; with a `confirm` and fields still waiting it asks
   first (Cancel / `save_label` / `then_label`). `then_when_clear` runs the
   `then_action` without asking once nothing waits.

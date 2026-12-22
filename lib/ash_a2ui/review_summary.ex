@@ -35,6 +35,9 @@ defmodule AshA2ui.ReviewSummary do
   reviewed. They come from the same walk and the same read, so the bar and
   the summary always agree.
 
+  A `placed` review (admin catalog 3.93: a value the application wrote into
+  the document) is never counted, waiting or reviewed.
+
   The record carries the summary at `/detail/<context>/_review_summary_<component>`:
 
       %{

@@ -299,7 +299,7 @@ defmodule AshA2ui.DocumentPaneTest do
 
     test "the region states" do
       assert DocumentPane.states() ==
-               ~w(pending reviewed selected reviewed-selected linked empty)
+               ~w(pending reviewed selected reviewed-selected linked empty placed)
     end
 
     test "the words are library strings" do

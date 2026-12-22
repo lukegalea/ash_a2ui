@@ -73,15 +73,33 @@ corner.
 ```
 
 Each field with boxes is a region of the pane, named by the field, drawn in
-its review state (`pending`, `reviewed`; a `missing` value with a box draws
-`empty`) and labelled by the field's label. Its review's `href` becomes
+its review state (`pending`, `reviewed`, `placed`; a `missing` value with a
+box draws `empty`) and labelled by the field's label. Its review's `href` becomes
 `#<url_param>=<field>`, so the page tag opens the pane at the box. Convert
 your extraction's coordinates to fractions on the server, and never send the
 words the box covers: the pane draws the page itself.
 
 Regions from `regions` are maps with `id`, `page`, `x`, `y`, `width`,
 `height`, `state` (`pending`, `reviewed`, `selected`, `reviewed_selected`,
-`linked` or `empty`) and an optional `label`. Bad ones are dropped.
+`linked`, `empty` or `placed`) and an optional `label`. Bad ones are dropped.
+
+### Values written into the document (`placed`)
+
+A document the application generated (a template filled from the record)
+has values with a place on the page but nothing to review. Give their
+reviews the state `placed` (admin catalog 3.93), with the page and boxes
+the template put them at:
+
+```elixir
+%{state: :placed, page: 2, boxes: [%{page: 2, x: 0.4, y: 0.3, width: 0.2, height: 0.02}]}
+```
+
+The field draws its state, "Placed in the document", as a neutral badge
+beside its page tag, and the value is not highlighted. Its region is drawn
+neutral (outlined, no fill) and linked to the value both ways, as any
+cited value's is. There is no review to do: the save bar's `status` and
+`status_reviewed`, and every `review_summary`, leave it out. A region from
+`regions` can be `placed` too, for a value no field shows.
 
 The document travels with the record, at `/detail/<context>/_document_<name>`,
 so a context change or a field action re-sends the regions in their new

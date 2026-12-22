@@ -156,6 +156,29 @@ export const SelectedRegion = {
   },
 };
 
+/**
+ * 3.93: a value the application wrote into the document is placed: outlined in a neutral border, with no fill, and
+ * named as placed. Selected it keeps that look with the focus border.
+ */
+export const PlacedRegion = {
+  args: {...VIEWER, strings: {...STRINGS, placed: "Placed in the document"}},
+  parameters: {
+    data: model(
+      "status",
+      REGIONS.map((region) => (region.id === "title" || region.id === "status" ? {...region, state: "placed"} : region)),
+    ),
+  },
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    await inViewer(surface, "[data-status='ready']");
+    const title = await inViewer(surface, "[data-region='title']");
+    await expect(title).toHaveAttribute("data-state", "placed");
+    await expect(title).toHaveAttribute("aria-label", "Title, Placed in the document");
+    await expect(getComputedStyle(title).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    await expect(await inViewer(surface, "[data-region='status']")).toHaveAttribute("data-state", "placed-selected");
+  },
+};
+
 /** Activating a region selects it and sends the region action with its id. */
 export const ActivateRegion = {
   args: VIEWER,
