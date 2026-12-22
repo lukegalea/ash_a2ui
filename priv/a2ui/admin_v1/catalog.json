@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.91.0",
+        "version": "3.93.0",
         "changelog": {
+          "3.93.0": "Additive: shownByDefault on a documentPane's document (/detail/<context>/_document_<name>), a boolean sent only for a pane that declares shown_when: whether the record opens the pane by default. The server writes shown from it (true where the address names no state), and an address may now close a pane as well as open it (?<url_param>=hidden), which such a pane's switch writes. Every other payload is unchanged. A renderer reads shown as before and needs no change: it may ignore shownByDefault. The catalogId is unchanged.",
           "3.90.0": "Additive: the presetTabs component, the presets of a query drawn as a row of tabs over its grid in place of the preset picker: one tab for each option, the chosen one marked, the arrow keys, Home and End moving between them as for any tabs. A tab that is chosen writes its value to the query state's preset and sends action, the query event at page 1; a query that applies on change sends no action, its Apply button applies the preset. counts binds the count of records under each preset, {preset: count}, drawn after its label; a preset without one has none. With counts and without tabs the preset picker is a filterPicker that binds the same counts. Sent only for a query that asks for tabs, so every other payload is unchanged. A renderer that does not know the component draws nothing in its place, and has no way to choose a preset. The catalogId is unchanged.",
           "3.89.0": "Additive: the client-only /ui/pending and /ui/outcomes paths (a call's pending entry and its settled error — the server learns nothing of them); splitView columns carry preset (retained_inspector) with its context; a rowActions entry may carry optimistic (remove, or set with field and from). A renderer that ignores them draws rows positionally, draws no slot states and no optimistic overlays, as before. The catalogId is unchanged.",
           "3.65.0": "Additive: the matrixGrid component, a matrix whose cells have something beside their text: a mark, an assurance, a disagreement or a receipt. matrix binds the whole grid at /_matrix_<table>. Without those a matrix is drawn with basic components, as before, and its payload is unchanged. The catalogId is unchanged.",
@@ -2285,7 +2286,7 @@
         },
         "document": {
           "$ref": "common_types.json#/$defs/DataBinding",
-          "description": "Binding to the record's document (/detail/<context>/_document_<name>): {src, fileName, regions} or null when the record has none."
+          "description": "Binding to the record's document (/detail/<context>/_document_<name>): {src, fileName, regions, shownByDefault? (3.93)} or null when the record has none. shownByDefault is whether the record opens the pane by default (shown_when); the server writes shown from it."
         },
         "shown": {
           "$ref": "common_types.json#/$defs/DynamicBoolean",

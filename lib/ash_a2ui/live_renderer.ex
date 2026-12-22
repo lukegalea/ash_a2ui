@@ -324,6 +324,16 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     (`%{"<pane>" => true}` while open), so the page around the surface can
     follow it.
 
+    A pane with `shown_when` (catalog 3.93) opens by default on a record
+    whose field is true. The address decides where it says so
+    (`?<url_param>=shown` or `=hidden`, the words that pane's switch
+    writes); where it says nothing, the record does, from the moment it
+    arrives (the bootstrap, a refresh, a context change). Until then such a
+    pane follows the address alone. `:ash_a2ui_document_state` and
+    `:ash_a2ui_document_shown` report the pane as drawn, and a record that
+    arrives later and changes it (a context change to a record that opens
+    it) shows or hides the pane.
+
     The address alone can hold a pane open on a record with no document (an
     old or shared link: the switch is not drawn there, see
     `AshA2ui.DocumentPane`). `:ash_a2ui_document_shown` (same shape) holds
@@ -786,7 +796,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           ash_a2ui_diff_state: %{},
           ash_a2ui_uri: nil,
           ash_a2ui_url_ctx: url_state.ctx,
-          ash_a2ui_document_state: url_state.documents,
+          ash_a2ui_document_address: url_state.documents,
+          ash_a2ui_document_default: %{},
           ash_a2ui_url_reports: url_state.reports,
           ash_a2ui_document_present: %{},
           ash_a2ui_pending_calls: %{},
@@ -799,7 +810,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           ash_a2ui_job: 0,
           ash_a2ui_form_submitted: []
         )
-        |> sync_document_shown()
+        |> sync_document_state()
         |> put_page_title(config)
         |> allow_uploads(config)
         |> follow_world_uri(config)
@@ -1271,8 +1282,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         first? or not connected?(socket) ->
           {:noreply,
            socket
-           |> assign(ash_a2ui_url_ctx: ctx, ash_a2ui_document_state: documents)
-           |> sync_document_shown()}
+           |> assign(ash_a2ui_url_ctx: ctx, ash_a2ui_document_address: documents)
+           |> sync_document_state()}
 
         # A new instant or world rebuilds the surface: pinned and live surfaces
         # carry different controls, so a data-model refresh is not enough.
@@ -1376,32 +1387,37 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     # Back/forward to an address that holds a document pane open or closed
-    # differently: the pane follows it. A patch this LiveView made itself
-    # (the switch) already matches.
+    # differently: the pane follows it (where the address says nothing, its
+    # record's default). A patch this LiveView made itself (the switch)
+    # already matches.
     defp apply_url_documents(socket, config, documents) do
-      current = socket.assigns[:ash_a2ui_document_state] || %{}
-
-      if documents == current do
+      if documents == (socket.assigns[:ash_a2ui_document_address] || %{}) do
         socket
       else
-        surface_id = AshA2ui.ResolvedView.surface_id(config.ui)
-
-        messages =
-          for pane <- AshA2ui.DocumentPane.panes(config.ui),
-              name = Atom.to_string(pane.name),
-              Map.get(documents, name, false) != Map.get(current, name, false) do
-            AshA2ui.Encoder.update_data_model(
-              surface_id,
-              AshA2ui.DocumentPane.ui_path(pane) <> "/shown",
-              Map.get(documents, name, false)
-            )
-          end
-
-        socket
-        |> assign(:ash_a2ui_document_state, documents)
-        |> sync_document_shown()
-        |> push_messages(messages)
+        follow_documents(socket, config, &assign(&1, :ash_a2ui_document_address, documents))
       end
+    end
+
+    # Changes what decides the panes (`change`), then shows or hides each
+    # pane whose drawn state that changed.
+    defp follow_documents(socket, config, change) do
+      before = socket.assigns[:ash_a2ui_document_state] || %{}
+      socket = socket |> change.() |> sync_document_state()
+      now = socket.assigns.ash_a2ui_document_state
+      surface_id = AshA2ui.ResolvedView.surface_id(config.ui)
+
+      messages =
+        for pane <- AshA2ui.DocumentPane.panes(config.ui),
+            name = Atom.to_string(pane.name),
+            Map.get(now, name, false) != Map.get(before, name, false) do
+          AshA2ui.Encoder.update_data_model(
+            surface_id,
+            AshA2ui.DocumentPane.ui_path(pane) <> "/shown",
+            Map.get(now, name, false)
+          )
+        end
+
+      push_messages(socket, messages)
     end
 
     defp apply_url_context(socket, config, ctx) do
@@ -2218,7 +2234,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     # An accepted "document_pane" (the pane's switch): the address keeps it,
-    # `?<url_param>=shown` while open and no parameter while closed.
+    # `?<url_param>=shown` while open and no parameter while closed; a
+    # `shown_when` pane's `=hidden` while closed (`DocumentPane.put_param/3`).
     defp maybe_patch_document(socket, config, :ok, message) do
       with {"document_pane", %{"pane" => name, "shown" => shown}} when is_boolean(shown) <-
              action_name(message),
@@ -2227,12 +2244,16 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                AshA2ui.DocumentPane.panes(config.ui),
                &(Atom.to_string(&1.name) == name)
              ) do
-        documents =
-          if shown,
-            do: Map.put(socket.assigns.ash_a2ui_document_state, name, true),
-            else: Map.delete(socket.assigns.ash_a2ui_document_state, name)
+        address = socket.assigns.ash_a2ui_document_address
 
-        socket = socket |> assign(:ash_a2ui_document_state, documents) |> sync_document_shown()
+        address =
+          cond do
+            shown -> Map.put(address, name, true)
+            pane.shown_when -> Map.put(address, name, false)
+            true -> Map.delete(address, name)
+          end
+
+        socket = socket |> assign(:ash_a2ui_document_address, address) |> sync_document_state()
 
         case socket.assigns[:ash_a2ui_uri] do
           uri when is_binary(uri) ->
@@ -2807,28 +2828,68 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end)
     end
 
-    # Whether each document pane's record carries a document, from every
+    # Whether each document pane's record carries a document, and whether it
+    # opens the pane by default (`shown_when`, catalog 3.93), from every
     # message that sends the record (`/detail/<context>`, whole or in part):
-    # `%{"<pane>" => boolean}`, a pane absent until its record has arrived.
+    # `%{"<pane>" => boolean}` each, a pane absent until its record has
+    # arrived. A message that rewrites `/ui` (the surface, a full refresh)
+    # drew the panes with the same record, so only a record sent alone (a
+    # context change) shows or hides a pane it changes.
     defp track_documents(socket, config, messages) do
       panes = AshA2ui.DocumentPane.panes(config.ui)
 
-      present =
-        Enum.reduce(messages, socket.assigns.ash_a2ui_document_present, fn message, acc ->
-          Enum.reduce(panes, acc, &put_document_present(&2, &1, message))
-        end)
+      {present, defaults} =
+        Enum.reduce(
+          messages,
+          {socket.assigns.ash_a2ui_document_present, socket.assigns.ash_a2ui_document_default},
+          fn message, acc -> Enum.reduce(panes, acc, &put_document_present(&2, &1, message)) end
+        )
 
-      socket |> assign(:ash_a2ui_document_present, present) |> sync_document_shown()
+      change =
+        &assign(&1, ash_a2ui_document_present: present, ash_a2ui_document_default: defaults)
+
+      if Enum.any?(messages, &rewrites_ui?/1),
+        do: socket |> change.() |> sync_document_state(),
+        else: follow_documents(socket, config, change)
     end
 
-    defp put_document_present(present, pane, message) do
+    defp put_document_present({present, defaults}, pane, message) do
       case pane_document(message, pane) do
-        {:ok, document} -> Map.put(present, Atom.to_string(pane.name), is_map(document))
-        :none -> present
+        {:ok, document} ->
+          name = Atom.to_string(pane.name)
+
+          {Map.put(present, name, is_map(document)),
+           Map.put(defaults, name, is_map(document) and document["shownByDefault"] == true)}
+
+        :none ->
+          {present, defaults}
       end
     end
 
-    # The panes open in the address, less those whose record arrived with no
+    defp rewrites_ui?(%{"createSurface" => _surface}), do: true
+
+    defp rewrites_ui?(%{"updateDataModel" => %{"value" => %{"ui" => _ui}} = update}),
+      do: Map.get(update, "path", "/") in ["/", ""]
+
+    defp rewrites_ui?(_message), do: false
+
+    # The panes drawn open: the address's word where it has one, else the
+    # record's default (`shown_when`), which is closed until the record
+    # arrives.
+    defp sync_document_state(socket) do
+      address = socket.assigns[:ash_a2ui_document_address] || %{}
+      defaults = socket.assigns[:ash_a2ui_document_default] || %{}
+
+      documents =
+        for name <- Enum.uniq(Map.keys(address) ++ Map.keys(defaults)),
+            Map.get(address, name, Map.get(defaults, name, false)) == true,
+            into: %{},
+            do: {name, true}
+
+      socket |> assign(:ash_a2ui_document_state, documents) |> sync_document_shown()
+    end
+
+    # The panes drawn open, less those whose record arrived with no
     # document (see the moduledoc's "Document panes").
     defp sync_document_shown(socket) do
       present = socket.assigns[:ash_a2ui_document_present] || %{}
@@ -3194,8 +3255,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           diff_state: socket.assigns.ash_a2ui_diff_state
         })
 
-      # A full refresh rewrites /ui: an open document pane stays open.
-      case socket.assigns[:ash_a2ui_document_state] do
+      # A full refresh rewrites /ui: an open document pane stays open, and
+      # one the address closed stays closed (where it says nothing, the
+      # refreshed record decides, as it did on the bootstrap).
+      case socket.assigns[:ash_a2ui_document_address] do
         documents when is_map(documents) and map_size(documents) > 0 ->
           Keyword.put(opts, :document_state, documents)
 

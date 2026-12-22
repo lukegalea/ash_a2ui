@@ -55,6 +55,10 @@ end
   `description` the words beside it, both translated in the metadata domain.
 - `url_param` is the address parameter that holds the pane open (default:
   the pane's name).
+- `shown_when` (optional, admin catalog 3.93) names a public boolean
+  attribute, calculation or aggregate of the context's resource: the pane
+  opens by default on a record where it is true. See "Open by default"
+  below.
 
 A surface has at most one pane, and the pane holds all its sections.
 
@@ -124,8 +128,40 @@ nothing, and the server writes them to `/ui/documents/<name>`.
 
 A LiveView without `deep_link: true` records the address by calling
 `AshA2ui.LiveRenderer.handle_params/4` from its own `handle_params/3`. The
-page around the surface can follow the pane with
-`AshA2ui.DocumentPane.url_state/2` on its params.
+page around the surface can follow the pane with the
+`:ash_a2ui_document_state` assign, or `AshA2ui.DocumentPane.url_state/3` on
+its params and the context's record.
+
+## Open by default (`shown_when`)
+
+On some records the document is the point of the page: a draft whose values
+were just filled into it, where the person checks the values against the
+document. Declare `shown_when` and the pane opens there on arrival:
+
+```elixir
+document_pane :document do
+  context :agreement
+  source :generated_file
+  shown_when :generated?
+end
+```
+
+- With no `?<url_param>` in the address, the pane opens on a record where
+  the field is true and stays closed on any other.
+- `?<url_param>=shown` opens it and `?<url_param>=hidden` closes it, on any
+  record: the address wins either way. The pane's switch writes both words,
+  so once a person has used it the address decides, and back, forward and
+  shared links keep their choice.
+- The record's document carries the record's answer as `shownByDefault`,
+  and the surface is built with the pane open where it is true and the
+  address says nothing. A context change to a record that opens or closes it
+  shows or hides the pane.
+- `AshA2ui.DocumentPane.url_state/2` reports what the address says (`true`
+  for `=shown`, `false` for `=hidden`); pass it to
+  `AshA2ui.Info.build_surface/2` as `:document_state`. `url_state/3` takes
+  the context records too, `url_state(MyUI, params, %{agreement: record})`,
+  and reports the panes as drawn, as the `:ash_a2ui_document_state` and
+  `:ash_a2ui_document_shown` assigns do.
 
 ## Wiring pdf.js
 

@@ -1151,6 +1151,8 @@ the `boxes` of their fields' `review` citations (see `AshA2ui.Review`),
 in the fields' review states, and each field's page tag opens the pane at
 its box. The pane has its own show/hide switch, off by default; on is
 written to the address (`?<url_param>=shown`) by `AshA2ui.LiveRenderer`.
+With `shown_when` (catalog 3.93) it is on by default on a record whose
+boolean field is true, unless the address says `=hidden`.
 The admin catalog draws it (catalog 3.4): the document with pdf.js,
 loaded only when a document opens, with a text layer, zoom and page
 navigation. The basic catalog leaves it out. See the Document Panes
@@ -1179,6 +1181,15 @@ end
 
 ```
 
+```
+document_pane :document do
+  context :agreement
+  source :generated_file
+  shown_when :generated?
+end
+
+```
+
 
 
 ### Arguments
@@ -1196,6 +1207,7 @@ end
 | [`label`](#a2ui-document_pane-label){: #a2ui-document_pane-label } | `String.t` |  | The switch's label, translated in the metadata domain. Defaults to "Show document", the library's own string. |
 | [`description`](#a2ui-document_pane-description){: #a2ui-document_pane-description } | `String.t` |  | Optional words beside the switch, translated in the metadata domain. |
 | [`url_param`](#a2ui-document_pane-url_param){: #a2ui-document_pane-url_param } | `String.t` |  | The address parameter that holds the pane open (`?<url_param>=shown`). Defaults to the pane's name. |
+| [`shown_when`](#a2ui-document_pane-shown_when){: #a2ui-document_pane-shown_when } | `atom` |  | Optional (admin catalog 3.93): a public boolean attribute, calculation or aggregate of the context's resource. The pane opens by default on a record where it is `true` (one whose document is the point of the page) and stays closed where it is not. The address still wins: `?<url_param>=shown` or `?<url_param>=hidden` opens or closes it on any record, and the switch writes both, so back, forward and shared links keep the person's choice. |
 
 
 

@@ -284,11 +284,13 @@ defmodule AshA2ui.Experience do
   paths, a retained inspector column (`preset :retained_inspector`) and a row
   action's optimistic overlay (`optimistic`); 3.90 the `presetTabs`
   component, a query's presets drawn as tabs with their counts
-  (`preset_display :tabs`, `preset_counts`); and 3.91 the prompt of a button of
-  the page header or of the pinned acts whose action declares `prompt_fields`.
+  (`preset_display :tabs`, `preset_counts`); 3.91 the prompt of a button of
+  the page header or of the pinned acts whose action declares `prompt_fields`;
+  and 3.93 a document pane open by default on the records whose field says so
+  (`shown_when`).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.91.0"
+  def admin_catalog_version, do: "3.93.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

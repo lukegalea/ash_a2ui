@@ -10,8 +10,10 @@ defmodule AshA2ui.Verifiers.VerifyDocumentPanes do
       `url_param` (`[a-z][a-z0-9_-]*`),
     * its `context` is a declared context that at least one `:detail`
       component renders (the pane is bound to those cards), and
-    * its `source` and `regions` name public attributes, calculations or
-      aggregates of the context's resource.
+    * its `source`, `regions` and `shown_when` name public attributes,
+      calculations or aggregates of the context's resource, and
+    * `shown_when`, when it names an attribute or a calculation, names a
+      boolean one.
 
   The resource checks are skipped when the context's resource cannot be
   loaded at verification time (cross-module compile ordering), matching the
@@ -81,8 +83,25 @@ defmodule AshA2ui.Verifiers.VerifyDocumentPanes do
       known = known_field_names(resource)
 
       Enum.find_value(
-        [:source, :regions],
+        [:source, :regions, :shown_when],
         &unknown_field_error(pane, &1, known, resource, module)
+      ) || shown_when_error(pane, resource, module)
+    end
+  end
+
+  # An aggregate's type is resolved later, so only an attribute's or a
+  # calculation's is checked.
+  defp shown_when_error(%{shown_when: nil}, _resource, _module), do: nil
+
+  defp shown_when_error(%{shown_when: name} = pane, resource, module) do
+    field = Info.attribute(resource, name) || Info.calculation(resource, name)
+
+    if field && field.type != Ash.Type.Boolean do
+      error(
+        module,
+        pane,
+        "shown_when names #{inspect(name)}, which is not a boolean: the pane opens " <>
+          "where it is true"
       )
     end
   end

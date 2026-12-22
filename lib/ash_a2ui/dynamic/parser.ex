@@ -246,6 +246,7 @@ defmodule AshA2ui.Dynamic.Parser do
     "context" => :context,
     "source" => {:source, :existing_name},
     "regions" => {:regions, :existing_name},
+    "shown_when" => {:shown_when, :existing_name},
     "label" => :label,
     "description" => :description
   }

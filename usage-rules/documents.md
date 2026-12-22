@@ -31,6 +31,18 @@ drawn beside the surface's sections with each value boxed on its page
   field): `%{id, page, x, y, width, height, state, label}`, states
   `pending | reviewed | selected | reviewed_selected | linked | empty`.
 - One pane per surface. The pane holds every section of the surface.
+- `shown_when :field` (admin catalog 3.93) opens the pane by default on a
+  record where a public boolean of the context's resource is true: a record
+  whose document is the point of the page (a draft whose values were just
+  filled into it). Any other record keeps it closed:
+
+  ```elixir
+  document_pane :document do
+    context :agreement
+    source :generated_file
+    shown_when :generated?         # a boolean attribute or calculation
+  end
+  ```
 
 ## The address and the actions
 
@@ -39,13 +51,22 @@ drawn beside the surface's sections with each value boxed on its page
   back/forward. Off is the default and leaves no parameter. A LiveView
   without `deep_link: true` calls `AshA2ui.LiveRenderer.handle_params/4`
   from its own `handle_params/3`, or the switch cannot patch the address.
-- The page around the surface can follow the pane with
-  `AshA2ui.DocumentPane.url_state/2` on its params (to hide a side nav, say),
-  or the `:ash_a2ui_document_state` assign. Both follow the address alone, so
-  an old link holds the pane open on a record with no document. A layout that
-  follows the drawn pane (a wider page) reads `:ash_a2ui_document_shown`
-  instead: only the panes open with a document to draw (it follows the
-  address until the surface has built).
+- With `shown_when`, an explicit `?<url_param>=shown` or `=hidden` still
+  wins on any record; only an address that says nothing lets the record
+  decide. That pane's switch writes both words, so back, forward and shared
+  links keep the person's choice. Never open the pane from the host
+  (a `push_patch` to `=shown` on mount): declare `shown_when`.
+- The page around the surface can follow the pane with the
+  `:ash_a2ui_document_state` assign, or `AshA2ui.DocumentPane.url_state/3`
+  on its params and the context's record (to hide a side nav, say):
+  `url_state(MyUI, params, %{contract: contract})`. `url_state/2` has no
+  record: it reports only what the address says (`true` for `=shown`,
+  `false` for `=hidden`), which is what `build_surface/2` takes as
+  `:document_state`. These follow the address, so an old link holds the pane
+  open on a record with no document. A layout that follows the drawn pane (a
+  wider page) reads `:ash_a2ui_document_shown` instead: only the panes open
+  with a document to draw (until the surface has built it follows the
+  address, so a `shown_when` pane counts once its record has arrived).
 - `document_pane` (shown or hidden) and `document_region` (a region a person
   went to) are quiet actions that read nothing. Answer them in
   `handle_event("a2ui:message", ...)` if the host needs to.

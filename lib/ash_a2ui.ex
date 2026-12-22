@@ -744,6 +744,8 @@ defmodule AshA2ui do
     in the fields' review states, and each field's page tag opens the pane at
     its box. The pane has its own show/hide switch, off by default; on is
     written to the address (`?<url_param>=shown`) by `AshA2ui.LiveRenderer`.
+    With `shown_when` (catalog 3.93) it is on by default on a record whose
+    boolean field is true, unless the address says `=hidden`.
     The admin catalog draws it (catalog 3.4): the document with pdf.js,
     loaded only when a document opens, with a text layer, zoom and page
     navigation. The basic catalog leaves it out. See the Document Panes
@@ -763,6 +765,13 @@ defmodule AshA2ui do
         context :policy
         source :current_version_file
         regions :signature_fields
+      end
+      """,
+      """
+      document_pane :document do
+        context :agreement
+        source :generated_file
+        shown_when :generated?
       end
       """
     ],
@@ -826,6 +835,18 @@ defmodule AshA2ui do
         doc: """
         The address parameter that holds the pane open (`?<url_param>=shown`).
         Defaults to the pane's name.
+        """
+      ],
+      shown_when: [
+        type: :atom,
+        doc: """
+        Optional (admin catalog 3.93): a public boolean attribute, calculation
+        or aggregate of the context's resource. The pane opens by default on
+        a record where it is `true` (one whose document is the point of the
+        page) and stays closed where it is not. The address still wins:
+        `?<url_param>=shown` or `?<url_param>=hidden` opens or closes it on
+        any record, and the switch writes both, so back, forward and shared
+        links keep the person's choice.
         """
       ]
     ]
