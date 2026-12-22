@@ -288,7 +288,7 @@ export {REGION_ATTRIBUTE};
 
 // 3.1: the review a review field binds, {state, stateLabel, page?,
 // pageLabel?, href?, quote?}; anything without a known state is none.
-// 3.93: placed, a value the application wrote into the document: drawn
+// 3.95: placed, a value the application wrote into the document: drawn
 // neutral, never highlighted or counted, with no review to do.
 const REVIEW_STATES = ["pending", "reviewed", "missing", "placed"];
 
@@ -682,7 +682,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.93.0";
+export const ADMIN_CATALOG_VERSION = "3.95.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no

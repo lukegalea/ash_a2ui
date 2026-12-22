@@ -1,6 +1,6 @@
 defmodule AshA2ui.PlacedReviewTest do
   @moduledoc """
-  Admin catalog 3.93: the `placed` review state, for a value the
+  Admin catalog 3.95: the `placed` review state, for a value the
   application wrote into the document rather than read from it. It cites
   its page and boxes like the other states, so its page tag and its region
   link both ways, but nothing waits on it: no save bar or review summary

@@ -697,7 +697,7 @@ test("3.14: Save with no change opens the dialog; its save sends nothing, its th
   assert.equal(call.context.recordId, "s1");
 });
 
-test("3.93: a placed field neither waits nor counts as reviewed, whatever its changes", () => {
+test("3.95: a placed field neither waits nor counts as reviewed, whatever its changes", () => {
   const edits = {facts: {recordId: "s1", values: {amount: "12"}}};
   const placed = record("placed", "placed");
   assert.equal(waitingReviews({reviews, record: placed}), 0);

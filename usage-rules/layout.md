@@ -558,7 +558,7 @@ topics for the full contracts.
 
 - A review: `state`, one of `pending` (filled in automatically, nobody has
   checked it yet), `reviewed` (a person checked it), `missing` (looked for
-  and not found) or `placed` (admin catalog 3.93: the application wrote it
+  and not found) or `placed` (admin catalog 3.95: the application wrote it
   into the document, so there is nothing to review), and an optional citation: `page` (a positive integer),
   `href` (an address that opens the source there) and `quote` (the words
   the value was read from). Keys and the state may be atoms or strings.
@@ -576,7 +576,7 @@ topics for the full contracts.
   renderer highlights a pending value and writes the state out as a badge
   beside the page tag, a link when there is an `href`, with the quote as
   its tooltip. The basic catalog draws the value alone.
-- Admin catalog 3.93: a `placed` value (a generated document filled from
+- Admin catalog 3.95: a `placed` value (a generated document filled from
   the record) draws its state as a neutral badge beside its page tag, with
   no highlight; with `boxes` it links to its document-pane region both
   ways. There is no review to do: do not declare a review `field_action`
@@ -957,7 +957,7 @@ end
   until Save. A refresh of the whole data model keeps the changes.
 - The bar shows while a change waits. It counts the fields under review
   (`review` fields of the bar's context) still pending or missing, leaving
-  out edited ones with `edit_reviews`. A `placed` field (3.93) never counts,
+  out edited ones with `edit_reviews`. A `placed` field (3.95) never counts,
   in `status` or in `status_reviewed`, and neither does a placed table row
   in `_review_rows` or a `review_summary`. Discard drops every change. Save
   sends `save_changes`; with a `confirm` and fields still waiting it asks

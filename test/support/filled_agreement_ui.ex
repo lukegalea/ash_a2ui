@@ -1,6 +1,6 @@
 defmodule AshA2ui.Test.FilledAgreementUI do
   @moduledoc """
-  Standalone UI fixture for the `placed` review state (admin catalog 3.93):
+  Standalone UI fixture for the `placed` review state (admin catalog 3.95):
   an agreement's values, written into the generated document, shown beside
   it. Its fee is placed on page 2 and its name read from page 1 for
   review; a save bar counts what waits.

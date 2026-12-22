@@ -8,7 +8,7 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
-### Added: a placed review state, for values written into the document (admin catalog 3.93.0)
+### Added: a placed review state, for values written into the document (admin catalog 3.95.0)
 
 - A field's review (`AshA2ui.Review`) may now be `placed`: a value the application wrote into the
   document (a template filled from the record) rather than read from it. It carries `page` and

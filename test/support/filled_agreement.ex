@@ -1,6 +1,6 @@
 defmodule AshA2ui.Test.FilledAgreement do
   @moduledoc """
-  Fixture resource for the `placed` review state (admin catalog 3.93): an
+  Fixture resource for the `placed` review state (admin catalog 3.95): an
   agreement generated from a template, whose values the application wrote
   into the document rather than read from it. Each `*_review` holds a
   review in `AshA2ui.Review`'s shape; `document` is the generated file and

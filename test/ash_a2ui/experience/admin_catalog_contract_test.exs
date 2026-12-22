@@ -221,8 +221,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.93.0"
-    assert Experience.admin_catalog_version() == "3.93.0"
+    assert contract(catalog)["version"] == "3.95.0"
+    assert Experience.admin_catalog_version() == "3.95.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -246,7 +246,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.93.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.95.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -395,16 +395,16 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     for purpose <- AshA2ui.Layout.purposes(), do: assert(purposes =~ to_string(purpose))
   end
 
-  test "catalog 3.93 adds the placed review state, under the same id" do
+  test "catalog 3.95 adds the placed review state, under the same id" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
-    assert changelog(catalog)["3.93.0"] =~ "Additive: the placed review state"
+    assert changelog(catalog)["3.95.0"] =~ "Additive: the placed review state"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
 
     assert catalog["components"]["fieldDisplay"]["properties"]["review"]["description"] =~
              "placed"
 
-    assert catalog["components"]["documentViewer"]["description"] =~ "(3.93) placed"
+    assert catalog["components"]["documentViewer"]["description"] =~ "(3.95) placed"
     assert "placed" in AshA2ui.Review.states()
     assert "placed" in AshA2ui.DocumentPane.states()
   end

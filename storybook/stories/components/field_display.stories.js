@@ -34,7 +34,7 @@ export const Missing = {
 };
 
 /**
- * 3.93: a value the application wrote into the document. Its state is a neutral badge beside its page tag; the value is
+ * 3.95: a value the application wrote into the document. Its state is a neutral badge beside its page tag; the value is
  * not highlighted, as there is nothing to review.
  */
 export const Placed = {

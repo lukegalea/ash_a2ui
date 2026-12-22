@@ -87,7 +87,7 @@ Regions from `regions` are maps with `id`, `page`, `x`, `y`, `width`,
 
 A document the application generated (a template filled from the record)
 has values with a place on the page but nothing to review. Give their
-reviews the state `placed` (admin catalog 3.93), with the page and boxes
+reviews the state `placed` (admin catalog 3.95), with the page and boxes
 the template put them at:
 
 ```elixir

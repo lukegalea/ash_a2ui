@@ -61,7 +61,7 @@ defmodule AshA2ui.DocumentPane do
   person checked it), `selected` and `reviewed-selected` (the one a person
   went to, the renderer's), `linked` (the region of the field a person is
   on), `empty` (looked for and not found, with a place in the
-  document) and `placed` (admin catalog 3.93: a value the application wrote
+  document) and `placed` (admin catalog 3.95: a value the application wrote
   into the document, with nothing to review; drawn neutral). A review
   field's region takes `pending`, `reviewed` or `placed` from its review
   state (`missing` is `empty`).

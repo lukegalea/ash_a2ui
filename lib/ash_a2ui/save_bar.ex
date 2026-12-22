@@ -54,7 +54,7 @@ defmodule AshA2ui.SaveBar do
   @doc """
   The review states that count as waiting: a value nobody has reviewed yet
   (`pending`) and a value the source did not hold (`missing`), as
-  `AshA2ui.Review` normalizes them. A `placed` value (admin catalog 3.93,
+  `AshA2ui.Review` normalizes them. A `placed` value (admin catalog 3.95,
   written into the document by the application) neither waits nor counts
   as reviewed.
   """

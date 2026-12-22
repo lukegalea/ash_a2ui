@@ -32,7 +32,7 @@ drawn beside the surface's sections with each value boxed on its page
   `pending | reviewed | selected | reviewed_selected | linked | empty |
   placed`.
 - A value the application wrote into the document (a generated agreement
-  filled from the record) is `placed` (admin catalog 3.93), not `pending`
+  filled from the record) is `placed` (admin catalog 3.95), not `pending`
   or `reviewed`: `%{state: :placed, page: 2, boxes: [...]}` on the field's
   review, or `state: :placed` on a `regions` entry. It draws neutral (a
   neutral badge and page tag, an outlined region, no highlight), links to

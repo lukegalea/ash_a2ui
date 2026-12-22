@@ -6,7 +6,7 @@ defmodule AshA2ui.Review do
   The named attribute or calculation holds a map with a `state`, one of
   `"pending"` (filled in automatically, nobody has checked it yet),
   `"reviewed"` (a person checked it), `"missing"` (looked for and not
-  found) or `"placed"` (admin catalog 3.93: the application wrote the value
+  found) or `"placed"` (admin catalog 3.95: the application wrote the value
   into the document, a template filled from the record, so there is
   nothing to review), and an optional citation: `page` (the page of the source document
   the value came from), `href` (an address that opens the source there),

@@ -265,7 +265,7 @@ defmodule AshA2ui do
         cards and table rows: a map with a `state`, one of `"pending"` (filled in
         automatically, nobody has checked it yet), `"reviewed"` (a person
         checked it), `"missing"` (looked for and not found) or `"placed"`
-        (admin catalog 3.93: written into the document by the application,
+        (admin catalog 3.95: written into the document by the application,
         nothing to review; drawn neutral, never counted), and an
         optional citation: `page` (a positive integer, the page of the
         source document the value came from), `href` (an address that
@@ -809,7 +809,7 @@ defmodule AshA2ui do
         `page`, `x`, `y`, `width`, `height` (the box, as fractions of the
         page), `state` (`pending`, `reviewed`, `selected`,
         `reviewed_selected`, `linked`, `empty` or `placed`, admin catalog
-        3.93: a value written into the document, drawn neutral) and an
+        3.95: a value written into the document, drawn neutral) and an
         optional `label`.
         Bad regions are dropped (see `AshA2ui.DocumentPane.region/1`).
         """

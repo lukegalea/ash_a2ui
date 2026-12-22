@@ -35,7 +35,7 @@ const pending = {
 
 const reviewed = {state: "reviewed", stateLabel: "Reviewed", page: 2, pageLabel: "p. 2"};
 
-// 3.93: a value the application wrote into the document.
+// 3.95: a value the application wrote into the document.
 const placed = {
   state: "placed",
   stateLabel: "Placed in the document",
@@ -168,7 +168,7 @@ test("regionAddresses: a row's reviews' hrefs, in column order, each once", asyn
   assert.deepEqual(rowReviews(row, null), []);
 });
 
-test("3.93: a placed value's cell draws a neutral state and its page tag, and its row its region", async () => {
+test("3.95: a placed value's cell draws a neutral state and its page tag, and its row its region", async () => {
   const grid = await mountGrid();
   const row = tableRow(grid, "r3");
   const price = row.querySelectorAll("td")[0];

@@ -157,7 +157,7 @@ export const SelectedRegion = {
 };
 
 /**
- * 3.93: a value the application wrote into the document is placed: outlined in a neutral border, with no fill, and
+ * 3.95: a value the application wrote into the document is placed: outlined in a neutral border, with no fill, and
  * named as placed. Selected it keeps that look with the focus border.
  */
 export const PlacedRegion = {

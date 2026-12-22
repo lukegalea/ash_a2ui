@@ -286,11 +286,11 @@ defmodule AshA2ui.Experience do
   component, a query's presets drawn as tabs with their counts
   (`preset_display :tabs`, `preset_counts`); 3.91 the prompt of a button of
   the page header or of the pinned acts whose action declares `prompt_fields`;
-  and 3.93 the `placed` review state, for a value the application wrote into
+  and 3.95 the `placed` review state, for a value the application wrote into
   the document: drawn neutral, linked to its regions, never counted.
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.93.0"
+  def admin_catalog_version, do: "3.95.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

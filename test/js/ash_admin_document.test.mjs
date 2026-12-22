@@ -685,7 +685,7 @@ test("a fractional usable width: the fitted page never reaches past the scroll a
   assert.equal(area.style.overflowX, "hidden");
 });
 
-// --- 3.93: a value the application placed in the document ---------------------
+// --- 3.95: a value the application placed in the document ---------------------
 
 const PLACED_REVIEW = {
   state: "placed",
@@ -707,7 +707,7 @@ const placedPane = (options = {}) =>
     ...options,
   });
 
-test("3.93 drawn state: a placed region stays placed; selected it is placed-selected; linked it is linked", () => {
+test("3.95 drawn state: a placed region stays placed; selected it is placed-selected; linked it is linked", () => {
   const placed = {id: "p", state: "placed"};
   assert.ok(REGION_STATES.includes("placed"));
   assert.equal(selectedState("placed"), "placed-selected");
@@ -719,7 +719,7 @@ test("3.93 drawn state: a placed region stays placed; selected it is placed-sele
   assert.deepEqual(parseRegions([{id: "p", page: 1, x: 0, y: 0, width: 0.1, height: 0.1, state: "placed"}])[0].state, "placed");
 });
 
-test("3.93: a placed value draws a neutral page tag that opens its region, with nothing to review", async () => {
+test("3.95: a placed value draws a neutral page tag that opens its region, with nothing to review", async () => {
   const {pane, hook} = await placedPane();
   const field = fieldOf(pane);
   const row = fieldRow(pane);
@@ -746,7 +746,7 @@ test("3.93: a placed value draws a neutral page tag that opens its region, with 
   assert.equal(regionState(pane, "payment_term"), "placed-selected");
 });
 
-test("3.93: a placed region draws neutral, named by its state, and links both ways", async () => {
+test("3.95: a placed region draws neutral, named by its state, and links both ways", async () => {
   const {pane} = await placedPane({shown: true});
   await settle(20);
   const viewer = pane.renderRoot.querySelector("ash-admin-document-viewer");
