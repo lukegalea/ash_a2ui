@@ -119,7 +119,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           end)
 
         assert log =~ "VALIDATION_FAILED"
-        assert Process.alive?(view.pid)
+
+        # The message is applied by a task whose result lands after
+        # `render_hook/3` returns: wait for it, rather than racing it.
+        ref = Process.monitor(view.pid)
+        refute_receive {:DOWN, ^ref, :process, _pid, _reason}, 500
       end
 
       test "without :ui or :surface_fn the renderer refuses to build" do
