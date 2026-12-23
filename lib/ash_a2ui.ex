@@ -3768,7 +3768,8 @@ defmodule AshA2ui do
         pair whose field is `true` gives the message; otherwise
         `saved_message`. A `then` choice whose `confirm` declares a
         `then_saved_message` says that instead. A record the actor can no
-        longer read says `saved_message`. The fields are read with the
+        longer read, or whose read fails, says `saved_message`: the save
+        has committed. The fields are read with the
         bar's record, so they reach the client like any field of it.
         Translated.
         """

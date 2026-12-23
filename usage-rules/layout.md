@@ -1008,8 +1008,9 @@ end
   the bar's context) and the first pair whose field is `true` gives the
   message; otherwise `saved_message`. A `then` choice whose `confirm`
   declares `then_saved_message` still says that. A record the actor can no
-  longer read says `saved_message`. The fields reach the client with the
-  bar's record, so name public ones only.
+  longer read, or whose read fails, says `saved_message`: the save has
+  committed. The fields reach the client with the bar's record, so the
+  verifier takes public boolean ones only.
 
   ```elixir
   save_bar do

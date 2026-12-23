@@ -3449,13 +3449,12 @@ defmodule AshA2ui.ActionHandler do
   # saved card is of its context), then the success is said. A world no
   # longer readable says `saved_message`.
   defp saved_as_chosen(view, bar, contexts, record_ids, env) do
-    {contexts, record_ids} = with_bar_record(bar, contexts, record_ids, env.selected)
-
     done(env, bar.saved_message, fn ->
       with {:ok, details, values} <- saved_detail_values(view, contexts, record_ids, env),
-           text = chosen_text(bar, values),
+           {bar_details, bar_values} = bar_record(view, bar, contexts, env),
+           text = chosen_text(bar, Map.merge(values, bar_values)),
            {:ok, messages} <- success(env, text) do
-        {:ok, details ++ messages}
+        {:ok, details ++ bar_details ++ messages}
       end
     end)
   end
@@ -3463,13 +3462,20 @@ defmodule AshA2ui.ActionHandler do
   defp chosen_text(bar, values),
     do: AshA2ui.SaveBar.chosen_message(bar, Map.get(values, bar.context)) || bar.saved_message
 
-  defp with_bar_record(%{context: context}, contexts, record_ids, selected) do
-    case {context in contexts, Map.get(selected, context)} do
+  # The bar's record read on its own, when no saved card is of its context.
+  # The save has committed by then: a read that fails (a calculation that
+  # raises, a policy that errors rather than filters) only chooses no
+  # message, so `saved_message` says the save.
+  defp bar_record(view, %{context: context}, contexts, env) do
+    case {context in contexts, Map.get(env.selected, context)} do
       {false, %{value: value}} when not is_nil(value) and value != "" ->
-        {contexts ++ [context], Map.put(record_ids, context, value)}
+        case saved_detail_values(view, [context], %{context => value}, env) do
+          {:ok, details, values} -> {details, values}
+          {:error, _messages} -> {[], %{}}
+        end
 
       _read_or_unselected ->
-        {contexts, record_ids}
+        {[], %{}}
     end
   end
 

@@ -692,6 +692,14 @@ defmodule AshA2ui.SaveBarTest do
 
     defp message(messages), do: Messages.feedback(messages)["message"]
 
+    defp reads(count \\ 0) do
+      receive do
+        :statement_read -> reads(count + 1)
+      after
+        0 -> count
+      end
+    end
+
     test "the first pair whose field holds after the save gives the message",
          %{statement: statement} do
       assert {:ok, messages} =
@@ -889,7 +897,12 @@ defmodule AshA2ui.SaveBarTest do
         |> facts(%{"amount_text" => "9000"})
         |> Map.put("kind_card", %{"recordId" => statement.id, "values" => %{"kind" => "quote"}})
 
-      assert {:ok, messages} = save_chosen(statement, edits)
+      assert {:ok, messages} =
+               save_chosen(statement, edits, handle: [actor: %{reads_to: self()}])
+
+      # Each card's write reads its row; then the record is read once, for
+      # both cards and the bar's message.
+      assert reads() == 2 + 1
 
       saved = reload(statement)
       assert saved.amount == 9000 and saved.kind == :quote
@@ -917,7 +930,7 @@ defmodule AshA2ui.SaveBarTest do
 
     test "the bar's record is read as the actor: one it cannot read words nothing",
          %{statement: statement} do
-      Ash.update!(statement, %{amount: 9000, note: "private note"}, authorize?: false)
+      Ash.update!(statement, %{amount: 9000}, authorize?: false)
 
       other =
         Ash.create!(Statement, %{title: "Other", amount: 10, kind: :quote}, authorize?: false)
@@ -933,6 +946,28 @@ defmodule AshA2ui.SaveBarTest do
       assert Ash.get!(Statement, other.id, authorize?: false).amount == 20
       assert message(messages) == "Statement saved."
       refute inspect(messages) =~ "Annual fee"
+    end
+
+    test "a bar's record whose read fails words saved_message: the save stands",
+         %{statement: statement} do
+      Ash.update!(statement, %{amount: 9000}, authorize?: false)
+
+      other =
+        Ash.create!(Statement, %{title: "Other", amount: 10, kind: :quote}, authorize?: false)
+
+      edits = %{"other_facts" => %{"recordId" => other.id, "values" => %{"amount_text" => "20"}}}
+
+      assert {:ok, messages} =
+               save_chosen(statement, edits,
+                 other: other,
+                 handle: [actor: %{failing_statements: [statement.id]}]
+               )
+
+      assert Ash.get!(Statement, other.id, authorize?: false).amount == 20
+      assert Messages.feedback(messages)["kind"] == "success"
+      assert message(messages) == "Statement saved."
+      assert writes(messages, "/detail/other") == 1
+      assert writes(messages, "/detail/statement") == 0
     end
 
     test "the chosen message is translated", %{statement: statement} do
@@ -968,7 +1003,11 @@ defmodule AshA2ui.SaveBarTest do
           {BarChosenBlank, quote(do: [needs_approval: "  "]),
            "saved_message_when :needs_approval has a blank message"},
           {BarChosenRepeated, quote(do: [needs_approval: "One.", needs_approval: "Two."]),
-           "saved_message_when names :needs_approval more than once"}
+           "saved_message_when names :needs_approval more than once"},
+          {BarChosenNotBoolean, quote(do: [amount_text: "Priced."]),
+           "saved_message_when :amount_text is not a boolean"},
+          {BarChosenPrivate, quote(do: [internally_flagged: "Flagged."]),
+           "saved_message_when :internally_flagged is not public"}
         ] do
       test "the verifier refuses #{inspect(name)}" do
         result =

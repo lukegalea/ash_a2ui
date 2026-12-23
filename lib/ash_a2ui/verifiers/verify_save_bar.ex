@@ -10,8 +10,9 @@ defmodule AshA2ui.Verifiers.VerifySaveBar do
       `then_action` is an update action of it, `then_visible` a field
       of it, a `show_while_waiting` field (3.14) a field of it, and so is
       a `show_always` field (3.93),
-    * each `saved_message_when` pair (3.98) names a field of the bar's
-      record (when resolvable) once, with a message that is not blank.
+    * each `saved_message_when` pair (3.98) names, once, a public boolean
+      attribute, calculation or aggregate of the bar's record (when
+      resolvable), with a message that is not blank.
 
   Raises `Spark.Error.DslError` on failure.
   """
@@ -121,14 +122,38 @@ defmodule AshA2ui.Verifiers.VerifySaveBar do
       not is_binary(text) or String.trim(text) == "" ->
         "#{inspect(field)} has a blank message"
 
-      resolvable?(resource) and !field?(resource, field) ->
-        "#{inspect(field)} is not an attribute, calculation or aggregate of " <>
-          inspect(resource)
+      not resolvable?(resource) ->
+        nil
 
       true ->
-        nil
+        saved_field_problem(field, field?(resource, field), resource)
     end
   end
+
+  # The field is read with the bar's record and its value sent to the
+  # client, and the message is said only on `true`: a public boolean.
+  defp saved_field_problem(field, nil, resource),
+    do:
+      "#{inspect(field)} is not an attribute, calculation or aggregate of " <>
+        inspect(resource)
+
+  defp saved_field_problem(field, %{public?: false}, resource),
+    do: "#{inspect(field)} is not public on #{inspect(resource)}"
+
+  defp saved_field_problem(field, found, resource) do
+    if boolean?(resource, found),
+      do: nil,
+      else: "#{inspect(field)} is not a boolean field of #{inspect(resource)}"
+  end
+
+  defp boolean?(resource, %Ash.Resource.Aggregate{} = aggregate) do
+    case ResourceInfo.aggregate_type(resource, aggregate) do
+      {:ok, type} -> Ash.Type.get_type(type) == Ash.Type.Boolean
+      _unresolved -> false
+    end
+  end
+
+  defp boolean?(_resource, %{type: type}), do: Ash.Type.get_type(type) == Ash.Type.Boolean
 
   defp verify_gate(field, option, resource, module) do
     cond do
