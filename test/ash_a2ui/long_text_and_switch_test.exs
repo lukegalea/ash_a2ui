@@ -405,6 +405,45 @@ defmodule AshA2ui.LongTextAndSwitchTest do
       assert compile("ArgumentOver", over) =~ ~r/max_length 201 is above the argument's own/
     end
 
+    test "a field's limit holds for the argument its action takes in its place" do
+      body =
+        quote do
+          component :form do
+            create_action :post
+            fields [:note]
+          end
+
+          field :note, max_length: 300
+        end
+
+      assert compile("FieldOverArgument", body) =~ ~r/max_length 300 is above the field's own/
+    end
+
+    test "a string type of its own is a string, and its own limit counts" do
+      within =
+        quote do
+          component :form do
+            fields [:headline]
+          end
+
+          field :headline, widget: :text_area, max_length: 40
+        end
+
+      refute compile("OwnTypeWithin", within) =~ ~r/max_length|text_area/
+
+      over =
+        quote do
+          component :form do
+            fields [:headline]
+          end
+
+          field :headline, widget: :text_area, max_length: 41
+        end
+
+      assert compile("OwnTypeOver", over) =~
+               ~r/max_length 41 is above the field's own max_length constraint \(40\)/
+    end
+
     test "a limit within the constraint compiles" do
       body =
         quote do

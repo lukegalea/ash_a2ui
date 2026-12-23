@@ -3796,10 +3796,11 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("badgeHelp", if(help != [], do: %{"@path" => "#{base}_badge_help_#{field}"}))
   end
 
-  # Catalog 3.101: the field's help, an info mark beside its label.
+  # Catalog 3.101: the field's help, an info mark beside its label. An
+  # argument's help is its form input's, never a card's.
   defp put_field_help(display, view, field) do
     case view.fields[field] do
-      %{help: help} when is_binary(help) ->
+      %{help: help} when is_binary(help) and not is_map_key(view.arguments, field) ->
         Map.put(display, "help", Label.translate(view.l10n, help))
 
       _none ->

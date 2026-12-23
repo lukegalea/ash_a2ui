@@ -22,7 +22,8 @@ gather and no bar to save it: people expect it to take effect when they turn it.
    draws them as it can and the payload of every other field is unchanged.
 2. **The limit is the action's.** `max_length` is the counter's limit and the browser's hard stop. A `:text_area`
    without one takes the `max_length` constraint of the attribute or argument; a declared one may not be above it. The
-   action stays the rule and its errors land on the field.
+   action stays the rule and its errors land on the field. The browser counts UTF-16 code units where Ash counts
+   graphemes, so the stop can only come early.
 3. **Admin props on basic kinds.** The admin catalog's copies of `TextField` and `CheckBox` gain optional props
    (`maxLength`, `counterLabel`, `help`; `variant: "switch"`, `help`), sent only under the admin catalog. The copies
    otherwise stay the basic definitions.

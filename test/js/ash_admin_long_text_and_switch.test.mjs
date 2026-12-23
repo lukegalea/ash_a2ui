@@ -141,6 +141,9 @@ test("a check box drawn as a switch is a role=switch checkbox bound like the box
   assert.equal(mark.getAttribute("title"), reminders.help);
   assert.equal(mark.getAttribute("aria-label"), reminders.help);
   assert.equal(mark.getAttribute("tabindex"), "0");
+  // the input is described by it
+  assert.ok(mark.id);
+  assert.ok(input.getAttribute("aria-describedby").split(" ").includes(mark.id));
 });
 
 test("a plain check box keeps its own markup", async () => {
@@ -287,4 +290,14 @@ test("a field action's button settles on its call's outcome too", async () => {
   hook.processMessages(answer(lastCallId(hook), "success", "Checked."));
   await settle();
   assert.notEqual(button().getAttribute("aria-busy"), "true");
+});
+
+test("a turn that sends nothing draws the stored value again", async () => {
+  const {hook, field} = await mountCard();
+  // No call to send (the element is not wired to a surface's component).
+  field.onSwitch = () => false;
+  toggle(field).click();
+  await settle();
+  assert.equal(calls(hook).length, 0);
+  assert.equal(toggle(field).checked, true);
 });

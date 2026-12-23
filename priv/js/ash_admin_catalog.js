@@ -7966,46 +7966,50 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return props?.switch === true && Boolean(entry) && typeof entry === "object" && typeof entry.action === "string";
       }
 
-      /** 3.101: sends the field action with the value the switch was turned to. */
+      /** 3.101: sends the field action with the value the switch was turned to; whether it sent it. */
       onSwitch(entry, value) {
         const spec = adminActionSpec({...entry, context: {...(entry.context || {}), value}});
-        if (!spec || this._amFieldActionBusy || !this.context?.componentModel) return;
+        if (!spec || this._amFieldActionBusy || !this.context?.componentModel) return false;
         this._amSwitchTo = value;
         this._amFieldActionBusy = true;
         markActionBusy(this, componentCallScope(this, spec));
         this.requestUpdate();
         dispatchActionSpec(this.context, spec);
+        return true;
       }
 
-      /** 3.101: the field's value as a switch: disabled while the record does not offer its action. */
-      renderSwitch(props) {
+      /**
+       * 3.101: the field's value as a switch: disabled while the record does
+       * not offer its action, and in a preview, whose value is not the record's.
+       */
+      renderSwitch(props, previewed) {
         const review = reviewEntry(props.review);
         const busy = Boolean(this._amFieldActionBusy);
         const checked = busy && typeof this._amSwitchTo === "boolean" ? this._amSwitchTo : props.value === true;
-        const offered = this.fieldActionOffered(props);
+        const offered = !previewed && this.fieldActionOffered(props);
+        // A turn that sends nothing (busy, or no call to send) draws the
+        // value again: the browser already flipped the box.
         const change = (event) => {
-          if (busy) {
-            event.target.checked = checked;
-            return;
-          }
-          this.onSwitch(props.action, event.target.checked);
+          if (busy || !this.onSwitch(props.action, event.target.checked)) event.target.checked = checked;
         };
+
+        const toggle = html`<input
+          type="checkbox"
+          role="switch"
+          class="switch"
+          data-a2ui-switch
+          aria-label=${str(props.label)}
+          aria-busy=${busy ? "true" : nothing}
+          .checked=${checked}
+          ?disabled=${!offered}
+          @change=${change}
+        />`;
 
         return html`
           <dl class="field" ?data-label-hidden=${props.hideLabel === true} data-review=${review ? review.state : nothing} data-a2ui-region=${regionAddresses(review) || nothing}>
             ${renderLabel(props)}
             <dd class="field-value" data-a2ui-action="field_action">
-              <input
-                type="checkbox"
-                role="switch"
-                class="switch"
-                data-a2ui-switch
-                aria-label=${str(props.label)}
-                aria-busy=${busy ? "true" : nothing}
-                .checked=${checked}
-                ?disabled=${!offered}
-                @change=${change}
-              />${this.renderReceipt(props)}
+              ${this.marked(props, toggle)}${this.renderReceipt(props)}
             </dd>
             ${renderReview(review)}
           </dl>
@@ -8395,7 +8399,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // 3.101: a field action turned with a switch draws the value as one.
         if (this.fieldSwitch(props)) {
           this.hidden = false;
-          return this.renderSwitch(props);
+          return this.renderSwitch(props, previewed);
         }
 
         // 3.71: while the sources of the value are in conflict there is no one value.
@@ -10660,18 +10664,21 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   // --- A11y-hardened basic inputs --------------------------------------------
 
   /** 3.101: a line of help beside a label: an info mark whose tooltip it is. */
-  function renderHelpMark(help) {
+  function renderHelpMark(help, id) {
     const text = str(help);
     if (!text) return nothing;
-    return html`<span class="am-help-mark" data-a2ui-help role="img" tabindex="0" title=${text} aria-label=${text}
+    return html`<span class="am-help-mark" id=${id ?? nothing} data-a2ui-help role="img" tabindex="0" title=${text} aria-label=${text}
       >ⓘ</span
     >`;
   }
 
-  /** 3.101: a label with its help mark after it, or the label alone when it has none. */
-  function withHelp(label, help) {
+  /**
+   * 3.101: a label with its help mark after it, or the label alone when it
+   * has none. `id` names the mark, for the input's aria-describedby.
+   */
+  function withHelp(label, help, id) {
     if (!str(help)) return label;
-    return html`<span class="label-line">${label}${renderHelpMark(help)}</span>`;
+    return html`<span class="label-line">${label}${renderHelpMark(help, id)}</span>`;
   }
 
   /** 3.101: the counter's words for a screen reader: `%{count}` and `%{max}` filled in. */
@@ -10721,11 +10728,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const max = Number.isInteger(props.maxLength) && props.maxLength > 0 ? props.maxLength : null;
         const counterId = `${inputId}-counter`;
         const count = String(props.value ?? "").length;
-        const described = [invalid ? errorId : "", max ? counterId : ""].filter(Boolean).join(" ");
+        const helpId = `${inputId}-help`;
+        const helped = props.label && str(props.help);
+        const described = [invalid ? errorId : "", max ? counterId : "", helped ? helpId : ""].filter(Boolean).join(" ");
 
         return html`
           <div class="field">
-            ${props.label ? withHelp(html`<label class="field-label" for=${inputId}>${props.label}</label>`, props.help) : nothing}
+            ${props.label ? withHelp(html`<label class="field-label" for=${inputId}>${props.label}</label>`, props.help, helpId) : nothing}
             ${props.variant === "longText"
               ? html`<textarea
                   id=${inputId}
@@ -10797,6 +10806,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
         // 3.101: drawn as a switch: the same checkbox, role="switch".
         const isSwitch = props.variant === "switch";
+        const helpId = `${inputId}-help`;
 
         const box = html`<label class=${isSwitch ? "switch-line" : "choice"} for=${inputId}>
           <input
@@ -10806,7 +10816,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             role=${isSwitch ? "switch" : nothing}
             .checked=${props.value === true}
             aria-invalid=${invalid ? "true" : "false"}
-            aria-describedby=${invalid ? errorId : ""}
+            aria-describedby=${[invalid ? errorId : "", str(props.help) ? helpId : ""].filter(Boolean).join(" ")}
             @change=${(event) => props.setValue?.(event.target.checked)}
           />
           ${props.label}
@@ -10814,7 +10824,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
         return html`
           <div class="field">
-            ${withHelp(box, props.help)}
+            ${withHelp(box, props.help, helpId)}
             ${invalid ? html`<div class="error" id=${errorId}>${errors[0]}</div>` : nothing}
           </div>
         `;

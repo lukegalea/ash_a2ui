@@ -30,6 +30,7 @@ defmodule AshA2ui.Test.Bulletin do
     attribute :pinned, :boolean, public?: true, allow_nil?: false, default: false
     attribute :pinned_by_field, :string, public?: true
     attribute :note, :string, public?: true
+    attribute :headline, AshA2ui.Test.ShortText, public?: true
     attribute :notify, :boolean, public?: true
     attribute :owner_id, :string, public?: true
   end
@@ -38,7 +39,7 @@ defmodule AshA2ui.Test.Bulletin do
     defaults [:read, create: [:title, :body, :reminders, :owner_id]]
 
     create :post do
-      accept [:title, :body, :reminders, :owner_id]
+      accept [:title, :body, :headline, :reminders, :owner_id]
       argument :note, :string, constraints: [max_length: 200]
       argument :notify, :boolean, default: false
 

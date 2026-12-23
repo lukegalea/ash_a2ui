@@ -14,6 +14,7 @@ defmodule AshA2ui.LongText do
   """
 
   alias Ash.Resource.Info, as: ResourceInfo
+  alias Ash.Type.NewType
 
   @doc """
   The most characters the form input of `field` takes on `resource`, whose
@@ -36,14 +37,42 @@ defmodule AshA2ui.LongText do
   attribute's. `nil` when neither has one.
   """
   @spec constraint_max_length(module | map, [atom | nil], atom) :: pos_integer | nil
-  def constraint_max_length(resource, actions, name) do
-    case input(resource, actions, name) do
-      %{constraints: constraints} when is_list(constraints) ->
-        if Keyword.keyword?(constraints), do: Keyword.get(constraints, :max_length)
+  def constraint_max_length(resource, actions, name),
+    do: input_max_length(input(resource, actions, name))
 
-      _none ->
-        nil
+  @doc """
+  The `max_length` constraint of an attribute or argument, its type's own
+  (an `Ash.Type.NewType`'s) included, or `nil`.
+  """
+  @spec input_max_length(map | nil) :: pos_integer | nil
+  def input_max_length(%{type: type} = input) do
+    constraints = Map.get(input, :constraints) || []
+    constraints = if Keyword.keyword?(constraints), do: constraints, else: []
+
+    constraints =
+      if NewType.new_type?(type),
+        do: NewType.constraints(type, constraints),
+        else: constraints
+
+    case Keyword.get(constraints, :max_length) do
+      max when is_integer(max) -> max
+      _none -> nil
     end
+  end
+
+  def input_max_length(_input), do: nil
+
+  @doc """
+  The Ash type an attribute's or argument's `type` is at bottom: a
+  `Ash.Type.NewType` resolved to the type it is built on.
+  """
+  @spec base_type(term) :: term
+  def base_type(type) do
+    type = Ash.Type.get_type(type)
+
+    if NewType.new_type?(type),
+      do: base_type(NewType.subtype_of(type)),
+      else: type
   end
 
   @doc """

@@ -166,7 +166,7 @@ defmodule AshA2ui.Switch do
 
   defp boolean?(resource, name) do
     case ResourceInfo.attribute(resource, name) || ResourceInfo.calculation(resource, name) do
-      %{type: type} -> Ash.Type.get_type(type) == Ash.Type.Boolean
+      %{type: type} -> AshA2ui.LongText.base_type(type) == Ash.Type.Boolean
       nil -> false
     end
   end

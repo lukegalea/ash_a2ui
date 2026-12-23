@@ -24,6 +24,7 @@ defmodule AshA2ui.Verifiers.VerifyInputs do
   use Spark.Dsl.Verifier
 
   alias Ash.Resource.Info
+  alias AshA2ui.LongText
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -51,7 +52,7 @@ defmodule AshA2ui.Verifiers.VerifyInputs do
   defp field_error(%AshA2ui.Field{name: name} = field, entities, target, module) do
     message =
       switch_error(field, entities, target) ||
-        text_error(field.widget, field.max_length, [attribute(target, name)], "field")
+        text_error(field.widget, field.max_length, field_inputs(target, name), "field")
 
     message && error(module, [:a2ui, :field, name], message)
   end
@@ -86,10 +87,7 @@ defmodule AshA2ui.Verifiers.VerifyInputs do
   defp switch_error(_field, _entities, _target), do: nil
 
   defp argument_error(%AshA2ui.Argument{name: name} = argument, target, module) do
-    inputs =
-      for action <- Info.actions(target),
-          %{name: ^name} = input <- Map.get(action, :arguments, []),
-          do: input
+    inputs = arguments(target, name)
 
     message =
       cond do
@@ -126,26 +124,35 @@ defmodule AshA2ui.Verifiers.VerifyInputs do
 
       over = Enum.find(inputs, &over?(&1, max_length)) ->
         "max_length #{max_length} is above the #{kind}'s own max_length constraint " <>
-          "(#{over.constraints[:max_length]}): the input would take what the action refuses"
+          "(#{limit(over)}): the input would take what the action refuses"
 
       true ->
         nil
     end
   end
 
-  defp over?(%{constraints: constraints}, max) when is_list(constraints) do
-    case Keyword.keyword?(constraints) && Keyword.get(constraints, :max_length) do
+  defp over?(input, max) do
+    case LongText.input_max_length(input) do
       limit when is_integer(limit) -> max > limit
-      _none -> false
+      nil -> false
     end
   end
 
-  defp over?(_input, _max), do: false
+  defp limit(input), do: LongText.input_max_length(input)
 
-  defp string?(%{type: type}), do: Ash.Type.get_type(type) in @string_types
-  defp boolean?(%{type: type}), do: Ash.Type.get_type(type) == Ash.Type.Boolean
+  defp string?(%{type: type}), do: LongText.base_type(type) in @string_types
+  defp boolean?(%{type: type}), do: LongText.base_type(type) == Ash.Type.Boolean
 
-  defp attribute(target, name), do: Info.attribute(target, name)
+  # A form field's value goes to its action as the argument of that name
+  # when the action takes one, else as the attribute: the limit must hold
+  # for each.
+  defp field_inputs(target, name), do: [Info.attribute(target, name) | arguments(target, name)]
+
+  defp arguments(target, name) do
+    for action <- Info.actions(target),
+        %{name: ^name} = input <- Map.get(action, :arguments, []),
+        do: input
+  end
 
   defp resource?(resource) when is_atom(resource),
     do: Code.ensure_loaded?(resource) and Info.resource?(resource)
