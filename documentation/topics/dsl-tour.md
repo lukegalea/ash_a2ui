@@ -3,6 +3,30 @@
 The README shows one surface. This page shows the rest of the common vocabulary. The other topic pages
 go further into each part.
 
+## A standalone UI module
+
+Keep UI metadata out of shared domain resources (or define multiple surfaces
+for one resource) with `AshA2ui.Standalone`:
+
+```elixir
+defmodule MyApp.UI.TicketUI do
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource MyApp.Support.Ticket
+    surface_id "tickets"
+
+    component :table do
+      fields [:subject, :status]
+      row_actions [:update]
+    end
+  end
+end
+```
+
+Standalone modules are accepted anywhere a resource is:
+`AshA2ui.Info.build_surface(MyApp.UI.TicketUI, actor: user)`.
+
 ## Search, filtering, sorting, pagination
 
 Tables get server-enforced querying through a named `query` allowlist — the

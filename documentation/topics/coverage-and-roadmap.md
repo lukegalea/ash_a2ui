@@ -44,12 +44,11 @@ Shipped beyond the v0 core:
   reads, the `/options/<field>` convention) and `source` table columns read
   through loaded relationships (see
   [Relationship Rendering](relationships.md) and the
-  [Relationships](dsl-tour.md#relationships) example above).
+  [Relationships](dsl-tour.md#relationships) example).
 - ✅ **Calculation & aggregate columns** — table fields may name public
   calculations and aggregates; they load and serialize like attributes, and
   aggregates/expression calculations are sortable in `query` allowlists (see
-  the [multi-section example](dsl-tour.md#multiple-table-sections-with-scoped-refreshes)
-  above).
+  the [multi-section example](dsl-tour.md#multiple-table-sections-with-scoped-refreshes)).
 - ✅ **Multiple named table components + `refreshes` metadata** — several
   independent table sections per surface with a scoped data model
   (`/records/<component_name>`, `/query/<component_name>`), and `action`

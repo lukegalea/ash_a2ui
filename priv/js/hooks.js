@@ -11,7 +11,7 @@
 // either: a bundler resolves every literal import() below at build time, and
 // the tour player imports the optional peer `driver.js`, so listing it would
 // make every host that imports this file install Driver.js. Hosts that play
-// tours import ash_a2ui_tour.js directly (README, "Tours").
+// tours import ash_a2ui_tour.js directly (documentation/topics/tours.md).
 export const hooks = {
   AshCanvas: {
     events: ["canvas:graph"],

@@ -26,8 +26,8 @@ defmodule Mix.Tasks.AshA2ui.Gen.Gettext do
      `priv/gettext/fr/LC_MESSAGES/ash_a2ui.po`.
   3. Fill in the `msgstr` values.
   4. Pass `gettext_backend: {MyAppWeb.Gettext, "ash_a2ui"}` and an explicit
-     `locale:` when building surfaces and dispatching actions. See the
-     "Localizing ash_a2ui" section of the README.
+     `locale:` when building surfaces and dispatching actions. See
+     "Localizing ash_a2ui" (`documentation/topics/localization.md`).
 
   Re-run step 1 after upgrading ash_a2ui, then `mix gettext.merge` again.
   """

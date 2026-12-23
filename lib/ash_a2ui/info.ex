@@ -266,8 +266,8 @@ defmodule AshA2ui.Info do
       the library's chrome (buttons, pagination, empty states) and feedback
       templates. Ids, paths, enum and option values, action and field names
       and record data never are. Without a translator the output is
-      unchanged. See `AshA2ui.L10n` and the "Localizing ash_a2ui" section
-      of the README.
+      unchanged. See `AshA2ui.L10n` and "Localizing ash_a2ui"
+      (`documentation/topics/localization.md`).
   """
   @spec build_surface(module | Spark.Dsl.t(), keyword) :: [map]
   def build_surface(resource_or_ui_module, opts \\ []) do
