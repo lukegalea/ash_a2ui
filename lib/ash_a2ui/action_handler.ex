@@ -3417,13 +3417,7 @@ defmodule AshA2ui.ActionHandler do
           saved_as_chosen(view, bar, contexts, record_ids, env)
 
         then_text ->
-          text = then_text || bar.saved_message
-
-          with {:ok, messages} <- success(env, text) do
-            followed_by(env, text, messages, fn ->
-              saved_details(view, contexts, record_ids, env)
-            end)
-          end
+          saved_as_said(view, then_text || bar.saved_message, contexts, record_ids, env)
       end
 
     with {:ok, messages} <- result do
@@ -3432,6 +3426,14 @@ defmodule AshA2ui.ActionHandler do
          update_data_model(view, "/ui/edits", %{}),
          update_data_model(view, "/ui/edit_errors", %{})
        ] ++ preview_cleared(view) ++ messages}
+    end
+  end
+
+  defp saved_as_said(view, text, contexts, record_ids, env) do
+    with {:ok, messages} <- success(env, text) do
+      followed_by(env, text, messages, fn ->
+        saved_details(view, contexts, record_ids, env)
+      end)
     end
   end
 
@@ -3450,15 +3452,16 @@ defmodule AshA2ui.ActionHandler do
     {contexts, record_ids} = with_bar_record(bar, contexts, record_ids, env.selected)
 
     done(env, bar.saved_message, fn ->
-      with {:ok, details, values} <- saved_detail_values(view, contexts, record_ids, env) do
-        text =
-          AshA2ui.SaveBar.chosen_message(bar, Map.get(values, bar.context)) ||
-            bar.saved_message
-
-        with {:ok, messages} <- success(env, text), do: {:ok, details ++ messages}
+      with {:ok, details, values} <- saved_detail_values(view, contexts, record_ids, env),
+           text = chosen_text(bar, values),
+           {:ok, messages} <- success(env, text) do
+        {:ok, details ++ messages}
       end
     end)
   end
+
+  defp chosen_text(bar, values),
+    do: AshA2ui.SaveBar.chosen_message(bar, Map.get(values, bar.context)) || bar.saved_message
 
   defp with_bar_record(%{context: context}, contexts, record_ids, selected) do
     case {context in contexts, Map.get(selected, context)} do
