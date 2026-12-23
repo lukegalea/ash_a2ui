@@ -309,6 +309,7 @@ spark_locals_without_parens = [
   save_bar: 1,
   save_label: 1,
   saved_message: 1,
+  saved_message_when: 1,
   scope_by: 1,
   search_fields: 1,
   search_placeholder: 1,

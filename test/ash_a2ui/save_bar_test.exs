@@ -13,6 +13,7 @@ defmodule AshA2ui.SaveBarTest do
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
+
   alias AshA2ui.Test.{
     Messages,
     SchemaHelper,
@@ -693,7 +694,8 @@ defmodule AshA2ui.SaveBarTest do
 
     test "the first pair whose field holds after the save gives the message",
          %{statement: statement} do
-      assert {:ok, messages} = save_chosen(statement, facts(statement, %{"amount_text" => "9000"}))
+      assert {:ok, messages} =
+               save_chosen(statement, facts(statement, %{"amount_text" => "9000"}))
 
       assert reload(statement).amount == 9000
       assert Messages.feedback(messages)["kind"] == "success"
@@ -863,7 +865,8 @@ defmodule AshA2ui.SaveBarTest do
       assert message(messages) == "Saved and finished."
 
       # and a bar with no pairs keeps it as before
-      assert {:ok, messages} = save(statement, %{"kind" => "quote"}, choice: "then")
+      fresh = Ash.create!(Statement, %{title: "Fresh", amount: 10}, authorize?: false)
+      assert {:ok, messages} = save(fresh, %{"kind" => "quote"}, choice: "then")
       assert message(messages) == "Saved and finished."
     end
 
@@ -1001,7 +1004,7 @@ defmodule AshA2ui.SaveBarTest do
           end)
 
         assert result =~ unquote(pattern)
-        assert result =~ "saved_message_when"
+        assert result =~ "a2ui -> save_bar -> saved_message_when"
       end
     end
   end
