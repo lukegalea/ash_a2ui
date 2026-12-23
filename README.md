@@ -155,6 +155,13 @@ JavaScript wiring.
 
 <!-- package-card:journeys:start -->
 
+- [Approve a waiting task](https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/approve_a_waiting_task.md)
+- [See why a control is breached](https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/see_why_a_control_is_breached.md)
+- [Check an agent's mission](https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/check_an_agents_mission.md)
+- [Work with the old system's people](https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/work_with_the_old_systems_people.md)
+- [Read an uncertain judgment](https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/read_an_uncertain_judgment.md)
+- [Acknowledge a policy](https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/acknowledge_a_policy.md)
+
 ![A Job surface: a read-only View Job panel, a Create Job button, and a table of jobs with status, priority and row actions](priv/js/probe/screenshots/adoption_admin.png)
 
 ![An Event surface: a status filter, a month calendar with marked days, and a table of the selected day's events](priv/js/probe/screenshots/calendar_admin.png)
