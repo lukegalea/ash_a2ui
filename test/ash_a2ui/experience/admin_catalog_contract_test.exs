@@ -221,8 +221,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.97.0"
-    assert Experience.admin_catalog_version() == "3.97.0"
+    assert contract(catalog)["version"] == "3.98.0"
+    assert Experience.admin_catalog_version() == "3.98.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -246,7 +246,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.97.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.98.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -393,6 +393,14 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
     purposes = catalog["components"]["splitView"]["properties"]["columns"]["description"]
     for purpose <- AshA2ui.Layout.purposes(), do: assert(purposes =~ to_string(purpose))
+  end
+
+  test "catalog 3.98 is a save bar's message chosen by its record, with no component or prop changed" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.98.0"] =~ "saved_message_when"
+    assert changelog(catalog)["3.98.0"] =~ "No component or prop changed"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
   end
 
   test "catalog 3.97 adds presetLabel to dataGrid, its label unchanged, under the same id" do

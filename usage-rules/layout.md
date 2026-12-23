@@ -1000,6 +1000,28 @@ end
   end
   ```
 
+- `saved_message_when` (admin catalog 3.98) chooses the message after a
+  save by the bar's record as saved: `field: "message"` pairs over public
+  boolean attributes, calculations or aggregates of the bar's record. After
+  the commit the record is read again as the actor (in the read that
+  refreshes `/detail/<context>`, so no extra query when a saved card is of
+  the bar's context) and the first pair whose field is `true` gives the
+  message; otherwise `saved_message`. A `then` choice whose `confirm`
+  declares `then_saved_message` still says that. A record the actor can no
+  longer read says `saved_message`. The fields reach the client with the
+  bar's record, so name public ones only.
+
+  ```elixir
+  save_bar do
+    context :agreement
+    message "You have unsaved changes"
+    saved_message "Changes saved."
+    saved_message_when repricing: "Changes saved. The totals are being worked out again."
+  end
+  ```
+
+- ❌ A host handler that rewrites `/ui/feedback` after `save_changes` to
+  say what the save started: declare `saved_message_when`.
 - `leave_guard` on a `save_bar` (admin catalog 3.93) asks before the
   person leaves the page with changes waiting under the bar, with the same
   options and behaviour as an `editable_document`'s (3.31, see the
