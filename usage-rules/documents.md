@@ -354,7 +354,10 @@ of an action's inputs edited where they sit, submitted through that action
   `submit_failed` opens when the outcome is not the values' errors (not
   coded `VALIDATION_FAILED`: an error with no field, a refusal, an
   unavailable source); retry sends the same submit again, back keeps
-  every value.
+  every value. When every message of the failure was written for the person
+  to read (an error with no field: a refusal's, an invalid change's; not a
+  Forbidden, not an internal error), the dialog says that instead of `body`,
+  which stays the text for every other failure.
 - `validation_message` applies only when every error lands on a value;
   otherwise the feedback names what did not. `false` shows nothing then.
 

@@ -496,6 +496,29 @@ test("any other failure opens the failed dialog: retry sends the same submit, ba
   assert.equal(sent(hook).length, before + 1, "back sends nothing");
 });
 
+// --- 3.99: the failure's own words ------------------------------------------------
+
+test("a failure the server worded for the person is the failed dialog's body; otherwise the declared one", async () => {
+  const {hook, element, root, dataModel} = await mount({...fixture.component, submitWorking, submitFailed});
+  const checkPath = "/ui/document_check/agreement";
+
+  submitButton(root).click();
+  await settle();
+  dataModel.set(checkPath, {...dataModel.get(checkPath), failedMessage: "You can create contracts but not edit them."});
+  await outcome(hook, {kind: "error", code: "ACTION_FAILED", message: "You can create contracts but not edit them."});
+  assert.equal(element.dialog(), "failed");
+  assert.equal(dialogOf(root).body, "You can create contracts but not edit them.");
+  assert.equal(dialogOf(root).title, "Couldn't generate", "the title is the declared one");
+
+  dialogOf(root).confirm();
+  await settle();
+  const {failedMessage: _gone, ...unworded} = dataModel.get(checkPath);
+  dataModel.set(checkPath, unworded);
+  await outcome(hook, {kind: "error", code: "ACTION_FAILED", message: "The action failed."});
+  assert.equal(element.dialog(), "failed");
+  assert.equal(dialogOf(root).body, "Nothing was saved.");
+});
+
 test("without the declarations the submit shows only its busy button", async () => {
   const {hook, element, root} = await mount();
   submitButton(root).click();

@@ -148,7 +148,7 @@ msgid "%{field} to"
 msgstr ""
 
 #: lib/ash_a2ui/action_handler.ex:4700
-#: lib/ash_a2ui/action_handler.ex:6551
+#: lib/ash_a2ui/action_handler.ex:6559
 msgid "%{field}: %{message}"
 msgstr ""
 
@@ -157,7 +157,7 @@ msgid "%{first}, %{rest}"
 msgstr ""
 
 #: lib/ash_a2ui/action_handler.ex:4705
-#: lib/ash_a2ui/action_handler.ex:6719
+#: lib/ash_a2ui/action_handler.ex:6748
 msgid "%{first}; %{rest}"
 msgstr ""
 
@@ -1207,7 +1207,7 @@ msgstr ""
 msgid "Save changes"
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:6311
+#: lib/ash_a2ui/action_handler.ex:6319
 msgid "Saved."
 msgstr ""
 
@@ -1363,8 +1363,8 @@ msgstr ""
 
 #: lib/ash_a2ui/action_handler.ex:1034
 #: lib/ash_a2ui/action_handler.ex:1070
-#: lib/ash_a2ui/action_handler.ex:6639
-#: lib/ash_a2ui/action_handler.ex:6663
+#: lib/ash_a2ui/action_handler.ex:6647
+#: lib/ash_a2ui/action_handler.ex:6673
 msgid "The action failed."
 msgstr ""
 
@@ -1681,7 +1681,7 @@ msgstr ""
 #: lib/ash_a2ui/action_handler.ex:6112
 #: lib/ash_a2ui/action_handler.ex:6162
 #: lib/ash_a2ui/action_handler.ex:6170
-#: lib/ash_a2ui/action_handler.ex:6642
+#: lib/ash_a2ui/action_handler.ex:6650
 msgid "Validation failed. Please review the field errors."
 msgstr ""
 
@@ -1785,7 +1785,7 @@ msgstr ""
 msgid "You are looking at the live records."
 msgstr ""
 
-#: lib/ash_a2ui/action_handler.ex:6508
+#: lib/ash_a2ui/action_handler.ex:6516
 msgid "You are not authorized to perform this action."
 msgstr ""
 

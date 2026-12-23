@@ -1206,6 +1206,16 @@ export function defineEditableDocumentElement({
       return sent;
     }
 
+    /**
+     * 3.99: the words the server gave the last failure (the check's
+     * failedMessage), "" when it gave none.
+     */
+    failedMessage() {
+      const checkPath = bindingPath(this.context?.componentModel?.properties?.check);
+      const check = checkPath && this.surface?.dataModel?.get?.(checkPath);
+      return str(obj(check).failedMessage);
+    }
+
     /** 3.30: the failed dialog's retry: the same submit again. */
     retrySubmit() {
       if (this._amDialog !== "failed") return;
@@ -1345,7 +1355,9 @@ export function defineEditableDocumentElement({
         const failed = obj(props.submitFailed);
         return {
           title: str(failed.title),
-          body: str(failed.body),
+          // 3.99: the failure's own words, when the server wrote some the
+          // person may read; the declared body otherwise.
+          body: this.failedMessage() || str(failed.body),
           confirmLabel: str(failed.retryLabel),
           cancelLabel: str(failed.backLabel),
         };
