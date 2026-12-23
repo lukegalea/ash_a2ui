@@ -24,6 +24,8 @@ defmodule AshA2ui.Test.Agreement do
     domain: AshA2ui.Test.Domain,
     data_layer: Ash.DataLayer.Ets
 
+  alias Ash.Error.Forbidden
+
   ets do
     private? true
   end
@@ -140,7 +142,7 @@ defmodule AshA2ui.Test.Agreement do
             Ash.Changeset.add_error(changeset, %RuntimeError{message: "row 42 holds 9,000"})
 
           "Forbidden" ->
-            Ash.Changeset.add_error(changeset, Ash.Error.Forbidden.exception([]))
+            Ash.Changeset.add_error(changeset, Forbidden.exception([]))
 
           _client ->
             changeset
