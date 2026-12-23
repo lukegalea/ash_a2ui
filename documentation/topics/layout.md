@@ -152,7 +152,9 @@ serializer).
 
 - **No wrap, no real grid** — the basic catalog's `Row` cannot wrap, so
   "N columns" means server-side chunking. Pick `columns` for the narrowest
-  client you target. Boards (`display :board`) therefore lay their lanes
+  client you target. The catalogs shipped here draw a `Row` that does not fit
+  on its line in as many as it needs, also when the place gets narrower
+  later; another renderer may not. Boards (`display :board`) therefore lay their lanes
   out in a horizontal `List`, not a `Row` (see
   [Multi-Section Surfaces](multi-section-surfaces.md)).
 - **`weight` placement** — only legal on direct children of a `Row`/`Column`;
@@ -163,3 +165,169 @@ serializer).
 - **Icons are not emitted** — the catalog `Icon` supports only a fixed name
   enum (or raw SVG paths); mapping arbitrary domain fields to icons is a
   renderer/theming concern, not something the encoder can do generically.
+
+## Work surfaces: `layout`
+
+A `layout` places two or three columns of the surface's existing components
+side by side — a review work surface (queue | record | evidence) is one
+declaration. The columns hold components the surface already declares, by
+name; the entity introduces no second rendering path.
+
+```elixir
+layout :review do
+  column :queue, weight: 1, min: 280, components: [:table], contexts: [:candidate]
+  column :record, weight: 2, expanded: true, components: [:pair]
+  column :evidence, weight: 1, min: 280, collapse: true, components: [:evidence]
+end
+```
+
+Rules (compile-verified):
+
+- One or two rows of two or three columns (see below); exactly one
+  `expanded: true`; the expanded column cannot `collapse`; column names
+  unique lowercase identifiers.
+- Every `components` entry names a `:table`, `:detail`, `:report`, `:chart`,
+  `:tape`, `:receipt`, `:log_tail`, `:tree`, `:diff` or `:graph` component of the surface; no component sits in two columns. Every
+  `contexts` entry names a declared context, in at most one column.
+- A surface declares either a `layout` or a `document_pane`, never both.
+
+The admin catalog draws one `splitView` (catalog 3.13). Its breakpoints are
+by container width, not viewport: one column below 48rem
+(`--ash-admin-split-medium`), two from 48rem to 64rem — the active one and
+the expanded one — and all columns at and above 64rem
+(`--ash-admin-split-wide`), each track `minmax(min, weight fr)`, so columns
+are never equal. Below the wide breakpoint the element draws a tab strip
+(one tab per column, roving focus); `data-active` names the shown column
+and defaults to the expanded one. `activateOn` binds the first named
+context's value: when it turns from empty to a value below the wide
+breakpoint, the active column becomes the expanded one and focus moves
+into that panel.
+
+A column with `row: 2` sits in a second row, below the first (catalog 3.50):
+
+```elixir
+layout :review do
+  column :queue, weight: 1, min: 280, components: [:table], contexts: [:candidate]
+  column :record, weight: 2, expanded: true, components: [:pair]
+  column :history, row: 2, components: [:events]
+end
+```
+
+Each row is divided by its own columns, so a row of three can sit under a row
+of two. A layout has at most two rows, and with two rows a row may be one
+column over the full width. Still exactly one column is `expanded` in the
+whole layout. Below the wide breakpoint nothing is per row: there is one tab
+strip over every column, in the order they are declared, and at the middle
+width the active column and the expanded one are drawn, one above the other
+when they are in different rows. A renderer older than 3.50 draws every column
+in one row.
+
+Selection stays in the address (`?ctx[<context>]=<id>`); layout state is
+never persisted — a reload keeps the selection and resets the active
+column. A saved set saves the query and the selected context, never layout
+state. The manifest marks each column as a tab anchor (`l.tab.<column>`),
+so a journey step or a tour names a column as it names a table. The basic
+catalog leaves the split view out. An `AshA2ui.Dynamic` spec takes a
+`"layout"` with the same rules (see Agent-Composed Surfaces).
+
+### The shape of a page: `page_flow` and `purpose`
+
+```elixir
+a2ui do
+  page_flow :page
+
+  layout :review do
+    column :record, weight: 2, expanded: true, purpose: :evidence, components: [:pair]
+    column :decision, weight: 1, purpose: :act, components: [:verdict]
+  end
+end
+```
+
+A page that is read and decided on scrolls (`page_flow :page`, catalog 3.72): nothing in it has a scrollbar of its
+own from top to bottom, whatever height a theme gives a matrix, a log or a table. A page that is watched fills its
+window (`page_flow :fit`), and each column scrolls by itself. In a window too small to be divided, which is also what
+a browser's zoom makes of a larger one, it scrolls. Without `page_flow` the page scrolls, and each component keeps
+its own height, as before.
+
+A column's `purpose` is `:act`, `:evidence` or `:watch`, and is drawn only by a theme that sets its tokens (see
+Theming). `AshA2ui.Layout` has the rules, and
+[ADR 0039](https://github.com/lukegalea/ash_a2ui/blob/main/docs/adr/0039-a-page-scrolls-or-it-fits.md) the reasons.
+
+### Acts that stay in view: `pinned_acts`
+
+```elixir
+pinned_acts do
+  context :invoice
+  label :number
+  none "No invoice is chosen."
+
+  act :approve do
+    run :approve
+    visible :awaiting_approval?
+    variant :primary
+  end
+end
+```
+
+A bar at the bottom of the page (catalog 3.73) that names the record its buttons act on: "Acts on INV-2041". It says so
+when nothing is chosen, and has no buttons then. An `act` is a `header_action` in another place, with the same options
+and the same checks. The bar covers neither the last row nor the control that has the focus. `AshA2ui.PinnedActs` has the
+rules, and
+[ADR 0040](https://github.com/lukegalea/ash_a2ui/blob/main/docs/adr/0040-acts-that-stay-in-view-name-their-record.md)
+the reasons.
+
+An act whose action declares `prompt_fields` on its `action` entity asks for them first (catalog 3.91), in the dialog a
+row action's prompt opens, filled from the chosen record: "Dismiss" asks for the reason, then dismisses that visit. See
+"Acts that ask first" in the actions topic, and
+[ADR 0062](https://github.com/lukegalea/ash_a2ui/blob/main/docs/adr/0062-an-act-asks-for-what-it-needs.md).
+
+### Compact lists: `display :compact`
+
+A column's list is narrow by construction — beside its record — and the
+grid's card fallback is tuned for the whole window, not for a column.
+`display :compact` is `:list` with that in mind:
+
+- Judged against the *window*: the grid stays at every container width,
+  and cards take over only when the window itself is narrower than 48rem
+  (the usual table↔cards rule).
+- Judged against its own container: below 48rem the grid draws compact —
+  single-line rows (`white-space: nowrap`), the leading columns that fit
+  (the trailing ones hide while the frame overflows; the first column
+  truncates with an ellipsis), and the first row action alone beside More
+  actions.
+- The renderer carries `layout="compact"` on the dataGrid and
+  `data-compact` while the band holds; a renderer that ignores it draws
+  the grid, as with every layout.
+
+A full-width list gains nothing from `:compact` — there it behaves exactly
+like `:list`.
+
+A `select_context` table marks the row whose record is open: the row
+carries `aria-current="true"` and the row-active background while its
+selection context holds it, in the grid and in the cards. Never mark a
+row yourself; the renderer follows the selection.
+
+## A column that keeps its pane (`preset`)
+
+Catalog 3.86. A layout column may declare `preset :retained_inspector` — exactly one `context`, no
+`collapse`, one per layout:
+
+```elixir
+layout :inspect do
+  column :queue, weight: 1, expanded: true, components: [:table], contexts: [:ticket]
+  column :inspector,
+    weight: 2,
+    preset: :retained_inspector,
+    components: [:detail],
+    contexts: [:ticket]
+end
+```
+
+The wire carries `preset` and `context` on the column. The admin catalog draws the column as a
+slot whose box is reserved and whose children stay mounted through three states — `empty`
+(nothing selected), `loading` (a row opened its own record: the grid raises
+`ash-a2ui:slot-open` with the row's title before the `context_select` dispatches, and the slot
+heads the skeleton bars with it), and `ready` (the context value is in). Opening a record never
+remounts the pane.
+
+Verified at compile time: one context, no collapse, one retained inspector per layout.

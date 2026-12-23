@@ -28,6 +28,10 @@ defmodule AshA2ui.Timeline do
       `""` when the record has none) and `_timeline_when` (the date, or the
       date and minute in the configured time zone, as calendars write it).
       Each basic row starts with a caption Text bound to `_timeline_when`.
+      On an admin surface the caption is bound to `_timeline_at` instead,
+      and says (`format: "datetime"` in its `ash_a2ui` metadata) that it is
+      written as the page's datetime fields are: in the reader's language
+      and time zone. A renderer that ignores it draws the ISO value.
 
   Both catalogs render the same basic composition: under the admin catalog
   a timeline does not become a `dataGrid` (whose columns would lose the

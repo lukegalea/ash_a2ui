@@ -2,17 +2,18 @@ defmodule AshA2ui.RelatedTablesVerifierTest do
   @moduledoc """
   Compile-time checks for related tables (`resource` on a `:table`):
   read-only, `:table`-only, and fields/queries/context filters resolved
-  against the table's own resource (capture_io(:stderr) + regex pattern).
+  against the table's own resource (`AshA2ui.Test.Warnings.capture/1` + regex pattern).
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
+
+  alias AshA2ui.Test.Warnings
 
   import ExUnit.CaptureIO
 
   test "a related table with row actions does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule RelatedRowActions do
           @moduledoc false
           use AshA2ui.Standalone
@@ -34,7 +35,7 @@ defmodule AshA2ui.RelatedTablesVerifierTest do
 
   test "resource on a :detail component does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule DetailResource do
           @moduledoc false
           use AshA2ui.Standalone
@@ -59,7 +60,7 @@ defmodule AshA2ui.RelatedTablesVerifierTest do
 
   test "a related table's fields are checked against its own resource" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule RelatedUnknownField do
           @moduledoc false
           use AshA2ui.Standalone
@@ -81,7 +82,7 @@ defmodule AshA2ui.RelatedTablesVerifierTest do
 
   test "a related table's context_filter keys are attributes of its own resource" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule RelatedContextFilter do
           @moduledoc false
           use AshA2ui.Standalone
@@ -107,7 +108,7 @@ defmodule AshA2ui.RelatedTablesVerifierTest do
 
   test "a related table's links resolve against its own resource" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule RelatedLinks do
           @moduledoc false
           use AshA2ui.Standalone

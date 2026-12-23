@@ -43,13 +43,16 @@
  * the --node-modules tree). Exit code is the verdict.
  */
 
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync} from "node:fs";
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync} from "node:fs";
 import {createServer} from "node:http";
 import {tmpdir} from "node:os";
 import {fileURLToPath} from "node:url";
 import {dirname, extname, join, resolve} from "node:path";
+import {copyPage} from "./import_map.mjs";
 
 const probeDir = dirname(fileURLToPath(import.meta.url));
+// Screenshots for the record land in screenshots/, or in $PROBE_SCREENSHOTS when it is set.
+const shotDir = process.env.PROBE_SCREENSHOTS ?? join(probeDir, "screenshots");
 const repoPrivJs = resolve(probeDir, "..");
 
 const args = process.argv.slice(2);
@@ -142,43 +145,13 @@ function serve(root, csp, listenPort) {
   return new Promise((done) => server.listen(listenPort, "127.0.0.1", () => done(server)));
 }
 
-// A web_core build after 0.15.0 (and signal-utils) export subpaths by wildcard
-// ("./data/*" -> "./src/v0_8/data/*.js"), which an import map cannot express:
-// each file a wildcard covers gets its own entry.
-function wildcardEntries(pkgName) {
-  const pkgDir = join(nodeModules, pkgName);
-  const pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
-  const entries = {};
-  for (const [key, target] of Object.entries(pkg.exports ?? {})) {
-    const file = typeof target === "string" ? target : target?.default;
-    if (!key.endsWith("/*") || !file?.includes("*")) continue;
-    const [prefix, suffix] = file.slice(2).split("*");
-    const dir = join(pkgDir, prefix);
-    if (!existsSync(dir)) continue;
-    for (const name of readdirSync(dir).filter((f) => f.endsWith(suffix))) {
-      const stem = name.slice(0, name.length - suffix.length);
-      entries[`${pkgName}/${key.slice(2, -1)}${stem}`] = `./nm/${pkgName}/${prefix}${name}`;
-    }
-  }
-  return entries;
-}
-
-function withWildcardExports(html) {
-  const extra = {...wildcardEntries("@a2ui/web_core"), ...wildcardEntries("signal-utils")};
-  return html.replace(/<script type="importmap">([\s\S]*?)<\/script>/, (_match, json) => {
-    const map = JSON.parse(json);
-    map.imports = {...extra, ...map.imports};
-    return `<script type="importmap">${JSON.stringify(map, null, 2)}</script>`;
-  });
-}
-
 function stage() {
   const root = mkdtempSync(join(tmpdir(), "document-probe-"));
   symlinkSync(nodeModules, join(root, "nm"), "dir");
   symlinkSync(repoPrivJs, join(root, "catalog"), "dir");
   mkdirSync(join(root, "fixtures"), {recursive: true});
   cpSync(join(probeDir, "fixtures"), join(root, "fixtures"), {recursive: true});
-  writeFileSync(join(root, "document_probe.html"), withWildcardExports(readFileSync(join(probeDir, "document_probe.html"), "utf8")));
+  copyPage(probeDir, root, "document_probe.html", nodeModules);
   if (corpus) symlinkSync(resolve(corpus), join(root, "corpus"), "dir");
   return root;
 }
@@ -420,7 +393,7 @@ async function main() {
       expect(page.__errors, [], "errors");
       expect(await page.evaluate(() => window.__csp), [], "csp");
     });
-    await page.screenshot({path: join(probeDir, "screenshots", "document_pane.png"), fullPage: false});
+    await page.screenshot({path: join(shotDir, "document_pane.png"), fullPage: false});
     await page.close();
 
     /* --- a review's page tag ---------------------------------------------- */
@@ -531,7 +504,7 @@ async function main() {
       truthy(await links.evaluate(() => window.__inWindow(window.__source("status"))), "in the window");
       expect(links.__errors, [], "errors");
     });
-    await links.screenshot({path: join(probeDir, "screenshots", "document_links.png"), fullPage: false});
+    await links.screenshot({path: join(shotDir, "document_links.png"), fullPage: false});
     await links.close();
 
     const hiddenLinks = await openCase(browser, base.strict, "payload=document_admin");

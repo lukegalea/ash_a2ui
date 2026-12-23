@@ -6,6 +6,7 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
       unique — in particular, at most one `:table` and one `:detail` may
       omit their names,
     * at most one `:form` component is declared,
+    * `success_from` and `success_messages` come together, on a `:form`,
     * only `:table` and `:detail` components may carry an `as` name,
     * only `:table` components may name a `resource` (a related table), it
       must be an Ash resource, and a related table is read-only — no
@@ -28,6 +29,7 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
 
   alias Ash.Resource.Info, as: ResourceInfo
   alias AshA2ui.Component
+  alias AshA2ui.World.Fork
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -41,16 +43,29 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
          :ok <- verify_related_tables(components, target_resource(dsl_state), module),
          :ok <- verify_unique_keys(components, module),
          :ok <- verify_single_form(components, module),
+         :ok <- verify_success_messages(components, module),
          :ok <- verify_unique_action_names(actions, module),
          :ok <- verify_action_references(actions, components, dsl_state, module) do
-      verify_refresh_targets(actions, components, module)
+      verify_refresh_targets(actions, components, target_resource(dsl_state), module)
     end
   end
 
   defp verify_named_tables_only(components, module) do
     case Enum.find(
            components,
-           &(&1.name not in [:table, :detail, :report] and not is_nil(&1.as))
+           &(&1.name not in [
+               :table,
+               :detail,
+               :report,
+               :chart,
+               :tape,
+               :receipt,
+               :log_tail,
+               :tree,
+               :diff,
+               :graph
+             ] and
+               not is_nil(&1.as))
          ) do
       nil ->
         :ok
@@ -62,7 +77,8 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
            path: [:a2ui, :component, component.name],
            message:
              "component #{inspect(component.name)} cannot be named #{inspect(component.as)}: " <>
-               "only :table, :detail and :report components may carry a distinguishing name"
+               "only :table, :detail, :report, :chart, :tape, :receipt, :log_tail, :tree, :diff and :graph components " <>
+               "may carry a distinguishing name"
          )}
     end
   end
@@ -166,6 +182,37 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
     end
   end
 
+  defp verify_success_messages(components, module) do
+    Enum.reduce_while(components, :ok, fn component, :ok ->
+      case success_problem(component) do
+        nil ->
+          {:cont, :ok}
+
+        {option, message} ->
+          {:halt,
+           {:error,
+            DslError.exception(
+              module: module,
+              path: [:a2ui, :component, component.name, option],
+              message: message
+            )}}
+      end
+    end)
+  end
+
+  defp success_problem(%{success_from: nil, success_messages: []}), do: nil
+
+  defp success_problem(%{name: name}) when name != :form,
+    do: {:success_from, "success_from and success_messages are only valid on a :form component"}
+
+  defp success_problem(%{success_from: nil}),
+    do: {:success_messages, "success_messages needs success_from: the result's key they follow"}
+
+  defp success_problem(%{success_messages: []}),
+    do: {:success_from, "success_from needs success_messages: the words for each value"}
+
+  defp success_problem(_form), do: nil
+
   defp verify_unique_action_names(actions, module) do
     actions
     |> Enum.frequencies_by(& &1.name)
@@ -192,7 +239,10 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
   defp verify_action_references(actions, components, dsl_state, module) do
     reachable = reachable_actions(components, dsl_state)
 
-    case Enum.find(actions, &(not MapSet.member?(reachable, &1.name))) do
+    # `action :fork_world` is a button of the surface itself: see VerifyWorlds.
+    reached? = &(MapSet.member?(reachable, &1.name) or &1.name == Fork.action())
+
+    case Enum.reject(actions, reached?) |> List.first() do
       nil ->
         :ok
 
@@ -205,7 +255,7 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
            action #{inspect(action.name)} is not reachable from any component.
 
            `action` entities attach refresh metadata to a table's row_actions entry, \
-           a detail field's field_action, a page header's header_action or the form's \
+           a detail field's field_action, a page header's header_action, an act of pinned_acts or the form's \
            create/update action. \
            Reachable actions: #{inspect(MapSet.to_list(reachable))}
            """
@@ -213,7 +263,8 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
     end
   end
 
-  defp reachable_actions(components, dsl_state) do
+  @doc false
+  def reachable_actions(components, dsl_state) do
     target = target_resource(dsl_state)
     form = Enum.find(components, &(&1.name == :form))
 
@@ -236,9 +287,10 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
     for %AshA2ui.SaveBar{confirm: %{then_action: action}} <- entities, action, do: action
   end
 
-  # The actions a page header's buttons run (catalog 3.5).
-  defp header_actions(entities) do
-    for %AshA2ui.PageHeader{actions: actions} <- entities,
+  @doc false
+  # The actions a page header's buttons run (catalog 3.5), and the pinned acts (3.73).
+  def header_actions(entities) do
+    for %kind{actions: actions} when kind in [AshA2ui.PageHeader, AshA2ui.PinnedActs] <- entities,
         %{run: run} <- actions,
         run,
         do: run
@@ -260,11 +312,15 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
   end
 
   # The update actions editable blocks commit through (declared, or the
-  # primary update they fall back to when the resource is resolvable).
+  # primary update they fall back to when the resource is resolvable, and
+  # the actions of their `update_action_when`).
   defp editable_actions(components, target) do
     components
     |> Enum.filter(& &1.editable)
-    |> Enum.flat_map(&editable_action(&1.editable.update_action, target))
+    |> Enum.flat_map(fn %{editable: editable} ->
+      editable_action(editable.update_action, target) ++
+        Keyword.values(editable.update_action_when || [])
+    end)
   end
 
   defp editable_action(nil, nil), do: []
@@ -277,6 +333,20 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
   end
 
   defp editable_action(declared, _target), do: [declared]
+
+  @doc false
+  # Every action the form's one submit button runs (ResolvedView's rule: a
+  # form bound to a context only edits).
+  def form_actions(components, target) do
+    case Enum.find(components, &(&1.name == :form)) do
+      nil -> []
+      %{context: context} = form when not is_nil(context) -> List.wrap(form.update_action)
+      form -> declared_form_actions(form) ++ form_defaults(form, target)
+    end
+  end
+
+  defp declared_form_actions(form),
+    do: Enum.reject([form.create_action, form.update_action], &is_nil/1)
 
   # The primary create/update actions a form falls back to when it omits
   # create_action/update_action.
@@ -305,14 +375,70 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
     end
   end
 
-  defp verify_refresh_targets(actions, components, module) do
-    table_keys =
-      components
-      |> Enum.filter(&(&1.name == :table))
-      |> MapSet.new(&Component.key/1)
+  defp verify_refresh_targets(actions, components, resource, module) do
+    tables =
+      for %{name: :table} = component <- components,
+          into: %{},
+          do: {Component.key(component), component}
 
+    with :ok <- verify_refresh_tables(actions, tables, module) do
+      verify_refresh_sections(actions, tables, resource, module)
+    end
+  end
+
+  # `refreshes board: [:open]` names lanes: only a set whose sections are
+  # enumerated has names to check, and each must be one of its values.
+  defp verify_refresh_sections(actions, tables, resource, module) do
+    problem =
+      for(
+        %{refreshes: [_ | _] = targets} = action <- actions,
+        {key, values} <- targets,
+        do: {action, key, refresh_sections_problem(tables[key], values, resource)}
+      )
+      |> Enum.find(&elem(&1, 2))
+
+    case problem do
+      nil ->
+        :ok
+
+      {action, key, text} ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :action, action.name, :refreshes],
+           message:
+             "action #{inspect(action.name)} refreshes sections of #{inspect(key)}: #{text}"
+         )}
+    end
+  end
+
+  defp refresh_sections_problem(_table, [], _resource),
+    do: "name at least one of them, or leave the table out to refresh none"
+
+  defp refresh_sections_problem(
+         %{sections: %{source: nil, from_rows?: false} = sections},
+         values,
+         resource
+       ) do
+    with resource when not is_nil(resource) <- resource,
+         {:ok, all} <- AshA2ui.Board.enumerated_values(resource, sections.scope_by),
+         shown = sections.values || all,
+         unknown when not is_nil(unknown) <-
+           Enum.find(values, &is_nil(AshA2ui.Board.match_value(&1, shown))) do
+      "#{inspect(unknown)} is not one of its sections (#{Enum.map_join(shown, ", ", &inspect/1)})"
+    else
+      _sound_or_not_checkable -> nil
+    end
+  end
+
+  defp refresh_sections_problem(_table, _values, _resource),
+    do: "its sections are not the enumerated values of an attribute; name the table alone"
+
+  defp verify_refresh_tables(actions, tables, module) do
     Enum.reduce_while(actions, :ok, fn action, :ok ->
-      case Enum.find(List.wrap(action.refreshes), &(not MapSet.member?(table_keys, &1))) do
+      targets = action.refreshes |> List.wrap() |> Enum.map(&refresh_table/1)
+
+      case Enum.find(targets, &(not is_map_key(tables, &1))) do
         nil ->
           {:cont, :ok}
 
@@ -326,12 +452,15 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
               action #{inspect(action.name)} refreshes unknown table component #{inspect(unknown)}.
 
               Every refreshes entry must name a declared :table component (the unnamed table \
-              is :table). Declared tables: #{inspect(MapSet.to_list(table_keys))}
+              is :table). Declared tables: #{inspect(Map.keys(tables))}
               """
             )}}
       end
     end)
   end
+
+  defp refresh_table({key, _sections}), do: key
+  defp refresh_table(key), do: key
 
   defp entities(dsl_state, struct_module) do
     dsl_state

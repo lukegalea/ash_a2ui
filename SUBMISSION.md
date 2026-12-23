@@ -18,7 +18,8 @@ or post any of the drafts below until:
       (compare the unreleased entries in
       `typescript/core/web_core/CHANGELOG.md` upstream), and
 - [ ] the browser probes in `priv/js/probe/` pass against that release
-      (`mix js.test` for the node tests), and
+      (`scripts/probes.sh`, with that release in the node_modules tree it
+      uses; `mix js.test` for the node tests), and
 - [ ] the pin in `priv/a2ui/v1_0/NOTES.md` is checked against upstream `main`
       once more (re-vendor and run the conformance test if it moved, and look
       at the state of a2ui-project/a2ui#4171).

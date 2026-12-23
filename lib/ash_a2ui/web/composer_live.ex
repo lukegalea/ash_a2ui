@@ -203,6 +203,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     def handle_event("validate", params, _config, socket) do
       form_spec = params["spec"] || %{}
       {spec, build_errors} = build_spec(form_spec, socket.assigns.sections)
+      # What the form has no rows for is kept as it was.
+      spec = Map.merge(Map.take(socket.assigns.spec, ["layout", "document_pane"]), spec)
 
       {:noreply, socket |> assign(spec: spec) |> apply_resolution(spec, build_errors)}
     end
@@ -412,6 +414,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp field_meta({key, schema}) do
       case input_type(schema) do
         {:select, options} -> %{key: key, type: :select, options: options}
+        :boolean -> %{key: key, type: :boolean, options: ["true", "false"]}
         type -> %{key: key, type: type, options: []}
       end
     end
@@ -419,7 +422,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp input_type(%{"type" => "string", "enum" => enum}), do: {:select, enum}
     defp input_type(%{"type" => "string"}), do: :text
     defp input_type(%{"type" => "integer"}), do: :number
-    defp input_type(%{"type" => "boolean"}), do: :checkbox
+    # A choice and not a checkbox: an option nobody has set is neither true nor false.
+    defp input_type(%{"type" => "boolean"}), do: :boolean
 
     # A plain name schema (`type: string`) is the comma-separated names
     # input; anything richer (relationship paths, anyOf, objects) is a raw
@@ -516,7 +520,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp coerce(_type, nil), do: :omit
     defp coerce(_type, ""), do: :omit
-    defp coerce(:checkbox, value), do: {:ok, value == "true"}
+    defp coerce(:boolean, value), do: {:ok, value == "true"}
 
     defp coerce(:number, value) do
       case Integer.parse(String.trim(value)) do
@@ -552,8 +556,6 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp input_name(section_key, index, key), do: "spec[#{section_key}][#{index}][#{key}]"
     defp input_id(section_key, index, key), do: "composer-#{section_key}-#{index}-#{key}"
-
-    defp input_value(:checkbox, value), do: value == true
 
     defp input_value(:list, value) when is_list(value),
       do: Enum.map_join(value, ", ", fn entry -> to_string(entry) end)
@@ -1011,7 +1013,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         <label for={@id}>
           {Label.words(@field.key)}{required_text(@required)}
         </label>
-        <select :if={@field.type == :select} id={@id} name={@name}>
+        <select :if={@field.type in [:select, :boolean]} id={@id} name={@name}>
           <option value="">—</option>
           <option :for={option <- @field.options} value={option} selected={selected?(option, @value)}>
             {option}
@@ -1020,10 +1022,6 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         <input :if={@field.type == :text} id={@id} name={@name} type="text" value={@text} />
         <input :if={@field.type == :number} id={@id} name={@name} type="number" value={@text} />
         <input :if={@field.type == :list} id={@id} name={@name} type="text" value={@text} />
-        <span :if={@field.type == :checkbox}>
-          <input type="hidden" name={@name} value="false" />
-          <input id={@id} name={@name} type="checkbox" value="true" checked={@text == true} />
-        </span>
         <textarea :if={@field.type == :json} id={@id} name={@name} rows="2"><%= @text %></textarea>
       </div>
       """

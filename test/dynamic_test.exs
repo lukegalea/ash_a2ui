@@ -46,7 +46,7 @@ defmodule AshA2ui.DynamicTest.Guarded do
 end
 
 defmodule AshA2ui.DynamicTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -456,23 +456,25 @@ defmodule AshA2ui.DynamicTest do
                error_texts(%{
                  "resource" => "Minimal",
                  "components" => [%{"kind" => "table"}],
-                 "layout" => "wide"
+                 "section_nav" => "wide"
                })
 
-      assert text =~ ~s(unknown spec key "layout")
+      assert text =~ ~s(unknown spec key "section_nav")
     end
 
     test "the spec linter reports EVERY unknown top-level key, not just the first" do
-      assert [%Error{path: "layout", message: layout_message}, %Error{path: "theme"}] =
+      assert [%Error{path: "section_nav", message: nav_message}, %Error{path: "theme"}] =
                errors(%{
                  "resource" => "Minimal",
                  "components" => [%{"kind" => "table"}],
                  "theme" => "dark",
-                 "layout" => "wide"
+                 "section_nav" => "wide"
                })
 
-      assert layout_message =~ ~s(unknown spec key "layout")
-      assert layout_message =~ "resource, title, components, queries, fields, actions, contexts"
+      assert nav_message =~ ~s(unknown spec key "section_nav")
+
+      assert nav_message =~
+               "resource, title, components, queries, fields, actions, contexts, layout, document_pane, page_header"
 
       # Unknown keys never reach the parsed entities: a spec that carries
       # ONLY unknown keys still fails with the linter's error (not a
@@ -485,11 +487,19 @@ defmodule AshA2ui.DynamicTest do
       assert [text] = error_texts(%{"resource" => "Minimal", "components" => [%{}]})
       assert text =~ ~s(each component must declare a "kind")
 
+      # :chart is a supported kind: one without a source is asked for it.
       assert [text] =
                error_texts(%{"resource" => "Minimal", "components" => [%{"kind" => "chart"}]})
 
-      assert text =~ "components[0].name"
-      assert text =~ "expected one of [:table, :form, :detail, :report]"
+      assert text =~ "a chart names its source"
+
+      assert [text] =
+               error_texts(%{
+                 "resource" => "Minimal",
+                 "components" => [%{"kind" => "sankey"}]
+               })
+
+      assert text =~ "kind must be one of"
     end
 
     test "rejects malformed names with the format rule" do

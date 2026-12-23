@@ -5,12 +5,17 @@ defmodule AshA2ui.Test.Statement do
   (`:correct`) and then marks reviewed (`:review`). A locked statement is
   never corrected (`correctable`); `amount_text` is the amount as shown,
   edited as `:amount`; `title_review` and `amount_review` say whether each
-  value still waits for a person.
+  value still waits for a person. A statement not yet reviewed is still
+  being drafted (`drafting`, admin catalog 3.93).
   """
 
   use Ash.Resource,
     domain: AshA2ui.Test.Domain,
     data_layer: Ash.DataLayer.Ets
+
+  require Ash.Query
+
+  alias Ash.Error.Unknown.UnknownError
 
   ets do
     private? true
@@ -74,6 +79,33 @@ defmodule AshA2ui.Test.Statement do
     end
   end
 
+  # Reading as the actor: one carrying `hidden_statements` cannot read
+  # those, one carrying `failing_statements` has a read of those fail
+  # rather than filter, and one carrying `reads_to` has each read counted
+  # (admin catalog 3.98, the bar's record read after a save).
+  preparations do
+    prepare fn query, context ->
+      case context.actor do
+        %{hidden_statements: ids} ->
+          Ash.Query.filter(query, id not in ^ids)
+
+        %{failing_statements: ids} ->
+          Ash.Query.after_action(query, fn _query, records ->
+            if Enum.any?(records, &(&1.id in ids)),
+              do: {:error, UnknownError.exception(error: "read failed")},
+              else: {:ok, records}
+          end)
+
+        %{reads_to: pid} ->
+          send(pid, :statement_read)
+          query
+
+        _anyone ->
+          query
+      end
+    end
+  end
+
   calculations do
     calculate :correctable, :boolean, expr(not locked), public?: true
 
@@ -93,6 +125,11 @@ defmodule AshA2ui.Test.Statement do
               public?: true
 
     calculate :review_open, :boolean, expr(not reviewed), public?: true
+    calculate :drafting, :boolean, expr(not reviewed), public?: true
+    calculate :needs_approval, :boolean, expr(amount > 5000), public?: true
+    calculate :unpriced, :boolean, expr(is_nil(amount)), public?: true
+    # Not public: never a save bar's message (admin catalog 3.98).
+    calculate :internally_flagged, :boolean, expr(locked)
 
     calculate :amount_text,
               :string,

@@ -46,7 +46,10 @@ defmodule AshA2ui.Encoder do
       without scrolling
     * `context_<name>` — the pickers of declared contexts
     * then, per `:table` (in declaration order):
-    * `table_heading` — `Text` (h2) with the humanized resource name
+    * `table_heading` — `Text` (h2) with the humanized resource name (bound
+      to `/query/tableLabel`, the selected preset's name for the table, when
+      every preset of the query declares `table_label` and the query has a
+      `default_preset`)
     * `query_controls` — only when the table declares a `query` with search,
       presets, filters or range filters (a query for sort and page size
       alone gets no controls): a `Row` of a
@@ -54,7 +57,10 @@ defmodule AshA2ui.Encoder do
       omitted when the query has no `search_fields`), a preset `ChoicePicker`
       (`query_preset_picker`, bound to `/query/preset`, only when the query
       declares presets — options are the preset names, preceded by an
-      `"All"`/`""` option unless a `default_preset` is declared), one
+      `"All"`/`""` option unless a `default_preset` is declared; with
+      `preset_counts` each preset's label binds
+      `/query/presetLabels/<preset>`, "Open (12)", or "Open" without a
+      count), one
       `ChoicePicker` per declared filter not in `hidden_filters`
       (`query_filter_<name>`, bound to `/query/filters/<name>`, with an
       `"All"` option first) and a
@@ -144,6 +150,16 @@ defmodule AshA2ui.Encoder do
   `confirmLabel`, and the `open` pre-fill envelope); the grid renders it in
   a dialog and dispatches the entry's `invoke` envelope on confirm.
 
+  A `header_action` or an `act` of `pinned_acts` whose `run` action
+  declares `prompt_fields`, on a context of the surface's resource, carries
+  the same `prompt` (admin catalog 3.91): its inputs are the `Column`
+  `page_header_<act>_prompt` or `pinned_acts_<act>_prompt`, its `open`
+  envelope is the `prompt` call with the button's name, its `place` and the
+  record of its context, and its `confirm` is the button's own `page_action`
+  envelope with `"values"` bound to `/prompt/values/<action>`. The button's
+  `action` is unchanged. The basic catalog draws neither the header nor the
+  bar, so neither prompt.
+
   ## Conditional row actions (visible_when)
 
   A row action whose `action` entity declares `visible_when` conditions is
@@ -204,8 +220,11 @@ defmodule AshA2ui.Encoder do
   `bulk<sfx>_clear_button` (event `bulk_select` with `"selected"` true /
   false). Its rows carry `"_selected": false` and the data model a
   `"bulk"` entry per such table (see `AshA2ui.Bulk`). Under the admin
-  catalog such a table stays basic-composed. Tables without bulk actions
-  are unchanged.
+  catalog such a table stays basic-composed, unless it declares
+  `bulk_selection :grid`: then it is the dataGrid it would be without them,
+  with `"bulkSelect": {"path", "label"}` (catalog 3.84) in place of the
+  CheckBoxes, under the same toolbar. Tables without bulk actions are
+  unchanged.
 
   ## Data model
 
@@ -264,11 +283,12 @@ defmodule AshA2ui.Encoder do
   alias Ash.Resource.Info, as: ResourceInfo
   import AshA2ui.Gettext, only: [msg: 1]
 
+  alias AshA2ui.Chart
   alias AshA2ui.Experience
   alias AshA2ui.L10n
   alias AshA2ui.Label
-  alias AshA2ui.Masked
   alias AshA2ui.ResolvedView
+  alias AshA2ui.World
 
   @version "1.0"
   @basic_catalog_id "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
@@ -276,9 +296,7 @@ defmodule AshA2ui.Encoder do
 
   # The admin catalog's own components (priv/a2ui/admin_v1/catalog.json).
   # Every other component the encoder emits is a basic-catalog component.
-  @admin_components ~w(actionBar alertBanner calendarView confirmDialog dataGrid documentPane
-                       documentViewer emptyState entityPage fieldDisplay filterPicker formSection
-                       liveDiagram pagination recordPanel saveBar statusBanner)
+  @admin_components ~w(actionBar alertBanner calendarView chart chosenRecord confirmDialog dataGrid diffView documentPane documentViewer editableDocument emptyState entityPage fieldDisplay fileUpload filterPicker flowProgress formSection graphView liveDiagram logTail matrixGrid pagination pinnedActs presetTabs receiptDrawer recordPanel saveBar shortcutSheet splitView statusBanner stepBar timeScrubber treeView worldPicker)
 
   @numeric_types [Ash.Type.Integer, Ash.Type.Decimal, Ash.Type.Float]
 
@@ -320,6 +338,7 @@ defmodule AshA2ui.Encoder do
       |> components(select_options(resolved_view, opts))
       |> without_header(opts)
       |> Enum.map(&with_catalog(&1, catalog_id))
+      |> AshA2ui.ComponentId.put()
 
     [
       %{
@@ -381,7 +400,9 @@ defmodule AshA2ui.Encoder do
         update_data_model(
           resolved_view.surface_id,
           "/records",
-          records_value(resolved_view, records, opts)
+          %{"records" => records_value(resolved_view, records, opts)}
+          |> without_places(resolved_view)
+          |> Map.fetch!("records")
         )
 
       :full ->
@@ -489,6 +510,27 @@ defmodule AshA2ui.Encoder do
         }
       }
     }
+  end
+
+  @doc """
+  A basic catalog `Button` drawn in a tone (an `action`'s `tone`), carried as
+  component metadata:
+
+      "@metadata" => %{"extensions" => %{"ash_a2ui" => %{"tone" => "danger"}}}
+
+  The basic catalog's schema is the specification's, so the tone is not a
+  property or a variant of it: the specification gives every component
+  `@metadata.extensions` for a vendor's own. The ash_a2ui renderer reads it;
+  any other draws the button in its `variant`, with the same label and
+  action. A button without a tone is returned unchanged.
+  """
+  @spec put_button_tone(map, :danger | nil) :: map
+  def put_button_tone(button, nil), do: button
+
+  def put_button_tone(button, tone) do
+    Map.put(button, "@metadata", %{
+      "extensions" => %{"ash_a2ui" => %{"tone" => to_string(tone)}}
+    })
   end
 
   @doc """
@@ -601,38 +643,95 @@ defmodule AshA2ui.Encoder do
     |> put_prompt_state(view)
     |> put_select_state(view)
     |> put_context_data(view, opts)
+    |> put_world_state(view)
     |> put_report_state(view)
+    |> put_chart_state(view)
     |> put_export_state(view)
     |> put_bulk_state(view)
-    |> put_experience_state(view)
-    |> put_lane_totals(view)
+    |> put_experience_state(view, opts)
+    |> put_context_form_state(opts)
+    |> put_lane_totals(view, opts)
     |> put_matrix_data(view)
     |> put_wizard_state(view)
     |> put_diagram_state(view, opts)
+    |> put_tape_state(view, opts)
+    |> put_receipt_state(view, opts)
+    |> put_log_tail_state(view, opts)
+    |> put_tree_state(view, opts)
+    |> put_diff_state(view, opts)
+    |> put_graph_state(view, opts)
     |> put_document_state(view, opts)
+    |> put_editable_document_state(view, opts)
     |> put_page_values(view, opts)
+    |> put_selected_rows(view)
+    |> put_flow_state(view, opts)
+  end
+
+  # What the surface says of a world that is not the live one (AshA2ui.World).
+  defp put_world_state(model, view) do
+    if World.Notice.shown?(view),
+      do: Map.put(model, "world", World.Notice.state(view)),
+      else: model
+  end
+
+  # Catalog 3.23: the flow's steps at /flow, their states read from the
+  # host page's values (`:page`), which a step's `skip_when_page` names.
+  defp put_flow_state(model, %{flow_progress: nil}, _opts), do: model
+
+  defp put_flow_state(model, %{flow_progress: flow} = view, opts) do
+    Map.put(model, "flow", AshA2ui.FlowProgress.value(flow, page_values(opts[:page]), view.l10n))
   end
 
   # Catalog 3.4: each document pane's own state at /ui/documents/<name>,
-  # shown where the `:document_state` option (the address) says so.
+  # shown where the `:document_state` option (the address) says so; 3.94:
+  # where it says nothing, shown when the record the data model carries
+  # opens it by default (`shown_when`).
   defp put_document_state(value, %{document_panes: []}, _opts), do: value
 
   defp put_document_state(value, view, opts) do
     put_in(
       value,
       ["ui", "documents"],
-      AshA2ui.DocumentPane.ui_state(view, Keyword.get(opts, :document_state))
+      AshA2ui.DocumentPane.ui_state(
+        view,
+        Keyword.get(opts, :document_state),
+        Map.get(value, "detail")
+      )
     )
   end
 
   # Catalog 3.5: the host page's values (`:page`, string keys and values) at
   # `/page`, which a page header's breadcrumb reads. A surface with a page
   # header always carries the key, empty when the host passes nothing.
+  # 3.29: so does a flow's back link that reads its address from there;
+  # 3.34: and a description that binds a page value (3.45: or picks its
+  # text by one); 3.36: and an editable
+  # document's secondary action that reads its address or its words from
+  # there; 3.37: and a step bar whose links read their address from there;
+  # 3.40: and an editable document's next step that reads its address there.
   defp put_page_values(model, view, opts) do
-    case {opts[:page], view.page_header} do
-      {nil, nil} -> model
-      {page, _header} -> Map.put(model, "page", page_values(page))
+    reader =
+      view.page_header || back_link_page(view.flow_progress) ||
+        AshA2ui.Description.page?(view.description) || document_page_reader(view) ||
+        AshA2ui.StepBar.page?(view.step_bar)
+
+    case {opts[:page], reader} do
+      {nil, falsy} when falsy in [nil, false] -> model
+      {page, _reader} -> Map.put(model, "page", page_values(page))
     end
+  end
+
+  defp back_link_page(%{placement: :top_bar, back_link: %{page: page}}), do: page
+  defp back_link_page(_flow), do: nil
+
+  # An editable document whose secondary action reads its address or its
+  # words from the page (3.31, 3.36), or whose next step reads its address
+  # from there (3.40).
+  defp document_page_reader(view) do
+    Enum.find(view.editable_documents, fn document ->
+      match?(%{label_page: label_page} when not is_nil(label_page), document.secondary_action) or
+        Enum.any?([document.secondary_action, document.next_step], &(&1 && &1.page))
+    end)
   end
 
   @doc false
@@ -688,7 +787,10 @@ defmodule AshA2ui.Encoder do
   # navigates on an accepted "open_surface", so without the option every
   # value stays plain Text, as before link Buttons existed.
   defp with_openable_links(view, opts) do
-    if Keyword.get(opts, :link_buttons, false) == true do
+    # A `row_opens` table navigates by declaration: its links are openable
+    # even without the `link_buttons` opt-in, or the click has nowhere to go.
+    if Keyword.get(opts, :link_buttons, false) == true or
+         Enum.any?(view.tables, &(&1.component.row_opens != nil)) do
       annotate_openable_links(view, opts)
     else
       view
@@ -746,6 +848,101 @@ defmodule AshA2ui.Encoder do
       end)
 
     %{view | diagrams: diagrams}
+  end
+
+  # The reserved /tape state (see AshA2ui.Tape), only on surfaces with a
+  # tape. Read by AshA2ui.Info; an encoder called without it says that the
+  # tape was not read.
+  defp put_tape_state(value, %{tapes: []}, _opts), do: value
+
+  defp put_tape_state(value, view, opts) do
+    loaded = Keyword.get(opts, :tape_values) || %{}
+
+    state =
+      Map.new(view.tapes, fn tape ->
+        {to_string(tape.name), loaded[tape.name] || AshA2ui.Tape.unread(tape, view.l10n)}
+      end)
+
+    Map.put(value, "tape", state)
+  end
+
+  # The reserved /log_tail state (see AshA2ui.LogTail), only on surfaces with
+  # a log tail. Read by AshA2ui.Info; an encoder called without it says that
+  # the log was not read.
+  defp put_log_tail_state(value, %{log_tails: []}, _opts), do: value
+
+  defp put_log_tail_state(value, view, opts) do
+    loaded = Keyword.get(opts, :log_tail_values) || %{}
+
+    state =
+      Map.new(view.log_tails, fn tail ->
+        {to_string(tail.name), loaded[tail.name] || AshA2ui.LogTail.unread(tail, view)}
+      end)
+
+    Map.put(value, "log_tail", state)
+  end
+
+  # The reserved /tree state (see AshA2ui.Tree), only on surfaces with a tree.
+  # Read by AshA2ui.Info; an encoder called without it says that the tree was
+  # not read.
+  defp put_tree_state(value, %{trees: []}, _opts), do: value
+
+  defp put_tree_state(value, view, opts) do
+    loaded = Keyword.get(opts, :tree_values) || %{}
+
+    state =
+      Map.new(view.trees, fn tree ->
+        {to_string(tree.name), loaded[tree.name] || AshA2ui.Tree.unread(view.l10n)}
+      end)
+
+    Map.put(value, "tree", state)
+  end
+
+  # The reserved /diff state (see AshA2ui.Diff), only on surfaces with a
+  # comparison. Read by AshA2ui.Info; an encoder called without it says that nothing
+  # could be compared.
+  defp put_diff_state(value, %{diffs: []}, _opts), do: value
+
+  defp put_diff_state(value, view, opts) do
+    loaded = Keyword.get(opts, :diff_values) || %{}
+
+    state =
+      Map.new(view.diffs, fn diff ->
+        {to_string(diff.name), loaded[diff.name] || AshA2ui.Diff.unread(view.l10n)}
+      end)
+
+    Map.put(value, "diff", state)
+  end
+
+  # The reserved /graph state (see AshA2ui.Graph), only on surfaces with a graph.
+  # Read by AshA2ui.Info; an encoder called without it says that it could not be read.
+  defp put_graph_state(value, %{graphs: []}, _opts), do: value
+
+  defp put_graph_state(value, view, opts) do
+    loaded = Keyword.get(opts, :graph_values) || %{}
+
+    state =
+      Map.new(view.graphs, fn graph ->
+        {to_string(graph.name), loaded[graph.name] || AshA2ui.Graph.unread(view.l10n)}
+      end)
+
+    Map.put(value, "graph", state)
+  end
+
+  # The reserved /receipt state (see AshA2ui.Receipt), only on surfaces with a
+  # receipt. Read by AshA2ui.Info; an encoder called without it says that the
+  # receipt was not read.
+  defp put_receipt_state(value, %{receipts: []}, _opts), do: value
+
+  defp put_receipt_state(value, view, opts) do
+    loaded = Keyword.get(opts, :receipt_values) || %{}
+
+    state =
+      Map.new(view.receipts, fn receipt ->
+        {to_string(receipt.name), loaded[receipt.name] || AshA2ui.Receipt.unread(view.l10n)}
+      end)
+
+    Map.put(value, "receipt", state)
   end
 
   # The reserved /diagram state: each diagram's markers and node list (see
@@ -819,6 +1016,15 @@ defmodule AshA2ui.Encoder do
     end
   end
 
+  # The reserved /chart state (per-chart points). Omitted entirely on
+  # surfaces without :chart components (frozen shape unchanged).
+  defp put_chart_state(value, view) do
+    case ResolvedView.chart_state(view) do
+      state when state == %{} -> value
+      state -> Map.put(value, "chart", state)
+    end
+  end
+
   # The reserved /export state (per-component column selection, all checked
   # initially). Omitted entirely on surfaces without column-selectable
   # exports (frozen shape unchanged).
@@ -889,6 +1095,20 @@ defmodule AshA2ui.Encoder do
 
         Map.put(value, "detail", Map.merge(state, resolved))
     end
+    |> put_live_detail_data(view, opts)
+  end
+
+  # The live records beside another world's (AshA2ui.World.Baseline).
+  defp put_live_detail_data(value, view, opts) do
+    case ResolvedView.live_detail_sources(view) do
+      [] ->
+        value
+
+      sources ->
+        loaded = Keyword.get(opts, :live_detail_values) || %{}
+        state = Map.new(sources, &{to_string(&1.context), loaded[&1.context] || %{}})
+        Map.put(value, "detail_live", state)
+    end
   end
 
   # --- component tree ---
@@ -902,7 +1122,7 @@ defmodule AshA2ui.Encoder do
     view = put_prompt_options(view, options)
 
     if Experience.admin?(view) do
-      admin_components(view, options)
+      view |> admin_components(options) |> with_shortcuts(view)
     else
       basic_components(view, options)
     end
@@ -926,16 +1146,26 @@ defmodule AshA2ui.Encoder do
           calendar_components(view, table, sfx) ++
           table_export_components(view, table, sfx) ++
           table_descendants(view, table, sfx) ++
-          empty_state_components(view, table, sfx)
+          empty_state_components(view, table, sfx) ++
+          table_gate_components(view, table, sfx, table_root_ids(view, table, sfx))
       end)
       |> Kernel.++(board_components(view))
 
     detail_sections = Enum.flat_map(view.details, &detail_components(view, &1))
     report_sections = Enum.flat_map(view.reports, &report_components(view, &1))
     diagram_sections = Enum.flat_map(view.diagrams, &basic_diagram_components(view, &1))
+    tape_sections = Enum.flat_map(view.tapes, &basic_tape_components(view, &1))
+    receipt_sections = Enum.flat_map(view.receipts, &basic_receipt_components(view, &1))
+    log_sections = Enum.flat_map(view.log_tails, &basic_log_tail_components(view, &1))
+    tree_sections = Enum.flat_map(view.trees, &basic_tree_components(view, &1))
+    diff_sections = Enum.flat_map(view.diffs, &basic_diff_components(view, &1))
+    graph_sections = Enum.flat_map(view.graphs, &basic_graph_components(view, &1))
 
     form_components = (form && form_components(view, form)) || []
     {_ids, section_wrappers} = basic_section_children(view)
+
+    world_sections =
+      world_notice_components(view) ++ baseline_note_components(view, basic_pairs(view))
 
     root = %{
       "id" => "root",
@@ -952,10 +1182,17 @@ defmodule AshA2ui.Encoder do
     [
       root
       | surface_title_components(view) ++
+          world_sections ++
           context_sections ++
           diagram_sections ++
           table_sections ++
-          detail_sections ++ report_sections ++ section_wrappers ++ form_components
+          detail_sections ++
+          report_sections ++
+          tape_sections ++
+          receipt_sections ++
+          log_sections ++
+          tree_sections ++
+          diff_sections ++ graph_sections ++ section_wrappers ++ form_components
     ] ++
       form_descendants(view, form, options) ++ [status | action_result_components()]
   end
@@ -1006,14 +1243,30 @@ defmodule AshA2ui.Encoder do
 
     table_sections = List.flatten(table_section_lists)
 
-    {section_children, section_wrappers} =
+    pairs =
       view
       |> admin_section_children(Enum.zip(view.tables, table_children_lists))
-      |> group_sections(view)
+      |> with_baseline_notes(view)
+
+    {section_children, section_wrappers} = group_sections(pairs, view)
+    roots = component_roots(pairs)
 
     detail_sections = Enum.flat_map(view.details, &admin_detail_components(view, &1))
     report_sections = Enum.flat_map(view.reports, &report_components(view, &1))
-    diagram_sections = Enum.map(view.diagrams, &admin_diagram_component(view, &1))
+    chart_sections = Enum.flat_map(view.charts, &chart_components(view, &1))
+    tape_sections = Enum.map(view.tapes, &tape_component(view, &1))
+    receipt_sections = Enum.map(view.receipts, &receipt_component(view, &1))
+    log_sections = Enum.map(view.log_tails, &log_tail_component(view, &1))
+    tree_sections = Enum.map(view.trees, &tree_component(view, &1))
+    diff_sections = Enum.map(view.diffs, &diff_component(view, &1))
+    graph_sections = Enum.flat_map(view.graphs, &graph_components(view, &1))
+
+    diagram_sections =
+      Enum.map(view.diagrams, &admin_diagram_component(view, &1)) ++
+        Enum.flat_map(view.editable_documents, fn document ->
+          carried_upload_components(view, document) ++
+            [editable_document_component(view, document)]
+        end)
 
     {form_sections, form_children} = admin_form_sections(view, form, options)
 
@@ -1022,7 +1275,18 @@ defmodule AshA2ui.Encoder do
     # 3.4: a document pane holds the surface's sections beside its document;
     # 3.5: the lead components sit above them, out of the pane.
     {body_children, pane_components} =
-      admin_document_pane(view, diagram_children(view) ++ (section_children -- lead))
+      admin_document_pane(
+        view,
+        diagram_children(view) ++ editable_document_children(view) ++ (section_children -- lead)
+      )
+
+    # 3.13: a declared `layout` places its columns' sections side by side
+    # (one `splitView`, in one row or two from 3.50); the split view's id takes the first placed entry's
+    # place in the root, the other placed entries drop out of it, and a
+    # context the layout places (a picker in a column) leaves the root's
+    # context row for its column.
+    {body_children, placed_contexts, split_components} =
+      admin_split_view(view, body_children, roots)
 
     root =
       %{
@@ -1033,23 +1297,303 @@ defmodule AshA2ui.Encoder do
         # front-and-center), the typed-feedback banner right below it (the
         # near-action outcome home), then context pickers, tables, details.
         "children" =>
-          form_children ++
+          world_notice_children(view) ++
+            flow_progress_children(view) ++
+            form_children ++
             ["status_banner"] ++
-            context_children(view) ++
-            body_children ++ ["action_result_panel"] ++ save_bar_children(view)
+            (context_children(view) -- placed_contexts) ++
+            body_children ++
+            ["action_result_panel"] ++ save_bar_children(view) ++ step_bar_children(view)
       }
+      |> maybe_put("description", AshA2ui.Description.wire(view.description))
+      |> maybe_put("descriptionPagePath", AshA2ui.Description.page_path(view.description))
+      |> maybe_put("descriptions", AshA2ui.Description.variants(view.description))
       |> put_page_header(view)
       |> put_lead(view, lead)
       |> put_section_nav(view)
+      |> maybe_put("pinned", view.pinned_acts && "pinned_acts")
+      |> put_flow_frame(view)
+      |> put_page_flow(view)
 
     [
       root
-      | context_sections ++
+      | world_notice_components(view) ++
+          baseline_note_components(view, pairs) ++
+          flow_progress_components(view) ++
+          context_sections ++
           diagram_sections ++
           table_sections ++
           detail_sections ++
-          report_sections ++ section_wrappers ++ pane_components ++ form_sections
-    ] ++ [admin_status_banner() | action_result_components()] ++ save_bar_components(view)
+          report_sections ++
+          chart_sections ++
+          tape_sections ++
+          receipt_sections ++
+          log_sections ++
+          tree_sections ++
+          diff_sections ++
+          graph_sections ++
+          section_wrappers ++ pane_components ++ split_components ++ form_sections
+    ] ++
+      [admin_status_banner() | action_result_components()] ++
+      save_bar_components(view) ++
+      step_bar_components(view) ++ pinned_acts_components(view) ++ act_prompt_components(view)
+  end
+
+  # Catalog 3.78: the list of the keys of the acts that are sent, named by the page.
+  defp with_shortcuts([%{"component" => "entityPage"} = root | rest] = components, view) do
+    case AshA2ui.Keys.sheet(components, view.l10n) do
+      nil -> components
+      {id, sheet} -> [Map.put(root, "shortcuts", id) | rest] ++ [sheet]
+    end
+  end
+
+  # --- worlds (AshA2ui.World) ---
+
+  # In a world that is not the live one the surface says so before anything
+  # else, with the way back; a live one does where a world can be forked from it.
+  # The words are data (`/world/text`): a refresh that finds that the world can
+  # no longer be read says it in the same place.
+  defp world_notice_children(view),
+    do: if(World.Notice.shown?(view), do: ["world_notice"], else: [])
+
+  defp world_notice_components(view) do
+    if World.Notice.shown?(view), do: world_notice(view), else: []
+  end
+
+  # The admin catalog's worldPicker (3.55).
+  defp world_notice(%{catalog: :admin_v1} = view) do
+    fork =
+      if World.Fork.offered?(view),
+        do: %{
+          "forkAction" => %{"name" => to_string(World.Fork.action())},
+          "forkLabel" => ResolvedView.action_label(view, World.Fork.action())
+        },
+        else: %{}
+
+    [
+      Map.merge(fork, %{
+        "id" => "world_notice",
+        "component" => "worldPicker",
+        "label" => t(view, msg("World")),
+        "world" => %{"@path" => "/world"},
+        "liveAction" => %{"name" => "world", "context" => %{"live" => true}},
+        "strings" => World.Notice.strings(view.l10n)
+      })
+    ]
+  end
+
+  defp world_notice(view) do
+    fork = World.Fork.action()
+    live = World.Notice.strings(view.l10n)["showLive"]
+
+    buttons =
+      for {true, button} <- [
+            {view.world != nil, {"world_notice_live", live, "world", %{"live" => true}}},
+            {World.Fork.offered?(view),
+             {"world_notice_fork", ResolvedView.action_label(view, fork), to_string(fork), %{}}}
+          ],
+          do: button
+
+    [
+      %{
+        "id" => "world_notice",
+        "component" => "Row",
+        "align" => "center",
+        "children" => ["world_notice_text" | Enum.map(buttons, &elem(&1, 0))]
+      },
+      %{
+        "id" => "world_notice_text",
+        "component" => "Text",
+        "text" => %{"@path" => "/world/text"}
+      }
+      | Enum.flat_map(buttons, fn {id, text, name, context} ->
+          [
+            %{
+              "id" => id,
+              "component" => "Button",
+              "child" => "#{id}_text",
+              "action" => ash_action(name, context, id)
+            },
+            %{"id" => "#{id}_text", "component" => "Text", "text" => text}
+          ]
+        end)
+    ]
+  end
+
+  # There, a component that declares `world :live` says that it is the other
+  # way round, in a line over it. On the live surface every component is live,
+  # and none says so.
+  defp with_baseline_notes(pairs, view) do
+    Enum.map(pairs, fn {component, ids} = pair ->
+      if baseline?(view, pair),
+        do: {component, [baseline_note_id(component) | ids]},
+        else: pair
+    end)
+  end
+
+  defp baseline?(%{world: nil}, _pair), do: false
+  defp baseline?(_view, {component, ids}), do: ids != [] and component.world == :live
+
+  # The world a component reads: none on a live page, and for one that declares
+  # `world :live`.
+  defp world_of(_view, %{component: %{world: :live}}), do: nil
+  defp world_of(view, _component), do: view.world
+
+  defp baseline_note_id(component), do: "world_live_#{AshA2ui.Component.key(component)}"
+
+  defp baseline_note_components(view, pairs) do
+    for {component, _ids} = pair <- pairs, baseline?(view, pair) do
+      %{
+        "id" => baseline_note_id(component),
+        "component" => "Text",
+        "text" => World.Notice.baseline(view.l10n)
+      }
+    end
+  end
+
+  # 3.13: each placed component's root id, keyed by component name — the
+  # exact key-to-root mapping the split view's columns slice, with no
+  # suffix matching. A component inside a declared `section` contributes
+  # its wrapper's `section_<first key>` (the same id `group_sections`
+  # puts in the root); every other component contributes the ids
+  # `component_root_children/2` emits for it.
+  defp component_roots(pairs) do
+    pairs
+    |> Enum.reject(fn {_component, ids} -> ids == [] end)
+    |> Enum.chunk_by(fn {component, _ids} -> Map.get(component, :section) end)
+    |> Enum.flat_map(&run_pairs/1)
+    |> Map.new()
+  end
+
+  defp run_pairs(run) do
+    first = elem(hd(run), 0)
+
+    case Map.get(first, :section) do
+      nil ->
+        for {component, ids} <- run, key = AshA2ui.Component.key(component), do: {key, ids}
+
+      _section ->
+        base = "section_#{AshA2ui.Component.key(first)}"
+
+        for {component, _ids} <- run, key = AshA2ui.Component.key(component) do
+          {key, [base]}
+        end
+    end
+  end
+
+  defp admin_split_view(%{layout: nil}, children, _roots), do: {children, [], []}
+
+  defp admin_split_view(%{layout: layout} = view, children, roots) do
+    split_id = "layout_#{layout.name}"
+    columns = Enum.map(layout.columns, &split_column(view, layout, &1, roots))
+    placed = Enum.flat_map(columns, & &1["childIds"])
+    children = place_split(children, placed, split_id)
+
+    placed_contexts =
+      for name <- layout.columns |> Enum.flat_map(& &1.contexts),
+          view.contexts[name].picker,
+          do: "context_#{name}"
+
+    {children, placed_contexts,
+     [
+       %{
+         "id" => split_id,
+         "component" => "splitView",
+         "children" => placed,
+         "columns" => columns
+       }
+       |> maybe_put("activateOn", activate_on(view, layout))
+       |> maybe_put("listColumn", list_column(layout))
+       |> put_page_flow(view)
+     ]}
+  end
+
+  # 3.72: how the page uses its window, for the page and for the columns that
+  # scroll in one that fits.
+  defp put_page_flow(component, view),
+    do: maybe_put(component, "flow", view.page_flow && to_string(view.page_flow))
+
+  # The column a person opens on while `activateOn` is empty — the list
+  # beside the record. Below the wide breakpoint the element returns to it
+  # when the selection clears. The first column whose contexts hold the
+  # activation context.
+  defp list_column(layout) do
+    case AshA2ui.Layout.activate_context(layout) do
+      nil ->
+        nil
+
+      name ->
+        layout.columns
+        |> Enum.find(&Enum.member?(&1.contexts, name))
+        |> case do
+          nil -> nil
+          column -> Atom.to_string(column.name)
+        end
+    end
+  end
+
+  defp split_column(view, layout, column, roots) do
+    component_ids = Enum.flat_map(column.components, &Map.get(roots, &1, []))
+
+    context_ids =
+      for name <- column.contexts, view.contexts[name].picker do
+        "context_#{name}"
+      end
+
+    %{
+      "id" => AshA2ui.Layout.column_id(layout, column),
+      "name" => Atom.to_string(column.name),
+      "label" => AshA2ui.Layout.label(column, view.l10n),
+      "weight" => column.weight,
+      "min" => column.min,
+      "expanded" => column.expanded,
+      "collapse" => column.collapse,
+      "childIds" => component_ids ++ context_ids
+    }
+    |> maybe_put("row", split_row(layout, column))
+    |> maybe_put("purpose", column.purpose && to_string(column.purpose))
+    |> maybe_put("preset", column.preset && to_string(column.preset))
+    |> maybe_put(
+      "context",
+      column.preset && length(column.contexts) == 1 && to_string(hd(column.contexts))
+    )
+  end
+
+  # 3.50: the column's row, on the wire only when the layout has two.
+  defp split_row(layout, column) do
+    if length(AshA2ui.Layout.rows(layout)) > 1, do: column.row
+  end
+
+  # The split view's id takes the first placed entry's place in the root's
+  # children; the other placed entries drop out of it (they render inside
+  # the split view). Unplaced siblings keep their order around it.
+  defp place_split(children, [], _split_id), do: children
+
+  defp place_split(children, [first | rest], split_id) do
+    {replaced, _seen} =
+      Enum.map_reduce(children, false, fn
+        id, true -> {id, true}
+        ^first, false -> {split_id, true}
+        id, acc -> {id, acc}
+      end)
+
+    Enum.reject(replaced, &(&1 in rest))
+  end
+
+  # The context whose selection activates the record column: the first
+  # named across the columns, in declaration order.
+  defp activate_on(view, layout) do
+    case AshA2ui.Layout.activate_context(layout) do
+      nil ->
+        nil
+
+      name ->
+        context = view.contexts[name]
+
+        if context do
+          %{"@path" => "/context/#{name}/value"}
+        end
+    end
   end
 
   # Catalog 3.4: the surface's document pane. Its `documentPane` holds the
@@ -1129,10 +1673,119 @@ defmodule AshA2ui.Encoder do
           end),
         "tags" => Enum.map(header.tags, &header_item/1),
         "meta" => Enum.map(header.meta, &header_item/1),
-        "actions" => Enum.map(header.actions, &header_action(&1, path, view))
+        "actions" =>
+          Enum.map(
+            header.actions,
+            &put_act_prompt(header_action(&1, path, view), header, &1, view)
+          )
       }
 
-    Map.put(root, "header", wire)
+    root
+    |> Map.put("header", wire)
+    |> maybe_put("eyebrow", header.eyebrow)
+  end
+
+  # 3.73: the acts pinned to the bottom of the page. Each is sent as a header's
+  # button is, with the place it is in, since its name is its own there.
+  defp pinned_acts_components(%{pinned_acts: nil}), do: []
+
+  defp pinned_acts_components(%{pinned_acts: bar} = view) do
+    path = "/detail/#{bar.context}"
+    # The page puts the name in: it reads the record that is chosen when it draws.
+    filled = [record: "%{record}"]
+
+    [
+      %{
+        "id" => "pinned_acts",
+        "component" => "pinnedActs",
+        "record" => %{"@path" => path},
+        "chosen" => %{"@path" => "/context/#{bar.context}/value"},
+        "label" => to_string(bar.label),
+        "actions" => Enum.map(bar.actions, &pinned_act(&1, path, view)),
+        "strings" => %{
+          "name" => t(view, msg("Acts")),
+          "on" => t(view, msg("Acts on %{record}"), filled),
+          "idle" => t(view, msg("No act is offered on %{record}"), filled),
+          "unnamed" => t(view, msg("Acts on the chosen record. Its name is not known.")),
+          "none" => bar.none,
+          "unread" => t(view, msg("What is chosen could not be read."))
+        }
+      }
+    ]
+  end
+
+  defp pinned_act(act, path, view) do
+    case header_action(act, path, view) do
+      %{"action" => _envelope} = button ->
+        button
+        |> Map.put("visible", AshA2ui.PinnedActs.key(act))
+        |> put_in(["action", "context", "place"], "pinned_acts")
+        |> put_act_prompt(view.pinned_acts, act, view, "pinned_acts")
+
+      link ->
+        link
+    end
+  end
+
+  # An act whose action declares `prompt_fields` asks for them first, in the
+  # grid's prompt dialog (`AshA2ui.PageHeader.prompt/3`): `prompt` is a
+  # rowActions entry's, its `open` the `prompt` call with the act's place, and
+  # its `confirm` the act's own `page_action` with the values, which the
+  # dialog's Confirm sends. The act's `action` is unchanged, so a renderer that
+  # does not know `prompt` sends no values. Its inputs are the component
+  # `<place>_<act>_prompt` (`act_prompt_components/1`). What the act sends of
+  # its record as it was shown (`inputs`) is bound in `open` and in `confirm`
+  # alike: the server checks the act with them when the dialog opens, and the
+  # dialog keeps the ones read then for its Confirm.
+  defp put_act_prompt(button, header, act, view, place \\ "page_header")
+
+  defp put_act_prompt(%{"action" => envelope} = button, header, act, view, place) do
+    case AshA2ui.PageHeader.prompt(view, header, act) do
+      nil ->
+        button
+
+      setting ->
+        open =
+          %{
+            "action" => to_string(act.name),
+            "place" => place,
+            "prompt" => to_string(act.run),
+            "recordId" => envelope["context"]["recordId"]
+          }
+          |> maybe_put("inputs", envelope["context"]["inputs"])
+          |> put_contexts_binding(view)
+
+        values = %{"@path" => "/prompt/values/#{act.run}"}
+
+        Map.put(button, "prompt", %{
+          "content" => "#{place}_#{act.name}_prompt",
+          "title" => prompt_title(view, act.run, setting),
+          "confirmLabel" => t(view, msg("Confirm")),
+          "cancelLabel" => t(view, msg("Cancel")),
+          "open" => %{"action" => "prompt", "context" => open},
+          "confirm" => put_in(envelope, ["context", "values"], values)
+        })
+    end
+  end
+
+  defp put_act_prompt(link, _header, _act, _view, _place), do: link
+
+  # The inputs of the prompts of the acts of the page header and of the pinned
+  # acts: one Column each, the same widgets a row action's prompt holds, which
+  # the button's dialog shows.
+  defp act_prompt_components(view) do
+    places = [{"page_header", view.page_header}, {"pinned_acts", view.pinned_acts}]
+
+    for {place, %{actions: acts} = header} <- places,
+        act <- acts,
+        AshA2ui.PageHeader.prompt(view, header, act),
+        component <- act_prompt_content(view, "#{place}_#{act.name}", act.run),
+        do: component
+  end
+
+  defp act_prompt_content(view, base, run) do
+    {children, components} = prompt_field_components(view, run, base)
+    [%{"id" => "#{base}_prompt", "component" => "Column", "children" => children} | components]
   end
 
   defp header_item(item) do
@@ -1151,14 +1804,17 @@ defmodule AshA2ui.Encoder do
       "label" => action.label,
       "variant" => to_string(action.variant)
     }
+    |> put_tone(action.tone)
     |> maybe_put("href", action.href && to_string(action.href))
     |> maybe_put("visible", action.visible && to_string(action.visible))
     |> maybe_put("title", action.title)
+    |> maybe_put("key", action.key)
   end
 
   defp header_action(action, path, view) do
     context =
       %{"action" => to_string(action.name), "recordId" => %{"@path" => "#{path}/id"}}
+      |> maybe_put("inputs", shown_inputs(action, path))
       |> put_contexts_binding(view)
 
     %{
@@ -1168,7 +1824,21 @@ defmodule AshA2ui.Encoder do
       "visible" => "_header_action_#{action.name}",
       "action" => %{"label" => action.label, "action" => "page_action", "context" => context}
     }
+    |> put_refusal(action.run, action.refusals, view)
+    |> put_effects(action.effects, view)
+    |> put_tone(action.tone)
     |> maybe_put("title", action.title)
+    |> maybe_put("key", action.key)
+  end
+
+  # What a button sends of its record as the page shows it (`inputs`): each field is
+  # bound to the record's place in the data model, and read when the button is pressed.
+  defp shown_inputs(%{inputs: []}, _path), do: nil
+
+  defp shown_inputs(%{inputs: inputs}, path) do
+    Map.new(inputs, fn {argument, field} ->
+      {to_string(argument), %{"@path" => "#{path}/#{field}"}}
+    end)
   end
 
   # Catalog 3.5: the `lead true` components, drawn full width under the
@@ -1187,12 +1857,36 @@ defmodule AshA2ui.Encoder do
           not is_nil(field),
           id <- card_children(component),
           into: %{},
-          do: {id, "/detail/#{component.context}/#{field}"}
+          do: {id, "#{ResolvedView.detail_path(component, component.context)}/#{field}"}
 
     root
     |> Map.put("lead", lead)
     |> maybe_put("leadVisible", if(visible == %{}, do: nil, else: visible))
   end
+
+  # Catalog 3.23: the surface's place in a flow of pages (`flow_progress`),
+  # first in the page body. Its steps bind /flow/steps. 3.29: a flow in the
+  # top bar is the entityPage's `topBar`, not one of its children.
+  defp flow_progress_children(%{flow_progress: nil}), do: []
+
+  defp flow_progress_children(%{flow_progress: flow}) do
+    if AshA2ui.FlowProgress.top_bar?(flow), do: [], else: [AshA2ui.FlowProgress.component_id()]
+  end
+
+  # Catalog 3.29: the flow's top bar (its progress and back link) and the
+  # "Step N of M" eyebrow over the title, bound to /flow/eyebrow.
+  defp put_flow_frame(root, %{flow_progress: nil}), do: root
+
+  defp put_flow_frame(root, %{flow_progress: flow} = view) do
+    root
+    |> maybe_put("topBar", AshA2ui.FlowProgress.top_bar(flow, view.l10n))
+    |> maybe_put("eyebrow", AshA2ui.FlowProgress.eyebrow(flow))
+  end
+
+  defp flow_progress_components(%{flow_progress: nil}), do: []
+
+  defp flow_progress_components(%{flow_progress: flow} = view),
+    do: [AshA2ui.FlowProgress.component(flow, view.l10n)]
 
   # Catalog 3.5: the section nav (`section_nav`), each entry naming the
   # section wrapper it reaches (`section_<component>`) and its #anchor.
@@ -1282,7 +1976,7 @@ defmodule AshA2ui.Encoder do
           %{
             "id" => "#{base}_note",
             "component" => "Text",
-            "text" => %{"@path" => "/detail/#{context}/#{note}"},
+            "text" => %{"@path" => "#{ResolvedView.detail_path(component, context)}/#{note}"},
             "variant" => "caption"
           }
         ]
@@ -1298,11 +1992,22 @@ defmodule AshA2ui.Encoder do
   defp card_children(%{name: :report} = component),
     do: ["report_#{AshA2ui.Component.key(component)}"]
 
+  defp card_children(%{name: :chart} = component),
+    do: ["chart_#{AshA2ui.Component.key(component)}"]
+
+  defp card_children(%{name: :tape} = component), do: [tape_id(component)]
+  defp card_children(%{name: :receipt} = component), do: [receipt_id(component)]
+  defp card_children(%{name: :log_tail} = component), do: [log_tail_id(component)]
+  defp card_children(%{name: :tree} = component), do: [tree_id(component)]
+  defp card_children(%{name: :diff} = component), do: [diff_id(component)]
+  defp card_children(%{name: :graph} = component), do: [graph_id(component)]
+
   defp card_children(_table_or_form), do: []
 
   # A table whose whole subtree upgrades to the semantic components: no
-  # dynamic sections, no inline cell editing, no bulk selection — the
-  # contract's advanced-feature list. Everything else (and the form's
+  # dynamic sections, no inline cell editing, no bulk selection that does
+  # not ask for the grid (`bulk_selection :grid`) — the contract's
+  # advanced-feature list. Everything else (and the form's
   # nested_form case below) falls back to its byte-equal basic subtree.
   # Expanded section tables carry `section` (their template's `sections`
   # key is gone), so both mark a dynamic table set. An `export` block keeps
@@ -1310,7 +2015,7 @@ defmodule AshA2ui.Encoder do
   # the grid, as they sit after the list on a basic surface.
   defp admin_core_table?(table) do
     is_nil(Map.get(table, :sections)) and is_nil(Map.get(table, :section)) and
-      is_nil(table.editable) and not AshA2ui.Bulk.enabled?(table) and
+      is_nil(table.editable) and (not AshA2ui.Bulk.enabled?(table) or AshA2ui.Bulk.grid?(table)) and
       not AshA2ui.Timeline.timeline?(table) and not AshA2ui.Matrix.matrix?(table)
   end
 
@@ -1320,17 +2025,30 @@ defmodule AshA2ui.Encoder do
     {board_lane_components(view, table), component_root_children(view, table.component)}
   end
 
-  defp admin_table_section(view, table, _options) do
+  defp admin_table_section(view, table, options) do
     sfx = table_suffix(view, table)
+    {components, ids} = admin_table_subtree(view, table, sfx, options)
 
+    if table.component.hide_when_empty,
+      do: {components ++ table_gate_components(view, table, sfx, ids), [table_gate_id(sfx)]},
+      else: {components, ids}
+  end
+
+  defp admin_table_subtree(view, table, sfx, _options) do
     if admin_core_table?(table) do
-      {query_control_components(view, table, sfx) ++
+      tabs? = preset_tabs?(view, table)
+
+      {preset_tabs_components(view, table, sfx, tabs?) ++
+         query_control_components(view, table, sfx, tabs?) ++
          create_button_components(view, table, sfx) ++
+         bulk_toolbar_components(view, table, sfx) ++
          admin_calendar_components(view, table, sfx) ++
          admin_data_grid_components(view, table, sfx) ++
          table_export_components(view, table, sfx),
-       ((query_controls?(table) && ["query#{sfx}_controls"]) || []) ++
+       child_if(tabs?, "query#{sfx}_preset_tabs") ++
+         child_if(query_controls?(table, tabs?), "query#{sfx}_controls") ++
          create_button_ids(view, table, sfx) ++
+         child_if(AshA2ui.Bulk.enabled?(table), AshA2ui.Bulk.toolbar_id(sfx)) ++
          [admin_collection_id(table, sfx)] ++ child_if(table.export, "export#{sfx}_controls")}
     else
       {table_components(view, table, sfx) ++
@@ -1339,7 +2057,7 @@ defmodule AshA2ui.Encoder do
          calendar_components(view, table, sfx) ++
          table_export_components(view, table, sfx) ++
          table_descendants(view, table, sfx) ++
-         empty_state_components(view, table, sfx), component_root_children(view, table.component)}
+         empty_state_components(view, table, sfx), table_root_ids(view, table, sfx)}
     end
   end
 
@@ -1351,7 +2069,7 @@ defmodule AshA2ui.Encoder do
 
   defp admin_form_sections(view, form, options) do
     if form.nested_forms == [] and form.steps == [] do
-      {[admin_record_panel(form) | admin_panel_descendants(view, form, options)],
+      {[admin_record_panel(view, form) | admin_panel_descendants(view, form, options)],
        ["record_panel"]}
     else
       {form_components(view, form) ++ form_descendants(view, form, options), ["form_slot"]}
@@ -1370,6 +2088,7 @@ defmodule AshA2ui.Encoder do
   defp admin_data_grid_components(view, table, sfx) do
     pagination_children = if table.query, do: ["pagination#{sfx}"], else: []
     {prompt_ids, prompt_components} = admin_prompt_contents(view, table, sfx)
+    row_actions = admin_row_actions(view, table, sfx)
 
     data_grid =
       %{
@@ -1379,12 +2098,24 @@ defmodule AshA2ui.Encoder do
         "rows" => %{"@path" => table.records_path},
         "rowId" => "id",
         "label" => Experience.collection_label(view, table),
-        "rowActions" => admin_row_actions(view, table, sfx),
+        "rowActions" => row_actions,
         "children" => ["empty_state#{sfx}" | pagination_children] ++ prompt_ids
       }
+      |> maybe_put("presetLabel", preset_label_binding(table))
+      |> maybe_put("actionsLabel", if(row_actions != [], do: t(view, msg("Actions"))))
+      |> maybe_put(
+        "moreActionsLabel",
+        if(length(row_actions) > 2, do: t(view, msg("More actions")))
+      )
       |> put_row_click(view, table)
+      |> put_select_row(view, table)
+      |> maybe_put(
+        "bulkSelect",
+        if(AshA2ui.Bulk.enabled?(table), do: AshA2ui.Bulk.grid_selection(view.l10n))
+      )
+      |> put_row_link(view, table)
       |> maybe_put("layout", grid_layout(table.component.display))
-      |> maybe_put("expandLabel", expand_label(view, table.component.row_layout))
+      |> maybe_put("expandLabel", expand_label(view, table.component))
       |> maybe_put(
         "groupIcon",
         table.component.row_layout && table.component.row_layout.group_icon
@@ -1433,7 +2164,11 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  defp row_click(view, table) do
+  @doc false
+  # The row click's rowActions entry (the row_opens link, else the
+  # select_context entry, else View when the surface has a record panel), or
+  # nil. Shared with `AshA2ui.Manifest`, whose primary action reads its label.
+  def row_click(view, %{component: %{row_opens: nil}} = table) do
     case select_context_entries(view, table) do
       [entry | _] ->
         entry
@@ -1441,6 +2176,38 @@ defmodule AshA2ui.Encoder do
       [] ->
         if record_controls?(view, table),
           do: admin_row_envelope(t(view, msg("View")), "view_record", table)
+    end
+  end
+
+  # Catalog 3.89: the row follows its own page through the field's link —
+  # the open_surface envelope the linked cell already builds, validated
+  # server-side, no record read. No View control is emitted beside it.
+  def row_click(view, %{component: %{row_opens: field}} = table) do
+    linked = Enum.find(view.tables, &(&1.component == table.component))
+
+    # A `link_url` field has no surface to veto: `row_opens` is the
+    # declaration, and the click follows the server-built href (ADR 0059).
+    url_linked =
+      case Map.get(view.fields, field) do
+        %{link_url: name} when not is_nil(name) -> true
+        _other -> false
+      end
+
+    if url_linked ||
+         (linked && MapSet.member?(Map.get(linked, :openable_links, MapSet.new()), field)) do
+      %{
+        "label" => t(view, msg("Open")),
+        "action" => "open_surface",
+        "context" => %{
+          "field" => to_string(field),
+          "surface" => %{"@path" => "_links/#{field}/surface"},
+          "recordId" => %{"@path" => "_links/#{field}/recordId"}
+        }
+      }
+    else
+      # the link is not openable in this render (vetoed): the plain click
+      component = Map.put(table.component, :row_opens, nil)
+      row_click(view, Map.put(table, :component, component))
     end
   end
 
@@ -1454,9 +2221,36 @@ defmodule AshA2ui.Encoder do
       "inline" => true
     })
     |> maybe_put("width", Map.get(action, :width))
+    |> maybe_put("shown", if(action.shown == :on_focus, do: "focus"))
+    |> put_primary_icon(action)
   end
 
   defp put_primary_action(entry, _table), do: entry
+
+  # Catalog 3.35: an icon beside the button's label, leading unless declared
+  # trailing, and 3.77 in place of the label. Sent only when declared. 3.46: with `icons`, the row's own
+  # icon at `_primary_icon` (`iconPath`), `icon` staying the default.
+  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{icon: nil, icons: []}), do: entry
+
+  defp put_primary_icon(entry, %AshA2ui.PrimaryAction{} = action) do
+    entry
+    |> Map.put("iconPosition", to_string(action.icon_position || :leading))
+    |> maybe_put("icon", action.icon && to_string(action.icon))
+    |> maybe_put("iconPath", if(action.icons != [], do: "_primary_icon"))
+  end
+
+  # Catalog 3.39: a secondary link in each row, drawn before the primary
+  # action. Its address is the row's own (`_row_link_href`, `""` for none).
+  defp put_row_link(grid, view, %{component: %{row_link: %AshA2ui.RowLink{} = link}}) do
+    entry =
+      %{"label" => Label.translate(view.l10n, link.label), "hrefPath" => "_row_link_href"}
+      |> maybe_put("icon", link.icon && to_string(link.icon))
+      |> maybe_put("newTab", if(link.new_tab, do: true))
+
+    Map.put(grid, "rowLink", entry)
+  end
+
+  defp put_row_link(grid, _view, _table), do: grid
 
   # The inline button already is the row click, so the rowActions entry the
   # row click mirrors (View, or the select_context entry) is left out: one
@@ -1476,6 +2270,19 @@ defmodule AshA2ui.Encoder do
   # row (see `AshA2ui.PrimaryAction.row_data/3`), the row click's own label
   # standing in for values without one.
   defp primary_action_data(_view, %{component: %{primary_action: nil}}, _record), do: %{}
+
+  # A `row_opens` table's click is "Open", whether or not its link is openable in the
+  # component pass: the data model is encoded from the view without that annotation, so
+  # `row_click/2` would fall back to the plain click here and yield no label, and the row's
+  # button would have no text. (A vetoed link draws no button; its row data goes unread.)
+  defp primary_action_data(
+         view,
+         %{component: %{primary_action: action, row_opens: field}},
+         record
+       )
+       when not is_nil(field) do
+    AshA2ui.PrimaryAction.row_data(action, record, t(view, msg("Open")), view.l10n)
+  end
 
   defp primary_action_data(view, table, record) do
     case row_click(view, table) do
@@ -1500,6 +2307,8 @@ defmodule AshA2ui.Encoder do
   defp admin_columns(view, table) do
     layout = table.component.row_layout
     columns = Map.new(table.component.columns, &{&1.name, &1})
+    receipts = receipt_sources(view, table)
+    marks = mark_sources(view, table)
 
     table
     |> grid_column_fields()
@@ -1509,12 +2318,17 @@ defmodule AshA2ui.Encoder do
       |> put_column_badge(layout, field)
       |> put_column_placement(layout, field)
       |> put_column_pairs(view, field)
-      |> put_empty_text(view, field)
+      |> put_empty_text(view, field, "path", "")
       |> put_link_binding(view, field, "_links/#{field}")
       |> put_column_sortable(table, field, columns[field])
       |> put_column_cells(columns[field], view.l10n)
       |> put_column_review(view, field, columns[field])
       |> put_column_field_action(view, table, field)
+      |> put_receipt_action(view, receipts, field, "path", "")
+      |> put_mark(marks, field, "path", "")
+      |> put_hide_empty(table, marks, field)
+      |> put_gauge_place(layout, field)
+      |> put_mark_place(layout, field)
       |> put_masked_binding(view, table.resource, field, %{"path" => "_masked/#{field}"})
     end)
   end
@@ -1527,6 +2341,8 @@ defmodule AshA2ui.Encoder do
   # Catalog 3.10: on a `pairs` field it is a button per item instead, the
   # column's `pairAction`; a renderer adds the item's key to the context as
   # `item`, and each item says whether it offers it (its `action`).
+  defp put_column_field_action(column, _view, %{component: %{world: :live}}, _field), do: column
+
   defp put_column_field_action(column, view, table, field) do
     case view.fields[field] do
       %{field_action: action} when not is_nil(action) ->
@@ -1547,6 +2363,7 @@ defmodule AshA2ui.Encoder do
             "action" => "field_action",
             "context" => context
           }
+          |> put_tone(setting && setting.tone)
           |> maybe_put("icon", setting && setting.icon)
 
         if view.fields[field].pairs do
@@ -1584,13 +2401,19 @@ defmodule AshA2ui.Encoder do
   # instead of its grid.
   defp grid_layout(:rows), do: "rows"
   defp grid_layout(:cards), do: "cards"
+  defp grid_layout(:compact), do: "compact"
   defp grid_layout(_display), do: nil
 
-  # Catalog 1.16: the words on the disclosure that opens the expand fields.
-  defp expand_label(view, %{expand_label: label}) when is_binary(label),
+  # Catalog 1.16: the words on the disclosure that opens the expand fields. A
+  # layout that has one gets words for it, also when none were declared.
+  defp expand_label(view, %{row_layout: %{expand_label: label}}) when is_binary(label),
     do: Label.translate(view.l10n, label)
 
-  defp expand_label(_view, _layout), do: nil
+  defp expand_label(view, %{display: display, row_layout: %{expand: [_ | _]}})
+       when display in [:rows, :cards],
+       do: t(view, msg("Show more"))
+
+  defp expand_label(_view, _component), do: nil
 
   # Catalog 1.16: a field whose value is a list of {term, value} pairs; 3.10:
   # `items` binds each row's normalized items (`_pairs_<field>`, see
@@ -1651,11 +2474,13 @@ defmodule AshA2ui.Encoder do
 
   # Catalog 1.15: the line under a table's rows, in its card: the context
   # record's footer_note and a footer_link.
-  defp put_grid_footer(grid, view, component) do
+  defp put_grid_footer(grid, view, component), do: Map.merge(grid, grid_footer(view, component))
+
+  defp grid_footer(view, component) do
     note =
       with field when not is_nil(field) <- Map.get(component, :footer_note),
            context when not is_nil(context) <- AshA2ui.Component.note_context(component) do
-        %{"@path" => "/detail/#{context}/#{field}"}
+        %{"@path" => "#{ResolvedView.detail_path(component, context)}/#{field}"}
       end
 
     link =
@@ -1667,7 +2492,53 @@ defmodule AshA2ui.Encoder do
           nil
       end
 
-    grid |> maybe_put("footerNote", note) |> maybe_put("footerLink", link)
+    %{} |> maybe_put("footerNote", note) |> maybe_put("footerLink", link)
+  end
+
+  # What an admin surface draws of that line under a table that is no dataGrid, such as
+  # a list with bulk actions. The groups of a list have none: it is the list's own.
+  defp table_footer(view, %{component: component} = table) do
+    footer =
+      if Experience.admin?(view) and is_nil(Map.get(table, :section)),
+        do: grid_footer(view, component),
+        else: %{}
+
+    if footer != %{}, do: footer
+  end
+
+  defp table_footer_components(view, table, sfx) do
+    id = "table#{sfx}_card_footer"
+    footer = table_footer(view, table) || %{}
+
+    note =
+      with %{"footerNote" => note} <- footer do
+        %{"id" => "#{id}_note", "component" => "Text", "text" => note, "variant" => "caption"}
+      end
+
+    link =
+      with %{"footerLink" => %{"href" => href, "label" => label}} <- footer do
+        %{
+          "id" => "#{id}_link",
+          "component" => "Text",
+          "text" => AshA2ui.Written.markdown_link(label, href)
+        }
+      end
+
+    case Enum.filter([note, link], &is_map_key(&1, "id")) do
+      [] ->
+        []
+
+      parts ->
+        [
+          %{
+            "id" => id,
+            "component" => "Row",
+            "align" => "center",
+            "children" => Enum.map(parts, & &1["id"])
+          }
+          | parts
+        ]
+    end
   end
 
   # Catalog 1.12: a row layout's trailing and expand fields say where a
@@ -1780,6 +2651,7 @@ defmodule AshA2ui.Encoder do
     column
     |> maybe_put("subtitle", cells.subtitle && %{"path" => to_string(cells.subtitle)})
     |> maybe_put("icon", cells.icon && icon_binding(name, cells))
+    |> maybe_put("tag", Map.get(cells, :tag) && tag_binding(name, cells))
     |> maybe_put("more", cells.more && more_binding(name, cells))
     |> maybe_put("detail", cells.detail && detail_binding(name, cells))
     |> maybe_put("caption", Map.get(cells, :caption) && caption_binding(cells, l10n))
@@ -1807,6 +2679,13 @@ defmodule AshA2ui.Encoder do
   defp icon_binding(name, cells) do
     %{"path" => "_icon_#{name}", "labelPath" => "_icon_label_#{name}"}
     |> maybe_put("tonePath", if(cells.icon_tones != [], do: "_icon_tone_#{name}"))
+  end
+
+  # Catalog 3.38: the status tag after the column's text, its words and
+  # tone read off the row.
+  defp tag_binding(name, cells) do
+    %{"path" => "_tag_#{name}"}
+    |> maybe_put("tonePath", if(cells.tag_tones != [], do: "_tag_tone_#{name}"))
   end
 
   defp detail_binding(name, cells) do
@@ -1881,7 +2760,8 @@ defmodule AshA2ui.Encoder do
   # existing invoke envelopes (the prompt-fields confirm envelope when the
   # action declares prompt_fields) — destructive: true when the action is
   # a destroy or declares `confirm :destructive`, so the renderer confirms
-  # through ConfirmDialog and dispatches the envelope unchanged.
+  # through ConfirmDialog and dispatches the envelope unchanged, and tone:
+  # "danger" (catalog 3.59) when it declares one, which asks for nothing.
   defp admin_row_actions(view, table, sfx) do
     # View only when the surface has a record panel to open (formless
     # surfaces ship no dead affordance); Edit only with a declared update
@@ -1916,13 +2796,58 @@ defmodule AshA2ui.Encoder do
           "action" => "invoke",
           "context" => context
         }
+        |> put_tone(setting && setting.tone)
         |> maybe_destructive(view, action, setting)
         |> put_visible_path(setting, action)
+        |> put_refusal(action, refusals(table, action), view)
+        |> put_effects(setting && setting.effects, view)
+        |> maybe_put("key", setting && setting.key)
+        |> put_optimistic(setting)
         |> put_admin_prompt(view, table, action, setting, sfx)
       end)
 
-    view_entries ++ select_context_entries(view, table) ++ edit_entries ++ declared_entries
+    view_entries ++ select_entries(view, table) ++ edit_entries ++ declared_entries
   end
+
+  # A `row_opens` table's click is the navigation: no View control beside it.
+  defp select_entries(_view, %{component: %{row_opens: field}})
+       when not is_nil(field),
+       do: []
+
+  defp select_entries(view, table), do: select_context_entries(view, table)
+
+  # Catalog 3.86: an optimistic row action carries what the browser shows
+  # the moment it dispatches — the overlay the answer replaces.
+  defp put_optimistic(entry, %AshA2ui.Action{optimistic: :remove}),
+    do: Map.put(entry, "optimistic", %{"kind" => "remove"})
+
+  defp put_optimistic(entry, %AshA2ui.Action{optimistic: {:set, field, from: prompt}}),
+    do:
+      Map.put(entry, "optimistic", %{
+        "kind" => "set",
+        "field" => to_string(field),
+        "from" => to_string(prompt)
+      })
+
+  defp put_optimistic(entry, _setting), do: entry
+
+  defp refusals(table, action) do
+    case List.keyfind(Map.get(table, :refusals, []), action, 0) do
+      {_action, rules} -> rules
+      nil -> []
+    end
+  end
+
+  # Catalog 3.74: where the record says why the action cannot be run on it.
+  defp put_refusal(button, action, rules, view),
+    do: maybe_put(button, "refusal", AshA2ui.Refusal.wire(action, rules, view.l10n))
+
+  # Catalog 3.75: the words of the dialog that asks first and shows what the act
+  # will do, which it reads when it opens ("act_effects").
+  defp put_effects(button, nil, _view), do: button
+
+  defp put_effects(button, _name, view),
+    do: Map.put(button, "effects", AshA2ui.Effects.wire(button["label"], view.l10n))
 
   # The master/detail row button (`select_context`): the same
   # `context_select` envelope the basic composition's per-row button
@@ -1985,6 +2910,7 @@ defmodule AshA2ui.Encoder do
       "content" => "row_action#{sfx}_#{action}_prompt",
       "title" => prompt_title(view, action, setting),
       "confirmLabel" => t(view, msg("Confirm")),
+      "cancelLabel" => t(view, msg("Cancel")),
       "open" => %{
         "action" => "prompt",
         "context" => %{
@@ -2016,10 +2942,17 @@ defmodule AshA2ui.Encoder do
     end
   end
 
+  # Catalog 3.59: an action drawn as one that refuses, removes or stops. On
+  # the admin catalog's own entries only; a basic Button says it through its
+  # metadata (put_button_tone/2).
+  defp put_tone(entry, nil), do: entry
+  defp put_tone(entry, tone), do: Map.put(entry, "tone", to_string(tone))
+
   defp put_confirm_text(envelope, view) do
     envelope
     |> Map.put("destructive", true)
     |> Map.put("confirmTitle", t(view, msg("%{action} this record?"), action: envelope["label"]))
+    |> Map.put("confirmCancelLabel", t(view, msg("Cancel")))
   end
 
   defp admin_empty_state(view, table, sfx) do
@@ -2029,6 +2962,10 @@ defmodule AshA2ui.Encoder do
       "message" => %{"@path" => "_empty_message#{sfx}"},
       "children" => []
     }
+    |> maybe_put(
+      "failed",
+      if(AshA2ui.ReadErrors.shown?(view), do: %{"@path" => "_read_failed#{sfx}"})
+    )
     |> put_declared_empty_state(view, table)
   end
 
@@ -2097,10 +3034,23 @@ defmodule AshA2ui.Encoder do
         "nextVisible" => %{"@path" => "#{query_path}/nextVisible"},
         "rangeText" => %{"@path" => "#{query_path}/_range_text"},
         "previousAction" => admin_page_action(table, -1, view),
-        "nextAction" => admin_page_action(table, 1, view)
+        "nextAction" => admin_page_action(table, 1, view),
+        "strings" => pager_strings(view)
       }
       |> put_page_size_options(table, view)
     ]
+  end
+
+  # Catalog 3.88: the pager's words in the reader's language. The renderer
+  # fills in `%{page}`.
+  defp pager_strings(view) do
+    %{
+      "previous" => t(view, msg("Previous")),
+      "next" => t(view, msg("Next")),
+      "page" => t(view, msg("Page %{page}"), page: "%{page}"),
+      "results" => t(view, msg("Results")),
+      "rowsPerPage" => t(view, msg("Rows per page"))
+    }
   end
 
   # `page_size_options`: the sizes the reader may pick and the envelope the
@@ -2132,7 +3082,9 @@ defmodule AshA2ui.Encoder do
     }
   end
 
-  defp admin_record_panel(form) do
+  # Catalog 3.47: a form bound to a context is part of the page (`inline`),
+  # not a task opened from it.
+  defp admin_record_panel(view, form) do
     %{
       "id" => "record_panel",
       "component" => "recordPanel",
@@ -2142,6 +3094,7 @@ defmodule AshA2ui.Encoder do
       "children" =>
         Enum.map(form.fields, &"field_display_#{&1}") ++ ["form_section", "action_bar"]
     }
+    |> maybe_put("inline", if(view.form_context, do: true))
   end
 
   defp admin_panel_descendants(view, form, options) do
@@ -2170,8 +3123,14 @@ defmodule AshA2ui.Encoder do
       "primaryLabel" => %{"@path" => "/ui/panel/primary_label"},
       "busy" => false,
       "action" => submit_action(view, "action_bar"),
-      "children" => ["form_cancel_button"]
+      "children" => cancel_ids(view)
     }
+
+    # The bar's own prop: it paints the button and asks for nothing.
+    action_bar =
+      if ResolvedView.form_tone(view) == :danger,
+        do: Map.put(action_bar, "destructive", true),
+        else: action_bar
 
     field_displays ++
       [form_section | List.flatten(inputs) ++ errors ++ group_components(view, form)] ++
@@ -2189,11 +3148,13 @@ defmodule AshA2ui.Encoder do
     }
 
     display
+    |> put_mark(AshA2ui.Mark.sources(view.fields, [field]), field, "@path", "/ui/panel/record/")
     |> maybe_put("format", admin_display_format(view, field))
     |> put_link_binding(view, field, "/ui/panel/record/_links/#{field}")
     |> put_masked_binding(view, view.resource, field, %{
       "@path" => "/ui/panel/record/_masked/#{field}"
     })
+    |> put_hidden_label(view, field)
   end
 
   # Catalog 3.12: the `masked` binding rides only on fields a field policy
@@ -2280,7 +3241,7 @@ defmodule AshA2ui.Encoder do
   # list-aware (multi-line / bulleted text renders as a list).
   # Catalog 3.5: a `:detail` declaring an `alert` is drawn as one.
   defp admin_detail_components(view, %{component: %{alert: %AshA2ui.Alert{} = alert}} = detail) do
-    path = "/detail/#{detail.context}"
+    path = detail.detail_path
 
     [
       %{
@@ -2290,7 +3251,7 @@ defmodule AshA2ui.Encoder do
         "layout" => to_string(alert.layout)
       }
       |> maybe_put("title", alert.title && Label.translate(view.l10n, alert.title))
-      |> maybe_put("message", alert.message && %{"@path" => "#{path}/#{alert.message}"})
+      |> put_alert_message(view, alert, path)
       |> maybe_put("linkHref", alert.link_href && %{"@path" => "#{path}/#{alert.link_href}"})
       |> maybe_put("linkLabel", alert.link_label && %{"@path" => "#{path}/#{alert.link_label}"})
       |> put_review_summary(detail, path)
@@ -2300,6 +3261,8 @@ defmodule AshA2ui.Encoder do
   defp admin_detail_components(view, detail) do
     base = "detail_#{detail.name}"
     resource = view.contexts[detail.context].resource
+    receipts = receipt_sources(view, detail)
+    marks = mark_sources(view, detail)
 
     fields =
       Enum.map(detail.fields, fn field ->
@@ -2307,35 +3270,114 @@ defmodule AshA2ui.Encoder do
           "id" => "#{base}_field_#{field}",
           "component" => "fieldDisplay",
           "label" => detail_field_label(view, field),
-          "value" => %{"@path" => "/detail/#{detail.context}/#{field}"}
+          "value" => %{"@path" => "#{detail.detail_path}/#{field}"}
         }
         |> maybe_put("format", display_format(view, resource, field))
-        |> put_link_binding(view, field, "/detail/#{detail.context}/_links/#{field}")
+        |> put_link_binding(view, field, "#{detail.detail_path}/_links/#{field}")
         |> put_masked_binding(view, resource, field, %{
-          "@path" => "/detail/#{detail.context}/_masked/#{field}"
+          "@path" => "#{detail.detail_path}/_masked/#{field}"
         })
-        |> put_detail_badge(view, field, "/detail/#{detail.context}/")
-        |> put_detail_steps(view, field, "/detail/#{detail.context}/")
-        |> put_detail_review(view, field, "/detail/#{detail.context}/")
+        |> put_detail_badge(view, field, "#{detail.detail_path}/")
+        |> put_detail_steps(view, field, "#{detail.detail_path}/")
+        |> put_detail_review(view, field, "#{detail.detail_path}/")
         |> put_field_action(view, detail, field)
+        |> put_receipt_action(view, receipts, field, "@path", "#{detail.detail_path}/")
+        |> put_mark(marks, field, "@path", "#{detail.detail_path}/")
         |> put_edit(view, detail, field)
         |> put_preview(view, detail, field)
-        |> put_empty_text(view, field)
+        |> put_mark_unsaved(view)
+        |> put_empty_text(view, field, "@path", "#{detail.detail_path}/")
         |> put_field_note(view, field)
-        |> maybe_put("hideWhenEmpty", field in detail.component.hide_empty || nil)
+        |> put_hidden_label(view, field)
+        |> maybe_put("hideWhenEmpty", hide_when_empty?(detail, field, marks) || nil)
       end)
 
     {heading_ids, heading} = detail_heading(view, detail, base)
+    {record_ids, record} = chosen_record(view, detail, base, Enum.map(fields, & &1["id"]))
 
     [
       %{"id" => base, "component" => "Card", "child" => "#{base}_body"},
       %{
         "id" => "#{base}_body",
         "component" => "Column",
-        "children" => heading_ids ++ Enum.map(detail.fields, &"#{base}_field_#{&1}")
+        "children" => heading_ids ++ record_ids
       }
-      | heading ++ fields
+      | heading ++ record ++ fields
     ]
+  end
+
+  # 3.85: the fields of a card that says in one line that there is no record
+  # (`no_record_text`) are one child, drawn while there is one.
+  defp chosen_record(_view, %{component: %{no_record_text: nil}}, _base, field_ids),
+    do: {field_ids, []}
+
+  defp chosen_record(view, %{component: component} = detail, base, field_ids) do
+    none =
+      case component.no_record_text do
+        :default -> t(view, msg("Nothing is chosen."))
+        text -> Label.translate(view.l10n, text)
+      end
+
+    {["#{base}_record"],
+     [
+       %{
+         "id" => "#{base}_record",
+         "component" => "chosenRecord",
+         "record" => %{"@path" => detail.detail_path},
+         "chosen" => %{"@path" => "/context/#{detail.context}/value"},
+         "name" => %{"@path" => "#{detail.detail_path}/_record_name"},
+         "child" => "#{base}_fields",
+         "strings" => %{
+           "none" => none,
+           "unread" => t(view, msg("What is chosen could not be read.")),
+           # The card puts the name in: it reads the record that is chosen when it draws.
+           "shown" => t(view, msg("%{record} is shown."), record: "%{record}"),
+           "unnamed" => t(view, msg("What is chosen is shown."))
+         }
+       },
+       %{"id" => "#{base}_fields", "component" => "Column", "children" => field_ids}
+     ]}
+  end
+
+  # Catalog 3.87: a table's field that is left out of a row while it has no value. A marked
+  # field has something to say without one, its mark, so it is never left out.
+  defp put_hide_empty(column, table, marks, field) do
+    if field in table.component.hide_empty and channels(marks, field) == [],
+      do: Map.put(column, "hideEmpty", true),
+      else: column
+  end
+
+  # A marked field with no value still has something to say: its mark.
+  defp hide_when_empty?(detail, field, marks),
+    do: field in detail.component.hide_empty and channels(marks, field) == []
+
+  # An alert's message: a record field's binding, or (catalog 3.42) the
+  # declared text, translated; a text with a `message_link` is sent as its
+  # parts instead (`messageLink`): the words around the link, split after
+  # translation, and the link's words and address bound to the record.
+  defp put_alert_message(banner, _view, %AshA2ui.Alert{message: nil}, _path), do: banner
+
+  defp put_alert_message(banner, _view, %AshA2ui.Alert{message: field}, path)
+       when is_atom(field),
+       do: Map.put(banner, "message", %{"@path" => "#{path}/#{field}"})
+
+  defp put_alert_message(banner, view, %AshA2ui.Alert{message_link: nil} = alert, _path),
+    do: Map.put(banner, "message", AshA2ui.Alert.text(alert, view.l10n))
+
+  defp put_alert_message(banner, view, %AshA2ui.Alert{message_link: link} = alert, path) do
+    {before, rest} = alert |> AshA2ui.Alert.text(view.l10n) |> AshA2ui.Alert.split()
+
+    Map.put(
+      banner,
+      "messageLink",
+      %{
+        "before" => before,
+        "label" => %{"@path" => "#{path}/#{link.label}"},
+        "href" => %{"@path" => "#{path}/#{link.href}"},
+        "after" => rest
+      }
+      |> maybe_put("newTab", link.new_tab || nil)
+    )
   end
 
   # Catalog 3.6: an alert's review summary: its link and count, computed
@@ -2394,11 +3436,13 @@ defmodule AshA2ui.Encoder do
   # names the card and the field, never the Ash action (the server finds it
   # in the field's declaration); `actionVisible` binds whether the record
   # offers it.
+  defp put_field_action(display, _view, %{component: %{world: :live}}, _field), do: display
+
   defp put_field_action(display, view, detail, field) do
     case view.fields[field] do
       %{field_action: action} when not is_nil(action) ->
         setting = Map.get(view.actions, action)
-        base = "/detail/#{detail.context}"
+        base = detail.detail_path
 
         context =
           %{
@@ -2414,6 +3458,7 @@ defmodule AshA2ui.Encoder do
             "action" => "field_action",
             "context" => context
           }
+          |> put_tone(setting && setting.tone)
           |> maybe_put("icon", setting && setting.icon)
 
         display
@@ -2433,7 +3478,7 @@ defmodule AshA2ui.Encoder do
   # while there is none) and `editError` a refused save's message for it.
   defp put_edit(display, view, %{editable: %{} = editable} = detail, field) do
     if field in editable.fields do
-      base = "/detail/#{detail.context}"
+      base = detail.detail_path
       resource = view.contexts[detail.context].resource
 
       edit =
@@ -2442,20 +3487,32 @@ defmodule AshA2ui.Encoder do
           "field" => to_string(field),
           "recordId" => %{"@path" => "#{base}/id"}
         }
-        |> Map.merge(edit_input(view, resource, editable.edits[field]))
+        |> Map.merge(field_edit_input(view, resource, detail, field))
 
       display
       |> Map.put("edit", edit)
       |> Map.put("editValue", %{"@path" => "#{base}/_edit_#{field}"})
-      |> Map.put("editVisible", %{"@path" => "#{base}/_editable_#{detail.name}"})
+      |> Map.put("editVisible", %{
+        "@path" => "#{base}/#{edit_visible_key(editable, detail, field)}"
+      })
       |> Map.put("editDraft", %{"@path" => "/ui/edits/#{detail.name}/values/#{field}"})
       |> Map.put("editError", %{"@path" => "/ui/edit_errors/#{detail.name}/#{field}"})
+      |> put_edit_choice(detail, field)
     else
       display
     end
   end
 
   defp put_edit(display, _view, _detail, _field), do: display
+
+  # Whether a field opens as an input follows its card, unless some of the
+  # card's update actions do not accept it (`update_action_when`): then its
+  # own flag, `_editable_<card>_<field>`.
+  defp edit_visible_key(editable, detail, field) do
+    if Map.has_key?(Map.get(editable, :partial, %{}), field),
+      do: "_editable_#{detail.name}_#{field}",
+      else: "_editable_#{detail.name}"
+  end
 
   # Catalog 3.15: a recalculated field binds its value worked out again
   # with the unsaved changes applied (`/ui/preview/<context>/<field>`, a map
@@ -2467,9 +3524,53 @@ defmodule AshA2ui.Encoder do
       else: display
   end
 
+  # Catalog 3.96: a record choice binds its options (`/options/<card>.<field>`,
+  # read as the actor; searched there) and the label of the record picked
+  # (`/ui/edits/<card>/labels/<field>`, beside its value, absent while there
+  # is none).
+  defp put_edit_choice(display, detail, field) do
+    if ResolvedView.edit_choice(detail, field) do
+      display
+      |> Map.put("editOptions", %{
+        "@path" => "/options/#{ResolvedView.edit_choice_key(detail.name, field)}"
+      })
+      |> Map.put("editLabel", %{"@path" => "/ui/edits/#{detail.name}/labels/#{field}"})
+    else
+      display
+    end
+  end
+
   # The input an edited attribute takes, from its type: a choice of an
   # enum's or `one_of`'s values, a number, a date, else text. A field
-  # edited through a relationship takes the related attribute's.
+  # edited through a relationship takes the related attribute's. A record
+  # choice (catalog 3.96) is a record input: its search, when it declares
+  # `option_search`, and the pick the server reads again.
+  defp field_edit_input(view, resource, detail, field) do
+    case ResolvedView.edit_choice(detail, field) do
+      nil -> edit_input(view, resource, detail.editable.edits[field])
+      source -> record_edit_input(view, detail, field, source)
+    end
+  end
+
+  defp record_edit_input(view, detail, field, source) do
+    key = ResolvedView.edit_choice_key(detail.name, field)
+
+    %{
+      "input" => "record",
+      "select" => %{
+        "action" => "option_select",
+        "context" => %{"component" => to_string(detail.name), "field" => to_string(field)}
+      },
+      "noOptionsLabel" => L10n.t(view.l10n, msg("No matches"))
+    }
+    |> maybe_put(
+      "search",
+      if(source.search_fields != [],
+        do: %{"action" => "option_search", "context" => %{"field" => key}}
+      )
+    )
+  end
+
   defp edit_input(view, resource, edit) do
     {resource, attr} = ResolvedView.edit_target(resource, edit)
 
@@ -2499,6 +3600,66 @@ defmodule AshA2ui.Encoder do
   defp edit_type_kind(type) when type in [Ash.Type.Decimal, Ash.Type.Float], do: "number"
   defp edit_type_kind(Ash.Type.Date), do: "date"
   defp edit_type_kind(_type), do: "text"
+
+  # Catalog 3.37: the step bar, the page's last child.
+  defp step_bar_children(%{step_bar: nil}), do: []
+  defp step_bar_children(_view), do: [AshA2ui.StepBar.component_id()]
+
+  defp step_bar_components(%{step_bar: nil}), do: []
+
+  defp step_bar_components(%{step_bar: bar} = view) do
+    actions =
+      Enum.map(bar.actions, fn action ->
+        %{action | tone: action.tone || ResolvedView.action_tone(view, action.run)}
+      end)
+
+    [
+      AshA2ui.StepBar.component(
+        %{bar | actions: actions},
+        view.l10n,
+        &step_bar_envelope(view, &1)
+      )
+    ]
+  end
+
+  # A step action that runs a row action: the invoke a row's own button
+  # sends, on the selected row of its table.
+  defp step_bar_envelope(view, action) do
+    context =
+      %{
+        "action" => to_string(action.run),
+        "recordId" => %{"@path" => AshA2ui.StepBar.selected_path(action.selection) <> "/id"},
+        "component" => to_string(action.selection)
+      }
+      |> put_query_binding(view)
+      |> put_contexts_binding(view)
+
+    %{"label" => action.label, "action" => "invoke", "context" => context}
+  end
+
+  # Catalog 3.37: the addresses a step bar reads from a selected row. A
+  # table is a plain map here (`table[:name]` is nil without one).
+  defp step_bar_row_data(view, table, record),
+    do: AshA2ui.StepBar.row_data(view.step_bar, table[:name], record)
+
+  # Catalog 3.37: a `select_row` table's selected row, kept by the client
+  # at /ui/selected/<table>, none at first.
+  defp put_selected_rows(model, view) do
+    case for(%{component: %{select_row: true}} = table <- view.tables, do: table.name) do
+      [] -> model
+      keys -> put_in(model, ["ui", "selected"], Map.new(keys, &{to_string(&1), nil}))
+    end
+  end
+
+  defp put_select_row(grid, view, %{component: %{select_row: true}} = table) do
+    Map.put(grid, "selectRow", %{
+      "path" => AshA2ui.StepBar.selected_path(table.name),
+      "label" => t(view, msg("Select")),
+      "selectedLabel" => t(view, msg("Selected"))
+    })
+  end
+
+  defp put_select_row(grid, _view, _table), do: grid
 
   # Catalog 3.11: the save bar, last in the page.
   defp save_bar_children(%{save_bar: nil}), do: []
@@ -2534,8 +3695,35 @@ defmodule AshA2ui.Encoder do
       |> maybe_put("domId", bar.id)
       |> maybe_put("confirm", save_bar_confirm(bar.confirm))
       |> maybe_put("showWhileWaiting", show_while_waiting(bar))
+      |> maybe_put("showAlways", show_always(bar))
+      |> maybe_put("messageSaved", bar.message_saved)
+      |> maybe_put("leaveGuard", save_bar_leave_guard(bar.leave_guard))
       |> maybe_put("preview", save_bar_preview(view))
     ]
+  end
+
+  # Catalog 3.93: true, or the name of the record's field keeping the bar up.
+  defp show_always(%{show_always: true}), do: true
+
+  defp show_always(bar) do
+    case AshA2ui.SaveBar.always_field(bar) do
+      nil -> nil
+      field -> to_string(field)
+    end
+  end
+
+  # Catalog 3.93: the dialog a link out of the page opens while a change
+  # waits under the bar, worded as an editable document's (3.31). Its words
+  # were translated when the view resolved.
+  defp save_bar_leave_guard(nil), do: nil
+
+  defp save_bar_leave_guard(guard) do
+    %{
+      "title" => guard.title,
+      "keepLabel" => guard.keep_label,
+      "discardLabel" => guard.discard_label
+    }
+    |> maybe_put("body", guard.body)
   end
 
   # Catalog 3.15: the envelope the bar sends whenever the unsaved changes
@@ -2603,10 +3791,22 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  defp put_empty_text(display, view, field) do
+  # Catalog 3.68: the label is the value's name, and is not drawn.
+  defp put_hidden_label(display, view, field) do
+    case view.fields[field] do
+      %{hide_label: true} -> Map.put(display, "hideLabel", true)
+      _drawn -> display
+    end
+  end
+
+  defp put_empty_text(display, view, field, binding, base) do
     case view.fields[field] do
       %{empty_text: text} when is_binary(text) ->
         Map.put(display, "emptyText", Label.translate(view.l10n, text))
+
+      # Catalog 3.82: the record's own words for a value that it does not have.
+      %{empty_text: {:calc, _name}} ->
+        Map.put(display, "emptyReason", %{binding => "#{base}_empty_#{field}"})
 
       _none ->
         display
@@ -2634,6 +3834,7 @@ defmodule AshA2ui.Encoder do
     form_child = if form, do: ["form_slot"], else: []
 
     title_child(view) ++
+      world_notice_children(view) ++
       form_child ++
       ["status_text"] ++
       context_children ++
@@ -2641,10 +3842,14 @@ defmodule AshA2ui.Encoder do
   end
 
   defp basic_section_children(view) do
-    view.components
-    |> Enum.map(&{&1, component_root_children(view, &1)})
+    view
+    |> basic_pairs()
+    |> with_baseline_notes(view)
     |> group_sections(view)
   end
+
+  defp basic_pairs(view),
+    do: Enum.map(view.components, &{&1, component_root_children(view, &1)})
 
   # The title child — present exactly when surface_title_components/1
   # emits the component (the same guard, so the two can never disagree).
@@ -2667,16 +3872,9 @@ defmodule AshA2ui.Encoder do
     table = Enum.find(view.tables, &(&1.component == component))
     sfx = table_suffix(view, table)
 
-    ["table_heading#{sfx}"] ++
-      child_if(query_controls?(table), "query#{sfx}_controls") ++
-      create_button_ids(view, table, sfx) ++
-      child_if(AshA2ui.Bulk.enabled?(table), AshA2ui.Bulk.toolbar_id(sfx)) ++
-      child_if(AshA2ui.Calendar.calendar?(table), "calendar#{sfx}") ++
-      card_header_ids(component, sfx) ++
-      [collection_id(table, sfx)] ++
-      empty_state_ids(view, table, sfx) ++
-      child_if(table.query, "query#{sfx}_pagination") ++
-      child_if(table.export, "export#{sfx}_controls")
+    if component.hide_when_empty,
+      do: [table_gate_id(sfx)],
+      else: table_root_ids(view, table, sfx)
   end
 
   defp component_root_children(_view, %{name: :detail} = component),
@@ -2685,7 +3883,59 @@ defmodule AshA2ui.Encoder do
   defp component_root_children(_view, %{name: :report} = component),
     do: ["report_#{AshA2ui.Component.key(component)}"]
 
+  defp component_root_children(_view, %{name: :chart} = component),
+    do: ["chart_#{AshA2ui.Component.key(component)}"]
+
+  defp component_root_children(_view, %{name: :tape} = component), do: [tape_id(component)]
+  defp component_root_children(_view, %{name: :receipt} = component), do: [receipt_id(component)]
+
+  defp component_root_children(_view, %{name: :log_tail} = component),
+    do: [log_tail_id(component)]
+
+  defp component_root_children(_view, %{name: :tree} = component), do: [tree_id(component)]
+  defp component_root_children(_view, %{name: :diff} = component), do: [diff_id(component)]
+  defp component_root_children(_view, %{name: :graph} = component), do: [graph_id(component)]
+
   defp component_root_children(_view, _form), do: []
+
+  defp table_root_ids(view, %{component: component} = table, sfx) do
+    [heading_id(table, sfx)] ++
+      child_if(query_controls?(table), "query#{sfx}_controls") ++
+      create_button_ids(view, table, sfx) ++
+      child_if(AshA2ui.Bulk.enabled?(table), AshA2ui.Bulk.toolbar_id(sfx)) ++
+      child_if(AshA2ui.Calendar.calendar?(table), "calendar#{sfx}") ++
+      card_header_ids(component, sfx) ++
+      [collection_id(table, sfx)] ++
+      empty_state_ids(view, table, sfx) ++
+      child_if(table_footer(view, table), "table#{sfx}_card_footer") ++
+      child_if(table.query, "query#{sfx}_pagination") ++
+      child_if(table.export, "export#{sfx}_controls")
+  end
+
+  # `hide_when_empty`: the table's root children sit in a zero-or-one List
+  # over its `_rows_visible` sentinel (see AshA2ui.Experience), so the
+  # table, its headings and its empty state leave the surface while its
+  # read is empty, in every catalog. The template is a Column of the ids
+  # the table would otherwise put in the root.
+  defp table_gate_id(sfx), do: "table_gate#{sfx}"
+
+  defp table_gate_components(view, table, sfx, ids) do
+    if table.component.hide_when_empty do
+      [
+        %{
+          "id" => table_gate_id(sfx),
+          "component" => "List",
+          "children" => %{
+            "componentId" => "#{table_gate_id(sfx)}_body",
+            "path" => Experience.rows_visible_path(view, table)
+          }
+        },
+        %{"id" => "#{table_gate_id(sfx)}_body", "component" => "Column", "children" => ids}
+      ]
+    else
+      []
+    end
+  end
 
   defp collection_id(table, sfx) do
     if AshA2ui.Matrix.matrix?(table), do: "matrix#{sfx}", else: "records_list#{sfx}"
@@ -2744,7 +3994,10 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  defp create_affordance?(view, table),
+  @doc false
+  # Whether `table` draws the surface's create button. Shared with
+  # `AshA2ui.Manifest`.
+  def create_affordance?(view, table),
     do: not is_nil(view.create_action) and not related_table?(view, table)
 
   # A related table (`resource` on the component) is a read-only view of
@@ -2792,30 +4045,154 @@ defmodule AshA2ui.Encoder do
             else: Label.translate(view.l10n, Label.resource_name(view.resource))
       end
 
+    group_header_components(table, sfx) ++
+      [
+        %{
+          "id" => "table_heading#{sfx}",
+          "component" => "Text",
+          "text" => heading(2, basic_table_label(table, heading))
+        }
+        | card_header_components(view, table.component, sfx) ++
+            collection_components(view, table, sfx)
+      ] ++ table_footer_components(view, table, sfx) ++ bulk_toolbar_components(view, table, sfx)
+  end
+
+  # Catalog 3.97: a table whose query's presets name it (`table_label`)
+  # carries `presetLabel`, bound to `<query>/tableLabel`, which the runner
+  # writes for the selected preset ("" for a preset without a name). The
+  # renderer prefers it, and falls back to the literal `label`.
+  defp preset_label_binding(table) do
+    if table.query != nil and AshA2ui.Query.table_labels?(table.query),
+      do: %{"@path" => "#{table.query_path}/tableLabel"}
+  end
+
+  # The basic heading is one Text, with no fallback between a binding and a
+  # literal: it binds the preset's name only when every state of the query
+  # has one (every preset names the table and a default_preset rules out
+  # "All"); otherwise it keeps the literal heading. A section never gets
+  # here with a named query (the verifier refuses one).
+  defp basic_table_label(table, static) do
+    if Map.get(table, :section) == nil and table.query != nil and
+         AshA2ui.Query.every_state_named?(table.query),
+       do: %{"@path" => "#{table.query_path}/tableLabel"},
+       else: static
+  end
+
+  # A group of a list grouped by its own rows (`from_rows? true`) is headed
+  # by a Row: its heading and its total (`/_lane_total_<group>`), as a board
+  # lane is. Every other table's root child is its heading Text.
+  defp heading_id(%{section: %{rows?: true}}, sfx), do: "group#{sfx}_header"
+  defp heading_id(_table, sfx), do: "table_heading#{sfx}"
+
+  defp group_header_components(%{section: %{rows?: true}} = table, sfx) do
     [
       %{
-        "id" => "table_heading#{sfx}",
+        "id" => "group#{sfx}_header",
+        "component" => "Row",
+        "align" => "center",
+        "children" => ["table_heading#{sfx}", "group#{sfx}_total"]
+      },
+      %{
+        "id" => "group#{sfx}_total",
         "component" => "Text",
-        "text" => heading(2, heading)
+        "text" => %{"@path" => AshA2ui.Board.total_path(table)},
+        "variant" => "caption"
       }
-      | card_header_components(view, table.component, sfx) ++ collection_components(table, sfx)
-    ] ++ bulk_toolbar_components(view, table, sfx)
+    ]
   end
+
+  defp group_header_components(_table, _sfx), do: []
 
   # A table's collection: the templated records list, or a matrix's grid
   # (see AshA2ui.Matrix).
-  defp collection_components(table, sfx) do
-    if AshA2ui.Matrix.matrix?(table) do
-      AshA2ui.Matrix.components(table, sfx)
-    else
-      [
-        %{
-          "id" => "records_list#{sfx}",
-          "component" => "List",
-          "children" => %{"componentId" => "record_row#{sfx}", "path" => table.records_path}
-        }
-      ]
+  defp collection_components(view, %{matrix: %{} = matrix} = table, sfx) do
+    cond do
+      matrix.beside == [] -> AshA2ui.Matrix.components(table, sfx)
+      Experience.admin?(view) -> [matrix_grid(view, table, sfx)]
+      true -> marked_matrix_components(view, table, sfx)
     end
+  end
+
+  defp collection_components(_view, table, sfx) do
+    [
+      %{
+        "id" => "records_list#{sfx}",
+        "component" => "List",
+        "children" => %{"componentId" => "record_row#{sfx}", "path" => table.records_path}
+      }
+    ]
+  end
+
+  # Catalog 3.65: a matrix whose cells have something beside their text, bound
+  # whole. A cell's receipt is selected by the address it carries.
+  defp matrix_grid(view, %{matrix: matrix} = table, sfx) do
+    component = %{
+      "id" => collection_id(table, sfx),
+      "component" => "matrixGrid",
+      "label" => Experience.collection_label(view, table),
+      "matrix" => %{"@path" => AshA2ui.Matrix.path(table)},
+      "beside" => Enum.map(matrix.beside, &to_string/1),
+      "strings" => %{"unknown" => t(view, msg("Not known"))}
+    }
+
+    # Catalog 3.83: the heading over the headings of the rows is the column's name.
+    component =
+      if match?(%{hide_label: true}, view.fields[matrix.row_field]),
+        do: Map.put(component, "hideCorner", true),
+        else: component
+
+    if cell_receipts?(view, table) do
+      [%{context: context} | _same] = view.receipts
+
+      Map.put(component, "receipt", %{
+        "label" => receipt_button_label(view, matrix.cell_field),
+        "action" => "context_select",
+        "context" => receipt_context(view, %{"context" => to_string(context)})
+      })
+    else
+      component
+    end
+  end
+
+  defp cell_receipts?(view, %{matrix: matrix} = table),
+    do:
+      :receipt in matrix.beside and Map.has_key?(receipt_sources(view, table), matrix.cell_field)
+
+  # The basic composition has its text in each cell, and under it the words of
+  # what is beside it. The heading of a row has none of those.
+  defp marked_matrix_components(view, %{matrix: matrix} = table, sfx) do
+    cell = "#{collection_id(table, sfx)}_cell"
+
+    texts =
+      for channel <- AshA2ui.Mark.channels(), channel == :mark or channel in matrix.beside do
+        %{
+          "id" => "#{cell}_#{channel}",
+          "component" => "Text",
+          "text" => %{"@path" => "#{channel}/label"},
+          "variant" => "caption"
+        }
+      end
+
+    {receipt_ids, receipt} =
+      if cell_receipts?(view, table),
+        do: basic_receipt_slot(view, matrix.cell_field, cell, "receipt"),
+        else: {[], []}
+
+    Enum.flat_map(AshA2ui.Matrix.components(table, sfx), fn
+      %{"id" => ^cell} = text ->
+        [
+          %{
+            "id" => cell,
+            "component" => "Column",
+            "children" => ["#{cell}_text" | Enum.map(texts, & &1["id"])] ++ receipt_ids
+          },
+          %{text | "id" => "#{cell}_text"}
+          | texts ++ receipt
+        ]
+
+      other ->
+        [other]
+    end)
   end
 
   # The bulk-action toolbar above the list (tables with bulk_actions only;
@@ -2828,10 +4205,92 @@ defmodule AshA2ui.Encoder do
         sfx,
         fn context -> context |> put_query_binding(view) |> put_contexts_binding(view) end,
         &ResolvedView.action_label(view, &1),
-        view.l10n
+        view.l10n,
+        &bulk_prompt_components(view, table, &1, &2, &3),
+        &ResolvedView.action_tone(view, &1)
       )
     else
       []
+    end
+  end
+
+  # A bulk action with prompt_fields asks once for the whole run: a Modal
+  # (`<id>_modal`) whose trigger, the toolbar button, sends `prompt` with
+  # `"bulk": true` (the server clears /prompt/values/<action> and /errors),
+  # and whose content holds the prompt's inputs, bound to the same
+  # /prompt/values/<action>/<field> paths a row prompt uses, and a Confirm
+  # Button sending `bulk_invoke` with the selection and `"values"`. Every
+  # selected record gets the same values. nil for an action without a
+  # prompt (a plain toolbar button).
+  defp bulk_prompt_components(view, table, action, base, context) do
+    case Map.get(view.actions, action) do
+      %{prompt_fields: [_ | _]} = setting ->
+        {field_children, field_components} = prompt_field_components(view, action, base)
+        label = ResolvedView.action_label(view, action)
+
+        components =
+          [
+            %{
+              "id" => "#{base}_button",
+              "component" => "Button",
+              "child" => "#{base}_text",
+              "action" =>
+                ash_action(
+                  "prompt",
+                  %{
+                    "action" => to_string(action),
+                    "component" => to_string(table.name),
+                    "bulk" => true
+                  },
+                  "#{base}_button"
+                )
+            }
+            |> put_button_tone(setting.tone),
+            %{"id" => "#{base}_text", "component" => "Text", "text" => label},
+            %{
+              "id" => "#{base}_modal",
+              "component" => "Modal",
+              "trigger" => "#{base}_button",
+              "content" => "#{base}_prompt"
+            },
+            %{
+              "id" => "#{base}_prompt",
+              "component" => "Column",
+              "children" =>
+                ["#{base}_prompt_title" | field_children] ++ ["#{base}_confirm_button"]
+            },
+            %{
+              "id" => "#{base}_prompt_title",
+              "component" => "Text",
+              "text" => heading(3, prompt_title(view, action, setting))
+            }
+          ] ++
+            field_components ++
+            [
+              %{
+                "id" => "#{base}_confirm_button",
+                "component" => "Button",
+                "variant" => "primary",
+                "child" => "#{base}_confirm_text",
+                "action" =>
+                  ash_action(
+                    "bulk_invoke",
+                    Map.put(context, "values", %{"@path" => "/prompt/values/#{action}"}),
+                    "#{base}_confirm_button"
+                  )
+              }
+              |> put_button_tone(setting.tone),
+              %{
+                "id" => "#{base}_confirm_text",
+                "component" => "Text",
+                "text" => t(view, msg("Confirm"))
+              }
+            ]
+
+        {"#{base}_modal", components}
+
+      _no_prompt ->
+        nil
     end
   end
 
@@ -3096,12 +4555,15 @@ defmodule AshA2ui.Encoder do
 
   # Tables and lanes show query controls only when there is something to
   # control: a query used for page size or default sort alone adds no Card
-  # (it would hold nothing but Apply).
-  defp query_controls?(%{query: nil}), do: false
+  # (it would hold nothing but Apply). Presets drawn as tabs (`tabs?`) stand
+  # outside the controls, so they leave nothing in them.
+  defp query_controls?(table, tabs? \\ false)
 
-  defp query_controls?(%{query: query}) do
-    query.search_fields != [] or preset_picker?(query) or filter_pickers(query) != [] or
-      query.range_filters != []
+  defp query_controls?(%{query: nil}, _tabs?), do: false
+
+  defp query_controls?(%{query: query}, tabs?) do
+    query.search_fields != [] or (preset_picker?(query) and not tabs?) or
+      filter_pickers(query) != [] or query.range_filters != []
   end
 
   # --- calendars (display :calendar) ---
@@ -3258,9 +4720,10 @@ defmodule AshA2ui.Encoder do
   end
 
   # Prepends the row's `_calendar_when` (calendars) or `_timeline_when`
-  # (timelines) Text to the row (the card header under a row_layout, the
-  # content Row otherwise).
-  defp with_calendar_when(components, table, sfx) do
+  # (timelines) Text to the row: the content Row without a row_layout; under
+  # one, a calendar's card header, and a timeline's card body, above the
+  # header, so that its title keeps the width of the card.
+  defp with_calendar_when(components, view, table, sfx) do
     when_path =
       cond do
         AshA2ui.Calendar.calendar?(table) -> "_calendar_when"
@@ -3272,16 +4735,23 @@ defmodule AshA2ui.Encoder do
       when_id = "record_row#{sfx}_when"
 
       host_id =
-        if table.component.row_layout,
-          do: "record_row#{sfx}_header",
-          else: "record_row#{sfx}_content"
+        cond do
+          is_nil(table.component.row_layout) -> "record_row#{sfx}_content"
+          when_path == "_timeline_when" -> "record_row#{sfx}_body"
+          true -> "record_row#{sfx}_header"
+        end
 
-      text = %{
-        "id" => when_id,
-        "component" => "Text",
-        "text" => %{"@path" => when_path},
-        "variant" => "caption"
-      }
+      text =
+        timeline_moment(
+          %{
+            "id" => when_id,
+            "component" => "Text",
+            "text" => %{"@path" => when_path},
+            "variant" => "caption"
+          },
+          view,
+          table
+        )
 
       Enum.map(components, fn
         %{"id" => ^host_id, "children" => children} = host ->
@@ -3336,6 +4806,255 @@ defmodule AshA2ui.Encoder do
     case AshA2ui.Calendar.switchable(table.calendar) do
       [_only] -> component
       sizes -> Map.put(component, "granularities", Enum.map(sizes, &Atom.to_string/1))
+    end
+  end
+
+  # --- editable documents (see AshA2ui.EditableDocument) ---
+
+  # Catalog 3.22: each document's server state at /document/<name>, its
+  # drafts at /ui/document/<name> and its check at /ui/document_check/<name>,
+  # from the source called once per build (`:editable_document_values`).
+  # Omitted entirely on surfaces without documents.
+  defp put_editable_document_state(value, %{editable_documents: []}, _opts), do: value
+
+  defp put_editable_document_state(value, view, opts) do
+    loaded = Keyword.get(opts, :editable_document_values) || %{}
+
+    states =
+      Map.new(view.editable_documents, fn document ->
+        {to_string(document.name),
+         Map.get(loaded, document.name) ||
+           AshA2ui.EditableDocument.state(document, view, :error)}
+      end)
+
+    value
+    |> Map.put("document", Map.new(states, fn {name, state} -> {name, state.document} end))
+    |> Map.update!("ui", fn ui ->
+      Map.merge(ui, %{
+        "document" => Map.new(states, fn {name, state} -> {name, state.draft} end),
+        "document_check" => Map.new(states, fn {name, state} -> {name, state.check} end)
+      })
+    end)
+  end
+
+  defp editable_document_children(view),
+    do:
+      Enum.flat_map(view.editable_documents, fn document ->
+        carried_upload_ids(view, document) ++ [editable_document_id(document)]
+      end)
+
+  defp editable_document_id(document), do: "editable_document_#{document.name}"
+
+  # Catalog 3.43: the upload fields a carried document's page takes, drawn
+  # above its bar in the order declared, each bound to /form/<field> as a
+  # form's upload field is (AshA2ui.Upload). Their files go with the
+  # document's submit.
+  defp carried_upload_fields(view, %{carried: %{fields: [_ | _] = fields}}),
+    do: Enum.filter(fields, &Map.has_key?(view.uploads, &1))
+
+  defp carried_upload_fields(_view, _document), do: []
+
+  defp carried_upload_ids(view, document),
+    do: Enum.map(carried_upload_fields(view, document), &carried_upload_id/1)
+
+  defp carried_upload_id(field), do: "carried_upload_#{field}"
+
+  defp carried_upload_components(view, document) do
+    for field <- carried_upload_fields(view, document) do
+      label =
+        case view.arguments do
+          %{^field => %{label: label}} when is_binary(label) -> label
+          _undeclared -> Label.resolve(view.l10n, nil, field)
+        end
+
+      file_upload(view, field, %{
+        "id" => carried_upload_id(field),
+        "label" => label,
+        "value" => %{"@path" => "/form/#{field}"}
+      })
+    end
+  end
+
+  # The admin catalog's editableDocument (catalog 3.22): the document, the
+  # drafts and the check as bindings, and the two envelopes the element
+  # sends: document_check (quiet) with the drafts whenever a value is kept,
+  # document_submit with the drafts and the surface's selections.
+  defp editable_document_component(view, document) do
+    name = to_string(document.name)
+    draft = %{"@path" => AshA2ui.EditableDocument.draft_path(document)}
+    l10n = view.l10n
+    submit_label = translate_declared(l10n, document.submit_label) || L10n.t(l10n, msg("Submit"))
+
+    %{
+      "id" => editable_document_id(document),
+      "component" => "editableDocument",
+      "label" => AshA2ui.EditableDocument.label(document, l10n),
+      "document" => %{"@path" => AshA2ui.EditableDocument.data_path(document)},
+      "draft" => draft,
+      "check" => %{"@path" => AshA2ui.EditableDocument.check_path(document)},
+      "submitLabel" => submit_label,
+      # The element fills in %{count}: it is bound to itself, so the
+      # translation keeps it and no binding is missing.
+      "pendingStatus" =>
+        counted_declared(l10n, document.pending_status) ||
+          L10n.t(l10n, msg("%{count} to review"), count: "%{count}"),
+      "pendingStatusOne" =>
+        counted_declared(l10n, document.pending_status_one) ||
+          L10n.t(l10n, msg("1 to review")),
+      "confirmLabel" => L10n.t(l10n, msg("Mark as reviewed")),
+      "removeRowLabel" => L10n.t(l10n, msg("Remove row")),
+      "checkAction" => %{
+        "action" => "document_check",
+        "context" => %{"document" => name, "draft" => draft}
+      },
+      "submitAction" => %{
+        "action" => "document_submit",
+        "context" => put_contexts_binding(%{"document" => name, "draft" => draft}, view)
+      }
+    }
+    |> maybe_put("hint", translate_declared(l10n, document.hint))
+    # 3.25: the submit waits until no value does. Sent only when declared,
+    # so a document that lets the submit through keeps its 3.22 wire.
+    |> maybe_put("submitWhilePending", if(document.submit_while_pending, do: nil, else: false))
+    |> maybe_put("confirmPending", confirm_pending(document.confirm_pending, l10n, submit_label))
+    |> maybe_put("submitWorking", submit_working(document.submit_working, l10n))
+    |> maybe_put("submitFailed", submit_failed(document.submit_failed, l10n))
+    |> maybe_put("leaveGuard", leave_guard(document.leave_guard, l10n))
+    |> maybe_put("secondaryAction", secondary_action(document.secondary_action, l10n))
+    |> maybe_put("nextStep", next_step(document.next_step, l10n))
+    |> maybe_put("carried", if(document.carried, do: true))
+    |> maybe_put("carryKey", carry_key(document, view))
+    |> maybe_put("firstPendingLabel", translate_declared(l10n, document.first_pending_label))
+    |> maybe_put("stateHelp", state_help(document, l10n))
+    |> put_record_choice_props(view, document)
+  end
+
+  # Catalog 3.30: the confirmation a submit asks for while values wait. The
+  # element fills in %{count}; it adds `confirmed: true` to the submit it
+  # sends from the dialog, and the server sets the declared argument on
+  # that submit only. Sent only when declared.
+  defp confirm_pending(nil, _l10n, _submit_label), do: nil
+
+  defp confirm_pending(confirm, l10n, submit_label) do
+    %{
+      "title" => L10n.counted(l10n, confirm.title),
+      "confirmLabel" => translate_declared(l10n, confirm.confirm_label) || submit_label,
+      "cancelLabel" =>
+        translate_declared(l10n, confirm.cancel_label) || L10n.t(l10n, msg("Cancel"))
+    }
+    |> maybe_put("titleOne", counted_declared(l10n, confirm.title_one))
+    |> maybe_put("body", counted_declared(l10n, confirm.body))
+    |> maybe_put("bodyOne", counted_declared(l10n, confirm.body_one))
+  end
+
+  # Catalog 3.30: the dialog shown while the submit runs; the element fills
+  # in %{title} (the document's title block as it stands).
+  defp submit_working(nil, _l10n), do: nil
+
+  defp submit_working(working, l10n) do
+    maybe_put(
+      %{"title" => translate_declared(l10n, working.title)},
+      "body",
+      working.body && L10n.kept(l10n, working.body, [:title])
+    )
+  end
+
+  # Catalog 3.30: the dialog shown when the submit fails for a reason that
+  # is not a value's error.
+  defp submit_failed(nil, _l10n), do: nil
+
+  defp submit_failed(failed, l10n) do
+    %{
+      "title" => translate_declared(l10n, failed.title),
+      "retryLabel" =>
+        translate_declared(l10n, failed.retry_label) || L10n.t(l10n, msg("Try again")),
+      "backLabel" =>
+        translate_declared(l10n, failed.back_label) ||
+          L10n.t(l10n, msg("Back to the document"))
+    }
+    |> maybe_put("body", translate_declared(l10n, failed.body))
+  end
+
+  # Catalog 3.31: the dialog a link out of the page opens while the drafts
+  # differ from those loaded (`/document/<name>/loaded`). Sent only when
+  # declared.
+  defp leave_guard(nil, _l10n), do: nil
+
+  defp leave_guard(guard, l10n) do
+    %{
+      "title" => translate_declared(l10n, guard.title),
+      "keepLabel" =>
+        translate_declared(l10n, guard.keep_label) || L10n.t(l10n, msg("Keep editing")),
+      "discardLabel" =>
+        translate_declared(l10n, guard.discard_label) ||
+          L10n.t(l10n, msg("Discard and leave"))
+    }
+    |> maybe_put("body", translate_declared(l10n, guard.body))
+  end
+
+  # Catalog 3.31: a link before the submit, addressed as a breadcrumb step
+  # is (href, or the host page's value at /page/<key>, live or not). 3.36:
+  # its words per the host page's value at /page/<label_page>, each
+  # translated here; the renderer picks the entry, else `label`.
+  defp secondary_action(nil, _l10n), do: nil
+
+  defp secondary_action(action, l10n) do
+    %{"label" => translate_declared(l10n, action.label)}
+    |> maybe_put("href", action.href)
+    |> maybe_put("pagePath", action.page && "/page/#{action.page}")
+    |> maybe_put("live", action.live && Atom.to_string(action.live))
+    |> maybe_put("labelPagePath", action.label_page && "/page/#{action.label_page}")
+    |> maybe_put("labels", secondary_labels(action.labels, l10n))
+  end
+
+  defp secondary_labels([], _l10n), do: nil
+
+  defp secondary_labels(labels, l10n),
+    do:
+      Map.new(labels, fn {value, text} -> {to_string(value), translate_declared(l10n, text)} end)
+
+  # Catalog 3.40: the document as a step: the bar's primary button is a
+  # link to the next page, addressed as the secondary action is.
+  defp next_step(nil, _l10n), do: nil
+
+  defp next_step(step, l10n) do
+    %{"label" => translate_declared(l10n, step.label)}
+    |> maybe_put("href", step.href)
+    |> maybe_put("pagePath", step.page && "/page/#{step.page}")
+    |> maybe_put("live", step.live && Atom.to_string(step.live))
+  end
+
+  # Catalog 3.40: the key the browser keeps the carried drafts under, on
+  # a step and on the page that carries them; neither, none.
+  defp carry_key(%{next_step: nil, carried: nil}, _view), do: nil
+  defp carry_key(document, view), do: AshA2ui.EditableDocument.carry_key(document, view)
+
+  # Catalog 3.31: the help on a value by its state while it waits. Sent only
+  # when either is declared.
+  defp state_help(document, l10n) do
+    help =
+      %{}
+      |> maybe_put("filled", translate_declared(l10n, document.filled_help))
+      |> maybe_put("missing", translate_declared(l10n, document.missing_help))
+
+    if help == %{}, do: nil, else: help
+  end
+
+  # Catalog 3.24: a document with record choices carries the search envelope
+  # (option_search, with the document's name; the element adds the choice's
+  # key and the text) and the words for an empty option list. A document
+  # without them carries neither, so its wire is unchanged.
+  defp put_record_choice_props(component, view, document) do
+    if AshA2ui.EditableDocument.record_choices?(document) do
+      Map.merge(component, %{
+        "searchAction" => %{
+          "action" => "option_search",
+          "context" => %{"document" => to_string(document.name)}
+        },
+        "noOptionsLabel" => L10n.t(view.l10n, msg("No matches"))
+      })
+    else
+      component
     end
   end
 
@@ -3494,14 +5213,21 @@ defmodule AshA2ui.Encoder do
   # The search/preset/filter/range controls plus the Apply button — the
   # query section MINUS pagination (the admin emission composes its own
   # semantic pagination, so it consumes this variant directly).
-  defp query_control_components(view, table, sfx) do
-    if query_controls?(table), do: query_control_card(view, table, sfx), else: []
+  defp query_control_components(view, table, sfx, tabs? \\ false) do
+    if query_controls?(table, tabs?),
+      do: query_control_card(view, table, sfx, tabs?),
+      else: []
   end
 
-  defp query_control_card(view, table, sfx) do
+  defp query_control_card(view, table, sfx, tabs?) do
     query = table.query
     search = (query.search_fields != [] && [search_input(view, table, sfx)]) || []
-    presets = (preset_picker?(query) && [preset_picker(view, query, table, sfx)]) || []
+
+    presets =
+      if preset_picker?(query) and not tabs?,
+        do: [preset_picker(view, query, table, sfx)],
+        else: []
+
     filters = Enum.flat_map(filter_pickers(query), &filter_picker(view, table, &1, sfx))
     ranges = Enum.flat_map(query.range_filters, &range_inputs(view, table, &1, sfx))
 
@@ -3562,26 +5288,99 @@ defmodule AshA2ui.Encoder do
   defp preset_picker?(query), do: query.presets != [] and query.preset_picker != false
 
   defp preset_picker(view, query, table, sfx) do
-    preset_options =
-      Enum.map(
-        query.presets,
-        &%{"label" => Label.resolve(view.l10n, nil, &1.name), "value" => to_string(&1.name)}
-      )
+    options = preset_options(view, query)
 
-    options =
-      if query.default_preset do
-        preset_options
-      else
-        [%{"label" => t(view, msg("All")), "value" => ""} | preset_options]
-      end
-
-    %{
+    picker = %{
       "id" => "query#{sfx}_preset_picker",
       "component" => "ChoicePicker",
       "label" => t(view, msg("View")),
       "variant" => "mutuallyExclusive",
       "value" => %{"@path" => "#{table.query_path}/preset"},
       "options" => options
+    }
+
+    case {query.preset_counts, Experience.admin?(view)} do
+      {false, _admin?} ->
+        picker
+
+      # The admin filterPicker draws a count after each option it has one for.
+      {true, true} ->
+        Map.merge(picker, %{"component" => "filterPicker", "counts" => preset_counts(table)})
+
+      # The basic ChoicePicker has no counts: each preset's label is the one
+      # the runner writes, with the count only where there is one.
+      {true, false} ->
+        %{picker | "options" => Enum.map(options, &counted_option(&1, table))}
+    end
+  end
+
+  defp preset_options(view, query) do
+    preset_options =
+      Enum.map(
+        query.presets,
+        &%{"label" => AshA2ui.Query.preset_label(&1, view.l10n), "value" => to_string(&1.name)}
+      )
+
+    if query.default_preset do
+      preset_options
+    else
+      [%{"label" => t(view, msg("All")), "value" => ""} | preset_options]
+    end
+  end
+
+  defp preset_counts(table), do: %{"@path" => "#{table.query_path}/presetCounts"}
+
+  # "Open (12)", or "Open" while the preset has no count: the query state's
+  # `presetLabels`. "All" has no count.
+  defp counted_option(%{"value" => ""} = option, _table), do: option
+
+  defp counted_option(%{"value" => value} = option, table),
+    do: %{option | "label" => %{"@path" => "#{table.query_path}/presetLabels/#{value}"}}
+
+  @doc false
+  # Admin catalog 3.90: whether `preset_display :tabs` draws the presets of
+  # `table` as a row of tabs over its grid, in place of the picker in the
+  # controls: under the admin catalog, on a table it draws as a `dataGrid`
+  # (a board, a timeline or a table drawn with basic components keeps the
+  # picker). The manifest asks it too.
+  @spec preset_tabs?(ResolvedView.t(), ResolvedView.table()) :: boolean
+  def preset_tabs?(view, %{query: %{preset_display: :tabs}, component: component} = table),
+    do: component.display != :board and Experience.admin?(view) and admin_core_table?(table)
+
+  def preset_tabs?(_view, _table), do: false
+
+  # The options are the picker's. A chosen tab is written to `/query/preset`
+  # and sends `action`, the Apply envelope (page 1), with it. On a query that
+  # applies on change and has a controls card, its hidden Apply button
+  # already sends that envelope when the preset changes, so the tabs have no
+  # `action` and only write the preset. With `preset_counts`, `counts` binds
+  # each preset's count.
+  defp preset_tabs_components(_view, _table, _sfx, false), do: []
+
+  defp preset_tabs_components(view, table, sfx, true) do
+    query = table.query
+    applied_on_change? = query.apply_on_change and query_controls?(table, true)
+
+    [
+      %{
+        "id" => "query#{sfx}_preset_tabs",
+        "component" => "presetTabs",
+        "label" => t(view, msg("View")),
+        "options" => preset_options(view, query),
+        "value" => %{"@path" => "#{table.query_path}/preset"}
+      }
+      |> maybe_put("action", if(not applied_on_change?, do: preset_tabs_action(view, table)))
+      |> maybe_put("counts", if(query.preset_counts, do: preset_counts(table)))
+    ]
+  end
+
+  defp preset_tabs_action(view, table) do
+    %{
+      "name" => "query",
+      "context" =>
+        %{"query" => %{"@path" => table.query_path}, "page" => 1}
+        |> Map.put("component", to_string(table.name))
+        |> put_contexts_binding(view)
     }
   end
 
@@ -3743,7 +5542,7 @@ defmodule AshA2ui.Encoder do
     declared = query.group_labels |> Keyword.get(field, []) |> Keyword.get(group)
 
     (declared && Label.translate(view.l10n, declared)) ||
-      Map.get(choice_labels(view, view.resource, field), to_string(group)) ||
+      Map.get(ResolvedView.choice_labels(view, view.resource, field), to_string(group)) ||
       Label.resolve(view.l10n, nil, group)
   end
 
@@ -3901,7 +5700,7 @@ defmodule AshA2ui.Encoder do
     row_components =
       row_components
       |> AshA2ui.Bulk.with_row_checkbox(table, sfx, view.l10n)
-      |> with_calendar_when(table, sfx)
+      |> with_calendar_when(view, table, sfx)
 
     row_components ++
       List.flatten(action_components) ++ context_select_components ++ control_components
@@ -3936,13 +5735,19 @@ defmodule AshA2ui.Encoder do
 
   # Whether the surface has a record-task panel for view_record to open:
   # the form component's panel is the only view target.
+  # A form bound to a context is no target: it edits its context's record.
+  defp form_target?(%{form_context: context}) when not is_nil(context), do: false
+
   defp form_target?(view) do
     Enum.any?(view.components, &(&1.name == :form))
   end
 
   # Whether a table's rows get the View/Edit task controls: a panel to open
   # them in, over the surface's own resource.
-  defp record_controls?(view, table), do: form_target?(view) and not related_table?(view, table)
+  @doc false
+  # Whether `table`'s rows carry the View (and Edit) record controls.
+  # Shared with `AshA2ui.Manifest`.
+  def record_controls?(view, table), do: form_target?(view) and not related_table?(view, table)
 
   # One record control: a Button dispatching `event` with the row's
   # recordId binding, plus its label Text.
@@ -3997,6 +5802,7 @@ defmodule AshA2ui.Encoder do
   # Rows of equal-weight Columns, each a caption label over the bound value).
   defp card_row_components(view, table, layout, action_ids, sfx) do
     base = "record_row#{sfx}"
+    marks = mark_sources(view, table)
 
     badge =
       if layout.badge do
@@ -4018,15 +5824,25 @@ defmodule AshA2ui.Encoder do
           linked_value(
             table,
             field,
-            %{
-              "id" => "#{base}_meta_value_#{field}",
-              "component" => "Text",
-              "text" => cell_text(view.fields[field])
-            },
+            put_cell_format(
+              %{
+                "id" => "#{base}_meta_value_#{field}",
+                "component" => "Text",
+                "text" => cell_text(view.fields[field])
+              },
+              view,
+              table,
+              field
+            ),
             ""
           )
 
-        {["#{base}_meta_label_#{field}", value_id],
+        {mark_ids, mark} = basic_mark(marks, field, "#{base}_meta_#{field}", "")
+
+        {receipt_ids, receipt} =
+          basic_receipt_button(view, table, field, "#{base}_meta_#{field}", "")
+
+        {["#{base}_meta_label_#{field}", value_id | mark_ids ++ receipt_ids],
          [
            %{
              "id" => "#{base}_meta_label_#{field}",
@@ -4034,7 +5850,7 @@ defmodule AshA2ui.Encoder do
              "text" => view.fields[field].label,
              "variant" => "caption"
            }
-           | value_components
+           | value_components ++ mark ++ receipt
          ]}
       end)
 
@@ -4042,14 +5858,40 @@ defmodule AshA2ui.Encoder do
       linked_value(
         table,
         layout.title,
-        %{
-          "id" => "#{base}_title",
-          "component" => "Text",
-          "text" => heading(4, cell_text(view.fields[layout.title])),
-          "weight" => 1
-        },
+        put_cell_format(
+          %{
+            "id" => "#{base}_title",
+            "component" => "Text",
+            "text" => heading(4, cell_text(view.fields[layout.title])),
+            "weight" => 1
+          },
+          view,
+          table,
+          layout.title
+        ),
         ""
       )
+
+    {mark_ids, mark} = basic_mark(marks, layout.title, "#{base}_title", "")
+    {badge_mark_ids, badge_mark} = basic_mark(marks, layout.badge, "#{base}_badge", "")
+
+    # The title's mark is beside the title, where it is not read as the badge's.
+    {heading_id, heading} =
+      if mark_ids == [] do
+        {title_id, []}
+      else
+        heading = %{
+          "id" => "#{base}_heading",
+          "component" => "Row",
+          "align" => "center",
+          "children" => [title_id | mark_ids]
+        }
+
+        {heading["id"], [heading]}
+      end
+
+    {receipt_ids, receipt} =
+      basic_receipt_button(view, table, layout.title, "#{base}_title", "")
 
     [
       %{"id" => base, "component" => "Card", "child" => "#{base}_body"},
@@ -4063,7 +5905,7 @@ defmodule AshA2ui.Encoder do
         "component" => "Row",
         "justify" => "spaceBetween",
         "align" => "center",
-        "children" => [title_id, "#{base}_header_right"]
+        "children" => [heading_id, "#{base}_header_right"]
       }
     ] ++
       title_components ++
@@ -4072,9 +5914,9 @@ defmodule AshA2ui.Encoder do
           "id" => "#{base}_header_right",
           "component" => "Row",
           "align" => "center",
-          "children" => Enum.map(badge, & &1["id"]) ++ action_ids
+          "children" => Enum.map(badge, & &1["id"]) ++ badge_mark_ids ++ receipt_ids ++ action_ids
         }
-      ] ++ badge ++ meta_components
+      ] ++ heading ++ mark ++ badge ++ badge_mark ++ receipt ++ meta_components
   end
 
   # The basic card has no leading or trailing slot, disclosure or group
@@ -4199,12 +6041,19 @@ defmodule AshA2ui.Encoder do
     else
       field = view.fields[field_name]
       base = cell_base(field_name, sfx)
+      {mark_ids, mark} = view |> mark_sources(table) |> basic_mark(field_name, base, "")
+      {receipt_ids, receipt} = basic_receipt_button(view, table, field_name, base, "")
 
       {value_id, value_components} =
         linked_value(
           table,
           field_name,
-          %{"id" => "#{base}_value", "component" => "Text", "text" => cell_text(field)},
+          put_cell_format(
+            %{"id" => "#{base}_value", "component" => "Text", "text" => cell_text(field)},
+            view,
+            table,
+            field_name
+          ),
           ""
         )
 
@@ -4212,7 +6061,7 @@ defmodule AshA2ui.Encoder do
         %{
           "id" => cell_id(field_name, sfx),
           "component" => "Row",
-          "children" => ["#{base}_label", value_id]
+          "children" => ["#{base}_label", value_id | mark_ids ++ receipt_ids]
         },
         %{
           "id" => "#{base}_label",
@@ -4220,7 +6069,7 @@ defmodule AshA2ui.Encoder do
           "text" => Label.resolve(view.l10n, nil, field_name),
           "variant" => "caption"
         }
-        | value_components
+        | value_components ++ mark ++ receipt
       ]
     end
   end
@@ -4291,13 +6140,14 @@ defmodule AshA2ui.Encoder do
   defp editable_cell(view, table, field_name, sfx) do
     field = view.fields[field_name]
     base = cell_base(field_name, sfx)
+    {receipt_ids, receipt} = basic_receipt_button(view, table, field_name, base, "")
 
     [
       %{
         "id" => cell_id(field_name, sfx),
         "component" => "Row",
         "align" => "center",
-        "children" => ["#{base}_input", "#{base}_save_button", "#{base}_error"]
+        "children" => ["#{base}_input", "#{base}_save_button", "#{base}_error" | receipt_ids]
       },
       %{
         "id" => "#{base}_input",
@@ -4330,6 +6180,7 @@ defmodule AshA2ui.Encoder do
         "text" => %{"@path" => "_error_#{field_name}"},
         "variant" => "caption"
       }
+      | receipt
     ]
   end
 
@@ -4346,6 +6197,34 @@ defmodule AshA2ui.Encoder do
   end
 
   defp cell_text(field), do: %{"@path" => to_string(field.name)}
+
+  # A timeline's moment on an admin surface is written as the page's datetime fields are: the
+  # ISO value, with the format a renderer writes in the reader's language and time zone
+  # (`put_cell_format/4`). Elsewhere it is the calendar's text, which reads as it is sent.
+  defp timeline_moment(text, view, table) do
+    if Experience.admin?(view) and AshA2ui.Timeline.timeline?(table) do
+      text
+      |> Map.put("text", %{"@path" => "_timeline_at"})
+      |> Map.put("@metadata", %{"extensions" => %{"ash_a2ui" => %{"format" => "datetime"}}})
+    else
+      text
+    end
+  end
+
+  # A moment or a day in a list with bulk actions, or on a timeline, on an admin surface is
+  # written as the dataGrid writes it. The basic Text has no word for that, so it is said
+  # where the specification lets a vendor add to a component, as a button's tone is: a
+  # renderer that does not read it draws the value as it is sent.
+  defp put_cell_format(text, view, table, field) do
+    if Experience.admin?(view) and
+         (AshA2ui.Bulk.enabled?(table) or AshA2ui.Timeline.timeline?(table)) and
+         view.fields[field].format != :date and
+         display_format(view, table.resource, field) == "datetime" do
+      Map.put(text, "@metadata", %{"extensions" => %{"ash_a2ui" => %{"format" => "datetime"}}})
+    else
+      text
+    end
+  end
 
   # One row action's components plus the id placed in the row's children:
   # a plain invoke Button by default; a Modal (trigger button + prompt
@@ -4392,7 +6271,8 @@ defmodule AshA2ui.Encoder do
             |> put_contexts_binding(view),
             "#{base}_button"
           )
-      },
+      }
+      |> put_button_tone(ResolvedView.action_tone(view, action)),
       %{
         "id" => "#{base}_text",
         "component" => "Text",
@@ -4420,7 +6300,8 @@ defmodule AshA2ui.Encoder do
             },
             "#{base}_button"
           )
-      },
+      }
+      |> put_button_tone(ResolvedView.action_tone(view, action)),
       %{
         "id" => "#{base}_text",
         "component" => "Text",
@@ -4475,7 +6356,8 @@ defmodule AshA2ui.Encoder do
               |> put_contexts_binding(view),
               "#{base}_confirm_button"
             )
-        },
+        }
+        |> put_button_tone(setting.tone),
         %{
           "id" => "#{base}_confirm_text",
           "component" => "Text",
@@ -4709,7 +6591,7 @@ defmodule AshA2ui.Encoder do
       %{
         "id" => "form_footer",
         "component" => "Column",
-        "children" => ["form_submit_slot", "form_cancel_button"]
+        "children" => ["form_submit_slot" | cancel_ids(view)]
       }
     ]
 
@@ -4761,13 +6643,17 @@ defmodule AshA2ui.Encoder do
   # Texts (nothing editable). Nested-form rows are edit machinery and stay
   # out of the display.
   defp panel_view(view, form) do
+    marks = AshA2ui.Mark.sources(view.fields, form.fields)
+
     rows =
       Enum.flat_map(form.fields, fn field ->
+        {mark_ids, mark} = basic_mark(marks, field, "panel_view_#{field}", "/ui/panel/record/")
+
         [
           %{
             "id" => "panel_view_#{field}",
             "component" => "Row",
-            "children" => ["panel_view_#{field}_label", "panel_view_#{field}_value"]
+            "children" => ["panel_view_#{field}_label", "panel_view_#{field}_value" | mark_ids]
           },
           %{
             "id" => "panel_view_#{field}_label",
@@ -4780,6 +6666,7 @@ defmodule AshA2ui.Encoder do
             "component" => "Text",
             "text" => %{"@path" => "/ui/panel/record/#{field}"}
           }
+          | mark
         ]
       end)
 
@@ -4874,7 +6761,10 @@ defmodule AshA2ui.Encoder do
   defp wizard_components(view, form),
     do: AshA2ui.Wizard.components(view, form, &field_anchor_ids(view, &1))
 
-  defp searchable_select?(view, field_name) do
+  @doc false
+  # Whether a form field renders the searchable-select composite. Shared
+  # with `AshA2ui.Manifest`.
+  def searchable_select?(view, field_name) do
     match?(%{search_fields: [_ | _]}, view.selects[field_name])
   end
 
@@ -4925,8 +6815,15 @@ defmodule AshA2ui.Encoder do
       cancel_components(view)
   end
 
+  # A form bound to a context has no Cancel: it is always open on its record
+  # (AshA2ui.ContextForm).
+  defp cancel_ids(%{form_context: nil}), do: ["form_cancel_button"]
+  defp cancel_ids(_view), do: []
+
   # The Cancel button (basic form and the admin ActionBar secondary):
   # dispatches the existing cancel_record_task envelope.
+  defp cancel_components(%{form_context: context}) when not is_nil(context), do: []
+
   defp cancel_components(view) do
     [
       %{
@@ -4947,7 +6844,8 @@ defmodule AshA2ui.Encoder do
         "variant" => "primary",
         "child" => "form_submit_text",
         "action" => submit_action(view, "form_submit_button")
-      },
+      }
+      |> put_button_tone(ResolvedView.form_tone(view)),
       %{"id" => "form_submit_text", "component" => "Text", "text" => label}
     ]
   end
@@ -5198,12 +7096,35 @@ defmodule AshA2ui.Encoder do
     header ++ controls ++ options
   end
 
+  # The basic alert's message (3.42: a declared text, its link's words
+  # in the sentence).
+  defp basic_alert_message(_view, %AshA2ui.Alert{message: field}, path) when is_atom(field),
+    do: %{"@path" => "#{path}/#{field}"}
+
+  defp basic_alert_message(view, %AshA2ui.Alert{message_link: nil} = alert, _path),
+    do: AshA2ui.Alert.text(alert, view.l10n)
+
+  defp basic_alert_message(view, %AshA2ui.Alert{message_link: link} = alert, path) do
+    {before, rest} = alert |> AshA2ui.Alert.text(view.l10n) |> AshA2ui.Alert.split()
+
+    # A literal `${` in the words is escaped, so it is drawn as typed.
+    escape = &String.replace(&1, "${", "\\${")
+
+    %{
+      "@call" => "formatString",
+      "args" => %{
+        "value" => escape.(before) <> "${" <> path <> "/#{link.label}}" <> escape.(rest)
+      }
+    }
+  end
+
   # A :detail component renders its context's selected record: a heading
   # and one label/value Row per field, each value Text bound to the
   # absolute /detail/<context>/<field> path (an unselected context renders
   # empty values — the server writes %{}).
   # An alert (catalog 3.5) in the basic catalog: its title and message in a
-  # Card, the link left out.
+  # Card, the link left out. A message text's `message_link` (3.42) leaves
+  # its words in the sentence, not linked.
   defp detail_components(view, %{component: %{alert: %AshA2ui.Alert{} = alert}} = detail) do
     base = "detail_#{detail.name}"
 
@@ -5224,7 +7145,7 @@ defmodule AshA2ui.Encoder do
           %{
             "id" => "#{base}_message",
             "component" => "Text",
-            "text" => %{"@path" => "/detail/#{detail.context}/#{alert.message}"}
+            "text" => basic_alert_message(view, alert, detail.detail_path)
           }
         ],
         else: []
@@ -5242,23 +7163,36 @@ defmodule AshA2ui.Encoder do
 
   defp detail_components(view, detail) do
     base = "detail_#{detail.name}"
+    marks = mark_sources(view, detail)
 
     field_rows =
       Enum.flat_map(detail.fields, fn field ->
         {value_id, value_components} = detail_value(view, detail, base, field)
 
+        {mark_ids, mark} =
+          basic_mark(marks, field, "#{base}_field_#{field}", "#{detail.detail_path}/")
+
+        {receipt_ids, receipt} =
+          basic_receipt_button(
+            view,
+            detail,
+            field,
+            "#{base}_field_#{field}",
+            "#{detail.detail_path}/"
+          )
+
         [
           %{
             "id" => "#{base}_field_#{field}",
             "component" => "Row",
-            "children" => ["#{base}_label_#{field}", value_id]
+            "children" => ["#{base}_label_#{field}", value_id | mark_ids ++ receipt_ids]
           },
           %{
             "id" => "#{base}_label_#{field}",
             "component" => "Text",
             "text" => heading(5, detail_field_label(view, field))
           }
-          | value_components
+          | value_components ++ mark ++ receipt
         ]
       end)
 
@@ -5299,7 +7233,7 @@ defmodule AshA2ui.Encoder do
          "component" => "Column",
          "children" => %{
            "componentId" => "#{base}_step_#{field}",
-           "path" => "/detail/#{detail.context}/_steps_#{field}"
+           "path" => "#{detail.detail_path}/_steps_#{field}"
          }
        },
        %{
@@ -5319,7 +7253,7 @@ defmodule AshA2ui.Encoder do
         "component" => "Text",
         "text" => %{"@path" => detail_value_path(view, detail, field)}
       },
-      "/detail/#{detail.context}/"
+      "#{detail.detail_path}/"
     )
   end
 
@@ -5346,8 +7280,8 @@ defmodule AshA2ui.Encoder do
   # the raw value.
   defp detail_value_path(view, detail, field) do
     if ResolvedView.badge_field?(view.fields[field]),
-      do: "/detail/#{detail.context}/_badge_#{field}",
-      else: "/detail/#{detail.context}/#{field}"
+      do: "#{detail.detail_path}/_badge_#{field}",
+      else: "#{detail.detail_path}/#{field}"
   end
 
   defp detail_field_label(view, field) do
@@ -5484,18 +7418,845 @@ defmodule AshA2ui.Encoder do
   end
 
   defp report_field_label(view, field) do
-    case view.fields[field] do
-      %{label: label} when is_binary(label) -> label
+    case {view.fields[field], view.arguments[field]} do
+      {%{label: label}, _argument} when is_binary(label) -> label
+      {_field, %{label: label}} when is_binary(label) -> label
       _undeclared -> Label.resolve(view.l10n, nil, field)
     end
   end
 
-  # --- CSV export (see AshA2ui.Export) ---
+  # --- charts ---
 
-  # A table's export controls: the section-level Row referenced from the
-  # root children ("export<sfx>_controls"). The action context carries the
-  # source component plus the table conventions (current query state,
-  # active contexts) so the export honors what the user sees.
+  # A :chart component renders as a Card (`chart_<name>`, the root child)
+  # over the admin catalog's `chart`: the declared shape (type, x, series,
+  # band, and from 3.51 events, rules and what the rows are), the points
+  # bound to the reserved /chart/<name>/points, the declared params as
+  # TextFields, and a Run Button dispatching the `"chart"` action carried on
+  # the chart component itself. The renderer draws the plot and the
+  # captioned, visually hidden data table; the encoder ships structure only.
+  defp chart_components(view, chart) do
+    base = "chart_#{chart.name}"
+    title = AshA2ui.Experience.component_label(view, chart.component, chart.name)
+
+    [
+      %{
+        "id" => base,
+        "component" => "chart",
+        "type" => to_string(chart.type),
+        "title" => Chart.title(chart.component, title, view.l10n),
+        "x" => chart_key(view, chart.x),
+        "series" =>
+          Enum.map(chart.y, fn key ->
+            Map.update!(
+              chart_key(view, key),
+              "label",
+              &Chart.series_label(chart.component, &1, view.l10n)
+            )
+          end),
+        "strings" => Chart.strings(view.l10n),
+        "points" => %{"@path" => "#{chart.path}/points"},
+        # The controls the element draws: one input per declared param,
+        # bound to the reserved /chart/<name>/params/<param> paths, and the
+        # Run button's action envelope.
+        "params" =>
+          Enum.map(chart.params, fn param ->
+            %{
+              "key" => Atom.to_string(param),
+              "label" => report_field_label(view, param),
+              "path" => "#{chart.path}/params/#{param}"
+            }
+            |> maybe_put(
+              "placeholder",
+              translate_declared(view.l10n, Keyword.get(chart.param_placeholders, param))
+            )
+          end),
+        # A bare event, the documentPane's toggleAction shape: the element
+        # sends it through dispatchActionSpec, which wraps the catalog id.
+        "runAction" => %{
+          "name" => "chart",
+          "context" => %{
+            "component" => to_string(chart.name),
+            "params" => %{"@path" => "#{chart.path}/params"}
+          }
+        }
+      }
+      |> maybe_put("band", Chart.band_shape(chart.band))
+      |> maybe_put("events", chart.events && %{"key" => Atom.to_string(chart.events)})
+      |> put_true("simulated", chart.component.simulated)
+      |> put_true("synthetic", chart.component.synthetic)
+      |> put_calibration(view, chart)
+    ]
+  end
+
+  # 3.51: a calibration's bucket count, and with `rules` the thresholds and
+  # the row keys that say where they come from and how old they are.
+  defp put_calibration(wire, view, %{type: :calibration, rules: []}),
+    do: Map.put(wire, "count", chart_key(view, Chart.count_key()))
+
+  defp put_calibration(wire, view, %{type: :calibration, rules: rules}) do
+    [source, age] = Chart.band_facts(rules)
+
+    Map.merge(wire, %{
+      "count" => chart_key(view, Chart.count_key()),
+      "rules" => Enum.map(rules, &chart_key(view, &1)),
+      "bandSource" => chart_key(view, source),
+      "bandAge" => chart_key(view, age)
+    })
+  end
+
+  defp put_calibration(wire, _view, _chart), do: wire
+
+  defp put_true(wire, key, true), do: Map.put(wire, key, true)
+  defp put_true(wire, _key, _not_declared), do: wire
+
+  defp chart_key(view, key),
+    do: %{"key" => Atom.to_string(key), "label" => report_field_label(view, key)}
+
+  # --- tapes (see AshA2ui.Tape) ---
+
+  defp tape_id(component), do: "tape_#{AshA2ui.Component.key(component)}"
+
+  # The admin catalog's timeScrubber (3.52): the state bound whole, so a
+  # refresh moves the window, the moments and the words together.
+  defp tape_component(view, tape) do
+    %{
+      "id" => tape_id(tape.component),
+      "component" => "timeScrubber",
+      "label" => AshA2ui.Experience.component_label(view, tape.component, tape.name),
+      "tape" => %{"@path" => tape.path},
+      # A bare event, as the chart's runAction: the element adds the moment.
+      "moveAction" => %{"name" => "tape", "context" => %{"component" => to_string(tape.name)}},
+      "strings" => AshA2ui.Tape.strings(view.l10n, world_of(view, tape))
+    }
+  end
+
+  # The basic composition: the moment shown, what the tape has to say, a
+  # date and time field with its button, the way back to now, and the
+  # moments as a list of buttons.
+  defp basic_tape_components(view, tape) do
+    base = tape_id(tape.component)
+    context = %{"component" => to_string(tape.name)}
+
+    [
+      %{
+        "id" => base,
+        "component" => "Column",
+        "children" => Enum.map(~w(heading readout notices controls moments), &"#{base}_#{&1}")
+      },
+      %{
+        "id" => "#{base}_heading",
+        "component" => "Text",
+        "text" => heading(2, AshA2ui.Experience.component_label(view, tape.component, tape.name))
+      },
+      %{
+        "id" => "#{base}_readout",
+        "component" => "Text",
+        "text" => %{"@path" => "#{tape.path}/readout"}
+      },
+      %{
+        "id" => "#{base}_notices",
+        "component" => "List",
+        "children" => %{"componentId" => "#{base}_notice", "path" => "#{tape.path}/notices"}
+      },
+      %{
+        "id" => "#{base}_notice",
+        "component" => "Text",
+        "text" => %{"@path" => "text"},
+        "variant" => "caption"
+      },
+      %{
+        "id" => "#{base}_controls",
+        "component" => "Row",
+        "align" => "end",
+        "children" => Enum.map(~w(input show now), &"#{base}_#{&1}")
+      },
+      %{
+        "id" => "#{base}_input",
+        "component" => "DateTimeInput",
+        "label" => t(view, msg("Moment (UTC)")),
+        "value" => %{"@path" => "#{tape.path}/input"},
+        "enableDate" => true,
+        "enableTime" => true
+      },
+      %{
+        "id" => "#{base}_moments",
+        "component" => "List",
+        "children" => %{"componentId" => "#{base}_moment", "path" => "#{tape.path}/marks"}
+      },
+      %{
+        "id" => "#{base}_moment",
+        "component" => "Row",
+        "align" => "center",
+        "children" => ["#{base}_mark", "#{base}_mark_when"]
+      },
+      %{
+        "id" => "#{base}_mark_when",
+        "component" => "Text",
+        "text" => %{"@path" => "when"},
+        "variant" => "caption"
+      }
+    ] ++
+      tape_button(
+        "#{base}_show",
+        t(view, msg("Show this moment")),
+        Map.put(context, "at", %{"@path" => "#{tape.path}/input"})
+      ) ++
+      tape_button("#{base}_now", t(view, msg("Return to now")), Map.put(context, "now", true)) ++
+      tape_button(
+        "#{base}_mark",
+        %{"@path" => "label"},
+        Map.put(context, "at", %{"@path" => "at"})
+      )
+  end
+
+  defp tape_button(id, text, context) do
+    [
+      %{
+        "id" => id,
+        "component" => "Button",
+        "child" => "#{id}_text",
+        "action" => ash_action("tape", context, id)
+      },
+      %{"id" => "#{id}_text", "component" => "Text", "text" => text}
+    ]
+  end
+
+  # --- graphs (see AshA2ui.Graph) ---
+
+  defp graph_id(component), do: "graph_#{AshA2ui.Component.key(component)}"
+
+  # The outline of a graph is a tree, every branch of it open.
+  defp graph_outline(graph),
+    do: %{name: graph.name, context: graph.context, path: "#{graph.path}/outline"}
+
+  # The admin catalog's graphView (3.58), and the treeView it has beside the drawing.
+  defp graph_components(view, graph) do
+    id = graph_id(graph.component)
+    outline = graph_outline(graph)
+
+    choosing = %{
+      "selected" => %{"@path" => "/context/#{graph.context}/value"},
+      "selectAction" => %{
+        "action" => "context_select",
+        "context" => tree_select_context(view, outline)
+      }
+    }
+
+    [
+      Map.merge(choosing, %{
+        "id" => id,
+        "component" => "graphView",
+        "label" => AshA2ui.Experience.component_label(view, graph.component, graph.name),
+        "graph" => %{"@path" => graph.path},
+        "child" => "#{id}_outline",
+        "strings" => AshA2ui.Graph.strings(view.l10n)
+      }),
+      Map.merge(choosing, %{
+        "id" => "#{id}_outline",
+        "component" => "treeView",
+        "label" => t(view, msg("As a list")),
+        "tree" => %{"@path" => outline.path},
+        "strings" => AshA2ui.Tree.strings(view.l10n)
+      })
+    ]
+  end
+
+  # The basic composition has no drawing: the outline has everything.
+  defp basic_graph_components(view, graph) do
+    base = graph_id(graph.component)
+    outline = graph_outline(graph)
+    text = &%{"id" => "#{base}_#{&1}", "component" => "Text", "text" => &2}
+
+    [
+      %{
+        "id" => base,
+        "component" => "Column",
+        "children" => Enum.map(~w(heading notices counts outline), &"#{base}_#{&1}")
+      },
+      text.(
+        "heading",
+        heading(2, AshA2ui.Experience.component_label(view, graph.component, graph.name))
+      ),
+      basic_bound_list("#{base}_notices", "#{base}_notice", "#{graph.path}/notices"),
+      text.("notice", %{"@path" => "text"}),
+      text.("counts", %{"@path" => "#{graph.path}/counts"}),
+      basic_bound_list("#{base}_outline", "#{base}_outline_1", "#{outline.path}/nodes")
+      | Enum.flat_map(
+          1..AshA2ui.Tree.basic_levels(),
+          &basic_tree_node(
+            view,
+            outline,
+            "#{base}_outline_#{&1}",
+            "#{base}_outline_#{&1 + 1}",
+            &1
+          )
+        )
+    ]
+  end
+
+  # --- comparisons (see AshA2ui.Diff) ---
+
+  defp diff_id(component), do: "diff_#{AshA2ui.Component.key(component)}"
+
+  # The admin catalog's diffView (3.57): the state bound whole, and what the button of
+  # a line with a receipt does.
+  defp diff_component(view, diff) do
+    component = %{
+      "id" => diff_id(diff.component),
+      "component" => "diffView",
+      "label" => AshA2ui.Experience.component_label(view, diff.component, diff.name),
+      "diff" => %{"@path" => diff.path},
+      "strings" => AshA2ui.Diff.strings(view.l10n)
+    }
+
+    if diff_receipts?(view, diff),
+      do: Map.put(component, "receiptAction", diff_receipt_action(view)),
+      else: component
+  end
+
+  # A receipt explains a value of the world it reads, as with a field's (see
+  # receipt_sources/2), and one button cannot open receipts of two contexts.
+  defp diff_receipts?(%{receipts: receipts}, %{component: %{world: world}}) do
+    match?([_context], receipts |> Enum.map(& &1.context) |> Enum.uniq()) and
+      Enum.all?(receipts, &(&1.component.world == world))
+  end
+
+  defp diff_receipt_action(%{receipts: [%{context: context} | _same]} = view) do
+    %{
+      "label" => t(view, msg("Where this line came from")),
+      "action" => "context_select",
+      "context" => receipt_context(view, %{"context" => to_string(context)})
+    }
+  end
+
+  # The basic composition: for each part the lines of one side, then of the other.
+  defp basic_diff_components(view, diff) do
+    base = diff_id(diff.component)
+    path = diff.path
+    text = &%{"id" => "#{base}_#{&1}", "component" => "Text", "text" => &2}
+
+    [
+      %{
+        "id" => base,
+        "component" => "Column",
+        "children" => Enum.map(~w(heading title notices counts hunks), &"#{base}_#{&1}")
+      },
+      text.(
+        "heading",
+        heading(2, AshA2ui.Experience.component_label(view, diff.component, diff.name))
+      ),
+      text.("title", %{"@path" => "#{path}/title"}),
+      text.("counts", %{"@path" => "#{path}/counts"}),
+      text.("notice", %{"@path" => "text"}),
+      basic_bound_list("#{base}_notices", "#{base}_notice", "#{path}/notices"),
+      basic_bound_list("#{base}_hunks", "#{base}_hunk", "#{path}/hunks"),
+      %{
+        "id" => "#{base}_hunk",
+        "component" => "Column",
+        "children" => Enum.map(~w(header notes left right), &"#{base}_#{&1}")
+      },
+      text.("header", %{"@path" => "header"}),
+      basic_bound_list("#{base}_notes", "#{base}_notice", "notes")
+      | Enum.flat_map(~w(left right), &basic_diff_side(view, diff, base, &1))
+    ]
+  end
+
+  defp basic_diff_side(view, diff, base, side) do
+    id = "#{base}_#{side}"
+
+    {receipt_ids, receipt} =
+      if diff_receipts?(view, diff), do: basic_diff_receipt(view, id), else: {[], []}
+
+    [
+      %{"id" => id, "component" => "Column", "children" => ["#{id}_top", "#{id}_lines"]},
+      %{
+        "id" => "#{id}_top",
+        "component" => "Row",
+        "children" => ["#{id}_label", "#{id}_links"]
+      },
+      %{
+        "id" => "#{id}_label",
+        "component" => "Text",
+        "text" => %{"@path" => "#{diff.path}/#{side}/label"},
+        "variant" => "caption"
+      },
+      basic_bound_list("#{id}_links", "#{id}_link", "#{diff.path}/#{side}/link"),
+      %{"id" => "#{id}_link", "component" => "Text", "text" => %{"@path" => "markdown"}},
+      basic_bound_list("#{id}_lines", "#{id}_line", side),
+      %{
+        "id" => "#{id}_line",
+        "component" => "Row",
+        "children" => ["#{id}_text" | receipt_ids]
+      },
+      %{"id" => "#{id}_text", "component" => "Text", "text" => %{"@path" => "text"}}
+      | receipt
+    ]
+  end
+
+  defp basic_diff_receipt(view, id) do
+    id = "#{id}_receipt"
+    button = "#{id}_button"
+
+    {[id],
+     [
+       basic_bound_list(id, button, "receipt"),
+       %{
+         "id" => button,
+         "component" => "Button",
+         "variant" => "borderless",
+         "child" => "#{id}_text",
+         "action" => ash_action("context_select", receipt_select(view, "address"), button)
+       },
+       %{
+         "id" => "#{id}_text",
+         "component" => "Text",
+         "text" => diff_receipt_action(view)["label"]
+       }
+     ]}
+  end
+
+  # --- trees (see AshA2ui.Tree) ---
+
+  defp tree_id(component), do: "tree_#{AshA2ui.Component.key(component)}"
+
+  # The admin catalog's treeView (3.56): the state bound whole, the event that
+  # opens an entry and the one that chooses it.
+  defp tree_component(view, tree) do
+    %{
+      "id" => tree_id(tree.component),
+      "component" => "treeView",
+      "label" => AshA2ui.Experience.component_label(view, tree.component, tree.name),
+      "tree" => %{"@path" => tree.path},
+      "selected" => %{"@path" => "/context/#{tree.context}/value"},
+      "openAction" => %{"action" => "tree", "context" => tree_context(view, tree)},
+      "selectAction" => %{
+        "action" => "context_select",
+        "context" => tree_select_context(view, tree)
+      },
+      "strings" => AshA2ui.Tree.strings(view.l10n)
+    }
+  end
+
+  defp tree_context(view, tree),
+    do: put_contexts_binding(%{"tree" => to_string(tree.name)}, view)
+
+  defp tree_select_context(view, tree) do
+    %{"context" => to_string(tree.context)}
+    |> put_query_binding(view)
+    |> put_contexts_binding(view)
+  end
+
+  # The basic composition: lists in lists. Its templates are written out level by
+  # level, so it has AshA2ui.Tree.basic_levels/0 of them; the state opens no
+  # deeper there, and says so.
+  defp basic_tree_components(view, tree) do
+    base = tree_id(tree.component)
+
+    [
+      %{
+        "id" => base,
+        "component" => "Column",
+        "children" => Enum.map(~w(heading notices nodes), &"#{base}_#{&1}")
+      },
+      %{
+        "id" => "#{base}_heading",
+        "component" => "Text",
+        "text" => heading(2, AshA2ui.Experience.component_label(view, tree.component, tree.name))
+      },
+      basic_bound_list("#{base}_notices", "#{base}_notice", "#{tree.path}/notices"),
+      %{"id" => "#{base}_notice", "component" => "Text", "text" => %{"@path" => "text"}},
+      basic_bound_list("#{base}_nodes", "#{base}_1", "#{tree.path}/nodes")
+      | Enum.flat_map(
+          1..AshA2ui.Tree.basic_levels(),
+          &basic_tree_node(view, tree, "#{base}_#{&1}", "#{base}_#{&1 + 1}", &1)
+        )
+    ]
+  end
+
+  defp basic_bound_list(id, template, path) do
+    %{
+      "id" => id,
+      "component" => "List",
+      "children" => %{"componentId" => template, "path" => path}
+    }
+  end
+
+  defp basic_tree_node(view, tree, id, below, level) do
+    last? = level == AshA2ui.Tree.basic_levels()
+
+    select_context =
+      view |> tree_select_context(tree) |> Map.put("value", %{"@path" => "id"})
+
+    open_context =
+      view
+      |> tree_context(tree)
+      |> Map.merge(%{
+        "open" => %{"@path" => "#{tree.path}/open"},
+        "path" => %{"@path" => "path"},
+        "to" => %{"@path" => "to"}
+      })
+
+    [
+      %{
+        "id" => id,
+        "component" => "Column",
+        "children" =>
+          Enum.map(~w(row link meta notes), &"#{id}_#{&1}") ++
+            if(last?, do: [], else: ["#{id}_below"])
+      },
+      %{
+        "id" => "#{id}_row",
+        "component" => "Row",
+        "align" => "center",
+        "children" => Enum.map(~w(label words toggle select), &"#{id}_#{&1}")
+      },
+      %{"id" => "#{id}_label", "component" => "Text", "text" => %{"@path" => "label"}},
+      basic_bound_list("#{id}_words", "#{id}_word", "words"),
+      %{
+        "id" => "#{id}_word",
+        "component" => "Text",
+        "text" => %{"@path" => "text"},
+        "variant" => "caption"
+      },
+      basic_bound_list("#{id}_toggle", "#{id}_toggle_button", "toggle"),
+      %{
+        "id" => "#{id}_toggle_button",
+        "component" => "Button",
+        "variant" => "borderless",
+        "child" => "#{id}_toggle_text",
+        "action" => ash_action("tree", open_context, "#{id}_toggle_button")
+      },
+      %{"id" => "#{id}_toggle_text", "component" => "Text", "text" => %{"@path" => "text"}},
+      basic_bound_list("#{id}_select", "#{id}_select_button", "select"),
+      %{
+        "id" => "#{id}_select_button",
+        "component" => "Button",
+        "variant" => "borderless",
+        "child" => "#{id}_select_text",
+        "action" => ash_action("context_select", select_context, "#{id}_select_button")
+      },
+      %{
+        "id" => "#{id}_select_text",
+        "component" => "Text",
+        "text" => context_select_label(view, tree.context)
+      },
+      basic_bound_list("#{id}_link", "#{id}_link_text", "link"),
+      %{"id" => "#{id}_link_text", "component" => "Text", "text" => %{"@path" => "markdown"}},
+      basic_bound_list("#{id}_meta", "#{id}_fact", "meta"),
+      %{
+        "id" => "#{id}_fact",
+        "component" => "Row",
+        "children" => ["#{id}_fact_label", "#{id}_fact_text"]
+      },
+      %{
+        "id" => "#{id}_fact_label",
+        "component" => "Text",
+        "text" => %{"@path" => "label"},
+        "variant" => "caption"
+      },
+      %{"id" => "#{id}_fact_text", "component" => "Text", "text" => %{"@path" => "text"}},
+      basic_bound_list("#{id}_notes", "#{id}_note", "notes"),
+      %{"id" => "#{id}_note", "component" => "Text", "text" => %{"@path" => "text"}}
+    ] ++ if(last?, do: [], else: [basic_bound_list("#{id}_below", below, "nodes")])
+  end
+
+  # --- log tails (see AshA2ui.LogTail) ---
+
+  defp log_tail_id(component), do: "log_tail_#{AshA2ui.Component.key(component)}"
+
+  # The admin catalog's logTail (3.54): the state bound whole. It holds at most
+  # `limit` lines, so an append replaces it.
+  defp log_tail_component(view, tail) do
+    %{
+      "id" => log_tail_id(tail.component),
+      "component" => "logTail",
+      "label" => AshA2ui.Experience.component_label(view, tail.component, tail.name),
+      "log" => %{"@path" => tail.path},
+      "limit" => tail.limit,
+      "follow" => tail.follow,
+      "strings" => AshA2ui.LogTail.strings(view.l10n)
+    }
+  end
+
+  # The basic composition: what the log has to say, and its lines as one
+  # block of preformatted text.
+  defp basic_log_tail_components(view, tail) do
+    base = log_tail_id(tail.component)
+
+    [
+      %{
+        "id" => base,
+        "component" => "Column",
+        "children" => Enum.map(~w(heading readout notices block), &"#{base}_#{&1}")
+      },
+      %{
+        "id" => "#{base}_heading",
+        "component" => "Text",
+        "text" => heading(2, AshA2ui.Experience.component_label(view, tail.component, tail.name))
+      },
+      %{
+        "id" => "#{base}_readout",
+        "component" => "Text",
+        "text" => %{"@path" => "#{tail.path}/readout"},
+        "variant" => "caption"
+      },
+      %{
+        "id" => "#{base}_notices",
+        "component" => "List",
+        "children" => %{"componentId" => "#{base}_notice", "path" => "#{tail.path}/notices"}
+      },
+      %{"id" => "#{base}_notice", "component" => "Text", "text" => %{"@path" => "text"}},
+      %{
+        "id" => "#{base}_block",
+        "component" => "Text",
+        "text" => %{"@path" => "#{tail.path}/block"}
+      }
+    ]
+  end
+
+  # --- receipts (see AshA2ui.Receipt) ---
+
+  defp receipt_id(component), do: "receipt_#{AshA2ui.Component.key(component)}"
+
+  # The admin catalog's receiptDrawer (3.53): the state bound whole. Placed in
+  # a layout's column it is a pane there; anywhere else it opens over the page.
+  defp receipt_component(view, receipt) do
+    placed? =
+      view.layout && Enum.any?(view.layout.columns, &(receipt.name in (&1.components || [])))
+
+    %{
+      "id" => receipt_id(receipt.component),
+      "component" => "receiptDrawer",
+      "label" => receipt_label(view, receipt),
+      "receipt" => %{"@path" => receipt.path},
+      "presentation" => if(placed?, do: "pane", else: "drawer"),
+      "closeAction" => %{
+        "label" => t(view, msg("Close")),
+        "action" => "context_clear",
+        "context" => receipt_context(view, %{"context" => to_string(receipt.context)})
+      },
+      "strings" => AshA2ui.Receipt.strings(view.l10n)
+    }
+  end
+
+  defp receipt_label(view, receipt),
+    do: AshA2ui.Experience.component_label(view, receipt.component, receipt.name)
+
+  defp receipt_context(view, context),
+    do: context |> put_query_binding(view) |> put_contexts_binding(view)
+
+  defp receipt_select(view, address) do
+    # The compiler checked that every receipt of the surface has one context.
+    [%{context: context} | _same] = view.receipts
+    receipt_context(view, %{"context" => to_string(context), "value" => %{"@path" => address}})
+  end
+
+  defp receipt_button_label(view, field) do
+    t(view, msg("Receipt for %{field}"), field: detail_field_label(view, field))
+  end
+
+  # A receipt explains a value of the world it reads: a component of the other
+  # one (`world :live`) has no button to it.
+  defp receipt_sources(view, %{component: component} = scope) do
+    names = Map.get(scope, :fields) || component.fields
+
+    if Enum.any?(view.receipts, &(&1.component.world != component.world)),
+      do: %{},
+      else: AshA2ui.Receipt.sources(view.fields, names, AshA2ui.Matrix.beside(component))
+  end
+
+  # Catalog 3.53: a field with a receipt is drawn with a button that selects
+  # its address: `receipt` is the entry, shaped like a rowActions entry, and
+  # `receiptAddress` binds the address, without which there is no button.
+  defp put_receipt_action(display, view, sources, field, binding, base) do
+    if Map.has_key?(sources, field) do
+      address = "#{base}_receipt_#{field}/0/address"
+
+      Map.merge(display, %{
+        "receipt" => %{
+          "label" => receipt_button_label(view, field),
+          "action" => "context_select",
+          "context" => receipt_select(view, address)
+        },
+        "receiptAddress" => %{binding => address}
+      })
+    else
+      display
+    end
+  end
+
+  # Catalog 3.62: the value's mark, the `{mark, label}` its record carries
+  # (`AshA2ui.Mark`). 3.64: its assurance and its disagreement, each a
+  # `{value, label}` (`AshA2ui.Gauge`). 3.67: the value against its limit
+  # (`AshA2ui.Meter`). 3.71: what each source says of it (`AshA2ui.Claims`). 3.76:
+  # its yes or its no (`AshA2ui.Sign`).
+  defp put_mark(display, marks, field, binding, base) do
+    for channel <- channels(marks, field), into: display do
+      {to_string(channel), %{binding => "#{base}_#{channel}_#{field}"}}
+    end
+  end
+
+  # Catalog 3.77: the title's gauges at the foot of its row.
+  defp put_gauge_place(column, %{title: field, gauges: :foot}, field),
+    do: Map.put(column, "gaugePlace", "foot")
+
+  defp put_gauge_place(column, _layout, _field), do: column
+
+  # Catalog 3.81: the title's mark beside it, as its sign.
+  defp put_mark_place(column, %{title: field, mark_place: :beside}, field),
+    do: Map.put(column, "markPlace", "beside")
+
+  defp put_mark_place(column, _layout, _field), do: column
+
+  # What the record says is of the value it holds. A change that is not saved is
+  # drawn in its place, and nothing vouches for that one.
+  defp put_mark_unsaved(display, view)
+       when is_map_key(display, "edit") or is_map_key(display, "preview") do
+    for channel <- AshA2ui.Mark.channels(),
+        channel not in [:claims, :sign] and is_map_key(display, to_string(channel)),
+        into: display,
+        do: {"#{channel}Unsaved", not_known(channel, view.l10n)}
+  end
+
+  defp put_mark_unsaved(display, _view), do: display
+
+  defp not_known(:mark, l10n), do: AshA2ui.Mark.label(:unknown, l10n)
+  defp not_known(:meter, l10n), do: AshA2ui.Meter.unknown(l10n)["words"]
+  defp not_known(kind, l10n), do: AshA2ui.Gauge.label(kind, nil, l10n)
+
+  defp channels(marks, field),
+    do: Enum.filter(AshA2ui.Mark.channels(), &Map.has_key?(marks, {&1, field}))
+
+  defp mark_sources(view, %{component: component} = scope) do
+    names = Map.get(scope, :fields) || component.fields
+    AshA2ui.Mark.sources(view.fields, names, AshA2ui.Matrix.beside(component))
+  end
+
+  # The basic catalog has no outline, ticks or bar to draw: each is its words,
+  # beside the value. The ids for the value's row, and the components.
+  defp basic_mark(marks, field, owner, base) do
+    texts =
+      for channel <- channels(marks, field) do
+        %{
+          "id" => "#{owner}_#{channel}",
+          "component" => "Text",
+          "text" => %{"@path" => "#{base}_#{channel}_#{field}/label"},
+          "variant" => "caption"
+        }
+      end
+
+    {Enum.map(texts, & &1["id"]), texts}
+  end
+
+  # The basic composition's button, in a slot the record fills when the value
+  # has an address: the ids for the value's row, and the components.
+  defp basic_receipt_button(view, scope, field, owner, base) do
+    if Map.has_key?(receipt_sources(view, scope), field),
+      do: basic_receipt_slot(view, field, owner, "#{base}_receipt_#{field}"),
+      else: {[], []}
+  end
+
+  defp basic_receipt_slot(view, field, owner, path) do
+    id = "#{owner}_receipt"
+
+    {[id],
+     [
+       %{
+         "id" => id,
+         "component" => "List",
+         "children" => %{"componentId" => "#{id}_button", "path" => path}
+       },
+       %{
+         "id" => "#{id}_button",
+         "component" => "Button",
+         "variant" => "borderless",
+         "child" => "#{id}_text",
+         "action" => ash_action("context_select", receipt_select(view, "address"), "#{id}_button")
+       },
+       %{
+         "id" => "#{id}_text",
+         "component" => "Text",
+         "text" => receipt_button_label(view, field)
+       }
+     ]}
+  end
+
+  # The basic composition: what the receipt has to say as a whole, its steps
+  # as a list, each with its rows under it, where it was cut, and the way back.
+  defp basic_receipt_components(view, receipt) do
+    base = receipt_id(receipt.component)
+    path = receipt.path
+
+    [
+      %{
+        "id" => base,
+        "component" => "Column",
+        "children" => Enum.map(~w(heading subject notices steps cut close), &"#{base}_#{&1}")
+      },
+      %{
+        "id" => "#{base}_heading",
+        "component" => "Text",
+        "text" => heading(2, receipt_label(view, receipt))
+      },
+      %{
+        "id" => "#{base}_subject",
+        "component" => "Text",
+        "text" => %{"@path" => "#{path}/subject"}
+      },
+      %{
+        "id" => "#{base}_notices",
+        "component" => "List",
+        "children" => %{"componentId" => "#{base}_notice", "path" => "#{path}/notices"}
+      },
+      %{"id" => "#{base}_notice", "component" => "Text", "text" => %{"@path" => "text"}},
+      %{
+        "id" => "#{base}_steps",
+        "component" => "List",
+        "children" => %{"componentId" => "#{base}_step", "path" => "#{path}/steps"}
+      },
+      %{
+        "id" => "#{base}_step",
+        "component" => "Column",
+        "children" => ["#{base}_step_title", "#{base}_step_rows"]
+      },
+      %{
+        "id" => "#{base}_step_title",
+        "component" => "Text",
+        "text" => heading(3, %{"@path" => "title"})
+      },
+      %{
+        "id" => "#{base}_step_rows",
+        "component" => "List",
+        "children" => %{"componentId" => "#{base}_row", "path" => "rows"}
+      },
+      %{
+        "id" => "#{base}_row",
+        "component" => "Row",
+        "children" => ["#{base}_row_label", "#{base}_row_text"]
+      },
+      %{
+        "id" => "#{base}_row_label",
+        "component" => "Text",
+        "text" => %{"@path" => "label"},
+        "variant" => "caption"
+      },
+      %{"id" => "#{base}_row_text", "component" => "Text", "text" => %{"@path" => "text"}},
+      %{"id" => "#{base}_cut", "component" => "Text", "text" => %{"@path" => "#{path}/cut"}},
+      %{
+        "id" => "#{base}_close",
+        "component" => "Button",
+        "child" => "#{base}_close_text",
+        "action" =>
+          ash_action(
+            "context_clear",
+            receipt_context(view, %{"context" => to_string(receipt.context)}),
+            "#{base}_close"
+          )
+      },
+      %{"id" => "#{base}_close_text", "component" => "Text", "text" => t(view, msg("Close"))}
+    ]
+  end
+
   defp table_export_components(_view, %{export: nil}, _sfx), do: []
 
   defp table_export_components(view, table, sfx) do
@@ -5781,6 +8542,9 @@ defmodule AshA2ui.Encoder do
       :check_box ->
         Map.put(base, "component", "CheckBox")
 
+      :file_upload ->
+        file_upload(view, field_name, base)
+
       :choice_picker ->
         base
         |> Map.put("component", "ChoicePicker")
@@ -5794,13 +8558,53 @@ defmodule AshA2ui.Encoder do
         |> Map.put("enableTime", not date_only?(view.resource, field_name))
 
       _text_field ->
-        text_field = Map.put(base, "component", "TextField")
+        text_field =
+          base
+          |> Map.put("component", "TextField")
+          |> maybe_put("placeholder", argument_placeholder(view, field_name))
 
         if numeric?(view.resource, field_name) do
           Map.put(text_field, "variant", "number")
         else
           text_field
         end
+    end
+  end
+
+  # Catalog 3.41: a form field that takes files (AshA2ui.Upload). The
+  # admin fileUpload binds the files' descriptions at /form/<field> (and,
+  # like the admin inputs, reads /errors/<field> itself); the basic catalog
+  # has no upload input and draws nothing.
+  defp file_upload(view, field_name, base) do
+    case view.uploads do
+      %{^field_name => upload} ->
+        if Experience.admin?(view) do
+          argument = Map.get(view.arguments, field_name)
+
+          base
+          |> Map.put("component", "fileUpload")
+          |> Map.merge(
+            AshA2ui.Upload.props(
+              upload,
+              view.l10n,
+              argument && argument.placeholder,
+              argument && argument.help
+            )
+          )
+        else
+          %{"id" => base["id"], "component" => "Column", "children" => []}
+        end
+
+      _not_an_upload ->
+        %{"id" => base["id"], "component" => "Column", "children" => []}
+    end
+  end
+
+  # An action argument's declared placeholder (`argument` entity), translated.
+  defp argument_placeholder(view, name) do
+    case view.arguments do
+      %{^name => %{placeholder: placeholder}} -> placeholder
+      _undeclared -> nil
     end
   end
 
@@ -5962,6 +8766,23 @@ defmodule AshA2ui.Encoder do
     end
   end
 
+  # A form bound to a context opens on its record (`AshA2ui.ContextForm`):
+  # its state, built with the record, replaces the form's and the panel's
+  # initial values (`:context_form_state`, from `AshA2ui.Info`).
+  defp put_context_form_state(value, opts) do
+    case Keyword.get(opts, :context_form_state) do
+      nil ->
+        value
+
+      state ->
+        Enum.reduce(state, value, fn
+          {"/form", form}, acc -> Map.put(acc, "form", form)
+          {"/select", select}, acc -> Map.put(acc, "select", select)
+          {"/ui/" <> key, ui}, acc -> put_in(acc, ["ui", key], ui)
+        end)
+    end
+  end
+
   # --- experience-layer state ---
 
   # The experience layer's part of the initial data model: the `/ui`
@@ -5970,23 +8791,21 @@ defmodule AshA2ui.Encoder do
   # query state. Sentinels are re-derived from the rows at hand, so explicit
   # `:query_state` opts (states carried from the client) are adorned the
   # same way.
-  defp put_experience_state(value, view) do
+  defp put_experience_state(value, view, opts) do
     value
     |> Map.update!("ui", &Map.merge(&1, Experience.ui_data(view)))
-    |> put_empty_state(view)
+    |> put_empty_state(view, opts)
     |> put_pagination_sentinels(view)
   end
 
-  defp put_empty_state(value, view) do
+  defp put_empty_state(value, view, opts) do
     Enum.reduce(view.tables, value, fn table, acc ->
-      sfx = table_suffix(view, table)
-      rows = rows_at(value, view, table)
-
-      acc
-      |> Map.put("_empty_visible#{sfx}", Experience.sentinel(rows == []))
-      |> Map.put("_empty_message#{sfx}", Experience.empty_message(view, table))
+      rows = if unread?(table, opts), do: :unread, else: rows_at(value, view, table)
+      Map.merge(acc, Experience.empty_data(view, table, rows))
     end)
   end
+
+  defp unread?(table, opts), do: table.name in Keyword.get(opts, :unread, [])
 
   defp put_pagination_sentinels(value, view) do
     query_tables = Enum.filter(view.tables, & &1.query)
@@ -6044,8 +8863,30 @@ defmodule AshA2ui.Encoder do
       Map.put(
         value,
         String.trim_leading(AshA2ui.Matrix.path(table), "/"),
-        matrix_data(view, table, rows_at(value, view, table))
+        matrix_data(view, table, rows_at(value, view, table), state_at(value, view, table))
       )
+    end)
+    |> without_places(view)
+  end
+
+  defp state_at(_value, _view, %{query: nil}), do: nil
+
+  defp state_at(value, view, table) do
+    if ResolvedView.multi_table?(view),
+      do: value["query"][to_string(table.name)],
+      else: value["query"]
+  end
+
+  # The records as they are sent: what only the grid of a matrix needs is in it.
+  defp without_places(value, view) do
+    multi? = ResolvedView.multi_table?(view)
+
+    Enum.reduce(view.tables, value, fn table, value ->
+      at = if multi?, do: ["records", to_string(table.name)], else: ["records"]
+
+      if AshA2ui.Matrix.matrix?(table),
+        do: update_in(value, at, &AshA2ui.Matrix.records(table, &1 || [])),
+        else: value
     end)
   end
 
@@ -6053,7 +8894,7 @@ defmodule AshA2ui.Encoder do
   # The grid of a matrix table over its serialized rows, with the field
   # labels this surface shows (shared with AshA2ui.ActionHandler's refresh).
   @spec matrix_data(ResolvedView.t(), ResolvedView.table(), [map]) :: map
-  def matrix_data(view, table, rows) do
+  def matrix_data(view, table, rows, query_state \\ nil) do
     config = table.matrix
 
     labels =
@@ -6063,21 +8904,28 @@ defmodule AshA2ui.Encoder do
            Label.resolve(view.l10n, nil, field)}
       end)
 
-    AshA2ui.Matrix.data(table, rows, labels, view.l10n)
+    AshA2ui.Matrix.data(table, rows, labels, view.l10n, query_state)
   end
 
-  # Board lanes carry their total at the reserved /_lane_total_<lane> path
-  # (see AshA2ui.Board); a no-op on surfaces without boards.
+  # Board lanes, and groups over a table's own rows, carry their total at
+  # the reserved /_lane_total_<lane> path (see AshA2ui.Board); a no-op on
+  # surfaces without either.
   # A swimlaned board adds its swimlane-row and stage-column totals (sums of
   # their cells') and each swimlane's tone at /_swimlane_tone_<swimlane>.
-  defp put_lane_totals(value, view) do
-    lanes = Enum.filter(view.tables, &AshA2ui.Board.lane?/1)
+  defp put_lane_totals(value, view, opts) do
+    lanes = Enum.filter(view.tables, &AshA2ui.Board.counted?/1)
 
     totals =
       Map.new(lanes, fn table ->
         rows = rows_at(value, view, table)
         state = table.query && get_in(value, ["query", to_string(table.name)])
-        {table.name, AshA2ui.Board.total_text(length(rows), state)}
+
+        text =
+          if unread?(table, opts),
+            do: AshA2ui.Board.unknown_total(view.l10n),
+            else: AshA2ui.Board.total_text(length(rows), state)
+
+        {table.name, text}
       end)
 
     lane_totals = Map.new(lanes, &{"_lane_total_#{&1.name}", Map.fetch!(totals, &1.name)})
@@ -6124,10 +8972,16 @@ defmodule AshA2ui.Encoder do
           view.fields |> Map.values() |> Enum.reject(& &1.hidden) |> Enum.map(& &1.name)
       end
 
-    row = field_values(view, record, [:id | field_names] ++ AshA2ui.Matrix.fields(table))
+    row =
+      ResolvedView.display_values(
+        view,
+        record,
+        [:id | field_names] ++ AshA2ui.Matrix.fields(table)
+      )
 
     row
     |> Map.merge((table && AshA2ui.Conditions.row_visibility(view, table, record)) || %{})
+    |> Map.merge(AshA2ui.Refusal.row_data(table, record, view.l10n))
     |> Map.merge(
       AshA2ui.RowLayout.badge_data(table && table.component.row_layout, record, view.l10n)
     )
@@ -6136,13 +8990,24 @@ defmodule AshA2ui.Encoder do
     )
     |> Map.merge(AshA2ui.Links.row_data(links, record, row))
     |> Map.merge(AshA2ui.Bulk.row_data(table))
+    |> Map.merge(step_bar_row_data(view, table, record))
     |> Map.merge(AshA2ui.Calendar.row_data(table, record))
     |> Map.merge(AshA2ui.Timeline.row_data(table, record))
     |> Map.merge(primary_action_data(view, table, record))
+    |> Map.merge(row_link_data(table, record))
     |> Map.merge(review_row_data(view, field_names, record))
     |> Map.merge(ResolvedView.detail_field_action_data(view, record, field_names))
     |> Map.merge(ResolvedView.pairs_data(view, record, field_names))
+    |> Map.merge(ResolvedView.receipt_data(view, record, field_names, beside(table)))
+    |> ResolvedView.put_marks(view, record, field_names, beside(table))
+    |> AshA2ui.Matrix.put_place(view, table, record)
   end
+
+  defp beside(%{component: component}), do: AshA2ui.Matrix.beside(component)
+
+  # Catalog 3.39: the row's own address for the table's `row_link`.
+  defp row_link_data(%{component: component}, record),
+    do: AshA2ui.RowLink.row_data(Map.get(component, :row_link), record)
 
   # Catalog 3.3: the review of each review field a row draws, at the
   # `_review_<field>` its column binds (`nil` for a row with none).
@@ -6156,166 +9021,6 @@ defmodule AshA2ui.Encoder do
     AshA2ui.Review.data(record, fields, view.l10n)
   end
 
-  # The row's fields, plus the values of rewritten choices at `_values`
-  # (absent when there are none) and the masked fields' reasons at
-  # `_masked` (absent when none are forbidden).
-  defp field_values(view, record, names) do
-    {row, choice_values, masked_fields} =
-      names
-      |> Enum.uniq()
-      |> Enum.reduce({%{}, %{}, []}, fn name, {row, choice_values, masked_fields} ->
-        key = to_string(name)
-
-        case field_value(view, record, name) do
-          {:choice, value, label} ->
-            {Map.put(row, key, label), Map.put(choice_values, key, value), masked_fields}
-
-          {:value, value} ->
-            {Map.put(row, key, value), choice_values, masked_fields}
-
-          {:masked, text} ->
-            {Map.put(row, key, text), choice_values, [name | masked_fields]}
-        end
-      end)
-
-    row =
-      if choice_values == %{},
-        do: row,
-        else: Map.put(row, "_values", choice_values)
-
-    Map.merge(row, Masked.row_data(Enum.reverse(masked_fields), view.l10n))
-  end
-
-  # `source` columns read through the loaded relationship path (nil-safe: a
-  # nil or unloaded relationship serializes to ""); plain fields read the
-  # record key directly. A forbidden field — a forbidden leaf, or any
-  # forbidden step of a source walk — comes back as `{:masked, text}`: the
-  # masked word, and the record's `_masked/<field>` reason (see
-  # `AshA2ui.Masked`). A declared choice comes back as both its value and
-  # its label (`{:choice, value, label}`), anything else as
-  # `{:value, value}`.
-  defp field_value(view, record, name) do
-    case view.fields[name] do
-      %{source: [_ | _] = source} ->
-        source_value(view, record, source)
-
-      field ->
-        case AshA2ui.Links.virtual_value(field, record) do
-          {:ok, value} ->
-            {:value, value}
-
-          :not_virtual ->
-            # The record's own resource: a related table's rows are not the surface's.
-            record
-            |> Map.get(name)
-            |> stored_value(view, record, name)
-        end
-    end
-  end
-
-  defp source_value(view, record, source) do
-    if Masked.forbidden_source?(record, source) do
-      {:masked, Masked.text(view.l10n)}
-    else
-      {:value, record |> walk_source(source) |> source_safe()}
-    end
-  end
-
-  # A forbidden field masks; anything else serializes and may rewrite to a
-  # labelled choice.
-  defp stored_value(value, view, record, name) do
-    if Masked.masked?(value) do
-      {:masked, Masked.text(view.l10n)}
-    else
-      value
-      |> json_safe()
-      |> humanize_choice(view, record.__struct__, name)
-    end
-  end
-
-  # An enum reaches the wire as its bare atom name, so a grid cell read
-  # `direct_user_and_team` while the form picker for the SAME field, on the same
-  # surface, read "Direct user and team" -- `choice_options/2` has always
-  # labelled these. This is that treatment on the display side: one vocabulary
-  # per field rather than two.
-  #
-  # `Ash.Type.Enum.label/1` first, so an enum that declares its own words keeps
-  # them; humanized underscores otherwise. Only values the field actually
-  # declares are rewritten, so anything unrecognised passes through untouched
-  # rather than being mangled by a guess.
-  #
-  # The cell shows the label, so a client that keys its own words by value (a
-  # translated label, a status detail line) gets the value too: rows carry it
-  # at the reserved `_values/<field>` key, for rewritten fields only.
-  defp humanize_choice(value, view, resource, name) when is_binary(value) do
-    case choice_labels(view, resource, name) do
-      %{^value => label} -> {:choice, value, label}
-      _ -> {:value, value}
-    end
-  end
-
-  defp humanize_choice(value, _view, _resource, _name), do: {:value, value}
-
-  defp choice_labels(view, resource, name) do
-    resource
-    |> AshA2ui.TypeMapper.choices(name, view.l10n)
-    |> Map.new(fn {value, label} -> {to_string(value), label} end)
-  end
-
-  defp walk_source(record, [attribute]), do: Map.get(record, attribute)
-
-  defp walk_source(record, [relationship | rest]) do
-    case Map.get(record, relationship) do
-      %Ash.NotLoaded{} -> nil
-      nil -> nil
-      related -> walk_source(related, rest)
-    end
-  end
-
-  defp source_safe(nil), do: ""
-  defp source_safe(value), do: json_safe(value)
-
-  # A calculation/aggregate that slipped past `loads` must not leak an
-  # inspect()-ed struct onto the wire.
-  defp json_safe(%Ash.NotLoaded{}), do: nil
-  defp json_safe(%Ash.ForbiddenField{}), do: nil
-  defp json_safe(%Ash.CiString{} = ci), do: to_string(ci)
-  defp json_safe(%Decimal{} = decimal), do: Decimal.to_string(decimal)
-  defp json_safe(%Date{} = date), do: Date.to_iso8601(date)
-  defp json_safe(%DateTime{} = datetime), do: DateTime.to_iso8601(datetime)
-  defp json_safe(%NaiveDateTime{} = naive), do: NaiveDateTime.to_iso8601(naive)
-  defp json_safe(%Time{} = time), do: Time.to_iso8601(time)
-
-  defp json_safe(value) when is_atom(value) and not is_boolean(value) and not is_nil(value),
-    do: to_string(value)
-
-  # A struct whose type has no Jason implementation (a MapSet from a custom
-  # Ash type, a value type a host lib introduced...) and any tuple (an
-  # Ash.Type.Tuple value) cannot reach the JSON wire. Rather than crashing
-  # the transport with a Jason.EncodeError — or silently vanishing — render
-  # a readable placeholder naming the type, so the surface author can pick a
-  # renderable field or add a Jason implementation. (Jason's fallback Any
-  # implementation is exactly the one that raises for unimplemented structs,
-  # so an explicit implementation — derived or hand-written — is honored.)
-  # Nested positions inside maps/lists are not walked: those shapes are the
-  # reserved-path contract.
-  defp json_safe(value) when is_struct(value) do
-    if Jason.Encoder.impl_for(value) == Jason.Encoder.Any do
-      unsupported_type(value)
-    else
-      value
-    end
-  end
-
-  defp json_safe(value) when is_tuple(value), do: unsupported_type(value)
-
-  defp json_safe(value), do: value
-
-  defp unsupported_type(value) when is_struct(value),
-    do: "unsupported type: #{value.__struct__ |> Module.split() |> List.last()}"
-
-  defp unsupported_type(_value), do: "unsupported type: tuple"
-
   # A library-owned string for the reader, translated with the surface's
   # translator (see AshA2ui.L10n). Every chrome literal passes through here
   # exactly once, where it is emitted.
@@ -6325,6 +9030,9 @@ defmodule AshA2ui.Encoder do
   # stays `nil`.
   defp translate_declared(_l10n, nil), do: nil
   defp translate_declared(l10n, text), do: Label.translate(l10n, text)
+
+  defp counted_declared(_l10n, nil), do: nil
+  defp counted_declared(l10n, text), do: L10n.counted(l10n, text)
 
   defp prompt_title(view, action, setting),
     do:

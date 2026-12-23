@@ -4,7 +4,8 @@ defmodule AshA2ui.MixProject do
   @version "0.1.0"
 
   @description """
-  An Ash extension that generates A2UI (Agent to UI) 1.0 payloads from Ash resources.
+  Declare a screen for an Ash resource and serve it to any A2UI 1.0 renderer. Tables and forms run your Ash
+  actions under your policies.
   """
 
   def project do
@@ -22,6 +23,8 @@ defmodule AshA2ui.MixProject do
       aliases: aliases(),
       deps: deps(),
       elixirc_paths: elixirc_paths(Mix.env()),
+      # Loaded by the test that uses it.
+      test_ignore_filters: ["test/live/page.exs"],
       dialyzer: [plt_add_apps: [:ash, :mix]],
       docs: &docs/0,
       description: @description,
@@ -96,6 +99,11 @@ defmodule AshA2ui.MixProject do
         {"README.md", title: "Home"},
         "documentation/tutorials/getting-started-with-ash-a2ui.md",
         "documentation/topics/what-is-ash-a2ui.md",
+        "documentation/topics/dsl-tour.md",
+        "documentation/topics/tours.md",
+        "documentation/topics/localization.md",
+        "documentation/topics/coverage-and-roadmap.md",
+        "documentation/topics/development.md",
         "documentation/topics/a2ui-1-0.md",
         "documentation/topics/rendering-clients.md",
         "documentation/topics/external-transports.md",
@@ -141,12 +149,39 @@ defmodule AshA2ui.MixProject do
           AshA2ui.Action,
           AshA2ui.Sections,
           AshA2ui.Board,
+          AshA2ui.Board.Counts,
           AshA2ui.Calendar,
           AshA2ui.Diagram,
           AshA2ui.Diagram.Source,
           AshA2ui.DocumentPane,
           AshA2ui.Editable,
           AshA2ui.Export,
+          AshA2ui.Mark,
+          AshA2ui.Evidence,
+          AshA2ui.Gauge,
+          AshA2ui.Meter,
+          AshA2ui.Claims,
+          AshA2ui.Sign,
+          AshA2ui.Refusal,
+          AshA2ui.Effects,
+          AshA2ui.Receipt,
+          AshA2ui.Receipt.Address,
+          AshA2ui.Receipt.Source,
+          AshA2ui.LogTail,
+          AshA2ui.LogTail.Source,
+          AshA2ui.Graph,
+          AshA2ui.Graph.Source,
+          AshA2ui.Diff,
+          AshA2ui.Diff.Source,
+          AshA2ui.Tree,
+          AshA2ui.Tree.Source,
+          AshA2ui.Tape,
+          AshA2ui.Tape.Source,
+          AshA2ui.World,
+          AshA2ui.World.Provider,
+          AshA2ui.World.Source,
+          AshA2ui.World.Refused,
+          AshA2ui.World.Plug,
           AshA2ui.Manifest
         ],
         Encoding: [
@@ -160,6 +195,7 @@ defmodule AshA2ui.MixProject do
         ],
         "LiveView Transport": [
           AshA2ui.LiveRenderer,
+          AshA2ui.Refresh,
           AshA2ui.Presence,
           AshA2ui.PresenceBar,
           AshA2ui.Combobox,
@@ -180,7 +216,12 @@ defmodule AshA2ui.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:ash, "~> 3.0"},
+      {:ash, "~> 3.39"},
+      # Every configuration read goes through ScopedEnv.get_env/3: outside a
+      # test build that is Application.get_env/3, and a test build with
+      # `config :scoped_env, process_overrides?: true` lets a test change a key
+      # for its own process tree and run async.
+      {:scoped_env, github: "lukegalea/scoped_env", tag: "v0.3.0"},
       # State-machine introspection for the canvas graph (A2UI-102) — strictly
       # optional, exactly like phoenix_live_view below: the canvas
       # introspects AshStateMachine resources only when the extension is
@@ -188,6 +229,11 @@ defmodule AshA2ui.MixProject do
       # degradation) otherwise.
       {:ash_state_machine, "~> 0.2", optional: true},
       {:igniter, "~> 0.5", only: [:dev, :test]},
+      # Dev-and-test-only: the laws judge (`mix ash_agent.laws`), run by
+      # scripts/iron-laws.sh in CI. runtime: false keeps it out of consumers'
+      # dependency graphs.
+      {:ash_agent_tools,
+       github: "lukegalea/ash_agent_tools", only: [:dev, :test], runtime: false},
       {:simple_sat, "~> 0.1", only: [:dev, :test], runtime: false},
       {:jsv, "~> 0.27", only: :test},
       # no :only — reactor (via ash) requires jason in all envs anyway
@@ -209,7 +255,10 @@ defmodule AshA2ui.MixProject do
       {:tz, "~> 0.28", only: :test},
       # Exercises the `gettext_backend:` translator against a real backend.
       # The library itself never depends on gettext (see AshA2ui.L10n).
-      {:gettext, "~> 0.26 or ~> 1.0", only: :test}
+      {:gettext, "~> 0.26 or ~> 1.0", only: :test},
+      # The records of the tests over a live connection (test/live,
+      # scripts/live-tests.sh), which `mix test` leaves out.
+      {:ash_postgres, "~> 2.6", only: :test}
     ] ++ phoenix_deps()
   end
 

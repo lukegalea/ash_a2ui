@@ -7,6 +7,9 @@
 # to October 2026 through the carried query state, so the fixtures do not
 # depend on the day they are recorded.
 
+Code.require_file("recording.exs", __DIR__)
+alias AshA2ui.Probe.Recording
+
 alias AshA2ui.ActionHandler
 alias AshA2ui.Test.Calendar.{Event, MonthUI, SwitchUI}
 
@@ -19,16 +22,19 @@ for {title, starts_on, ends_on, status} <- [
       {"Roof inspection", ~D[2026-11-04], nil, :booked},
       {"Year-end walk", ~D[2026-12-09], nil, :cancelled}
     ] do
-  Ash.create!(Event, %{title: title, starts_on: starts_on, ends_on: ends_on, status: status, team: "red"},
-    authorize?: false
-  )
+  Recording.create!(Event, %{
+    title: title,
+    starts_on: starts_on,
+    ends_on: ends_on,
+    status: status,
+    team: "red"
+  })
 end
 
 # Another team's event on a marked day: never read for this actor.
-Ash.create!(Event, %{title: "Blue team only", starts_on: ~D[2026-10-03], team: "blue"}, authorize?: false)
+Recording.create!(Event, %{title: "Blue team only", starts_on: ~D[2026-10-03], team: "blue"})
 
-out = "priv/js/probe/fixtures"
-write = fn name, messages -> File.write!(Path.join(out, name), Jason.encode!(%{messages: messages})) end
+write = fn name, messages -> Recording.write!(name, %{messages: messages}) end
 october = %{"window" => %{"anchor" => "2026-10-01", "selected" => ""}, "page" => 1}
 
 envelope = fn name, context ->
@@ -59,10 +65,14 @@ for catalog <- [:admin_v1, :basic] do
   Application.put_env(:ash_a2ui, :catalog, catalog)
   prefix = if catalog == :admin_v1, do: "calendar_admin", else: "calendar_basic"
 
-  write.("#{prefix}_payload.json", AshA2ui.Info.build_surface(MonthUI, actor: actor, query_state: october))
-  write.("#{prefix}_pick_payload.json", reply.(%{"date" => "2026-10-16"}))
-  write.("#{prefix}_november_payload.json", reply.(%{"anchor" => "2026-11-01"}))
-  write.("#{prefix}_december_payload.json", reply.(%{"anchor" => "2026-12-01"}))
+  write.(
+    "#{prefix}_payload",
+    AshA2ui.Info.build_surface(MonthUI, actor: actor, query_state: october)
+  )
+
+  write.("#{prefix}_pick_payload", reply.(%{"date" => "2026-10-16"}))
+  write.("#{prefix}_november_payload", reply.(%{"anchor" => "2026-11-01"}))
+  write.("#{prefix}_december_payload", reply.(%{"anchor" => "2026-12-01"}))
 end
 
 # The month/week/day switch (SwitchUI), under the admin catalog: the October
@@ -88,7 +98,10 @@ switch_envelope = fn context ->
   }
 end
 
-write.("calendar_switch_payload.json", AshA2ui.Info.build_surface(SwitchUI, actor: actor, query_state: october))
+write.(
+  "calendar_switch_payload",
+  AshA2ui.Info.build_surface(SwitchUI, actor: actor, query_state: october)
+)
 
 {_tag, week} =
   ActionHandler.handle(
@@ -100,7 +113,7 @@ write.("calendar_switch_payload.json", AshA2ui.Info.build_surface(SwitchUI, acto
     actor: actor
   )
 
-write.("calendar_switch_week_payload.json", week)
+write.("calendar_switch_week_payload", week)
 
 Application.delete_env(:ash_a2ui, :catalog)
-IO.puts("calendar fixtures written to #{out}")
+IO.puts("recorded")

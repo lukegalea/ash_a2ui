@@ -1,0 +1,254 @@
+{
+  "attributes": {
+    "column": "data-a2ui-column",
+    "action": "data-a2ui-action",
+    "component": "data-a2ui-id",
+    "row_id": "data-a2ui-row-id"
+  },
+  "module": "Elixir.AshA2ui.Test.ManifestTask",
+  "version": 2,
+  "title": "Manifest task",
+  "resource": "Elixir.AshA2ui.Test.ManifestTask",
+  "tables": [
+    {
+      "id": "open_tasks",
+      "label": "Open tasks",
+      "display": "list",
+      "columns": [
+        {
+          "label": "Task",
+          "name": "title"
+        },
+        {
+          "label": "Status",
+          "name": "status"
+        },
+        {
+          "label": "Note",
+          "name": "note"
+        }
+      ],
+      "resource": "Elixir.AshA2ui.Test.ManifestTask",
+      "query": {
+        "name": "open_query",
+        "default_preset": "live",
+        "default_sort": [],
+        "page_size": 25,
+        "preset_picker_label": "View"
+      },
+      "read_action": "read",
+      "records_path": "/records/open_tasks",
+      "presets": [
+        {
+          "label": "Live",
+          "name": "live",
+          "filter": [
+            {
+              "value": "open",
+              "op": "eq",
+              "field": "status"
+            },
+            {
+              "value": null,
+              "op": "is_nil",
+              "field": "archived_at"
+            }
+          ],
+          "read_action": "read"
+        },
+        {
+          "label": "Archived",
+          "name": "archived",
+          "filter": [],
+          "read_action": "archived"
+        }
+      ],
+      "context_filter": [],
+      "require_context": [],
+      "row_actions": [
+        "open_tasks.complete",
+        "open_tasks.annotate",
+        "open_tasks.discard",
+        "open_tasks.purge"
+      ],
+      "sectioned": false,
+      "component_id": "data_grid_open_tasks",
+      "row_frame": {
+        "selector": "[data-a2ui-row-id]",
+        "visible_only": true
+      }
+    },
+    {
+      "id": "done_tasks",
+      "label": "Done tasks",
+      "display": "list",
+      "columns": [
+        {
+          "label": "Task",
+          "name": "title"
+        },
+        {
+          "label": "Status",
+          "name": "status"
+        }
+      ],
+      "resource": "Elixir.AshA2ui.Test.ManifestTask",
+      "query": null,
+      "read_action": "done",
+      "records_path": "/records/done_tasks",
+      "presets": [],
+      "context_filter": [],
+      "require_context": [],
+      "row_actions": [
+        "done_tasks.reopen"
+      ],
+      "sectioned": false,
+      "component_id": "data_grid_done_tasks",
+      "row_frame": {
+        "selector": "[data-a2ui-row-id]",
+        "visible_only": true
+      }
+    }
+  ],
+  "surface_id": "manifest_tasks",
+  "row_actions": [
+    {
+      "id": "open_tasks.complete",
+      "label": "Mark done",
+      "table": "open_tasks",
+      "confirm": null,
+      "via": false,
+      "resource": "Elixir.AshA2ui.Test.ManifestTask",
+      "prompt_title": null,
+      "prompt_fields": [],
+      "visible_when": [
+        {
+          "value": "open",
+          "op": "eq",
+          "field": "status"
+        },
+        {
+          "value": null,
+          "op": "is_nil",
+          "field": "archived_at"
+        }
+      ],
+      "ash_action": "complete",
+      "action_type": "update",
+      "confirm_label": null,
+      "selector": "[data-a2ui-action=\"complete\"]"
+    },
+    {
+      "id": "open_tasks.annotate",
+      "label": "Add note",
+      "table": "open_tasks",
+      "confirm": "prompt",
+      "via": false,
+      "resource": "Elixir.AshA2ui.Test.ManifestTask",
+      "prompt_title": "Annotate task",
+      "prompt_fields": [
+        {
+          "label": "Note",
+          "name": "note",
+          "type": "Elixir.Ash.Type.String",
+          "options": null,
+          "required": true,
+          "widget": "text_field",
+          "relationship": null
+        },
+        {
+          "label": "Priority",
+          "name": "priority",
+          "type": "Elixir.Ash.Type.Atom",
+          "options": [
+            {
+              "label": "Low",
+              "value": "low"
+            },
+            {
+              "label": "High",
+              "value": "high"
+            }
+          ],
+          "required": true,
+          "widget": "choice_picker",
+          "relationship": null
+        },
+        {
+          "label": "Urgent",
+          "name": "urgent",
+          "type": "Elixir.Ash.Type.Boolean",
+          "options": null,
+          "required": false,
+          "widget": "check_box",
+          "relationship": null
+        }
+      ],
+      "visible_when": [],
+      "ash_action": "annotate",
+      "action_type": "update",
+      "confirm_label": "Confirm",
+      "selector": "[data-a2ui-action=\"annotate\"]"
+    },
+    {
+      "id": "open_tasks.discard",
+      "label": "Discard",
+      "table": "open_tasks",
+      "confirm": "destructive",
+      "via": false,
+      "resource": "Elixir.AshA2ui.Test.ManifestTask",
+      "prompt_title": null,
+      "prompt_fields": [],
+      "visible_when": [],
+      "ash_action": "discard",
+      "action_type": "destroy",
+      "confirm_label": "Discard",
+      "selector": "[data-a2ui-action=\"discard\"]"
+    },
+    {
+      "id": "open_tasks.purge",
+      "label": "Purge",
+      "table": "open_tasks",
+      "confirm": null,
+      "via": false,
+      "resource": "Elixir.AshA2ui.Test.ManifestTask",
+      "prompt_title": null,
+      "prompt_fields": [],
+      "visible_when": [
+        {
+          "value": "done",
+          "op": "eq",
+          "field": "status"
+        }
+      ],
+      "ash_action": "purge",
+      "action_type": "update",
+      "confirm_label": null,
+      "selector": "[data-a2ui-action=\"purge\"]"
+    },
+    {
+      "id": "done_tasks.reopen",
+      "label": "Reopen",
+      "table": "done_tasks",
+      "confirm": "destructive",
+      "via": false,
+      "resource": "Elixir.AshA2ui.Test.ManifestTask",
+      "prompt_title": null,
+      "prompt_fields": [],
+      "visible_when": [
+        {
+          "value": [
+            "done"
+          ],
+          "op": "in",
+          "field": "status"
+        }
+      ],
+      "ash_action": "reopen",
+      "action_type": "update",
+      "confirm_label": "Reopen",
+      "selector": "[data-a2ui-action=\"reopen\"]"
+    }
+  ],
+  "catalog": "admin_v1"
+}

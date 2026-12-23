@@ -8,7 +8,11 @@ defmodule AshA2ui.Verifiers.VerifySaveBar do
       (nothing else would write its changes),
     * when the context's resource is resolvable: its `confirm`'s
       `then_action` is an update action of it, `then_visible` a field
-      of it, and a `show_while_waiting` field (3.14) a field of it.
+      of it, a `show_while_waiting` field (3.14) a field of it, and so is
+      a `show_always` field (3.93),
+    * each `saved_message_when` pair (3.98) names, once, a public boolean
+      attribute, calculation or aggregate of the bar's record (when
+      resolvable), with a message that is not blank.
 
   Raises `Spark.Error.DslError` on failure.
   """
@@ -69,15 +73,89 @@ defmodule AshA2ui.Verifiers.VerifySaveBar do
          )}
 
       context ->
-        with :ok <- verify_show_field(bar, context.resource, module) do
+        with :ok <- verify_show_field(bar, context.resource, module),
+             :ok <- verify_always_field(bar, context.resource, module),
+             :ok <- verify_saved_messages(bar, context.resource, module) do
           verify_confirm(bar.confirm, context.resource, module)
         end
     end
   end
 
-  defp verify_show_field(bar, resource, module) do
-    field = AshA2ui.SaveBar.show_field(bar)
+  defp verify_show_field(bar, resource, module),
+    do: verify_gate(AshA2ui.SaveBar.show_field(bar), :show_while_waiting, resource, module)
 
+  defp verify_always_field(bar, resource, module),
+    do: verify_gate(AshA2ui.SaveBar.always_field(bar), :show_always, resource, module)
+
+  # Catalog 3.98: each pair a field of the bar's record, named once, with
+  # a message.
+  defp verify_saved_messages(bar, resource, module) do
+    path = [:a2ui, :save_bar, :saved_message_when]
+
+    bar.saved_message_when
+    |> Enum.reduce_while({:ok, MapSet.new()}, fn {field, text}, {:ok, seen} ->
+      case saved_message_problem(field, text, seen, resource) do
+        nil ->
+          {:cont, {:ok, MapSet.put(seen, field)}}
+
+        problem ->
+          {:halt,
+           {:error,
+            DslError.exception(
+              module: module,
+              path: path,
+              message: "save_bar saved_message_when " <> problem
+            )}}
+      end
+    end)
+    |> case do
+      {:ok, _seen} -> :ok
+      error -> error
+    end
+  end
+
+  defp saved_message_problem(field, text, seen, resource) do
+    cond do
+      MapSet.member?(seen, field) ->
+        "names #{inspect(field)} more than once"
+
+      not is_binary(text) or String.trim(text) == "" ->
+        "#{inspect(field)} has a blank message"
+
+      not resolvable?(resource) ->
+        nil
+
+      true ->
+        saved_field_problem(field, field?(resource, field), resource)
+    end
+  end
+
+  # The field is read with the bar's record and its value sent to the
+  # client, and the message is said only on `true`: a public boolean.
+  defp saved_field_problem(field, nil, resource),
+    do:
+      "#{inspect(field)} is not an attribute, calculation or aggregate of " <>
+        inspect(resource)
+
+  defp saved_field_problem(field, %{public?: false}, resource),
+    do: "#{inspect(field)} is not public on #{inspect(resource)}"
+
+  defp saved_field_problem(field, found, resource) do
+    if boolean?(resource, found),
+      do: nil,
+      else: "#{inspect(field)} is not a boolean field of #{inspect(resource)}"
+  end
+
+  defp boolean?(resource, %Ash.Resource.Aggregate{} = aggregate) do
+    case ResourceInfo.aggregate_type(resource, aggregate) do
+      {:ok, type} -> Ash.Type.get_type(type) == Ash.Type.Boolean
+      _unresolved -> false
+    end
+  end
+
+  defp boolean?(_resource, %{type: type}), do: Ash.Type.get_type(type) == Ash.Type.Boolean
+
+  defp verify_gate(field, option, resource, module) do
     cond do
       is_nil(field) ->
         :ok
@@ -92,9 +170,9 @@ defmodule AshA2ui.Verifiers.VerifySaveBar do
         {:error,
          DslError.exception(
            module: module,
-           path: [:a2ui, :save_bar, :show_while_waiting],
+           path: [:a2ui, :save_bar, option],
            message:
-             "save_bar show_while_waiting #{inspect(field)} is not an attribute, " <>
+             "save_bar #{option} #{inspect(field)} is not an attribute, " <>
                "calculation or aggregate of #{inspect(resource)}"
          )}
     end

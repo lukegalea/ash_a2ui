@@ -6,7 +6,7 @@ defmodule AshA2ui.Adoption.ActionLabelsTest do
   humanized action name.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -48,8 +48,7 @@ defmodule AshA2ui.Adoption.ActionLabelsTest do
   end
 
   test "admin composition: rowActions entries carry the label" do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     by_id = components()
     labels = Map.new(by_id["data_grid"]["rowActions"], &{&1["label"], &1["context"]["action"]})

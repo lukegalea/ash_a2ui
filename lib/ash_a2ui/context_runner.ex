@@ -36,6 +36,7 @@ defmodule AshA2ui.ContextRunner do
   require Ash.Query
 
   alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.ReaderQuery
   alias AshA2ui.ResolvedView
 
   @typedoc "Sanitized selection state: only declared, selected contexts."
@@ -195,7 +196,7 @@ defmodule AshA2ui.ContextRunner do
   @spec apply_scope(Ash.Query.t(), [{atom, term}]) :: Ash.Query.t()
   def apply_scope(query, scope) do
     Enum.reduce(scope, query, fn {attribute, value}, query ->
-      Ash.Query.filter(query, ^ref(attribute) == ^value)
+      Ash.Query.filter(query, ^ReaderQuery.ref(attribute) == ^value)
     end)
   end
 
@@ -224,7 +225,7 @@ defmodule AshA2ui.ContextRunner do
           context
           |> base_query(view, selected, ash_opts)
           |> apply_search(context.search_fields, search)
-          |> Ash.Query.sort([{context.option_sort, :asc}])
+          |> ReaderQuery.sort([{context.option_sort, :asc}])
           |> Ash.Query.limit(context.option_limit)
 
         case Ash.read(query) do
@@ -252,8 +253,8 @@ defmodule AshA2ui.ContextRunner do
     query =
       context
       |> base_query(view, selected, ash_opts)
-      |> Ash.Query.filter(^ref(context.option_value) == ^value)
-      |> Ash.Query.load(loads)
+      |> Ash.Query.filter(^ReaderQuery.ref(context.option_value) == ^value)
+      |> AshA2ui.World.load(loads, ash_opts)
       |> Ash.Query.limit(1)
 
     case Ash.read(query) do
@@ -356,7 +357,7 @@ defmodule AshA2ui.ContextRunner do
 
   defp base_query(context, view, selected, ash_opts) do
     context.resource
-    |> Ash.Query.for_read(
+    |> AshA2ui.World.for_read(
       ResourceInfo.primary_action!(context.resource, :read).name,
       %{},
       destination_opts(context.resource, ash_opts)
@@ -380,7 +381,10 @@ defmodule AshA2ui.ContextRunner do
             :error -> value
           end
 
-        Ash.Query.filter(query, ^ref(relationship_path, terminal) == ^cast)
+        ReaderQuery.filter(
+          query,
+          AshA2ui.World.related(query, context.depends_on_path, &expr(^&1 == ^cast))
+        )
     end
   end
 
@@ -410,7 +414,7 @@ defmodule AshA2ui.ContextRunner do
 
     condition =
       fields
-      |> Enum.map(&expr(contains(^ref(&1), ^ci_search)))
+      |> Enum.map(&expr(contains(^ReaderQuery.ref(&1), ^ci_search)))
       |> Enum.reduce(&expr(^&2 or ^&1))
 
     Ash.Query.filter(query, ^condition)

@@ -37,8 +37,11 @@ import {cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {dirname, join, resolve} from "node:path";
 import {spawn} from "node:child_process";
+import {copyPage} from "./import_map.mjs";
 
 const probeDir = dirname(fileURLToPath(import.meta.url));
+// Screenshots for the record land in screenshots/, or in $PROBE_SCREENSHOTS when it is set.
+const shotDir = process.env.PROBE_SCREENSHOTS ?? join(probeDir, "screenshots");
 const repoPrivJs = resolve(probeDir, "..");
 
 const args = process.argv.slice(2);
@@ -80,7 +83,7 @@ async function serve() {
   symlinkSync(repoPrivJs, join(root, "catalog"), "dir");
   mkdirSync(join(root, "fixtures"), {recursive: true});
   cpSync(join(probeDir, "fixtures"), join(root, "fixtures"), {recursive: true});
-  cpSync(join(probeDir, "calendar_probe.html"), join(root, "calendar_probe.html"));
+  copyPage(probeDir, root, "calendar_probe.html", nodeModules);
 
   const server = spawn("python3", ["-m", "http.server", String(port), "--directory", root], {
     stdio: "ignore",
@@ -240,7 +243,7 @@ async function main() {
       await page.evaluate(() => {
         window.__dispatched.length = 0;
         const view = window.__deepAll("ash-admin-calendar-view")[0];
-        [...view.shadowRoot.querySelectorAll("button")].find((b) => b.textContent.trim() === "Today").click();
+        [...(view.shadowRoot ?? view).querySelectorAll("button")].find((b) => b.textContent.trim() === "Today").click();
       });
       const sent = await lastDispatch(page);
       const today = await page.evaluate(() => {
@@ -262,7 +265,7 @@ async function main() {
     await check("admin: a reply with no request in flight sets the pick", async () => {
       expect(await shot.evaluate(() => window.__selectedDay()), "2026-10-16", "selected");
     });
-    await shot.screenshot({path: join(probeDir, "screenshots", "calendar_admin.png"), fullPage: true});
+    await shot.screenshot({path: join(shotDir, "calendar_admin.png"), fullPage: true});
     await shot.close();
 
     /* --- admin: the month/week/day switch -------------------------------- */
@@ -270,7 +273,7 @@ async function main() {
     const sizes = () =>
       switcher.evaluate(() => {
         const view = window.__deepAll("ash-admin-calendar-view")[0];
-        return [...view.shadowRoot.querySelectorAll(".cal-sizes button")].map((b) => ({
+        return [...(view.shadowRoot ?? view).querySelectorAll(".cal-sizes button")].map((b) => ({
           label: b.textContent.trim(),
           pressed: b.getAttribute("aria-pressed"),
         }));
@@ -293,7 +296,7 @@ async function main() {
       await switcher.evaluate(() => {
         window.__dispatched.length = 0;
         const view = window.__deepAll("ash-admin-calendar-view")[0];
-        [...view.shadowRoot.querySelectorAll(".cal-sizes button")]
+        [...(view.shadowRoot ?? view).querySelectorAll(".cal-sizes button")]
           .find((b) => b.textContent.trim() === "Week")
           .click();
       });
@@ -317,7 +320,7 @@ async function main() {
       expect(switcher.__errors, [], "errors");
     });
 
-    await switcher.screenshot({path: join(probeDir, "screenshots", "calendar_switch_week.png"), fullPage: true});
+    await switcher.screenshot({path: join(shotDir, "calendar_switch_week.png"), fullPage: true});
     await switcher.close();
 
     /* --- basic composition --------------------------------------------- */
@@ -355,7 +358,7 @@ async function main() {
       });
 
       await basic.screenshot({
-        path: join(probeDir, "screenshots", `calendar_basic_${catalog}.png`),
+        path: join(shotDir, `calendar_basic_${catalog}.png`),
         fullPage: true,
       });
       await basic.close();

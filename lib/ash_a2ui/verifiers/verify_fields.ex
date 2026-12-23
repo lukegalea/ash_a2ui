@@ -6,7 +6,8 @@ defmodule AshA2ui.Verifiers.VerifyFields do
       name is a public attribute, calculation, or aggregate of the resolved
       resource — a related table's (`resource`) fields of its own resource,
       and a `field` override may also name a param or row key of a `:report`
-      component,
+      component; a `:form` field may also name a file argument of the form's
+      create/update action (`AshA2ui.Upload`),
     * `:form` component fields never name a calculation or aggregate (they
       are not writable — table-only),
     * `:form` component fields are a subset of the accepts + argument names of
@@ -48,10 +49,13 @@ defmodule AshA2ui.Verifiers.VerifyFields do
         known = known_field_names(target)
         exempt = relationship_field_names(dsl_state)
 
-        # A field override may style a related table's column too.
+        # A field override may style a related table's column too, and a field of the record
+        # a context reads, which `:detail` cards and the page header show.
         overridable =
           dsl_state
           |> related_resources(target)
+          |> Enum.concat(context_resources(dsl_state, target))
+          |> Enum.uniq()
           |> Enum.reduce(known, &MapSet.union(&2, known_field_names(&1)))
           |> MapSet.union(report_field_names(dsl_state, target))
 
@@ -61,8 +65,9 @@ defmodule AshA2ui.Verifiers.VerifyFields do
              :ok <- verify_link_urls(dsl_state, module, overridable),
              :ok <- verify_steps(dsl_state, module),
              :ok <- verify_reviews(dsl_state, module, target, overridable),
-             :ok <- verify_field_actions(dsl_state, module, target) do
-          verify_hide_empty(dsl_state, module)
+             :ok <- verify_field_actions(dsl_state, module, target),
+             :ok <- verify_hide_empty(dsl_state, module) do
+          verify_no_record_text(dsl_state, module)
         end
     end
   end
@@ -101,6 +106,17 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   defp verify_component(%AshA2ui.Component{name: :report}, _target, _module, _known, _exempt),
     do: :ok
 
+  # :chart has no fields at all: its series are `x` / `y` / `band` row keys
+  # (AshA2ui.Verifiers.VerifyCharts validates the shape).
+  defp verify_component(%AshA2ui.Component{name: :chart}, _target, _module, _known, _exempt),
+    do: :ok
+
+  # :tape, :receipt, :log_tail, :tree, :diff and :graph read no resource (their own verifiers
+  # refuse fields).
+  defp verify_component(%AshA2ui.Component{name: name}, _target, _module, _known, _exempt)
+       when name in [:tape, :receipt, :log_tail, :tree, :diff, :graph],
+       do: :ok
+
   # A related table's fields belong to its own resource.
   defp verify_component(
          %AshA2ui.Component{name: :table} = component,
@@ -116,6 +132,8 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   end
 
   defp verify_component(component, target, module, known, exempt) do
+    exempt = MapSet.union(exempt, file_arguments(target, component))
+
     with :ok <- verify_known_fields(component, module, known, exempt) do
       verify_form_fields(component, target, module, exempt)
     end
@@ -205,11 +223,13 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   end
 
   defp verify_field_overrides(dsl_state, module, known, exempt) do
+    chart_names = chart_override_names(dsl_state, target_resource(dsl_state))
+
     dsl_state
     |> Verifier.get_entities([:a2ui])
     |> Enum.filter(&is_struct(&1, AshA2ui.Field))
     |> Enum.reduce_while(:ok, fn field, :ok ->
-      if field.name in known or field.name in exempt do
+      if field.name in known or field.name in exempt or field.name in chart_names do
         {:cont, :ok}
       else
         {:halt,
@@ -221,17 +241,48 @@ defmodule AshA2ui.Verifiers.VerifyFields do
             field #{inspect(field.name)} does not exist on the resource.
 
             Every field override must name a public attribute, calculation, or aggregate, \
-            or a param or row key of a `:report` component. \
-            Available fields: #{inspect(MapSet.to_list(known))}
+            or a param or row key of a `:report` component. An action argument is named \
+            by an `argument` entity. Available fields: #{inspect(MapSet.to_list(known))}
             """
           )}}
       end
     end)
   end
 
+  # The names a `:chart` puts on screen through `field` overrides: the
+  # chart itself (its title), each row key it names (`x`, the `y` series, a
+  # calibration's rules and facts) and each rendered param
+  # (`params`, else the action's arguments — ResolvedView's default).
+  defp chart_override_names(dsl_state, target) do
+    for %AshA2ui.Component{name: :chart} = component <- components(dsl_state),
+        name <-
+          [AshA2ui.Component.key(component)] ++
+            AshA2ui.Chart.label_keys(component) ++
+            (component.params ||
+               report_params(target, %AshA2ui.Component{action: component.action})),
+        into: MapSet.new(),
+        do: name
+  end
+
   # The accepts + argument names of the form's create/update action(s), or
   # `nil` when neither action resolves (VerifyActions reports missing/mistyped
   # actions).
+  # A form's field may be a file argument of its actions, which is no
+  # attribute (admin catalog 3.41, AshA2ui.Upload).
+  defp file_arguments(target, %AshA2ui.Component{name: :form} = component) do
+    for action <- [
+          form_action(target, component.create_action, :create),
+          form_action(target, component.update_action, :update)
+        ],
+        action,
+        argument <- action.arguments,
+        AshA2ui.Upload.kind(argument.type),
+        into: MapSet.new(),
+        do: argument.name
+  end
+
+  defp file_arguments(_target, _component), do: MapSet.new()
+
   defp form_inputs(target, component) do
     [
       form_action(target, component.create_action, :create),
@@ -511,7 +562,10 @@ defmodule AshA2ui.Verifiers.VerifyFields do
     end
   end
 
-  # `hide_empty` belongs to :detail cards, and names fields the card shows.
+  # `hide_empty` belongs to :detail cards and to tables that draw their records as rows,
+  # cards or a grid (3.87), and names fields they show. A table's row keeps its title.
+  @hide_empty_displays [:list, :rows, :cards, :compact]
+
   defp verify_hide_empty(dsl_state, module) do
     dsl_state
     |> components()
@@ -520,26 +574,89 @@ defmodule AshA2ui.Verifiers.VerifyFields do
         nil
 
       %AshA2ui.Component{name: :detail, fields: fields, hide_empty: hidden} = component ->
-        case hidden -- (fields || []) do
-          [] ->
-            nil
+        hide_empty_error(component, module, hidden -- (fields || []), "the card's fields")
 
-          [name | _rest] ->
-            {:error,
-             DslError.exception(
-               module: module,
-               path: [:a2ui, :component, AshA2ui.Component.key(component), :hide_empty],
-               message: "hide_empty names #{inspect(name)}, which is not one of the card's fields"
-             )}
-        end
+      %AshA2ui.Component{name: :table, display: display} = component
+      when display in @hide_empty_displays ->
+        verify_table_hide_empty(component, module)
+
+      %AshA2ui.Component{name: :table} = component ->
+        hide_empty_error(
+          component,
+          module,
+          "hide_empty is not valid on a table with display #{inspect(component.display)}"
+        )
 
       component ->
+        hide_empty_error(
+          component,
+          module,
+          "hide_empty is only valid on :detail and :table components"
+        )
+    end)
+  end
+
+  defp verify_table_hide_empty(%{hide_empty: hidden} = component, module) do
+    title = component.row_layout && component.row_layout.title
+
+    if title in hidden do
+      hide_empty_error(
+        component,
+        module,
+        "hide_empty names #{inspect(title)}, the row layout's title, which a row always shows"
+      )
+    else
+      hide_empty_error(
+        component,
+        module,
+        hidden -- (component.fields || []),
+        "the table's fields"
+      )
+    end
+  end
+
+  defp hide_empty_error(_component, _module, [], _whose), do: nil
+
+  defp hide_empty_error(component, module, [name | _rest], whose),
+    do:
+      hide_empty_error(
+        component,
+        module,
+        "hide_empty names #{inspect(name)}, which is not one of #{whose}"
+      )
+
+  defp hide_empty_error(component, module, message) do
+    {:error,
+     DslError.exception(
+       module: module,
+       path: [:a2ui, :component, AshA2ui.Component.key(component), :hide_empty],
+       message: message
+     )}
+  end
+
+  # `no_record_text` belongs to :detail cards that are drawn with their fields
+  # and without a record.
+  defp verify_no_record_text(dsl_state, module) do
+    dsl_state
+    |> components()
+    |> Enum.reject(&is_nil(&1.no_record_text))
+    |> Enum.find_value(:ok, fn component ->
+      conflict =
+        cond do
+          component.name != :detail -> "only valid on :detail components"
+          component.alert -> "not for an alert, which draws no fields"
+          component.visible -> "not with visible, which leaves the card out without a record"
+          true -> nil
+        end
+
+      if conflict do
         {:error,
          DslError.exception(
            module: module,
-           path: [:a2ui, :component, AshA2ui.Component.key(component), :hide_empty],
-           message: "hide_empty is only valid on :detail components"
+           path: [:a2ui, :component, AshA2ui.Component.key(component), :no_record_text],
+           message: "no_record_text is " <> conflict
          )}
+      end
     end)
   end
 
@@ -554,11 +671,27 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   # them), else none when the action does not resolve (VerifyReports
   # reports that).
   defp report_field_names(dsl_state, target) do
-    for %AshA2ui.Component{name: :report} = component <- components(dsl_state),
-        name <- (component.fields || []) ++ report_params(target, component),
+    for %AshA2ui.Component{name: name} = component <- components(dsl_state),
+        name in [:report, :chart],
+        overrides = component_overrides(component, target),
+        name <- overrides,
         into: MapSet.new(),
         do: name
   end
+
+  # A `field` override may label a `:chart` itself, a row key it names or a
+  # param — the names a chart's own declarations put on screen.
+  defp component_overrides(%AshA2ui.Component{name: :chart} = component, target) do
+    [AshA2ui.Component.key(component)] ++
+      AshA2ui.Chart.label_keys(component) ++
+      (component.params || report_params(target, %AshA2ui.Component{action: component.action}))
+  end
+
+  defp component_overrides(%AshA2ui.Component{name: :report} = component, target) do
+    (component.fields || []) ++ report_params(target, component)
+  end
+
+  defp component_overrides(_other, _target), do: []
 
   defp report_params(_target, %AshA2ui.Component{params: params}) when is_list(params),
     do: params
@@ -572,6 +705,14 @@ defmodule AshA2ui.Verifiers.VerifyFields do
 
   defp related_resources(dsl_state, target) do
     for %AshA2ui.Component{name: :table, resource: resource} <- components(dsl_state),
+        not is_nil(resource) and resource != target,
+        Code.ensure_loaded?(resource) and Info.resource?(resource),
+        uniq: true,
+        do: resource
+  end
+
+  defp context_resources(dsl_state, target) do
+    for %AshA2ui.Context{resource: resource} <- Verifier.get_entities(dsl_state, [:a2ui]),
         not is_nil(resource) and resource != target,
         Code.ensure_loaded?(resource) and Info.resource?(resource),
         uniq: true,

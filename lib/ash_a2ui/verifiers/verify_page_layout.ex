@@ -4,17 +4,26 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
 
     * a `page_header` reads a declared context; its `title`, its items'
       fields (`field`, `tone`, `icon_field`, `help_field`) and its buttons'
-      `href` and `visible` are public attributes, calculations or aggregates
-      of that context's resource; each `header_action` has exactly one of
-      `run` (an update action of that resource) and `href`, under a name
-      unique in the header;
+      `href`, `visible` and `inputs` fields are public attributes,
+      calculations or aggregates of that context's resource; its `eyebrow`
+      is not beside the one of a `flow_progress`; each `header_action` has
+      exactly one of `run` (an update action of that resource) and `href`,
+      under a name unique in the header, and `inputs` only with `run`, each
+      named once and an argument of that action or an attribute it accepts;
+    * `pinned_acts` (3.73) is declared once, reads a declared context, has an
+      `act`, and its `label` and its acts follow the same rules;
     * a `section_nav` entry names a component that starts a `section` (the
       first component declaring it), under an anchor unique in the nav;
     * `lead` is only on `:detail` components outside any `section`, and
       `visible` only on lead ones, naming a public field of the context's
       resource;
-    * an `alert` is only on a `:detail` component, its `message`,
-      `link_href` and `link_label` public fields of the context's resource;
+    * an `alert` is only on a `:detail` component, its `message` (when a
+      field), `link_href` and `link_label` public fields of the context's
+      resource;
+    * an alert's `message_link` (3.42) fills the `%{link}` placeholder of
+      a `message` text, once: the text names it exactly once, and a text
+      naming it declares the link; its `label` and `href` are public fields
+      of the context's resource;
     * a `review_summary` is only on an `alert`, which then declares no link
       of its own.
   """
@@ -22,6 +31,7 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
   use Spark.Dsl.Verifier
 
   alias Ash.Resource.Info
+  alias AshA2ui.Alert.MessageLink
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -36,6 +46,7 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
     components = for %AshA2ui.Component{} = component <- entities, do: component
 
     with :ok <- verify_header(entities, contexts, module),
+         :ok <- verify_pinned_acts(entities, contexts, module),
          :ok <- verify_nav(entities, components, module) do
       verify_components(components, contexts, module)
     end
@@ -46,9 +57,23 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
   defp verify_header(entities, contexts, module) do
     case Enum.find(entities, &is_struct(&1, AshA2ui.PageHeader)) do
       nil -> :ok
-      header -> header_error(header, contexts, module)
+      header -> header_error(header, contexts, module) |> eyebrow_error(header, entities, module)
     end
   end
+
+  defp eyebrow_error(:ok, %{eyebrow: eyebrow}, entities, module) when not is_nil(eyebrow) do
+    if Enum.any?(entities, &match?(%AshA2ui.FlowProgress{step_eyebrow: true}, &1)) do
+      error(
+        module,
+        [:a2ui, :page_header, :eyebrow],
+        "flow_progress has a step_eyebrow, which is in the place of the header's: keep one"
+      )
+    else
+      :ok
+    end
+  end
+
+  defp eyebrow_error(result, _header, _entities, _module), do: result
 
   defp header_error(header, contexts, module) do
     error = fn path, message -> error(module, [:a2ui, :page_header | path], message) end
@@ -66,9 +91,62 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
     end
   end
 
-  defp header_fields_error(header, resource, error) do
+  # --- pinned_acts ---------------------------------------------------------
+
+  # Its acts are a header's buttons in another place, so the rules are those.
+  defp verify_pinned_acts(entities, contexts, module) do
+    error = fn path, message -> error(module, [:a2ui, :pinned_acts | path], message) end
+
+    case Enum.filter(entities, &is_struct(&1, AshA2ui.PinnedActs)) do
+      [] -> :ok
+      [bar] -> pinned_acts_error(bar, contexts[bar.context], error)
+      _several -> error.([], "a surface declares `pinned_acts` at most once")
+    end
+  end
+
+  defp pinned_acts_error(bar, nil, error),
+    do: error.([:context], "pinned_acts reads undeclared context #{inspect(bar.context)}")
+
+  defp pinned_acts_error(%{actions: []}, _context, error),
+    do: error.([], "pinned_acts has no `act`")
+
+  defp pinned_acts_error(bar, %{resource: resource}, error) do
+    if loaded?(resource) do
+      refs = [{[:label], bar.label} | action_refs(bar.actions, :act)]
+
+      with :ok <- unknown_refs_error(refs, resource, error),
+           do: header_actions_error(bar, :act, resource, error)
+    else
+      :ok
+    end
+  end
+
+  defp action_refs(actions, kind) do
+    for action <- actions,
+        {option, name} <-
+          [href: action.href, visible: action.visible] ++
+            Enum.map(action.inputs, fn {_argument, field} -> {:inputs, field} end),
+        not is_nil(name),
+        do: {[kind, action.name, option], name}
+  end
+
+  defp unknown_refs_error(refs, resource, error) do
     known = known_field_names(resource)
 
+    case Enum.find(refs, fn {_path, name} -> not MapSet.member?(known, name) end) do
+      {path, name} ->
+        error.(
+          path,
+          "#{inspect(name)} is not a public attribute, calculation or aggregate of " <>
+            inspect(resource)
+        )
+
+      nil ->
+        :ok
+    end
+  end
+
+  defp header_fields_error(header, resource, error) do
     item_refs =
       for item <- header.tags ++ header.meta,
           {option, name} <- [
@@ -80,31 +158,14 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
           not is_nil(name),
           do: {[item.kind, item.field, option], name}
 
-    action_refs =
-      for action <- header.actions,
-          {option, name} <- [href: action.href, visible: action.visible],
-          not is_nil(name),
-          do: {[:header_action, action.name, option], name}
+    refs = [{[:title], header.title} | item_refs ++ action_refs(header.actions, :header_action)]
 
-    unknown =
-      Enum.find([{[:title], header.title} | item_refs ++ action_refs], fn {_path, name} ->
-        not MapSet.member?(known, name)
-      end)
-
-    case unknown do
-      {path, name} ->
-        error.(
-          path,
-          "#{inspect(name)} is not a public attribute, calculation or aggregate of " <>
-            inspect(resource)
-        )
-
-      nil ->
-        header_actions_error(header, resource, error)
-    end
+    with :ok <- unknown_refs_error(refs, resource, error),
+         do: header_actions_error(header, :header_action, resource, error)
   end
 
-  defp header_actions_error(header, resource, error) do
+  # `kind` is the entity that declares the buttons.
+  defp header_actions_error(header, kind, resource, error) do
     duplicate =
       header.actions
       |> Enum.frequencies_by(& &1.name)
@@ -112,39 +173,80 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
 
     if duplicate do
       {name, _count} = duplicate
-      error.([:header_action, name], "header_action #{inspect(name)} is declared twice")
+      error.([kind, name], "#{kind} #{inspect(name)} is declared twice")
     else
-      Enum.find_value(header.actions, :ok, &header_action_error(&1, resource, error))
+      Enum.find_value(header.actions, :ok, &header_action_error(&1, kind, resource, error))
     end
   end
 
-  defp header_action_error(%{run: nil, href: nil} = action, _resource, error) do
+  defp header_action_error(%{run: nil, href: nil} = action, kind, _resource, error) do
     error.(
-      [:header_action, action.name],
-      "header_action #{inspect(action.name)} needs `run` (an action) or `href` (a link)"
+      [kind, action.name],
+      "#{kind} #{inspect(action.name)} needs `run` (an action) or `href` (a link)"
     )
   end
 
-  defp header_action_error(%{run: run, href: href} = action, _resource, error)
+  defp header_action_error(%{run: run, href: href} = action, kind, _resource, error)
        when not is_nil(run) and not is_nil(href) do
     error.(
-      [:header_action, action.name],
-      "header_action #{inspect(action.name)} declares both `run` and `href`; pick one"
+      [kind, action.name],
+      "#{kind} #{inspect(action.name)} declares both `run` and `href`; pick one"
     )
   end
 
-  defp header_action_error(%{run: nil}, _resource, _error), do: nil
+  defp header_action_error(%{run: nil, inputs: [_ | _]} = action, kind, _resource, error) do
+    error.(
+      [kind, action.name, :inputs],
+      "#{kind} #{inspect(action.name)} declares `inputs` without `run`: a link sends nothing"
+    )
+  end
 
-  defp header_action_error(%{run: run} = action, resource, error) do
+  defp header_action_error(%{run: nil}, _kind, _resource, _error), do: nil
+
+  # An update action of the record, or a generic action that takes the record's id as
+  # `record_id`, as a row action's generic action does: either way the act is about its record.
+  defp header_action_error(%{run: run} = action, kind, resource, error) do
     case Info.action(resource, run) do
-      %{type: :update} ->
-        nil
+      %{type: :update} = update ->
+        inputs_error(action, update, kind, resource, error)
+
+      %{type: :action} = generic ->
+        if AshA2ui.PageHeader.takes_record_id?(generic),
+          do: nil,
+          else:
+            error.(
+              [kind, action.name, :run],
+              "#{inspect(run)} is a generic action of #{inspect(resource)} that takes no " <>
+                "`record_id` argument, so it cannot be run on the act's record"
+            )
 
       _other ->
         error.(
-          [:header_action, action.name, :run],
-          "#{inspect(run)} is not an update action of #{inspect(resource)}"
+          [kind, action.name, :run],
+          "#{inspect(run)} is not an update action of #{inspect(resource)}, nor a generic " <>
+            "action of it that takes the record's id as `record_id`"
         )
+    end
+  end
+
+  # Each of `inputs` is an argument of the action, or an attribute it accepts, and is
+  # named once.
+  defp inputs_error(%{inputs: inputs} = action, update, kind, resource, error) do
+    takes = MapSet.new(Enum.map(update.arguments, & &1.name) ++ List.wrap(update.accept))
+
+    cond do
+      name = Enum.find(Keyword.keys(inputs), &(not MapSet.member?(takes, &1))) ->
+        error.(
+          [kind, action.name, :inputs],
+          "#{inspect(name)} is neither an argument of #{inspect(update.name)} nor an " <>
+            "attribute it accepts, on #{inspect(resource)}"
+        )
+
+      length(Keyword.keys(inputs)) != length(Enum.uniq(Keyword.keys(inputs))) ->
+        error.([kind, action.name, :inputs], "an argument of `inputs` is named twice")
+
+      true ->
+        nil
     end
   end
 
@@ -233,7 +335,33 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
          {:review_summary,
           "a review summary draws the alert's link: drop the alert's `link_href` and `link_label`"}
 
+  defp placement_error(%{alert: %AshA2ui.Alert{} = alert}), do: message_link_error(alert)
+
   defp placement_error(_component), do: nil
+
+  # 3.42: a message_link fills the `%{link}` of a message text, once.
+  defp message_link_error(%{message: message, message_link: link}) do
+    placeholders =
+      if is_binary(message),
+        do: length(String.split(message, MessageLink.placeholder())) - 1,
+        else: 0
+
+    cond do
+      link && not is_binary(message) ->
+        {:alert,
+         "a message_link fills the `%{link}` of a message text: declare `message` as a " <>
+           "string naming `%{link}`"}
+
+      link && placeholders != 1 ->
+        {:alert, "the message text must name `%{link}` exactly once, where the link goes"}
+
+      is_nil(link) and placeholders > 0 ->
+        {:alert, "the message text names `%{link}`: declare its `message_link`"}
+
+      true ->
+        nil
+    end
+  end
 
   defp component_fields_error(%{name: :detail} = component, contexts, error) do
     resource = contexts[component.context] && contexts[component.context].resource
@@ -259,7 +387,15 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
           []
 
         alert ->
-          [message: alert.message, link_href: alert.link_href, link_label: alert.link_label]
+          link = alert.message_link
+
+          [
+            message: if(is_atom(alert.message), do: alert.message),
+            link_href: alert.link_href,
+            link_label: alert.link_label,
+            message_link: link && link.label,
+            message_link: link && link.href
+          ]
       end
 
     Enum.reject([visible: component.visible] ++ alert, fn {_option, name} -> is_nil(name) end)

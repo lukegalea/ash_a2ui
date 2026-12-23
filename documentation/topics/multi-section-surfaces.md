@@ -128,6 +128,8 @@ end
   follow-ups are unaffected.
 - An empty `refreshes []` means "refresh no table" — useful for actions whose
   results only surface via `/ui/feedback/result`.
+- On a board, name the lanes an action touches: `refreshes board: [:open,
+  :claimed]` (see "Counting and refreshing a large board").
 
 ## PubSub live refresh
 
@@ -178,6 +180,52 @@ authorized like any other read — and each returned record becomes one table:
   `limit` (max sections, default 50). `sections` cannot combine with
   `select_context` (compile-time verified by
   `AshA2ui.Verifiers.VerifySections`).
+
+## Grouping a list by its own rows: `from_rows?`
+
+When the groups are a value with no enumeration of its own (a task's name,
+a supplier's country), let the table's rows name them:
+
+```elixir
+component :table do
+  fields [:title, :status, :waiting_since]
+  read_action :awaiting_me
+  bulk_actions [:approve, :reject]
+  select_context :task
+
+  sections do
+    scope_by :name
+    from_rows? true
+  end
+end
+```
+
+- The groups are the distinct non-nil values of `scope_by` among the rows
+  the table's `read_action` returns, read as the actor with the read's own
+  preparations and policies, in ascending order, at most `limit` of them.
+  A value only another person can see never becomes a group.
+- Each group is an expanded table like any section (records at
+  `/records/<runtime name>`, reads ANDed with `scope_by == value`), headed
+  by a Row `group<sfx>_header` holding its heading (`table_heading<sfx>`,
+  the value) and its total (`group<sfx>_total`, bound to
+  `/_lane_total_<runtime name>`, the same reserved path a board lane's total
+  uses). Totals are rewritten beside the group's records on every refresh.
+- Two values that sanitize to the same runtime name (`"a-b"`, `"a b"`) keep
+  distinct groups: the later ones get `_2`, `_3`, ...
+- `select_context` is allowed, as on a board. `bulk_actions` work per
+  group: Select page selects the group's rows and a bulk run re-reads its
+  selection through the group's scope, so a row of another group is
+  refused.
+- The groups are read before any context is selected, so the table may not
+  declare `context_filter` or `require_context`; and `values`, `labels`,
+  `swimlanes_*`, a `source`'s options and `display :board` do not apply
+  (compile-time verified). `scope_by` must be a public attribute.
+- The set of groups is fixed when the surface is built: a new value shows
+  on the next build. A group emptied by an action stays on the page, with
+  its rows and total rewritten (`[]`, `"0"`), until the surface is built
+  again; a later Select page or bulk run naming it is answered the same way
+  (with "Nothing is left in this group."), not as an unknown table.
+- No dynamic-spec vocabulary: the importer rejects it.
 
 ## Boards: sections over an attribute's values
 
@@ -399,13 +447,62 @@ colour.
 `/_swimlane_total_<key>__<swimlane>` and a stage's `/_lane_total_<lane>` are
 the sums of their cells' totals (`"5+"` when any cell's is open-ended). The
 initial render and every refresh that rewrites all of a row's or column's
-cells (a template-key refresh does) rewrite them. A `query` action on one
-cell rewrites that cell's total only. Stage and swimlane totals count only
+cells (a template-key refresh does) rewrite them, as does one that names
+lanes. A `query` action on one cell rewrites that cell's total only. Stage and swimlane totals count only
 records that land in a listed cell: a record whose swimlane value is nil or
 not in `swimlane_values` is missing from its stage's total too, so a stage
 can show a lower total than the same stage on a board without swimlanes.
 Swimlane by a calculation that maps nil to a value of its own (see Cells)
 when those records belong on the board.
+
+### Counting and refreshing a large board
+
+A board of 4 stages and 6 swimlanes is 24 pages and 24 counts on every render.
+Two declarations bring that down.
+
+**One call for every total.** `counts_source` names a module that implements
+`AshA2ui.Board.Counts`. It is given every cell at once and answers with a count
+for each:
+
+```elixir
+sections do
+  scope_by :stage
+  swimlanes_by :agent_role
+  counts_source MyApp.TaskCounts
+end
+```
+
+The module's documentation has an example that counts every cell in one
+statement. It must count as the actor and tenant it is given: a count tells the
+reader about rows, and nothing here can check it.
+
+A total is `0` only when the module said `0`. If it raises, returns something
+else than a map of counts, leaves a cell out, or gives a count below the rows
+the cell shows, the cell's total reads "Not known". So do the totals of its row
+and column. The reason is in the log.
+
+A cell the reader searched or filtered is counted on its own, because the
+module is not told what narrows it. `counts_source` needs `display :board`, no
+`source`, and a `query` (a board without one reads every row, and its totals
+are the rows it shows).
+
+**Only the cells a change touches.** An action can name lanes instead of the
+whole board:
+
+```elixir
+action :claim do
+  visible_when status: :open
+  refreshes board: [:open, :claimed]
+end
+```
+
+Its success reads those lanes' cells, in every swimlane. On a swimlaned board
+the other cells are counted again but not read, so a row's total stays the sum
+of its cells.
+
+For changes made elsewhere, `AshA2ui.LiveRenderer` takes a topic per cell
+(`cell_topics`, see "A board's cells" in its documentation) and re-reads only
+the cells a message names.
 
 **Rules** (compile-time verified):
 
@@ -420,6 +517,8 @@ when those records belong on the board.
   `swimlanes_by`.
 - `swimlane_values` (like `values`) is not empty.
 - `limit` is not below the number of cells.
+- `counts_source` needs `display :board`, no `source` and a `query`, and every
+  lane named in `refreshes` is one the board shows.
 - Across the surface, no cell, swimlane or stage runtime name extends
   another at an underscore (swimlanes `:high` and `:high_total` would both
   build a `swimlane_board__high_total` id, because component ids append

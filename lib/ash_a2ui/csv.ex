@@ -6,12 +6,15 @@ defmodule AshA2ui.Csv do
   base64 `text/csv` data URL the frozen `downloadFile` contract carries.
   """
 
+  alias AshA2ui.WireValue
+
   @doc """
   Encodes one CSV document: `headers` (a list of cell values) followed by
   `rows` (lists of cell values), CRLF-separated, with RFC-4180 quoting —
   any cell containing a comma, double quote, CR or LF is wrapped in double
-  quotes with inner quotes doubled. Non-binary cells are stringified
-  (`nil` -> `""`).
+  quotes with inner quotes doubled. `nil` is an empty cell, a list or a map is
+  its JSON (`["gas","power"]`), and any other value is the text that a page has
+  for it (`AshA2ui.WireValue`). No cell is an inspected Elixir term.
   """
   @spec encode([term], [[term]]) :: binary
   def encode(headers, rows) do
@@ -29,14 +32,8 @@ defmodule AshA2ui.Csv do
     "data:text/csv;base64," <> Base.encode64(csv)
   end
 
-  defp cell(nil), do: ""
-
-  # Composite values (list/map cells of report rows) render inspected —
-  # CSV cells are scalar by nature.
-  defp cell(value) when is_list(value) or is_map(value), do: cell(inspect(value))
-
   defp cell(value) do
-    text = to_string(value)
+    text = text(WireValue.value(value, nil))
 
     if String.contains?(text, [",", "\"", "\r", "\n"]) do
       "\"" <> String.replace(text, "\"", "\"\"") <> "\""
@@ -44,4 +41,9 @@ defmodule AshA2ui.Csv do
       text
     end
   end
+
+  # A cell holds one text, and JSON is the one that a reader or another program
+  # can take apart again.
+  defp text(value) when is_list(value) or is_map(value), do: Jason.encode!(value)
+  defp text(value), do: to_string(value)
 end

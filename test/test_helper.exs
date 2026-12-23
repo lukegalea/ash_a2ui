@@ -18,4 +18,7 @@ end
 # JUnitFormatter writes the JUnit XML evidence that .sdlc/verification.yaml
 # declares (test/reports/junit/*.xml, configured in config/config.exs);
 # CLIFormatter keeps the usual console output.
+# Per-test overrides of :ash_a2ui keys (ScopedEnv.Test.put_env/3).
+ScopedEnv.Test.start!()
+
 ExUnit.start(formatters: [ExUnit.CLIFormatter, JUnitFormatter])

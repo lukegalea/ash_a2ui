@@ -66,8 +66,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     import AshA2ui.Gettext, only: [msg: 1]
 
     alias AshA2ui.L10n
+    alias AshA2ui.Tape
 
-    @steps 1000
+    @steps Tape.steps()
 
     @tones %{
       primary: "var(--a2ui-color-primary, #2563eb)",
@@ -101,54 +102,26 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     def instant(params, from, to, marks \\ []) do
       with value when is_binary(value) <- params["position"],
            {position, _rest} <- Integer.parse(value) do
-        position = position |> max(0) |> min(@steps)
-        resolve(position, from, to, marks)
+        Tape.instant(position, from, to, Enum.map(marks, & &1.at), live_end?(to))
       else
         _unparseable -> nil
       end
     end
 
-    defp resolve(@steps, _from, to, _marks), do: if(live_end?(to), do: nil, else: to)
-
-    defp resolve(position, from, to, marks) do
-      span = max(DateTime.diff(to, from, :microsecond), 1)
-      at = DateTime.add(from, div(span * position, @steps), :microsecond)
-      step = max(div(span, @steps), 1)
-
-      marks
-      |> Enum.map(& &1.at)
-      |> Enum.filter(&(abs(DateTime.diff(&1, at, :microsecond)) <= step))
-      |> Enum.min_by(&abs(DateTime.diff(&1, at, :microsecond)), fn -> at end)
-    end
-
     @doc """
     Whether a span's end is "now": at, after, or within a minute before the
-    wall clock. A host computes `to` when it renders and again when the
-    scrub event arrives, so a span ending "now" ends a moment ago by then.
+    wall clock (`AshA2ui.Tape.live_end?/1`).
     """
     @spec live_end?(DateTime.t()) :: boolean
-    def live_end?(to), do: DateTime.diff(DateTime.utc_now(), to, :second) < 60
+    defdelegate live_end?(to), to: Tape
 
     @doc "The range position (`0..#{@steps}`) an instant sits at; `nil` (now) is the end."
     @spec position(DateTime.t() | nil, DateTime.t(), DateTime.t()) :: non_neg_integer
-    def position(nil, _from, _to), do: @steps
-
-    def position(at, from, to) do
-      span = max(DateTime.diff(to, from, :microsecond), 1)
-
-      (DateTime.diff(at, from, :microsecond) * @steps / span)
-      |> round()
-      |> max(0)
-      |> min(@steps)
-    end
+    defdelegate position(at, from, to), to: Tape
 
     @doc "The default instant format: `2026-10-17 14:03 UTC`."
     @spec format(DateTime.t()) :: String.t()
-    def format(%DateTime{} = at) do
-      at
-      |> DateTime.shift_zone!("Etc/UTC")
-      |> Calendar.strftime("%Y-%m-%d %H:%M UTC")
-    end
+    defdelegate format(at), to: Tape
 
     attr(:id, :string, required: true)
     attr(:from, DateTime, required: true)
@@ -188,9 +161,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
             moments: L10n.t(l10n, msg("Moments"))
           },
           value: position(assigns.as_of, assigns.from, assigns.to),
-          readout: readout(assigns.as_of, assigns.format, l10n),
+          readout: Tape.readout(assigns.as_of, assigns.format, l10n),
           live_end?: live_end?(assigns.to),
-          on_track: Enum.filter(assigns.marks, &within?(&1.at, assigns.from, assigns.to)),
+          on_track:
+            Enum.filter(assigns.marks, &(Tape.place(&1.at, assigns.from, assigns.to) == :within)),
           listed: Enum.sort_by(assigns.marks, & &1.at, {:desc, DateTime})
         )
 
@@ -308,14 +282,6 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       do:
         "background:var(--a2ui-marker-warning-background, #7c2d12);" <>
           "color:var(--a2ui-marker-warning-color, #fff);"
-
-    defp readout(nil, _format, l10n), do: L10n.t(l10n, msg("Live: now"))
-
-    defp readout(at, format, l10n),
-      do: L10n.t(l10n, msg("As of %{instant}"), instant: format.(at))
-
-    defp within?(at, from, to),
-      do: DateTime.compare(at, from) != :lt and DateTime.compare(at, to) != :gt
 
     defp left(at, from, to), do: Float.round(position(at, from, to) * 100 / @steps, 2)
 

@@ -1,0 +1,166 @@
+# The pull-request checks: the static list (scripts/pre-ci) and the tests on one
+# toolchain, plus this package's own cheap suites. elixir.yml calls this file on
+# push to main, on tags and weekly, beside the full ash-ci matrix, dialyzer, the
+# JUnit evidence and the live page on Postgres.
+name: Lean CI
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request supersedes the run in progress.
+concurrency:
+  group: lean-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lib:
+    uses: lukegalea/ci-kit/.github/workflows/elixir-lib.yml@v1
+    with:
+      # elixir.yml's main-red job reports the whole workflow on main.
+      main-red-issue: false
+      pre-ci-script: scripts/pre-ci
+
+  # Proves the protocol core is Phoenix-free: NO_PHOENIX=1 makes mix.exs drop
+  # phoenix_live_view (optional) and the whole dev/test Phoenix stack before
+  # deps.get, then compiles and runs the test suite. AshA2ui.LiveRenderer and
+  # the Phoenix test endpoint/router are wrapped in
+  # `Code.ensure_loaded?(Phoenix.LiveView)` guards, so they are simply not
+  # compiled here. This env-var approach was chosen over lockfile manipulation
+  # (`mix deps.unlock`) because it needs no extra steps and cannot leave the
+  # checkout in a half-unlocked state; the lockfile mutation it causes is
+  # confined to the throwaway CI workspace.
+  no-phoenix:
+    name: mix test (without phoenix_live_view)
+    runs-on: ubuntu-latest
+    env:
+      NO_PHOENIX: "1"
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27.3.4"
+          elixir-version: "1.20.4"
+      - run: mix deps.get
+      - run: mix compile --warnings-as-errors
+      - run: mix test
+
+  # The JS hook and catalogs, driven by node against the @a2ui runtime pinned
+  # in test/js/package.json.
+  js-test:
+    name: mix js.test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27.3.4"
+          elixir-version: "1.20.4"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: test/js/package-lock.json
+      - run: mix deps.get
+      - run: npm ci --prefix test/js
+      - run: mix js.test
+
+  # Every catalog component drawn in a browser from A2UI messages, in each theme, with an accessibility check
+  # (storybook/README.md), then the browser probes.
+  storybook:
+    name: Storybook
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: "1"
+    defaults:
+      run:
+        working-directory: storybook
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: storybook/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run build
+      # The browser probes in priv/js/probe, on the same tree and Chromium (scripts/probes.sh). The tour probe takes
+      # Driver.js from the tree test/js pins.
+      - run: npm ci --prefix ../test/js
+      - run: ../scripts/probes.sh
+
+  # Every recorded payload under priv/js/probe/fixtures is what its recorder writes today: a fixture that is not names
+  # itself and its recorder (scripts/recordings-check.sh). No browser.
+  recordings:
+    name: Recorded payloads
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MIX_ENV: test
+      RECORDINGS_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27.3.4"
+          elixir-version: "1.20.4"
+      - run: mix deps.get
+      - run: scripts/recordings-check.sh
+
+  # The deterministic Iron Laws judge (`mix ash_agent.laws`, from the dev-only
+  # ash_agent_tools) over lib/, at its default `likely` tier. Hits that existed
+  # when the gate was added are listed in scripts/iron-laws.baseline.json; a new
+  # hit fails, and so does a baseline entry that no longer fires.
+  iron-laws:
+    name: Iron laws judge
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27.3.4"
+          elixir-version: "1.20.4"
+      - run: mix deps.get
+      - run: scripts/pre-ci iron-laws
+
+  # The ADR register under docs/adr agrees with itself (`mix ash_agent.adr
+  # --check`, from the dev-only ash_agent_tools): headings, statuses, the
+  # index, superseded records naming their successor, Supersedes/Amends
+  # targets, links. It reads files only.
+  adr-register:
+    name: ADR register
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27.3.4"
+          elixir-version: "1.20.4"
+      - run: mix deps.get
+      - run: scripts/pre-ci adr-register
+
+  # The only required check. A suite that was skipped, failed or cancelled turns it red.
+  gate:
+    if: always()
+    needs: [lib, no-phoenix, js-test, storybook, recordings, iron-laws, adr-register]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -c 'map_values(.result)' <<<"$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null || {
+            echo "A suite did not succeed."
+            exit 1
+          }

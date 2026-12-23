@@ -7,16 +7,11 @@ defmodule AshA2ui.QueryApplyOnChangeTest do
   pick gets no controls card at all.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Dynamic
   alias AshA2ui.Dynamic.Importer
   alias AshA2ui.Test.{BulkPresetsUI, LiveFiltersUI, Messages, SortOnlyUI}
-
-  setup do
-    previous = Application.get_env(:ash_a2ui, :catalog)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, previous) end)
-  end
 
   defp build(ui) do
     [%{"createSurface" => %{"components" => components, "dataModel" => data}}] =
@@ -94,7 +89,7 @@ defmodule AshA2ui.QueryApplyOnChangeTest do
 
   for catalog <- [:basic, :admin_v1] do
     test "a query with nothing to pick gets no controls card (#{catalog})" do
-      Application.put_env(:ash_a2ui, :catalog, unquote(catalog))
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, unquote(catalog))
       {components, _data} = build(SortOnlyUI)
 
       refute Map.has_key?(components, "query_controls")

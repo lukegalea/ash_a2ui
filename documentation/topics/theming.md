@@ -34,6 +34,14 @@ Colors in the default theme use `light-dark()` and follow the user's
 `prefers-color-scheme`; add the `a2ui-dark` or `a2ui-light` class to your
 root element to force a scheme.
 
+The catalog's own `Button` reads two more:
+
+- `--a2ui-button-font-family` (default `inherit`, so a button uses the page's font).
+- `--a2ui-button-press-transform` (default `translate(4px, 4px)`), the move a button makes on hover as it
+  covers its own shadow. A theme without that shadow sets it to `none`.
+
+See [Buttons](#buttons) for the tokens that make every button look like one, in both catalogs.
+
 ## What the extension ships
 
 ### `priv/js/ash_a2ui_theme.css` — a neutral starter theme
@@ -200,7 +208,10 @@ header and tone from tokens (each falls back to the existing
 | `--ash-admin-grid-header-font-size` / `-font-weight` | `font-size-s` / bold | header type |
 | `--ash-admin-grid-header-transform` / `-tracking` | `none` / `normal` | e.g. `uppercase` + `0.05em` |
 | `--ash-admin-grid-row-active` | hover tint mixed with primary | row press feedback (clickable rows) |
+| `--ash-admin-row-open-edge-width` (3.77) | `0px` | a line along the start of the open row (`display :rows`). It moves nothing |
+| `--ash-admin-row-open-edge-ink` (3.77) | primary | its colour |
 | `--ash-admin-font-mono` | system mono stack | identifier cells (`mono`) |
+| `--ash-admin-font-label` | `inherit` | column headers, FieldDisplay labels and badges |
 | `--ash-admin-link` / `-link-hover` | `primary` / `primary-hover` | reference links |
 | `--ash-admin-badge-radius` / `-badge-border` | pill / `transparent` | badge pills |
 | `--ash-admin-badge-<tone>-background` / `-text` | subtle/strong feedback pairs | tones `neutral info success warning danger accent pending gray` |
@@ -210,6 +221,181 @@ header and tone from tokens (each falls back to the existing
 A neobrutalist host, for instance, sets `--ash-admin-border-width: 2px`,
 `--ash-admin-badge-border: var(--border)` and
 `--ash-admin-grid-shadow: var(--shadow)`.
+
+### Marks
+
+The mark of a value (`AshA2ui.Mark`, 3.62) is told by its outline and its word. A theme sets its
+colours, its words and its size. The outline is what the mark means, so it has no token.
+
+| Token | Default | Drives |
+| --- | --- | --- |
+| `--ash-admin-mark-ink` | `text-muted` | the outline, the hatching, the sign and the word |
+| `--ash-admin-mark-ground` | `surface` | the ground of the value, and of the words over the hatching |
+| `--ash-admin-mark-width` | `1.5px` | how thick the outline is; a mark is told from the others from `1px` to `2px` |
+| `--ash-admin-mark-span` (3.66) | `auto` | how wide a mark is: `auto`, as its value; `100%`, as its place, where the hatching of an unknown value has the room its words leave |
+| `--ash-admin-mark-transform` (3.66) | `none` | `text-transform` of the word |
+| `--ash-admin-mark-tracking` (3.66) | `normal` | `letter-spacing` of the word |
+| `--ash-admin-mark-glyph-size` (3.66) | `0.875rem` | how big the sign is |
+| `--ash-admin-mark-padding-block` (3.69) | `space-2xs` | the room over and under what is in a mark; a dense row has none |
+| `--ash-admin-mark-padding-inline` (3.69) | `space-s` | the room before and after it; before the words of an unknown value is a strip of hatching of one width |
+| `--ash-admin-mark-gap` (3.69) | `space-2xs` | from the sign to the word, or to the value in a dense row |
+| `--ash-admin-mark-no-ink` (3.76) | the mark's ink | the mark of a value that is a no (`sign`, `cell_sign`), or the sign alone; its words are read, so keep 4.5:1 |
+| `--ash-admin-mark-no-ground` (3.76) | the mark's ground | the ground of the same mark. Its outline goes on saying how the no is known |
+| `--ash-admin-mark-<mark>-ink` (3.80) | `mark-ink` | one mark: `proposed`, `observed`, `admitted`, `authorized`, `unknown`, `conflicting` or `stale`. It is also that of the evidence which decides this mark and has no ink of its own; its words are read, so keep 4.5:1 |
+| `--ash-admin-mark-<mark>-ground` (3.80) | `mark-ground` | its ground; `observed` has none |
+| `--ash-admin-evidence-<state>-ink` (3.63) | the mark's ink | the same, where the value has evidence (`AshA2ui.Evidence`) |
+| `--ash-admin-evidence-<state>-ground` (3.63) | the mark's ground | its ground; `observed` has none |
+| `--ash-admin-assurance-ink` (3.64) | the mark's ink | the ticks of an `assurance`, and its words |
+| `--ash-admin-disagreement-ink` (3.64) | the mark's ink | the bar of a `disagreement`, and its words |
+| `--ash-admin-gauge-transform` (3.66) | the mark's | `text-transform` of the words of both |
+| `--ash-admin-gauge-tracking` (3.66) | the mark's | `letter-spacing` of the words of both |
+| `--ash-admin-gauge-weight` (3.69) | the weight around | `font-weight` of the words of both, and of a meter's |
+| `--ash-admin-gauge-height` (3.69) | `0.625rem` | how high the drawings of both are |
+| `--ash-admin-assurance-width` (3.69) | `3rem` | how wide the five ticks of an `assurance` are together |
+| `--ash-admin-disagreement-width` (3.69) | `3rem` | how wide the bar of a `disagreement` is: `100%`, as its place, with its words under it |
+
+In a dense row and in a matrix both are `3rem` wide.
+
+The states are `observed`, `inferred`, `submitted`, `accepted`, `established`, `unverified`,
+`conflicting` and `stale`. Two states of the same mark have the same outline, another sign and other
+words, so a colour only repeats what they say.
+
+A matrix with marks or receipts in its cells (`display :matrix`, 3.65) scrolls under its headers when
+it is higher than `--ash-admin-matrix-height` (`40rem`). A theme sets its headings and its cells (3.69):
+
+| Token (3.69) | Default | Drives |
+| --- | --- | --- |
+| `--ash-admin-matrix-header-font` | the font around | `font-family` |
+| `--ash-admin-matrix-header-font-size` | the table's | `font-size` |
+| `--ash-admin-matrix-header-font-weight` | `font-weight-medium` | `font-weight` |
+| `--ash-admin-matrix-header-transform` | the one around | `text-transform` |
+| `--ash-admin-matrix-header-tracking` | the one around | `letter-spacing` |
+| `--ash-admin-matrix-header-align` (3.76) | `start` | where the headings of the columns are: `start`, `center` or `end` |
+| `--ash-admin-matrix-cell-align` (3.76) | `start` | where what is in a cell is: the same |
+| `--ash-admin-matrix-row-font-weight` (3.76) | `font-weight-medium` | `font-weight` of the headings of the rows |
+| `--ash-admin-matrix-line-width` (3.80) | `border-width` | every line of the matrix, its edge included; `0px` draws none |
+| `--ash-admin-matrix-line-color` (3.80) | `border` | the colour of those lines |
+| `--ash-admin-matrix-cell-height` (3.80) | `0px` | the least height of what is in a cell, its mark included |
+| `--ash-admin-matrix-row-width` (3.80) | `auto`, with lines of `12rem` | how wide the headings of the rows are; a narrow matrix keeps them narrow |
+| `--ash-admin-matrix-column-width` (3.80) | `auto` | how wide every other column is, whatever the sign in it; the headings of the rows take the rest. `4rem` holds every mark with its sign at the default sizes. What does not fit makes its column wider |
+| `--ash-admin-matrix-header-width` (3.86) | `12rem` | how wide a heading of a column gets before its words wrap; a narrower one lets a matrix with long headings fit its place |
+
+Where a theme sets a no apart (`--ash-admin-mark-no-ink` or `-no-ground`), what is under the matrix has the mark of a
+no as well as that of a yes (3.80).
+
+They are not those of a grid (`--ash-admin-grid-header-*`), so a theme that sets one leaves the other as it is.
+
+The word is small text in the ink on the ground, so keep 4.5:1 between them. In forced colours and on
+paper the shapes are drawn as they are on a page.
+
+### The shape of a page
+
+| Token (3.72) | Default | Drives |
+| --- | --- | --- |
+| `--ash-admin-pane-<purpose>-ground` | `transparent` | the background of a `layout` column whose `purpose` is `act`, `evidence` or `watch` |
+| `--ash-admin-pane-<purpose>-padding` | `0px` | the room inside it: one length |
+| `--ash-admin-pane-<purpose>-edge` / `-edge-color` | `0px` / `border` | the line round it: its width and its colour |
+| `--ash-admin-fit-min-width` / `-min-height` | `48rem` / `24rem` | the least window that a page with `page_flow :fit` fills: in a smaller one it scrolls. In `rem` or `px` |
+| `--ash-admin-log-height` | `24rem` | how high a log gets before it scrolls |
+| `--ash-admin-pinned-ground` / `-ink` (3.73) | `surface` / `text` | the background and the words of the acts pinned to a page |
+| `--ash-admin-pinned-edge` / `-edge-color` (3.73) | `border-width` / `border` | the line over them |
+| `--ash-admin-refused-ink` / `-ground` / `-edge` (3.74) | `text-muted` / `transparent` / `border-strong` | the words, the background and the dashed line of a button whose act is refused now |
+| `--ash-admin-effects-edge` (3.75) | `border-strong` | the line beside what an act will do, in the dialog that asks first |
+| `--ash-admin-effects-unknown-edge` (3.75) | `warning` | the same line where what it will do is not known |
+
+A page with a `page_flow` sets `--ash-admin-grid-max-height`, `-matrix-height`, `-graph-height` and `-log-height` to
+`none` in itself.
+
+### Meters
+
+| Token (3.67) | Default | Drives |
+| --- | --- | --- |
+| `--ash-admin-meter-ink` | `text-muted` | the bar of a `neutral` meter, the hatching of one that is not known, and the words |
+| `--ash-admin-meter-width` | `6rem` | how long the bar is; a dense row has at most `3rem` |
+
+A bar of another tone has the colour of a badge icon of that tone: `success`, `warning`, `error`,
+`primary`, `pending` and `gray`. Its words are set as those of a mark's measures are
+(`--ash-admin-gauge-transform`, `-tracking` and `-weight`). What it says is in its shape, which has no token.
+
+### Fields
+
+`--ash-admin-field-label-width` (3.66, `minmax(8rem, 33%)`) is the column of a field's label, as a
+`grid-template-columns` size: `10rem` where the labels are short. Where a field has less than 30rem its
+label is over its value.
+
+`--ash-admin-field-label-align` (3.69) is where a label is beside a value that is higher than it, as an
+`align-self`: `start` is its top. The default is the line of text that the two share.
+
+### Buttons
+
+The two catalogs draw their own buttons, so a theme sets two groups of tokens. No default changes what
+was drawn before the token existed, but two: since 3.61 a button that is words alone is underlined, and
+since 3.66 the chosen one of a set has a ground and a double edge.
+
+| Admin catalog (3.59) | Default | Drives |
+| --- | --- | --- |
+| `--ash-admin-button-background` / `-hover-background` | `surface` / `hover-tint` | the face of an outlined button |
+| `--ash-admin-button-border` / `-border-width` | `border-strong` / `1px` | its edge; the width is every button's |
+| `--ash-admin-button-radius` / `-radius-sm` | `radius-m` / the first, else `radius-s` | the corner, and that of a small button |
+| `--ash-admin-button-shadow` | `none` | the raise (a `box-shadow`) |
+| `--ash-admin-button-press-shadow` / `-press-transform` | the raise / `none` | while it is pressed |
+| `--ash-admin-button-disabled-shadow` | the raise | a disabled button; `none` lays it flat |
+| `--ash-admin-button-primary-border` / `-destructive-border` | the face's colour | the edge of a filled button |
+| `--ash-admin-button-danger-border` | `destructive-text` | the edge of an outlined red button |
+| `--ash-admin-button-quiet-background` / `-quiet-border` | `transparent` | the quiet button, which is words alone |
+| `--ash-admin-button-quiet-shadow` | `none` | its raise |
+| `--ash-admin-button-quiet-press-shadow` / `-quiet-press-transform` | its raise / `none` | while it is pressed |
+| `--ash-admin-button-quiet-decoration` (3.60) | `underline` since 3.61; `none` once the theme sets `-quiet-background` or `-quiet-border` | the line of its words (a `text-decoration-line`) |
+| `--ash-admin-button-quiet-decoration-thickness` / `-quiet-underline-offset` (3.60) | `1px` / `0.2em` | how thick that line is, and how far below the words |
+| `--ash-admin-button-quiet-hover-decoration-thickness` (3.60) | the thickness at rest when that is set, else `2px` | under the pointer |
+| `--ash-admin-button-chosen-background` / `-chosen-border` (3.66) | `primary-subtle` / the colour of its words | the chosen one of a set (`aria-pressed`), unless it is filled |
+| `--ash-admin-button-icon-background` / `-icon-border` / `-icon-shadow` / `-icon-press-transform` (3.80) | those of the other buttons | a button that is an icon alone (`icon_position :only`), unless it is filled: `transparent`, `transparent`, `none`, `none` lay it flat beside raised ones. It stays at least 28px high and wide and keeps its ring of focus |
+| `--ash-admin-destructive` / `-on-destructive` / `-destructive-hover` | `error` / `#ffffff` / `error-strong` | a red face, the words on it, and the face under the pointer |
+| `--ash-admin-destructive-text` | `destructive` | red words on the page |
+
+| Merged catalog | Default | Drives |
+| --- | --- | --- |
+| `--a2ui-button-quiet-box-shadow` | `none` | the raise of a row action or a pager button |
+| `--a2ui-button-quiet-press-box-shadow` / `-quiet-press-transform` | its raise / `none` | under the pointer and pressed |
+| `--a2ui-button-disabled-box-shadow` | the raise | a disabled button; `none` lays it flat |
+| `--a2ui-button-borderless-decoration` | `underline` since 3.61 | the line of a `borderless` button's words (a `text-decoration-line`); under the pointer they are always underlined |
+| `--a2ui-button-borderless-decoration-thickness` / `-borderless-underline-offset` | `1px` / `2px` | how thick that line is, and how far below the words |
+| `--a2ui-button-borderless-hover-decoration-thickness` | the thickness at rest when that is set, else `2px` | under the pointer |
+| `--a2ui-button-danger-background` / `-danger-color` | `#b91c1c` / `#ffffff` | the face of a primary red button, and its words |
+| `--a2ui-button-danger-text` | the red face | the words of any other red button |
+
+A button is red when its action declares `tone :danger` (and, in the admin catalog, when it asks first).
+Set the words and the face apart on a dark page: a red that is readable under white is too dark to read
+on the page itself.
+
+```css
+:root {
+  --ash-admin-destructive: #b91c1c;
+  --ash-admin-destructive-hover: #991b1b;
+  --ash-admin-destructive-text: light-dark(#b91c1c, #fca5a5);
+  --a2ui-button-danger-text: light-dark(#b91c1c, #fca5a5);
+}
+```
+
+A `borderless` Button, and the admin catalog's quiet one, are words alone. They are underlined, so that a
+reader knows them from the text beside them before the pointer is on them. A button with an edge or a ground has
+no line, and neither has a quiet button that the theme gave one, nor an item of an open menu. A theme that says
+it another way turns the line off:
+
+```css
+:root {
+  --a2ui-button-borderless-decoration: none;
+  --ash-admin-button-quiet-decoration: none;
+}
+```
+
+A reference link (`link_buttons: true`) has its own line and its own tokens
+(`--a2ui-link-decoration`, `-decoration-thickness`, `-underline-offset` and their `-hover` forms).
+
+A host that draws the admin catalog's buttons itself (`renderActionButton(opts)`, a dependency of
+`createAshAdminCatalog`) gets `opts.destructive` for both. It goes with each `opts.tone`: draw a filled
+red button for `"primary"`, an outlined one for `"default"` and red words for `"quiet"`. It only says
+how to draw. `opts.onClick` opens the dialog of an action that asks, so do not ask again.
 
 ## What the encoder does for you
 

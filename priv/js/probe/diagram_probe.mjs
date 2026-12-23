@@ -5,8 +5,9 @@
  *     - mermaid is not requested before a diagram appears, and is loaded
  *       once when one does (the loader is ash_a2ui_mermaid.js, its own
  *       module, the way a host bundles it);
- *     - the diagram renders as an SVG, and every marker sits on the node
- *       it names; another team's visit has no marker;
+ *     - the diagram renders as an SVG, and every marker sits by the node
+ *       it names (its group starts beneath it); another team's visit has no
+ *       marker;
  *     - status styling: waiting is dashed, executing pulses, done is muted;
  *     - a linked marker is an anchor with the server-resolved href, and
  *       activating it raises the open-surface event with its surface and
@@ -36,8 +37,11 @@ import {cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {dirname, join, resolve} from "node:path";
 import {spawn} from "node:child_process";
+import {copyPage} from "./import_map.mjs";
 
 const probeDir = dirname(fileURLToPath(import.meta.url));
+// Screenshots for the record land in screenshots/, or in $PROBE_SCREENSHOTS when it is set.
+const shotDir = process.env.PROBE_SCREENSHOTS ?? join(probeDir, "screenshots");
 const repoPrivJs = resolve(probeDir, "..");
 
 const args = process.argv.slice(2);
@@ -79,7 +83,7 @@ async function serve() {
   symlinkSync(repoPrivJs, join(root, "catalog"), "dir");
   mkdirSync(join(root, "fixtures"), {recursive: true});
   cpSync(join(probeDir, "fixtures"), join(root, "fixtures"), {recursive: true});
-  cpSync(join(probeDir, "diagram_probe.html"), join(root, "diagram_probe.html"));
+  copyPage(probeDir, root, "diagram_probe.html", nodeModules);
 
   const server = spawn("python3", ["-m", "http.server", String(port), "--directory", root], {
     stdio: "ignore",
@@ -143,22 +147,42 @@ async function openCase(browser, base, query, viewport = {width: 1280, height: 9
       return text.replace(/\s+/g, " ").trim();
     };
     window.__diagram = () => window.__deepAll("ash-admin-live-diagram")[0] ?? null;
+    // The element draws into its shadow root, or into itself (light DOM).
+    window.__diagramRoot = () => {
+      const diagram = window.__diagram();
+      return diagram ? (diagram.shadowRoot ?? diagram) : null;
+    };
     window.__markers = () =>
-      [...(window.__diagram()?.shadowRoot.querySelectorAll(".diagram-markers .marker") ?? [])].map((m) => ({
+      [...(window.__diagramRoot()?.querySelectorAll(".diagram-markers .marker") ?? [])].map((m) => ({
         text: m.textContent.trim(),
         tag: m.tagName,
         status: m.dataset.status,
         tone: m.dataset.tone,
         href: m.getAttribute("href"),
         label: m.getAttribute("aria-label"),
-        animation: getComputedStyle(m).animationName,
+        // The pulse is a ring drawn after the badge.
+        animation: getComputedStyle(m, "::after").animationName,
         borderStyle: getComputedStyle(m).borderTopStyle,
         x: m.getBoundingClientRect().left + m.getBoundingClientRect().width / 2,
         y: m.getBoundingClientRect().top + m.getBoundingClientRect().height / 2,
       }));
+    // The mermaid node nearest a screen point: a marker group starts beneath
+    // its node and is moved off every node, so its node is the nearest one.
+    window.__nearestNode = (x, y) => {
+      const svg = window.__diagramRoot()?.querySelector(".diagram-canvas svg");
+      let best = null;
+      for (const node of svg?.querySelectorAll("g.node") ?? []) {
+        const box = node.getBoundingClientRect();
+        const dx = Math.max(box.left - x, 0, x - box.right);
+        const dy = Math.max(box.top - y, 0, y - box.bottom);
+        const distance = Math.hypot(dx, dy);
+        if (!best || distance < best.distance) best = {id: node.id, distance};
+      }
+      return best ? best.id.replace(/^.*?flowchart-/, "").replace(/-[0-9]+$/, "") : null;
+    };
     // The screen box of the mermaid node `nodeId`.
     window.__nodeBox = (nodeId) => {
-      const svg = window.__diagram()?.shadowRoot.querySelector(".diagram-canvas svg");
+      const svg = window.__diagramRoot()?.querySelector(".diagram-canvas svg");
       const node = [...(svg?.querySelectorAll("g.node") ?? [])].find((g) =>
         new RegExp(`(^|-)${nodeId}(-[0-9]+)?$`).test(g.id),
       );
@@ -188,7 +212,7 @@ async function main() {
       expect(await empty.evaluate(() => window.__mermaidLoads), 0, "loads before any diagram");
     });
     await feed(empty, "diagram_admin");
-    await empty.waitForFunction(() => window.__diagram()?.shadowRoot.querySelector(".diagram-canvas svg"));
+    await empty.waitForFunction(() => window.__diagramRoot()?.querySelector(".diagram-canvas svg"));
     await check("admin: mermaid loads once when the diagram appears", async () => {
       expect(await empty.evaluate(() => window.__mermaidLoads), 1, "loads after the diagram");
     });
@@ -196,7 +220,7 @@ async function main() {
 
     /* --- admin: the live diagram ----------------------------------------- */
     const page = await openCase(browser, base, "payload=diagram_admin");
-    await page.waitForFunction(() => window.__diagram()?.shadowRoot.querySelector(".diagram-canvas svg"));
+    await page.waitForFunction(() => window.__diagramRoot()?.querySelector(".diagram-canvas svg"));
     await page.waitForTimeout(300);
 
     await check("admin: every marker sits on the node it names", async () => {
@@ -209,13 +233,11 @@ async function main() {
         },
       }));
       expect(state.markers.map((m) => m.text).sort(), ["AL", "AT", "GH", "MH"], "one marker per visit");
-      const onNode = (marker, box) =>
-        box && marker.y >= box.top - 2 && marker.y <= box.bottom + 2 && marker.x >= box.left - 40 && marker.x <= box.right + 40;
       const byText = Object.fromEntries(state.markers.map((m) => [m.text, m]));
-      truthy(onNode(byText.AL, state.boxes.triage), `Ada on triage ${JSON.stringify([byText.AL, state.boxes.triage])}`);
-      truthy(onNode(byText.AT, state.boxes.triage), "Alan on triage");
-      truthy(onNode(byText.GH, state.boxes.exam), "Grace on exam");
-      truthy(onNode(byText.MH, state.boxes.finish), "Margaret on finish");
+      const nodeOf = (marker) => page.evaluate(({x, y}) => window.__nearestNode(x, y), marker);
+      for (const [text, node] of [["AL", "triage"], ["AT", "triage"], ["GH", "exam"], ["MH", "finish"]]) {
+        expect(await nodeOf(byText[text]), node, `${text} sits by ${node}`);
+      }
       truthy(byText.AL.x !== byText.AT.x, "two markers on one node sit side by side");
     });
 
@@ -234,7 +256,7 @@ async function main() {
       truthy(/^\/visits\/[0-9a-f-]{36}$/.test(marker.href), `server href (${marker.href})`);
       truthy(/Ada Lovelace — Triage \(Waiting\)/.test(marker.label), `accessible name (${marker.label})`);
       await page.evaluate(() =>
-        [...window.__diagram().shadowRoot.querySelectorAll(".diagram-markers .marker")]
+        [...window.__diagramRoot().querySelectorAll(".diagram-markers .marker")]
           .find((m) => m.textContent.trim() === "AL")
           .click(),
       );
@@ -246,25 +268,25 @@ async function main() {
 
     await check("admin: a data-model write moves a marker without redrawing", async () => {
       await page.evaluate(() => {
-        window.__svgBefore = window.__diagram().shadowRoot.querySelector(".diagram-canvas svg");
+        window.__svgBefore = window.__diagramRoot().querySelector(".diagram-canvas svg");
       });
       await feed(page, "diagram_moved");
       await page.waitForTimeout(400);
       const state = await page.evaluate(() => ({
-        sameSvg: window.__diagram().shadowRoot.querySelector(".diagram-canvas svg") === window.__svgBefore,
+        sameSvg: window.__diagramRoot().querySelector(".diagram-canvas svg") === window.__svgBefore,
         ada: window.__markers().find((m) => m.text === "AL"),
-        exam: window.__nodeBox("exam"),
       }));
+      state.adaNode = await page.evaluate(({x, y}) => window.__nearestNode(x, y), state.ada);
       expect(state.sameSvg, true, "the diagram did not re-render");
       expect(state.ada.status, "failed", "Ada failed");
       expect(state.ada.tone, "danger", "danger tone");
-      truthy(state.ada.y >= state.exam.top - 2 && state.ada.y <= state.exam.bottom + 2, "Ada moved to the exam");
+      expect(state.adaNode, "exam", "Ada moved to the exam");
     });
 
     await check("admin: no console errors", async () => {
       expect(page.__errors, [], "errors");
     });
-    await page.screenshot({path: join(probeDir, "screenshots", "diagram_admin.png"), fullPage: true});
+    await page.screenshot({path: join(shotDir, "diagram_admin.png"), fullPage: true});
     await page.close();
 
     /* --- admin without a loader: the node list --------------------------- */
@@ -274,7 +296,7 @@ async function main() {
       for (const label of ["Triage", "Exam", "Ada Lovelace (Waiting)", "Grace Hopper (Executing)"]) {
         truthy(text.includes(label), `shows ${label}`);
       }
-      expect(await bare.evaluate(() => !!window.__diagram().shadowRoot.querySelector("svg")), false, "no svg");
+      expect(await bare.evaluate(() => !!window.__diagramRoot().querySelector("svg")), false, "no svg");
       expect(bare.__errors, [], "errors");
     });
     await bare.close();
@@ -312,7 +334,7 @@ async function main() {
       });
 
       await basic.screenshot({
-        path: join(probeDir, "screenshots", `diagram_basic_${catalog}.png`),
+        path: join(shotDir, `diagram_basic_${catalog}.png`),
         fullPage: true,
       });
       await basic.close();

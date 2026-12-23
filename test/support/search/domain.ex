@@ -4,6 +4,7 @@ defmodule AshA2ui.Test.Search.Domain do
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do
+    resource AshA2ui.Test.Search.Contract
     resource AshA2ui.Test.Search.Licence
     resource AshA2ui.Test.Search.Run
     resource AshA2ui.Test.Search.Outage

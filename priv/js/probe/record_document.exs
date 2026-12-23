@@ -16,9 +16,12 @@
 #   * fixtures/document_shown_payload.json — the same, the pane open (the
 #     address's ?document=shown).
 
+Code.require_file("recording.exs", __DIR__)
+alias AshA2ui.Probe.Recording
+
 alias AshA2ui.Test.{Appointment, Clinic, Owner, VisitDocumentUI}
 
-out = "priv/js/probe/fixtures"
+out = Recording.dir()
 
 # --- the PDF ---------------------------------------------------------------
 
@@ -31,7 +34,9 @@ lines = [
   {2, 428.4, 700, 12, "P", "Clinic stamp"}
 ]
 
-escape = fn text -> text |> String.replace("\\", "\\\\") |> String.replace("(", "\\(") |> String.replace(")", "\\)") end
+escape = fn text ->
+  text |> String.replace("\\", "\\\\") |> String.replace("(", "\\(") |> String.replace(")", "\\)")
+end
 
 contents =
   for page <- [1, 2] do
@@ -94,21 +99,24 @@ count = length(objects) + 1
 pdf =
   body <>
     "xref\n0 #{count}\n0000000000 65535 f \n" <>
-    Enum.map_join(Enum.reverse(offsets), "", &(String.pad_leading("#{&1}", 10, "0") <> " 00000 n \n")) <>
+    Enum.map_join(
+      Enum.reverse(offsets),
+      "",
+      &(String.pad_leading("#{&1}", 10, "0") <> " 00000 n \n")
+    ) <>
     "trailer\n<< /Size #{count} /Root 1 0 R >>\nstartxref\n#{xref}\n%%EOF\n"
 
 File.write!(Path.join(out, "document_referral.pdf"), pdf)
 
 # --- the payloads ------------------------------------------------------------
 
-owner = Ash.create!(Owner, %{name: "Ada", email: "ada@example.com"}, authorize?: false)
-clinic = Ash.create!(Clinic, %{name: "North"}, authorize?: false)
+owner = Recording.create!(Owner, %{name: "Ada", email: "ada@example.com"})
+clinic = Recording.create!(Clinic, %{name: "North"})
 
 visit =
-  Ash.create!(
+  Recording.create!(
     Appointment,
-    %{title: "Checkup", status: :scheduled, owner_id: owner.id, clinic_id: clinic.id},
-    authorize?: false
+    %{title: "Checkup", status: :scheduled, owner_id: owner.id, clinic_id: clinic.id}
   )
 
 context = %{"appointment" => %{"search" => "", "value" => visit.id, "label" => "Checkup"}}
@@ -124,17 +132,17 @@ local = fn [message] ->
   ]
 end
 
-write = fn name, messages -> File.write!(Path.join(out, name), Jason.encode!(%{messages: messages})) end
+write = fn name, messages -> Recording.write!(name, %{messages: messages}) end
 
 Application.put_env(:ash_a2ui, :catalog, :admin_v1)
 
 write.(
-  "document_admin_payload.json",
+  "document_admin_payload",
   local.(AshA2ui.Info.build_surface(VisitDocumentUI, authorize?: false, context_state: context))
 )
 
 write.(
-  "document_shown_payload.json",
+  "document_shown_payload",
   local.(
     AshA2ui.Info.build_surface(VisitDocumentUI,
       authorize?: false,

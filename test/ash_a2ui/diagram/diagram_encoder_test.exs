@@ -7,7 +7,7 @@ defmodule AshA2ui.Diagram.DiagramEncoderTest do
   markers, as the actor.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -16,12 +16,6 @@ defmodule AshA2ui.Diagram.DiagramEncoderTest do
   alias AshA2ui.Test.Surface
 
   setup do
-    on_exit(fn ->
-      Application.delete_env(:ash_a2ui, :catalog)
-      Application.delete_env(:ash_a2ui, :open_surface_url)
-      Application.delete_env(:ash_a2ui, :link_resolver)
-    end)
-
     :ok
   end
 
@@ -58,7 +52,7 @@ defmodule AshA2ui.Diagram.DiagramEncoderTest do
     visit!("Alan Turing", "triage", :active)
     visit!("Grace Hopper", "exam", :executing)
 
-    Application.put_env(:ash_a2ui, :open_surface_url, "/s/{surface}/{recordId}")
+    ScopedEnv.Test.put_env(:ash_a2ui, :open_surface_url, "/s/{surface}/{recordId}")
 
     # --- a module source ---
     {components, value} = parts(FlowUI, [])
@@ -207,7 +201,7 @@ defmodule AshA2ui.Diagram.DiagramEncoderTest do
   @tag ac: "A2UI-108/AC-4"
   test "encodes the admin live diagram" do
     visit!("Ada Lovelace", "triage", :waiting)
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     messages = AshA2ui.Info.build_surface(FlowUI, authorize?: false)
 
@@ -286,7 +280,7 @@ defmodule AshA2ui.Diagram.DiagramEncoderTest do
   test "links are resolved on the server and may be vetoed" do
     visit!("Bea Blue", "exam", :active, "blue")
     visit!("Ada Lovelace", "triage", :waiting)
-    Application.put_env(:ash_a2ui, :link_resolver, AshA2ui.Test.Diagram.VetoResolver)
+    ScopedEnv.Test.put_env(:ash_a2ui, :link_resolver, AshA2ui.Test.Diagram.VetoResolver)
 
     [red] = AshA2ui.Diagram.refresh_messages(FlowUI, actor: %{team: "red"})
     assert hd(red["updateDataModel"]["value"]["markers"]["triage"])["link"]["surface"] == "visit"

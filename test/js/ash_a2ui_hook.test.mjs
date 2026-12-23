@@ -387,7 +387,7 @@ test("destroying the hook cancels the in-flight call", async () => {
 
 // A row's prompt dialog: the trigger asks for the pre-fill (`prompt`), the
 // fields bind /prompt/values/complete, Confirm invokes with those values.
-function bootstrapPrompt(hook, values = {note: "", hours: null, owner: null}) {
+function bootstrapPrompt(hook, values = {note: "", hours: null, owner: null}, open = {action: "complete", recordId: "r1"}) {
   hook.processMessages([
     {
       version: "1.0",
@@ -400,7 +400,7 @@ function bootstrapPrompt(hook, values = {note: "", hours: null, owner: null}) {
             id: "open",
             component: "Button",
             child: "open_label",
-            action: ashAction("prompt", {action: "complete", recordId: "r1"}),
+            action: ashAction("prompt", open),
           },
           {id: "open_label", component: "Text", text: "Complete"},
           {id: "note", component: "TextField", label: "Note", value: {"@path": "/prompt/values/complete/note"}},
@@ -470,6 +470,29 @@ test("a prompt's pre-fill keeps what the person typed before it arrived, and Con
   });
   hook.processor.dispose();
   await confirmed;
+});
+
+// 3.91: an act's prompt call names its button in `action` and the action whose values it fills in `prompt`.
+test("an act's prompt pre-fill keeps what the person typed before it arrived", async () => {
+  const hook = mountHook({actionTimeoutMs: 0});
+  bootstrapPrompt(hook, undefined, {action: "wrap_up", place: "pinned_acts", prompt: "complete", recordId: "r1"});
+
+  const opened = click(hook, "s1", "open");
+  await tick();
+  const {functionCallId, callFunction} = sent(hook)[0].callAgentFunction;
+  assert.equal(callFunction.args.context.action, "wrap_up");
+
+  typeInto(hook, "/prompt/values/complete/note", "Fixed the leak");
+
+  hook.processMessages([
+    prefill("/prompt/values/complete", {note: "", hours: 2, owner: "u7"}),
+    prefill("/errors", {}),
+    agentResponse(functionCallId, {value: {}}),
+  ]);
+  await opened;
+
+  assert.deepEqual(promptValues(hook), {note: "Fixed the leak", hours: 2, owner: "u7"});
+  hook.processor.dispose();
 });
 
 test("an option the person picked before the pre-fill keeps its value and its label", async () => {

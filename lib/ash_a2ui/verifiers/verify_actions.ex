@@ -11,9 +11,12 @@ defmodule AshA2ui.Verifiers.VerifyActions do
 
   and that `action` entity metadata is sound against the resource:
 
-    * `prompt_fields` may only be declared on actions listed in a table's
-      `row_actions`, and every entry must be an argument or accepted
-      attribute of the Ash action (the prompt values are cast against them),
+    * `prompt_fields` may only be declared on actions that a button asks
+      for them before: a table's `row_actions` or `bulk_actions`, or the
+      `run` of a `header_action` or of an `act` of `pinned_acts`, which then
+      runs it on a record of the surface's resource. Every entry must be an
+      argument or accepted attribute of the Ash action (the prompt values
+      are cast against them),
     * `visible_when` may only be declared on row or bulk actions; its keys must be
       public attributes or public expression calculations, and its values
       must cast to the field's type (`nil` and per-member list values
@@ -24,6 +27,10 @@ defmodule AshA2ui.Verifiers.VerifyActions do
       values cast against the direct Ash action, which `via` bypasses,
     * `confirm` may only be declared on row actions, and not with
       `prompt_fields`: the prompt is that action's confirmation,
+    * `tone` may only be declared on an action that a button drawn in a
+      tone runs (a row, bulk, field or page header one, or the form's
+      submit). The submit is one button for creating and editing, so an
+      action that only the submit runs has the tone when both do,
     * every `prompt_options` scope names one of the action's
       `prompt_fields` that is a relationship select (an explicit
       `relationship` on its `field` entity, or a `belongs_to`
@@ -41,6 +48,7 @@ defmodule AshA2ui.Verifiers.VerifyActions do
   use Spark.Dsl.Verifier
 
   alias Ash.Resource.Info
+  alias AshA2ui.Verifiers.{VerifyComponents, VerifyRefusals}
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -147,8 +155,9 @@ defmodule AshA2ui.Verifiers.VerifyActions do
       |> Enum.flat_map(& &1.row_actions)
       |> MapSet.new()
 
-    # Bulk actions take visible_when and via per record (VerifyBulkActions
-    # refuses prompt_fields on them).
+    # Bulk actions take visible_when and via per record, and prompt_fields
+    # as one prompt for the whole run (VerifyBulkActions refuses a field
+    # scoped per row on them).
     per_record_names =
       dsl_state
       |> components()
@@ -156,43 +165,175 @@ defmodule AshA2ui.Verifiers.VerifyActions do
       |> MapSet.new()
       |> MapSet.union(row_action_names)
 
+    # A button of the page header or of the pinned acts shows by the conditions of its
+    # action on its record (`AshA2ui.PageHeader.offered?/3`), as a row's does.
+    shown_names = MapSet.union(per_record_names, page_act_runs(dsl_state))
+
+    painted = painted_names(dsl_state, per_record_names)
+    submits = VerifyComponents.form_actions(components(dsl_state), target)
+    entities = Verifier.get_entities(dsl_state, [:a2ui])
+
+    # A header_action or an act of pinned_acts that runs the action asks for
+    # its prompt_fields as a row asks.
+    prompted =
+      MapSet.union(per_record_names, MapSet.new(VerifyComponents.header_actions(entities)))
+
+    toned =
+      for %AshA2ui.Action{tone: tone, name: name} <- entities,
+          tone,
+          do: name
+
     declared =
-      dsl_state
-      |> Verifier.get_entities([:a2ui])
+      entities
       |> Enum.filter(&is_struct(&1, AshA2ui.Field))
       |> Map.new(&{&1.name, &1})
 
-    dsl_state
-    |> Verifier.get_entities([:a2ui])
+    acts = VerifyRefusals.offered(entities, target)
+
+    entities
     |> Enum.filter(&is_struct(&1, AshA2ui.Action))
     |> Enum.reduce_while(:ok, fn setting, :ok ->
-      case verify_action_setting(
-             setting,
-             {row_action_names, per_record_names},
-             {target, declared},
-             module
-           ) do
-        :ok -> {:cont, :ok}
+      with :ok <-
+             verify_action_setting(
+               setting,
+               {row_action_names, per_record_names, prompted, shown_names},
+               {target, declared},
+               module
+             ),
+           :ok <- verify_prompt_resource(setting, acts, {target, per_record_names}, module),
+           :ok <- verify_tone(setting, painted, submits -- toned, {submits, module}) do
+        {:cont, :ok}
+      else
         {:error, error} -> {:halt, {:error, error}}
       end
     end)
   end
 
+  # A prompt's inputs are those of the surface's resource (its arguments and
+  # accepted attributes, read and cast there), so a header_action or an act
+  # that asks for them runs the action on a record of that resource. Where a row
+  # or bulk action asks for them, an act on a context of another resource runs
+  # the action with no input, as it did before acts asked.
+  defp verify_prompt_resource(%{prompt_fields: []}, _acts, _context, _module), do: :ok
+
+  defp verify_prompt_resource(setting, acts, {target, per_record_names}, module) do
+    asked? = MapSet.member?(per_record_names, setting.name)
+
+    case Enum.find(acts, fn {_path, resource, name} ->
+           not asked? and name == setting.name and resource != target
+         end) do
+      nil ->
+        :ok
+
+      {[:a2ui, place, act], resource, _name} ->
+        kind = if place == :pinned_acts, do: "act", else: "header_action"
+
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :action, setting.name, :prompt_fields],
+           message:
+             "action #{inspect(setting.name)} declares prompt_fields, and #{kind} " <>
+               "#{inspect(act)} runs it on a record of #{inspect(resource)}. A prompt asks " <>
+               "for the arguments of the surface's #{inspect(target)}: run it on a context " <>
+               "of that resource"
+         )}
+    end
+  end
+
+  defp page_act_runs(dsl_state) do
+    for %place{actions: acts} <- Verifier.get_entities(dsl_state, [:a2ui]),
+        place in [AshA2ui.PageHeader, AshA2ui.PinnedActs],
+        %{run: run} <- acts,
+        run,
+        into: MapSet.new(),
+        do: run
+  end
+
+  # The actions with a button of their own: each of them is drawn in its tone.
+  defp painted_names(dsl_state, per_record_names) do
+    entities = Verifier.get_entities(dsl_state, [:a2ui])
+
+    entities
+    |> VerifyComponents.field_actions(components(dsl_state))
+    |> Enum.concat(VerifyComponents.header_actions(entities))
+    |> MapSet.new()
+    |> MapSet.union(per_record_names)
+  end
+
+  defp verify_tone(%{tone: nil}, _painted, _untoned, _context), do: :ok
+
+  defp verify_tone(setting, painted, untoned, {submits, module}) do
+    cond do
+      MapSet.member?(painted, setting.name) ->
+        :ok
+
+      setting.name not in submits ->
+        tone_error(
+          setting,
+          module,
+          "none of the buttons drawn in a tone runs it: a row, bulk or field action's, a " <>
+            "page header's, or the form's submit"
+        )
+
+      untoned != [] ->
+        tone_error(
+          setting,
+          module,
+          "the form's one submit button also runs #{Enum.map_join(untoned, ", ", &inspect/1)}, " <>
+            "which does not: declare the tone on every action the submit runs, or on none"
+        )
+
+      true ->
+        :ok
+    end
+  end
+
+  defp tone_error(setting, module, why) do
+    {:error,
+     DslError.exception(
+       module: module,
+       path: [:a2ui, :action, setting.name, :tone],
+       message:
+         "action #{inspect(setting.name)} declares tone #{inspect(setting.tone)}, but " <> why
+     )}
+  end
+
   defp verify_action_setting(
          setting,
-         {row_action_names, per_record_names},
+         {row_action_names, per_record_names, prompted, shown_names},
          {target, declared},
          module
        ) do
-    with :ok <- verify_row_action_only(setting, :prompt_fields, row_action_names, module),
-         :ok <- verify_row_action_only(setting, :visible_when, per_record_names, module),
+    with :ok <- verify_prompted(setting, prompted, module),
+         :ok <- verify_row_action_only(setting, :visible_when, shown_names, module),
          :ok <- verify_row_action_only(setting, :via, per_record_names, module),
          :ok <- verify_via_exclusivity(setting, module),
-         :ok <- verify_row_action_only(setting, :confirm, row_action_names, module),
+         # The prompt of an act is its confirmation as a row's is: said before
+         # that an act has no confirm of its own.
          :ok <- verify_confirm_exclusivity(setting, module),
+         :ok <- verify_row_action_only(setting, :confirm, row_action_names, module),
          :ok <- verify_prompt_fields(setting, target, module),
          :ok <- verify_prompt_options(setting, target, declared, module) do
       verify_visible_when(setting, target, module)
+    end
+  end
+
+  defp verify_prompted(%{prompt_fields: []}, _prompted, _module), do: :ok
+
+  defp verify_prompted(setting, prompted, module) do
+    if MapSet.member?(prompted, setting.name) do
+      :ok
+    else
+      {:error,
+       DslError.exception(
+         module: module,
+         path: [:a2ui, :action, setting.name, :prompt_fields],
+         message:
+           "action #{inspect(setting.name)} declares prompt_fields, but no button asks for " <>
+             "them: it is not listed in any table's row_actions or bulk_actions, and no " <>
+             "header_action or act of pinned_acts runs it"
+       )}
     end
   end
 
@@ -311,10 +452,17 @@ defmodule AshA2ui.Verifiers.VerifyActions do
          path: [:a2ui, :action, setting.name, option],
          message:
            "action #{inspect(setting.name)} declares #{option}, but it is not listed in " <>
-             "any table's row_actions — #{option} only applies to row actions"
+             "any table's row_actions" <> only(option)
        )}
     end
   end
+
+  defp only(:visible_when),
+    do:
+      " nor run by a button of the page header or of the pinned acts — visible_when only " <>
+        "applies to those"
+
+  defp only(option), do: " — #{option} only applies to row actions"
 
   # `via` reroutes the dispatch away from the direct Ash invocation;
   # prompt_fields configures exactly that invocation (its Modal values are

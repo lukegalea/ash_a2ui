@@ -35,8 +35,11 @@ import {cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {dirname, join, resolve} from "node:path";
 import {spawn} from "node:child_process";
+import {copyPage} from "./import_map.mjs";
 
 const probeDir = dirname(fileURLToPath(import.meta.url));
+// Screenshots for the record land in screenshots/, or in $PROBE_SCREENSHOTS when it is set.
+const shotDir = process.env.PROBE_SCREENSHOTS ?? join(probeDir, "screenshots");
 const repoPrivJs = resolve(probeDir, "..");
 
 const args = process.argv.slice(2);
@@ -78,7 +81,7 @@ async function serve() {
   symlinkSync(repoPrivJs, join(root, "catalog"), "dir");
   mkdirSync(join(root, "fixtures"), {recursive: true});
   cpSync(join(probeDir, "fixtures"), join(root, "fixtures"), {recursive: true});
-  cpSync(join(probeDir, "link_buttons_probe.html"), join(root, "link_buttons_probe.html"));
+  copyPage(probeDir, root, "link_buttons_probe.html", nodeModules);
 
   const server = spawn("python3", ["-m", "http.server", String(port), "--directory", root], {
     stdio: "ignore",
@@ -146,10 +149,14 @@ async function openCase(browser, base, query) {
     // __rootOf answers the one this renderer uses.
     window.__hosts = (id) => window.__deepAll("*").filter((el) => el.context?.componentModel?.id === id);
     window.__rootOf = (host) => host.shadowRoot ?? host;
-    // The first link Button with a value (rows without a reference render
-    // an empty one; see the Relationships guide).
+    // The first link Button with a value (the merged catalog draws none in a
+    // row without a reference, a stock renderer an empty one; see the
+    // Relationships guide).
     window.__linkHost = (id) =>
-      window.__hosts(id).find((host) => window.__deepText(window.__linkButton(host)) !== "");
+      window.__hosts(id).find((host) => {
+        const button = window.__linkButton(host);
+        return button && window.__deepText(button) !== "";
+      });
     window.__linkButton = (host) => window.__rootOf(host).querySelector("button");
     // The rendered element carrying the link's text (the value Text's p or
     // span), inside the link's button.
@@ -321,7 +328,7 @@ async function main() {
       expect(ring.width, "2px", "outline width");
     });
 
-    await page.screenshot({path: join(probeDir, "screenshots", "link_buttons_ash.png"), fullPage: true});
+    await page.screenshot({path: join(shotDir, "link_buttons_ash.png"), fullPage: true});
 
     await check("ash: activating a row link dispatches open_surface with its target", async () => {
       await page.evaluate((id) => {

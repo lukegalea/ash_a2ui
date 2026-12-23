@@ -6,14 +6,13 @@ defmodule AshA2ui.ComponentLabelOrderTest do
   are the humanized component names and tables lead (frozen).
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Dynamic.Importer
   alias AshA2ui.Test.{AppointmentsUI, RecordPageUI, Surface}
 
   defp surface(ui, catalog) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
     ui |> AshA2ui.Info.build_surface(authorize?: false) |> Surface.components_by_id()
   end
 

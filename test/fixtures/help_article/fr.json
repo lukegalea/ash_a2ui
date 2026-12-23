@@ -1,0 +1,41 @@
+{
+  "id": "root",
+  "component": "helpArticle",
+  "title": "Archiver un projet",
+  "goal": "Fermer un projet terminé pour qu'il quitte la liste active.",
+  "showMe": {
+    "label": "Me montrer",
+    "action": {"name": "show_tour", "context": {"guide": "archive_project", "surface": {"@path": "/page/surface"}}}
+  },
+  "steps": [
+    {
+      "number": 1,
+      "actor": "Responsable du projet",
+      "text": [[{"text": "Ouvrez "}, {"text": "Projets", "strong": true}, {"text": " et choisissez le projet."}]],
+      "figures": [
+        {
+          "src": "/figures/archive-project-1.png",
+          "alt": "Le tableau des projets, un projet choisi",
+          "width": 640,
+          "height": 360,
+          "caption": "Le projet à archiver, choisi."
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "actor": "Responsable du projet",
+      "text": [
+        [{"text": "Appuyez sur "}, {"text": "Archiver", "strong": true}, {"text": "."}],
+        [{"text": "Confirmez dans la boîte de dialogue."}]
+      ],
+      "notes": [
+        {"kind": "warning", "label": "Attention", "text": "Un projet archivé ne prend plus de nouvelles tâches."},
+        {"kind": "tip", "label": "Astuce", "text": "Vous pouvez le restaurer depuis les archives."},
+        {"kind": "info", "text": "Le projet garde son historique."}
+      ]
+    }
+  ],
+  "outcome": "Le projet est archivé et quitte la liste active.",
+  "proof": "Vérifié par l'exécution 4242 au commit 0123456789ab."
+}

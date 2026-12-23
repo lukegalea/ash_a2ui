@@ -17,6 +17,9 @@ defmodule AshA2ui.ResolvedView do
     * `read_action`/`create_action`/`update_action` fall back to the
       resource's primary action of the matching type when a component omits
       them
+    * `form_context` is the context a `:form` edits the record of (its
+      `context`), `nil` for a form a table row's Edit fills (see
+      `AshA2ui.ContextForm`)
     * `selects` maps every form field backed by a `belongs_to` relationship
       (inferred by matching the field name against a relationship's
       `source_attribute`, or declared explicitly via the field's
@@ -58,6 +61,17 @@ defmodule AshA2ui.ResolvedView do
       order (see `AshA2ui.Diagram`)
     * `document_panes` lists the surface's `document_pane` entities in
       declaration order (see `AshA2ui.DocumentPane`)
+    * `editable_documents` lists the surface's `editable_document`
+      entities in declaration order (see `AshA2ui.EditableDocument`)
+    * `arguments` maps every `argument` entity's name to it (see
+      `AshA2ui.Argument`), its and its columns' `label`, `help` and
+      `placeholder` translated (`nil` where not declared). An argument's
+      label also labels that name in `fields` and `prompts` where no
+      `field` entity does
+    * `uploads` maps every form field that takes files (an `Ash.Type.File`
+      argument, or a list of them, of the form's create or update action)
+      to its resolved limits (see `AshA2ui.Upload`); those fields default
+      to the `:file_upload` widget
 
   FROZEN CONTRACT — the struct fields and `resolve/2` signature are the
   interface every parallel track codes against; do not change outside an
@@ -65,9 +79,12 @@ defmodule AshA2ui.ResolvedView do
   """
 
   alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.EditableDocument.RecordChoice
   alias AshA2ui.L10n
   alias AshA2ui.Label
   alias AshA2ui.Masked
+  alias AshA2ui.WireValue
+  alias AshA2ui.World
 
   import AshA2ui.Gettext, only: [msg: 1]
 
@@ -82,12 +99,15 @@ defmodule AshA2ui.ResolvedView do
     :read_action,
     :create_action,
     :update_action,
+    :form_context,
     :query,
     :catalog,
+    :page_flow,
     component_order: :kind,
     sectioned?: false,
     components: [],
     fields: %{},
+    arguments: %{},
     row_actions: [],
     bulk_actions: [],
     selects: %{},
@@ -104,12 +124,28 @@ defmodule AshA2ui.ResolvedView do
     prompts: %{},
     prompt_selects: %{},
     diagrams: [],
+    description: nil,
     page_header: nil,
+    pinned_acts: nil,
     section_nav: nil,
+    flow_progress: nil,
     save_bar: nil,
+    step_bar: nil,
     recalculated: %{},
     document_panes: [],
-    l10n: nil
+    editable_documents: [],
+    layout: nil,
+    charts: [],
+    tapes: [],
+    log_tails: [],
+    trees: [],
+    diffs: [],
+    graphs: [],
+    receipts: [],
+    uploads: %{},
+    world: nil,
+    l10n: nil,
+    read_errors: :raise
   ]
 
   @typedoc """
@@ -182,9 +218,13 @@ defmodule AshA2ui.ResolvedView do
   A board cell of a swimlaned board (`swimlanes_by`) adds `lane:` (the
   stage column's runtime name) and `swimlane:` (`%{value:, label:, tone:,
   name:, filter: {attribute, value}}`) to `section`; its reads AND on both
-  filters.
+  filters. A cell of a board with a `counts_source` has it in `section`, and
+  while it is read carries the source's answer at `source_total` (see
+  `AshA2ui.Board.Counts`).
   """
   @type table :: %{
+          optional(:section) => map,
+          optional(:source_total) => {:known, non_neg_integer} | :unknown,
           name: atom | String.t(),
           component: AshA2ui.Component.t(),
           resource: module,
@@ -192,6 +232,7 @@ defmodule AshA2ui.ResolvedView do
           query: AshA2ui.Query.t() | nil,
           loads: list,
           row_actions: [atom],
+          refusals: [{atom, [AshA2ui.Refusal.rule()]}],
           bulk_actions: [atom],
           records_path: String.t(),
           query_path: String.t() | nil,
@@ -221,6 +262,7 @@ defmodule AshA2ui.ResolvedView do
           label: String.t(),
           option_label: atom,
           option_value: atom,
+          record_name: atom | nil,
           option_sort: atom,
           option_limit: pos_integer,
           search_fields: [atom],
@@ -237,7 +279,9 @@ defmodule AshA2ui.ResolvedView do
   against the **context's** resource). The record map is written to
   `/detail/<context>`. An editable card (catalog 3.11) also carries
   `editable`: its fields, each with the attribute its input edits (`edits`),
-  the update action a save runs and the per-record gate (`visible`).
+  the update action a save runs and the per-record gate (`visible`). `stored`
+  names those of `fields` that the component reads and does not show
+  (`stored_fields/1`).
   """
   @type detail :: %{
           required(:name) => atom,
@@ -246,6 +290,7 @@ defmodule AshA2ui.ResolvedView do
           required(:fields) => [atom],
           required(:loads) => list,
           required(:detail_path) => String.t(),
+          optional(:stored) => [atom],
           optional(:editable) =>
             %{
               fields: [atom],
@@ -305,9 +350,11 @@ defmodule AshA2ui.ResolvedView do
           sectioned?: boolean,
           components: [AshA2ui.Component.t()],
           fields: %{atom => AshA2ui.Field.t()},
+          arguments: %{atom => AshA2ui.Argument.t()},
           read_action: atom | nil,
           create_action: atom | nil,
           update_action: atom | nil,
+          form_context: atom | nil,
           query: AshA2ui.Query.t() | nil,
           row_actions: [atom],
           bulk_actions: [atom],
@@ -315,7 +362,7 @@ defmodule AshA2ui.ResolvedView do
           loads: list,
           tables: [table],
           actions: %{atom => AshA2ui.Action.t()},
-          refreshes: %{atom => [atom] | nil},
+          refreshes: %{atom => [atom | String.t() | {atom, [atom | String.t()]}] | nil},
           nested_forms: %{atom => nested_form},
           contexts: %{atom => context},
           context_order: [atom],
@@ -325,11 +372,27 @@ defmodule AshA2ui.ResolvedView do
           prompts: %{atom => [prompt_field]},
           prompt_selects: %{atom => select},
           diagrams: [AshA2ui.Diagram.t()],
+          description: AshA2ui.Description.t() | nil,
           page_header: AshA2ui.PageHeader.t() | nil,
+          pinned_acts: AshA2ui.PinnedActs.t() | nil,
           section_nav: AshA2ui.SectionNav.t() | nil,
+          flow_progress: AshA2ui.FlowProgress.t() | nil,
           save_bar: AshA2ui.SaveBar.t() | nil,
+          step_bar: AshA2ui.StepBar.t() | nil,
           document_panes: [AshA2ui.DocumentPane.t()],
-          l10n: AshA2ui.L10n.t()
+          editable_documents: [AshA2ui.EditableDocument.t()],
+          layout: AshA2ui.Layout.t() | nil,
+          page_flow: AshA2ui.Layout.page_flow() | nil,
+          charts: [map],
+          tapes: [AshA2ui.Tape.t()],
+          log_tails: [AshA2ui.LogTail.t()],
+          trees: [AshA2ui.Tree.resolved()],
+          diffs: [AshA2ui.Diff.resolved()],
+          graphs: [AshA2ui.Graph.resolved()],
+          receipts: [AshA2ui.Receipt.resolved()],
+          world: World.t() | nil,
+          l10n: AshA2ui.L10n.t(),
+          read_errors: AshA2ui.ReadErrors.t()
         }
 
   @option_label_fallbacks [:name, :title, :label, :username, :email]
@@ -344,6 +407,7 @@ defmodule AshA2ui.ResolvedView do
     :catalog,
     :link_buttons,
     :as_of,
+    :world,
     :header,
     :page,
     :locale,
@@ -352,7 +416,11 @@ defmodule AshA2ui.ResolvedView do
     :metadata_domain,
     :errors_domain,
     :verbatim,
-    :document_state
+    :document_state,
+    :follow_logs,
+    :tree_state,
+    :diff_state,
+    :read_errors
   ]
 
   @doc """
@@ -375,22 +443,90 @@ defmodule AshA2ui.ResolvedView do
       the translator (see `AshA2ui.L10n`). Display labels are translated
       here, once, in the metadata domain, and
       the translator is kept on the struct (`l10n`) for the encoder's chrome.
+    * `:read_errors` — `:raise` (default) or `:show`: what a table whose read fails does
+      (see `AshA2ui.ReadErrors`). Kept on the struct.
   """
   @spec resolve(module | Spark.Dsl.t(), keyword) :: t()
   def resolve(resource_or_ui_module, opts \\ []) do
     Keyword.validate!(opts, @resolve_opts)
+    world = World.of(opts)
 
+    view = %{
+      resolve_surface(resource_or_ui_module, opts)
+      | world: world,
+        read_errors: AshA2ui.ReadErrors.of(opts)
+    }
+
+    if World.refused?(world), do: without_content(view), else: view
+  end
+
+  # What is left of a surface whose world was refused: its names. With no
+  # table, context or component there is nothing to read, show or act on, so
+  # no path through the library can draw the live rows in its place.
+  defp without_content(view) do
+    kept =
+      Map.take(view, [
+        :resource,
+        :surface_id,
+        :title,
+        :record_label,
+        :component_order,
+        :page_flow,
+        :catalog,
+        :world,
+        :l10n
+      ])
+
+    struct!(__MODULE__, kept)
+  end
+
+  # A component that declares `world :live` shows and does not act, whatever
+  # its options say (AshA2ui.Verifiers.VerifyWorlds refuses them).
+  defp baseline(%{world: :live} = component) do
+    %{
+      component
+      | create_action: nil,
+        update_action: nil,
+        row_actions: [],
+        bulk_actions: [],
+        primary_action: nil,
+        editable: nil,
+        context_record: [],
+        review_summary: nil,
+        lead: false
+    }
+  end
+
+  defp baseline(component), do: component
+
+  defp resolve_surface(resource_or_ui_module, opts) do
     # The translator every display label below is resolved with, once.
     l10n = AshA2ui.L10n.new(opts)
 
     resource = AshA2ui.Info.resource!(resource_or_ui_module)
-    components = AshA2ui.Info.components(resource_or_ui_module)
+
+    components =
+      resource_or_ui_module
+      |> AshA2ui.Info.components()
+      |> AshA2ui.Layout.put_worlds(AshA2ui.Layout.layout(resource_or_ui_module))
+      |> Enum.map(&baseline/1)
+
     declared_fields = AshA2ui.Info.fields(resource_or_ui_module)
+    declared_arguments = Map.new(AshA2ui.Info.arguments(resource_or_ui_module), &{&1.name, &1})
 
     form = Enum.find(components, &(&1.name == :form))
     selects = resolve_selects(resource, form, Map.new(declared_fields, &{&1.name, &1}))
 
-    fields = normalize_fields(resource, components, declared_fields, Map.keys(selects), l10n)
+    fields =
+      normalize_fields(
+        resource,
+        components,
+        declared_fields,
+        declared_arguments,
+        Map.keys(selects),
+        l10n
+      )
+
     components = Enum.map(components, &normalize_component(&1, fields, l10n))
 
     form = Enum.find(components, &(&1.name == :form))
@@ -402,12 +538,31 @@ defmodule AshA2ui.ResolvedView do
     sectioned? = Enum.any?(tables, & &1.sections)
     single = if match?([_only], tables) and not sectioned?, do: hd(tables)
 
-    create_action = component_action(form, :create_action, resource, :create)
+    # A form bound to a context only edits its record (AshA2ui.ContextForm).
+    create_action =
+      if form && form.context,
+        do: nil,
+        else: component_action(form, :create_action, resource, :create)
+
     update_action = component_action(form, :update_action, resource, :update)
+
+    editable_documents =
+      AshA2ui.EditableDocument.documents(resource_or_ui_module) ++
+        AshA2ui.EditableDocument.carried(resource_or_ui_module)
+
+    uploads =
+      resource
+      |> AshA2ui.Upload.resolve(form, [create_action, update_action], declared_arguments)
+      |> Map.merge(AshA2ui.Upload.resolve_carried(editable_documents, declared_arguments))
+
+    fields = with_upload_widgets(fields, uploads)
     contexts = resolve_contexts(resource_or_ui_module, l10n)
     declared = Map.new(declared_fields, &{&1.name, &1})
     prompt_selects = resolve_prompt_selects(resource, actions, declared)
-    page_header = resolve_page_header(resource_or_ui_module, actions, l10n)
+    prompt_labels = with_argument_labels(declared, declared_arguments)
+    page_header = resolve_page_header(resource_or_ui_module, actions, contexts, l10n)
+    pinned_acts = resolve_pinned_acts(resource_or_ui_module, actions, contexts, l10n)
+    description = resolve_description(resource_or_ui_module, l10n)
     details = resolve_details(components, contexts, fields)
 
     %__MODULE__{
@@ -416,13 +571,19 @@ defmodule AshA2ui.ResolvedView do
       title: optional_label(resource_or_ui_module, :a2ui_title),
       record_label: optional_label(resource_or_ui_module, :a2ui_record_label),
       component_order: component_order(resource_or_ui_module),
+      page_flow: page_flow(resource_or_ui_module),
       catalog: catalog(opts[:catalog]),
       sectioned?: sectioned?,
       components: components,
       fields: fields,
+      arguments:
+        Map.new(declared_arguments, fn {name, argument} ->
+          {name, translate_argument(argument, l10n)}
+        end),
       read_action: single && single.read_action,
       create_action: create_action,
       update_action: update_action,
+      form_context: form && form.context,
       query: single && single.query,
       row_actions: tables |> Enum.flat_map(& &1.row_actions) |> Enum.uniq(),
       bulk_actions: tables |> Enum.flat_map(& &1.bulk_actions) |> Enum.uniq(),
@@ -438,18 +599,47 @@ defmodule AshA2ui.ResolvedView do
       recalculated: resolve_recalculated(details, fields),
       notes:
         resolve_notes(components, contexts, fields) ++
-          resolve_page_reads(page_header, components, contexts, fields) ++
+          resolve_page_reads({page_header, pinned_acts}, components, contexts, fields) ++
+          resolve_description_reads(description, contexts, fields) ++
           resolve_save_bar_reads(AshA2ui.Info.save_bar(resource_or_ui_module), contexts, fields),
       reports: resolve_reports(resource, components),
-      prompts: resolve_prompts(resource, actions, declared, prompt_selects, l10n),
+      prompts: resolve_prompts(resource, actions, prompt_labels, prompt_selects, l10n),
       prompt_selects: prompt_selects,
       diagrams: AshA2ui.Info.diagrams(resource_or_ui_module),
+      description: description,
       page_header: page_header,
+      pinned_acts: pinned_acts,
       section_nav: resolve_section_nav(resource_or_ui_module, l10n),
+      flow_progress: AshA2ui.Info.flow_progress(resource_or_ui_module),
       save_bar: resolve_save_bar(resource_or_ui_module, l10n),
+      step_bar: AshA2ui.Info.step_bar(resource_or_ui_module),
       document_panes: AshA2ui.DocumentPane.panes(resource_or_ui_module),
+      editable_documents: editable_documents,
+      layout: AshA2ui.Layout.layout(resource_or_ui_module),
+      charts: resolve_charts(resource, components),
+      tapes: AshA2ui.Tape.resolve(components),
+      log_tails: AshA2ui.LogTail.resolve(components),
+      trees: AshA2ui.Tree.resolve(components),
+      diffs: AshA2ui.Diff.resolve(components),
+      graphs: AshA2ui.Graph.resolve(components),
+      receipts: AshA2ui.Receipt.resolve(components),
+      uploads: uploads,
       l10n: l10n
     }
+  end
+
+  # A form field that takes files draws the upload field unless its `field`
+  # entity names another widget.
+  defp with_upload_widgets(fields, uploads) do
+    Enum.reduce(uploads, fields, fn {name, _upload}, acc ->
+      case acc do
+        %{^name => %{widget: :text_field} = field} ->
+          Map.put(acc, name, %{field | widget: :file_upload})
+
+        _other ->
+          acc
+      end
+    end)
   end
 
   @doc """
@@ -462,6 +652,30 @@ defmodule AshA2ui.ResolvedView do
     case Map.get(actions, action) do
       %{label: label} when is_binary(label) -> Label.translate(l10n, label)
       _no_label -> Label.resolve(l10n, nil, action)
+    end
+  end
+
+  @doc """
+  The tone `action`'s `action` entity declares (`:danger`), else `nil`.
+  Every button that runs the action is drawn in it, in both compositions.
+  """
+  @spec action_tone(t(), atom | nil) :: :danger | nil
+  def action_tone(%__MODULE__{actions: actions}, action) do
+    case Map.get(actions, action) do
+      %{tone: tone} -> tone
+      _undeclared -> nil
+    end
+  end
+
+  @doc """
+  The tone of the form's submit button. One button serves the form's create
+  and update actions, so it has a tone only when they agree on it.
+  """
+  @spec form_tone(t()) :: :danger | nil
+  def form_tone(%__MODULE__{create_action: create, update_action: update} = view) do
+    case for(action <- [create, update], action, uniq: true, do: action_tone(view, action)) do
+      [tone] -> tone
+      _none_or_different -> nil
     end
   end
 
@@ -501,7 +715,25 @@ defmodule AshA2ui.ResolvedView do
   shaped like a detail: its context, its one field and that field's loads).
   """
   @spec detail_sources(t()) :: [detail]
-  def detail_sources(%__MODULE__{details: details, notes: notes}), do: details ++ notes
+  def detail_sources(%__MODULE__{details: details, notes: notes}),
+    do: Enum.reject(details ++ notes, &live_source?/1)
+
+  @doc """
+  `detail_sources/1` for the components that declare `world :live` (see
+  `AshA2ui.World`): what is read with a context's live record, into
+  `/detail_live/<context>`. Empty on every other surface.
+  """
+  @spec live_detail_sources(t()) :: [detail]
+  def live_detail_sources(%__MODULE__{details: details, notes: notes}),
+    do: Enum.filter(details ++ notes, &live_source?/1)
+
+  defp live_source?(%{component: %{world: :live}}), do: true
+  defp live_source?(_source), do: false
+
+  @doc false
+  # Where a component's own fields of `context`'s record are.
+  def detail_path(%{world: :live}, context), do: World.Baseline.path(context)
+  def detail_path(_component, context), do: "/detail/#{context}"
 
   @doc """
   Serializes `fields` of an Ash `record` to the wire map shape (string keys,
@@ -516,32 +748,88 @@ defmodule AshA2ui.ResolvedView do
   `AshA2ui.Links`); `opts` carries the render's `:actor`/`:tenant` for the
   `AshA2ui.LinkResolver`.
 
+  A choice reads as its label, with the value itself at the reserved
+  `"_values"` key (`display_values/4`). `opts[:stored]` names the fields that
+  keep their value (`stored_fields/1`).
+
   Used for `/detail/<context>` record values; matches the row serialization
   of `/records`.
   """
   @spec record_values(t(), Ash.Resource.record(), [atom], keyword) :: %{String.t() => term}
   def record_values(%__MODULE__{} = view, record, fields, opts \\ []) do
-    {row, masked_fields} =
-      fields
-      |> Enum.reduce({%{}, []}, fn name, {row, masked_fields} ->
-        case serialized_field(view, record, name) do
-          {:masked, text} ->
-            {Map.put(row, to_string(name), text), [name | masked_fields]}
-
-          {:value, value} ->
-            {Map.put(row, to_string(name), value), masked_fields}
-        end
-      end)
+    {stored, opts} = Keyword.pop(opts, :stored, [])
 
     row =
-      row
-      |> Map.put("id", json_safe(Map.get(record, :id)))
-      |> Map.merge(Masked.row_data(Enum.reverse(masked_fields), view.l10n))
+      view
+      |> display_values(record, fields, stored)
+      |> Map.put("id", WireValue.value(Map.get(record, :id), view.l10n))
 
     view.fields
     |> then(&AshA2ui.Links.context(record.__struct__, &1, fields, opts))
     |> AshA2ui.Links.row_data(record, row)
     |> Map.merge(row)
+  end
+
+  @doc """
+  What a reader sees of `fields` of a `record`, for a table's row and a
+  `:detail` card alike: JSON-safe values, a choice as its label and a field
+  that the actor's field policies forbid as the masked text. The value of each
+  labelled choice is at the reserved `"_values"` key, the reason of each masked
+  field at `"_masked"`; both are absent when there is nothing to say.
+
+  A field in `stored` keeps its value: what a component reads rather than shows.
+  """
+  @spec display_values(t(), Ash.Resource.record(), [atom], [atom]) :: %{String.t() => term}
+  def display_values(%__MODULE__{} = view, record, fields, stored \\ []) do
+    {row, values, masked} =
+      fields
+      |> Enum.uniq()
+      |> Enum.reduce({%{}, %{}, []}, fn name, {row, values, masked} ->
+        key = to_string(name)
+
+        case shown_field(view, record, name, stored) do
+          {:masked, text} ->
+            {Map.put(row, key, text), values, [name | masked]}
+
+          {:value, value} ->
+            {Map.put(row, key, value), values, masked}
+
+          {:choice, value, label} ->
+            {Map.put(row, key, label), Map.put(values, key, value), masked}
+        end
+      end)
+
+    row = if values == %{}, do: row, else: Map.put(row, "_values", values)
+    Map.merge(row, Masked.row_data(Enum.reverse(masked), view.l10n))
+  end
+
+  defp shown_field(view, record, name, stored) do
+    case serialized_field(view, record, name) do
+      {:choice, value, label} ->
+        if name in stored, do: {:value, value}, else: {:choice, value, label}
+
+      other ->
+        other
+    end
+  end
+
+  @doc """
+  The fields of `details` (entries of `detail_sources/1`) that a component
+  reads rather than shows: a tone, an icon's name, an address, whether
+  something is offered. A choice among them keeps its value.
+  """
+  @spec stored_fields([detail]) :: [atom]
+  def stored_fields(details), do: Enum.flat_map(details, &Map.get(&1, :stored, []))
+
+  @doc """
+  The labels of the choices the field `name` of `resource` declares, by value
+  as it is on the wire. `%{}` for a field without choices.
+  """
+  @spec choice_labels(t(), module, atom) :: %{String.t() => String.t()}
+  def choice_labels(%__MODULE__{} = view, resource, name) do
+    resource
+    |> AshA2ui.TypeMapper.choices(name, view.l10n)
+    |> Map.new(fn {value, label} -> {to_string(value), label} end)
   end
 
   @doc """
@@ -659,6 +947,64 @@ defmodule AshA2ui.ResolvedView do
   end
 
   @doc """
+  The addresses a `:detail` record, or a table row, carries for its fields
+  that have a receipt: `_receipt_<field>` (`AshA2ui.Receipt.row_data/2`).
+  Shared by the initial render, the context refreshes and every row a table
+  sends.
+  """
+  @spec receipt_data(t(), struct(), [atom], AshA2ui.RowLayout.t() | AshA2ui.Matrix.beside() | nil) ::
+          %{String.t() => [map]}
+  def receipt_data(%__MODULE__{} = view, record, fields, layout \\ nil),
+    do: view.fields |> AshA2ui.Receipt.sources(fields, layout) |> AshA2ui.Receipt.row_data(record)
+
+  @doc """
+  A record as the wire carries it (`row`) with what its fields declare beside
+  their values: `_mark_<field>`, `_assurance_<field>` and
+  `_disagreement_<field>` (`AshA2ui.Mark.data/6`). A value that its sources
+  are in conflict about is left out where its field has `claims`: whatever draws
+  the record has no one value to draw (`AshA2ui.Claims`). Shared by the initial
+  render, the context refreshes, the form's record panel and every row a table
+  sends.
+  """
+  @spec put_marks(
+          map,
+          t(),
+          struct(),
+          [atom],
+          AshA2ui.RowLayout.t() | AshA2ui.Matrix.beside() | nil
+        ) :: map
+  def put_marks(row, %__MODULE__{} = view, record, fields, layout \\ nil) do
+    sources = AshA2ui.Mark.sources(view.fields, fields, layout)
+
+    data =
+      AshA2ui.Mark.data(
+        sources,
+        record,
+        row,
+        view.l10n,
+        &unread?(view, record, &1),
+        &WireValue.value(&1, view.l10n)
+      )
+
+    disputed =
+      for {{:claims, field}, _source} <- sources,
+          AshA2ui.Claims.drawn?(data["_claims_#{field}"]),
+          into: %{},
+          do: {to_string(field), nil}
+
+    data |> Map.merge(row) |> Map.merge(disputed)
+  end
+
+  @doc false
+  # Whether a field shows no value for a reason that is not known.
+  def unread?(view, record, name) do
+    case view.fields[name] do
+      %{source: [_ | _] = source} -> Masked.unread_source?(record, source)
+      _field -> match?(%{^name => %Ash.NotLoaded{}}, record)
+    end
+  end
+
+  @doc """
   The pairs data a table row carries for its `pairs` fields (catalog 3.10):
   `_pairs_<field>`, the normalized items (`AshA2ui.Pairs.normalize/3`),
   each saying whether it offers the field's action when the field has one.
@@ -680,7 +1026,9 @@ defmodule AshA2ui.ResolvedView do
   @doc """
   The computed data a context's record carries beyond its fields' values:
   the page header's `_header_action_<name>` offers when the header reads
-  that context (`AshA2ui.PageHeader.data/3`), and each review summary of
+  that context (`AshA2ui.PageHeader.data/3`), those of the pinned acts
+  (`AshA2ui.PinnedActs.data/3`), what refuses the actions that they run
+  (`AshA2ui.Refusal.data/3`), and each review summary of
   that context (`AshA2ui.ReviewSummary.data/4`). `opts` carries the read's
   `:actor` and `:tenant`. Shared by the initial render and every refresh of
   `/detail/<context>`.
@@ -693,7 +1041,48 @@ defmodule AshA2ui.ResolvedView do
         _other -> %{}
       end
 
-    Map.merge(header, AshA2ui.ReviewSummary.data(view, context, record, opts))
+    pinned =
+      case view.pinned_acts do
+        %{context: ^context} = bar -> AshA2ui.PinnedActs.data(bar, record, opts)
+        _other -> %{}
+      end
+
+    refusals =
+      for %{context: ^context, actions: acts} <- [view.page_header, view.pinned_acts],
+          %{run: run, refusals: rules} <- acts,
+          do: {run, rules}
+
+    header
+    |> Map.merge(pinned)
+    |> Map.merge(AshA2ui.Refusal.data(refusals, record, view.l10n))
+    |> Map.merge(AshA2ui.ReviewSummary.data(view, context, record, opts))
+    |> Map.merge(record_name_data(view, context, record))
+  end
+
+  @doc """
+  What the record of `context` is called, `_record_name`, for the cards that say which one
+  is chosen (`no_record_text`): its `record_name`. `""` where it has none to say: an empty
+  one, one that the reader may not see, or the record's id, which a name that falls back to
+  it can be. `%{}` without such a card.
+  """
+  @spec record_name_data(t(), atom, struct()) :: %{String.t() => String.t()}
+  def record_name_data(%__MODULE__{} = view, context, record) do
+    if Enum.any?(view.details, &(&1.context == context and &1.component.no_record_text != nil)),
+      do: %{"_record_name" => said_record_name(view.contexts[context], record)},
+      else: %{}
+  end
+
+  defp said_record_name(%{record_name: nil}, _record), do: ""
+
+  defp said_record_name(%{record_name: name} = context, record) do
+    text = record |> Map.get(name) |> WireValue.label() |> String.trim()
+
+    ids =
+      for key <- [context.option_value | ResourceInfo.primary_key(context.resource)],
+          key != name,
+          do: WireValue.label(Map.get(record, key))
+
+    if text in ids, do: "", else: text
   end
 
   @doc """
@@ -705,16 +1094,22 @@ defmodule AshA2ui.ResolvedView do
   context refreshes.
   """
   @spec detail_edit_data(t(), [detail], struct()) :: %{String.t() => term}
-  def detail_edit_data(%__MODULE__{}, details, record) do
+  def detail_edit_data(%__MODULE__{} = view, details, record) do
     for %{editable: %{} = editable, name: name} <- details, reduce: %{} do
       data ->
         values =
           for {field, attr} <- editable.edits,
               into: %{},
-              do: {"_edit_#{field}", json_safe(edit_value(record, attr))}
+              do: {"_edit_#{field}", WireValue.input(edit_value(record, attr), view.l10n)}
+
+        fields =
+          for field <- Map.keys(Map.get(editable, :partial, %{})),
+              into: %{},
+              do: {"_editable_#{name}_#{field}", editable_field?(editable, record, field)}
 
         data
         |> Map.merge(values)
+        |> Map.merge(fields)
         |> Map.put("_editable_#{name}", editable_offered?(editable, record))
     end
   end
@@ -722,7 +1117,9 @@ defmodule AshA2ui.ResolvedView do
   @doc """
   The value an edited field's input starts from: the record's attribute, or
   for a field edited through a relationship (`[relationship, attribute]`),
-  that attribute of the related record, `nil` while there is none.
+  that attribute of the related record, `nil` while there is none. An
+  argument named after a `belongs_to` relationship starts from its source
+  attribute, the related record's key.
   """
   @spec edit_value(struct(), atom | [atom]) :: term
   def edit_value(record, [relationship, attribute]) do
@@ -732,6 +1129,15 @@ defmodule AshA2ui.ResolvedView do
 
       _none ->
         nil
+    end
+  end
+
+  # An argument named after a belongs_to relationship (the action passes it
+  # to `manage_relationship`) starts from the related record's key.
+  def edit_value(%resource{} = record, attribute) do
+    case ResourceInfo.relationship(resource, attribute) do
+      %{type: :belongs_to, source_attribute: source} -> Map.get(record, source)
+      _attribute -> Map.get(record, attribute)
     end
   end
 
@@ -752,12 +1158,47 @@ defmodule AshA2ui.ResolvedView do
   def edit_target(resource, attribute), do: {resource, attribute}
 
   @doc """
-  Whether a detail card's resolved `editable` is offered on `record`: always
-  without a `visible`, else only when that field of the record is `true`.
+  Whether a detail card's resolved `editable` is offered on `record`: when a
+  field of its `update_action_when` is `true` on the record; else always
+  without a `visible`, and only when that field of the record is `true` with
+  one.
   """
   @spec editable_offered?(map, struct()) :: boolean
-  def editable_offered?(%{visible: nil}, _record), do: true
-  def editable_offered?(%{visible: visible}, record), do: Map.get(record, visible) == true
+  def editable_offered?(editable, record),
+    do: alternative(editable, record) != nil or visible?(editable, record)
+
+  defp visible?(%{visible: nil}, _record), do: true
+  defp visible?(%{visible: visible}, record), do: Map.get(record, visible) == true
+
+  @doc """
+  The update action a save of `record` on a detail card runs: the action of
+  the first `update_action_when` pair whose field is `true` on the record,
+  else the card's `update_action`.
+  """
+  @spec editable_action(map, struct()) :: atom
+  def editable_action(editable, record),
+    do: alternative(editable, record) || editable.update_action
+
+  @doc """
+  Whether `field` of a detail card opens as an input on `record`: the card
+  offers editing there, and the update action a save of the record runs
+  accepts the field (a field some of the card's actions do not accept is in
+  its resolved `partial`, with the actions that do).
+  """
+  @spec editable_field?(map, struct(), atom) :: boolean
+  def editable_field?(editable, record, field) do
+    editable_offered?(editable, record) and
+      case Map.fetch(Map.get(editable, :partial, %{}), field) do
+        {:ok, actions} -> editable_action(editable, record) in actions
+        :error -> true
+      end
+  end
+
+  defp alternative(editable, record) do
+    Enum.find_value(Map.get(editable, :update_action_when, []), fn {field, action} ->
+      if Map.get(record, field) == true, do: action
+    end)
+  end
 
   @doc """
   Whether a field's `field_action` is offered on `record`: always without a
@@ -769,6 +1210,11 @@ defmodule AshA2ui.ResolvedView do
   def field_action_offered?(%AshA2ui.Field{field_action_visible: visible}, record),
     do: Map.get(record, visible) == true
 
+  # `source` fields read through the loaded relationship path (nil-safe: a nil
+  # or unloaded relationship is ""), plain fields the record's own key. A
+  # forbidden field, a forbidden leaf, or any forbidden step of a source walk
+  # is `{:masked, text}` (see `AshA2ui.Masked`); a declared choice is its value
+  # and its label, `{:choice, value, label}`; anything else `{:value, value}`.
   defp serialized_field(view, record, name) do
     case view.fields[name] do
       %{source: [_ | _] = source} ->
@@ -788,7 +1234,7 @@ defmodule AshA2ui.ResolvedView do
     else
       case walk_source(record, source) do
         nil -> {:value, ""}
-        value -> {:value, json_safe(value)}
+        value -> {:value, WireValue.value(value, view.l10n)}
       end
     end
   end
@@ -798,8 +1244,21 @@ defmodule AshA2ui.ResolvedView do
 
     if Masked.masked?(value),
       do: {:masked, Masked.text(view.l10n)},
-      else: {:value, json_safe(value)}
+      else: value |> WireValue.value(view.l10n) |> labelled_choice(view, record.__struct__, name)
   end
+
+  # One vocabulary per field: the words of a choice are those of the picker for
+  # the same field (`AshA2ui.TypeMapper.choices/3`). Only a value the field
+  # declares is labelled; anything else is shown as it is. The resource is the
+  # record's own: a related table's rows are not the surface's.
+  defp labelled_choice(value, view, resource, name) when is_binary(value) do
+    case choice_labels(view, resource, name) do
+      %{^value => label} -> {:choice, value, label}
+      _ -> {:value, value}
+    end
+  end
+
+  defp labelled_choice(value, _view, _resource, _name), do: {:value, value}
 
   defp walk_source(record, [attribute]), do: Map.get(record, attribute)
 
@@ -810,25 +1269,6 @@ defmodule AshA2ui.ResolvedView do
       related -> walk_source(related, rest)
     end
   end
-
-  defp json_safe(%Ash.NotLoaded{}), do: nil
-  defp json_safe(%Ash.ForbiddenField{}), do: nil
-  defp json_safe(%Decimal{} = decimal), do: Decimal.to_string(decimal)
-  defp json_safe(%Date{} = date), do: Date.to_iso8601(date)
-  defp json_safe(%DateTime{} = datetime), do: DateTime.to_iso8601(datetime)
-  defp json_safe(%NaiveDateTime{} = naive), do: NaiveDateTime.to_iso8601(naive)
-  defp json_safe(%Time{} = time), do: Time.to_iso8601(time)
-  defp json_safe(value) when is_struct(value), do: inspect(value)
-
-  defp json_safe(value) when is_map(value),
-    do: Map.new(value, fn {k, v} -> {to_string(k), json_safe(v)} end)
-
-  defp json_safe(value) when is_list(value), do: Enum.map(value, &json_safe/1)
-
-  defp json_safe(value) when is_atom(value) and not is_boolean(value) and not is_nil(value),
-    do: Atom.to_string(value)
-
-  defp json_safe(value), do: value
 
   @doc """
   Whether the view is a multi-table surface (two or more `:table`
@@ -845,12 +1285,13 @@ defmodule AshA2ui.ResolvedView do
   Every option list the surface loads (and the `"option_search"` action may
   refresh), keyed by the `/options/<name>` segment: relationship selects
   (`kind: :select` — form selects and relationship prompt fields, which
-  share a field's list) plus pick_existing nested forms (`kind:
-  :nested_form`).
+  share a field's list), pick_existing nested forms (`kind:
+  :nested_form`) and the record choices of editable detail cards (`kind:
+  :edit_choice`, keyed `<card>.<field>`, admin catalog 3.96).
   Each source carries the resolved `destination` / `option_label` /
   `option_value` / `option_sort` / `option_limit` / `search_fields` keys.
   """
-  @spec option_sources(t()) :: %{atom => map}
+  @spec option_sources(t()) :: %{(atom | String.t()) => map}
   def option_sources(%__MODULE__{} = view) do
     selects =
       view.prompt_selects
@@ -872,7 +1313,16 @@ defmodule AshA2ui.ResolvedView do
          }}
       end
 
-    Map.merge(selects, pickers)
+    selects |> Map.merge(pickers) |> Map.merge(edit_choice_sources(view))
+  end
+
+  # Catalog 3.96: the record choices of the editable detail cards, keyed
+  # `<card>.<field>` (`edit_choice_key/2`).
+  defp edit_choice_sources(view) do
+    for %{editable: %{choices: choices}, name: card} <- view.details,
+        {field, source} <- choices,
+        into: %{},
+        do: {edit_choice_key(card, field), Map.put(source, :kind, :edit_choice)}
   end
 
   @doc """
@@ -900,11 +1350,13 @@ defmodule AshA2ui.ResolvedView do
   @doc """
   The initial (and post-success) `/form` value: empty, except nested-form
   arguments start as stable empty row arrays so their List templates and
-  `"rows"` context bindings always have a value.
+  `"rows"` context bindings always have a value, and so does every upload
+  field (its chosen files' descriptions).
   """
   @spec initial_form(t()) :: map
   def initial_form(%__MODULE__{} = view) do
     Map.new(view.nested_forms, fn {name, _nested} -> {to_string(name), []} end)
+    |> Map.merge(Map.new(view.uploads, fn {name, _upload} -> {to_string(name), []} end))
   end
 
   @doc """
@@ -1008,6 +1460,7 @@ defmodule AshA2ui.ResolvedView do
     Enum.map(table_components, fn component ->
       name = AshA2ui.Component.key(component)
       query = resolve_query(resource_or_ui_module, component)
+      refusals = row_refusals(resource, component, actions)
       # A related table (`resource` on the component) reads its own resource.
       resource = AshA2ui.Component.resource(component, resource)
 
@@ -1021,9 +1474,13 @@ defmodule AshA2ui.ResolvedView do
           Enum.uniq(
             loads(resource, component, fields) ++
               condition_loads(resource, component, actions) ++
-              primary_action_loads(resource, component)
+              AshA2ui.Refusal.loads(resource, Enum.flat_map(refusals, &elem(&1, 1))) ++
+              primary_action_loads(resource, component) ++
+              row_link_loads(resource, component) ++
+              step_bar_loads(resource_or_ui_module, resource, name)
           ),
         row_actions: component.row_actions,
+        refusals: refusals,
         bulk_actions: component.bulk_actions,
         records_path: (multi? && "/records/#{name}") || "/records",
         query_path: query && ((multi? && "/query/#{name}") || "/query"),
@@ -1031,7 +1488,12 @@ defmodule AshA2ui.ResolvedView do
         require_context: component.require_context,
         context_record: component.context_record,
         select_context: component.select_context,
-        sections: resolve_sections(component.sections, resource),
+        sections:
+          resolve_sections(
+            component.sections,
+            resource,
+            component_action(component, :read_action, resource, :read)
+          ),
         editable: resolve_editable(resource, component.editable),
         export: resolve_table_export(component, resource, fields),
         calendar: AshA2ui.Calendar.resolve(component, resource),
@@ -1063,22 +1525,14 @@ defmodule AshA2ui.ResolvedView do
   # table's resource, a hidden field's `source` path). Only the export's
   # read adds them; the table's own query and rows are unchanged.
   defp resolve_table_export(component, resource, fields) do
-    shown = component.fields || public_attribute_names(resource)
-
-    case resolve_export(component, shown) do
+    case resolve_export(component, component.fields) do
       nil ->
         nil
 
       export ->
-        extra = Enum.reject(export.columns, &(&1 in shown))
+        extra = Enum.reject(export.columns, &(&1 in component.fields))
         Map.put(export, :loads, field_loads(resource, extra, fields))
     end
-  end
-
-  defp public_attribute_names(resource) do
-    resource
-    |> ResourceInfo.public_attributes()
-    |> Enum.map(& &1.name)
   end
 
   # The resolved inline-cell-editing config of a table: the editable field
@@ -1095,12 +1549,28 @@ defmodule AshA2ui.ResolvedView do
   # The resolved dynamic-section config of a sectioned table template, with
   # the label/value/sort/read_action defaults applied (like an option
   # source's). Consumed by `AshA2ui.Sections.expand/2`.
-  defp resolve_sections(nil, _resource), do: nil
+  defp resolve_sections(nil, _resource, _read_action), do: nil
+
+  # Groups over the table's own rows (`from_rows? true`): the distinct
+  # values of scope_by the table's read returns, read as the actor at
+  # expansion time (`AshA2ui.Sections`); the synthesized records carry
+  # `:value` and `:label` keys, like a board's lanes.
+  defp resolve_sections(%{source: nil, from_rows?: true} = sections, resource, read_action) do
+    %{
+      source: :rows,
+      resource: resource,
+      read_action: read_action,
+      scope_by: sections.scope_by,
+      label: :label,
+      value: :value,
+      limit: sections.limit
+    }
+  end
 
   # Source-less sections enumerate scope_by's values at expansion time
   # (AshA2ui.Board.lanes/2); the synthesized lane records carry `:value`
   # and `:label` keys.
-  defp resolve_sections(%{source: nil} = sections, resource) do
+  defp resolve_sections(%{source: nil} = sections, resource, _read_action) do
     %{
       source: nil,
       resource: resource,
@@ -1110,11 +1580,12 @@ defmodule AshA2ui.ResolvedView do
       values: sections.values,
       labels: sections.labels,
       limit: sections.limit,
-      swimlanes: resolve_swimlanes(sections)
+      swimlanes: resolve_swimlanes(sections),
+      counts_source: sections.counts_source
     }
   end
 
-  defp resolve_sections(sections, _resource) do
+  defp resolve_sections(sections, _resource, _read_action) do
     value = sections.value || sections_single_primary_key!(sections)
     label = sections.label || default_option_label(sections.source, value)
 
@@ -1186,6 +1657,48 @@ defmodule AshA2ui.ResolvedView do
     end
   end
 
+  # One resolved chart per `:chart` component: the generic action, the
+  # rendered params (defaulting to all of the action's arguments), the
+  # declared shape and the frozen /chart/<name> data-model path.
+  defp resolve_charts(resource, components) do
+    components
+    |> Enum.filter(&(&1.name == :chart))
+    |> Enum.map(fn component ->
+      name = AshA2ui.Component.key(component)
+
+      %{
+        name: name,
+        component: component,
+        action: component.action,
+        params: component.params || default_report_params(resource, component),
+        param_placeholders: component.param_placeholders || [],
+        type: component.type,
+        x: component.x,
+        y: component.y || [],
+        band: normalize_band(component.band),
+        rules: component.rules || [],
+        events: component.events,
+        row_keys: AshA2ui.Chart.row_keys(component),
+        path: "/chart/#{name}"
+      }
+    end)
+  end
+
+  defp normalize_band([low, high]) when is_number(low), do: [low, high]
+  defp normalize_band([low, high]) when is_atom(low), do: [low, high]
+  defp normalize_band(band) when is_list(band), do: band
+  defp normalize_band(_), do: nil
+
+  @doc """
+  The initial `/chart` state: one `%{"points" => []}` entry per `:chart`
+  component. Empty on surfaces without charts (which carry no `"chart"`
+  key at all — the frozen data-model shape is unchanged).
+  """
+  @spec chart_state(t()) :: %{String.t() => map}
+  def chart_state(%__MODULE__{charts: charts}) do
+    Map.new(charts, fn chart -> {to_string(chart.name), %{"points" => []}} end)
+  end
+
   @doc """
   The initial `/report` state: one `%{"params" => %{<param> => ""}, "rows"
   => []}` entry per `:report` component. Empty on surfaces without reports
@@ -1235,6 +1748,7 @@ defmodule AshA2ui.ResolvedView do
       label: Label.resolve(l10n, context.label, context.name),
       option_label: option_label,
       option_value: option_value,
+      record_name: context.record_name || if(option_label != option_value, do: option_label),
       option_sort: context.option_sort || option_label,
       option_limit: context.option_limit,
       search_fields: context.option_search,
@@ -1286,13 +1800,18 @@ defmodule AshA2ui.ResolvedView do
         loads:
           Enum.uniq(
             field_loads(context.resource, detail_fields, fields) ++
+              field_loads(context.resource, said_name(component, context), %{}) ++
               editable_loads(context.resource, editable)
           ),
-        detail_path: "/detail/#{context.name}",
+        detail_path: detail_path(component, context.name),
         editable: editable
       }
     end)
   end
+
+  # What a card with `no_record_text` calls its record, which it says.
+  defp said_name(%{no_record_text: nil}, _context), do: []
+  defp said_name(_component, context), do: List.wrap(context.record_name)
 
   # Catalog 3.15: the `recalculate` fields of each context with an editable
   # card, in the order its cards draw them: the values a person's unsaved
@@ -1333,13 +1852,75 @@ defmodule AshA2ui.ResolvedView do
   defp resolve_detail_editable(_resource, nil, _fields), do: nil
 
   defp resolve_detail_editable(resource, editable, fields) do
+    edits = Map.new(editable.fields, &{&1, (fields[&1] && fields[&1].edit) || &1})
+    update_action = editable.update_action || primary_action_name(resource, :update)
+    alternatives = editable.update_action_when || []
+
     %{
       fields: editable.fields,
-      edits: Map.new(editable.fields, &{&1, (fields[&1] && fields[&1].edit) || &1}),
-      update_action: editable.update_action || primary_action_name(resource, :update),
-      visible: editable.visible
+      edits: edits,
+      update_action: update_action,
+      visible: editable.visible,
+      update_action_when: alternatives,
+      partial: partial_fields(resource, edits, [update_action | Keyword.values(alternatives)]),
+      choices: edit_choices(editable)
     }
   end
+
+  # Catalog 3.96: each editable field whose value is a record the person
+  # picks, with its option source (the shape `AshA2ui.OptionReads` reads).
+  defp edit_choices(editable) do
+    editable
+    |> Map.get(:record_choices, [])
+    |> Map.new(&{&1.name, RecordChoice.source(&1)})
+  end
+
+  @doc """
+  The option list key of an editable card's record choice (admin catalog
+  3.96): `<card>.<field>`, its `/options/<key>` segment and the `"field"`
+  its `"option_search"` names.
+  """
+  @spec edit_choice_key(atom, atom) :: String.t()
+  def edit_choice_key(card, field), do: "#{card}.#{field}"
+
+  @doc """
+  The record choice of `card`'s editable `field` (admin catalog 3.96): its
+  option source, or nil when the field is no record choice.
+  """
+  @spec edit_choice(map, atom | String.t()) :: map | nil
+  def edit_choice(%{editable: %{choices: choices}}, field) when is_atom(field),
+    do: Map.get(choices, field)
+
+  def edit_choice(%{editable: %{choices: choices}}, field) when is_binary(field),
+    do: Enum.find_value(choices, fn {name, source} -> to_string(name) == field && source end)
+
+  def edit_choice(_detail, _field), do: nil
+
+  # The editable fields some of a card's update actions do not accept (only
+  # possible with `update_action_when`), each with the actions that do: on a
+  # record saved through another action such a field stays read-only.
+  defp partial_fields(resource, edits, actions) do
+    accepted = actions |> Enum.uniq() |> Map.new(&{&1, accepted_inputs(resource, &1)})
+
+    for {field, attribute} <- edits,
+        takers = for({action, inputs} <- accepted, input_accepted?(attribute, inputs), do: action),
+        length(takers) < map_size(accepted),
+        into: %{},
+        do: {field, takers}
+  end
+
+  defp accepted_inputs(resource, action_name) do
+    case action_name && ResourceInfo.action(resource, action_name) do
+      %{} = action ->
+        MapSet.new(List.wrap(Map.get(action, :accept)) ++ Enum.map(action.arguments, & &1.name))
+
+      nil ->
+        MapSet.new()
+    end
+  end
+
+  defp input_accepted?([relationship, _attribute], inputs), do: relationship in inputs
+  defp input_accepted?(attribute, inputs), do: attribute in inputs
 
   # The gate is loaded with the record it gates, and so is each related
   # record a field is edited through.
@@ -1347,9 +1928,8 @@ defmodule AshA2ui.ResolvedView do
 
   defp editable_loads(resource, editable) do
     gate =
-      if editable.visible && calculation_or_aggregate?(resource, editable.visible),
-        do: [editable.visible],
-        else: []
+      [editable.visible | Keyword.keys(Map.get(editable, :update_action_when, []))]
+      |> Enum.filter(&(&1 && calculation_or_aggregate?(resource, &1)))
 
     related = for {_field, [relationship, _attribute]} <- editable.edits, do: relationship
 
@@ -1373,7 +1953,7 @@ defmodule AshA2ui.ResolvedView do
         context: context.name,
         fields: [note],
         loads: field_loads(context.resource, [note], fields),
-        detail_path: "/detail/#{context.name}"
+        detail_path: detail_path(component, context.name)
       }
     end
   end
@@ -1383,10 +1963,15 @@ defmodule AshA2ui.ResolvedView do
   # written to /detail/<context>, never drawn as a card's rows.
   # Catalog 3.11: a save bar's confirm reads whether its then_action is
   # offered with the bar's record, as a page header reads its fields; 3.14:
-  # so does the field gating `show_while_waiting`.
+  # so does the field gating `show_while_waiting`, 3.93 the one gating
+  # `show_always`, and 3.98 the fields choosing the message after a save.
   defp resolve_save_bar_reads(%AshA2ui.SaveBar{context: context} = bar, contexts, fields) do
     reads =
-      [bar.confirm && bar.confirm.then_visible, AshA2ui.SaveBar.show_field(bar)]
+      ([
+         bar.confirm && bar.confirm.then_visible,
+         AshA2ui.SaveBar.show_field(bar),
+         AshA2ui.SaveBar.always_field(bar)
+       ] ++ AshA2ui.SaveBar.saved_fields(bar))
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq()
 
@@ -1404,6 +1989,7 @@ defmodule AshA2ui.ResolvedView do
             component: nil,
             context: context,
             fields: reads,
+            stored: reads,
             loads: field_loads(resource, reads, fields),
             detail_path: "/detail/#{context}"
           }
@@ -1413,13 +1999,28 @@ defmodule AshA2ui.ResolvedView do
 
   defp resolve_save_bar_reads(_bar, _contexts, _fields), do: []
 
-  defp resolve_page_reads(page_header, components, contexts, fields) do
+  defp resolve_page_reads({page_header, pinned_acts}, components, contexts, fields) do
     by_name = Map.new(contexts, &{&1.name, &1})
 
     header =
       case page_header do
         %AshA2ui.PageHeader{context: name} = header when is_map_key(by_name, name) ->
-          [{:page_header, nil, name, AshA2ui.PageHeader.fields(header)}]
+          [
+            {:page_header, nil, name, AshA2ui.PageHeader.fields(header),
+             AshA2ui.PageHeader.stored_fields(header)}
+          ]
+
+        _none ->
+          []
+      end
+
+    pinned =
+      case pinned_acts do
+        %AshA2ui.PinnedActs{context: name} = bar when is_map_key(by_name, name) ->
+          [
+            {:pinned_acts, nil, name, AshA2ui.PinnedActs.fields(bar),
+             AshA2ui.PinnedActs.fields(bar) -- [bar.label]}
+          ]
 
         _none ->
           []
@@ -1427,22 +2028,80 @@ defmodule AshA2ui.ResolvedView do
 
     extras =
       for %{name: :detail} = component <- components,
-          extra =
-            AshA2ui.Alert.fields(component.alert) ++ List.wrap(component.visible),
+          visible = List.wrap(component.visible),
+          extra = AshA2ui.Alert.fields(component.alert) ++ visible,
           extra != [],
           is_map_key(by_name, component.context) do
-        {AshA2ui.Component.key(component), component, component.context, extra}
+        {AshA2ui.Component.key(component), component, component.context, extra,
+         AshA2ui.Alert.stored_fields(component.alert) ++ visible}
       end
 
-    for {name, component, context, read} <- header ++ extras do
-      resource = by_name[context].resource
+    reads =
+      for {name, component, context, read, stored} <- header ++ pinned ++ extras do
+        resource = by_name[context].resource
 
+        %{
+          name: name,
+          component: component,
+          context: context,
+          fields: read,
+          stored: stored,
+          loads: field_loads(resource, read, fields),
+          detail_path: detail_path(component, context)
+        }
+      end
+
+    reads ++ refusal_reads([page_header, pinned_acts], by_name)
+  end
+
+  # What refuses the buttons is read with the record and is no field of it: the
+  # record carries the words (`AshA2ui.Refusal.data/3`).
+  defp refusal_reads(places, by_name) do
+    for %{context: context, actions: acts} when is_map_key(by_name, context) <- places,
+        [_ | _] = rules <- [Enum.flat_map(acts, & &1.refusals)] do
       %{
-        name: name,
-        component: component,
+        name: :refusals,
+        component: nil,
+        context: context,
+        fields: [],
+        loads: AshA2ui.Refusal.loads(by_name[context].resource, rules),
+        detail_path: "/detail/#{context}"
+      }
+    end
+  end
+
+  # Catalog 3.34: the surface's description, translated once, here, keeping
+  # its placeholders for the client to fill.
+  defp resolve_description(resource_or_ui_module, l10n) do
+    case AshA2ui.Info.description(resource_or_ui_module) do
+      nil ->
+        nil
+
+      description ->
+        keys = Enum.map(description.bind, &elem(&1, 0))
+        kept = &AshA2ui.L10n.kept(l10n, &1, keys)
+
+        %{
+          description
+          | text: kept.(description.text),
+            texts: Enum.map(description.texts, fn {value, text} -> {value, kept.(text)} end)
+        }
+    end
+  end
+
+  # Catalog 3.34: the context fields a description reads are read with
+  # their context's record like a page header's, into /detail/<context>.
+  defp resolve_description_reads(description, contexts, fields) do
+    by_name = Map.new(contexts, &{&1.name, &1})
+
+    for {context, read} <- AshA2ui.Description.context_reads(description),
+        is_map_key(by_name, context) do
+      %{
+        name: :description,
+        component: nil,
         context: context,
         fields: read,
-        loads: field_loads(resource, read, fields),
+        loads: field_loads(by_name[context].resource, read, fields),
         detail_path: "/detail/#{context}"
       }
     end
@@ -1450,7 +2109,7 @@ defmodule AshA2ui.ResolvedView do
 
   # The page header with its words translated once, here: a run action's
   # button defaults to the action's own label.
-  defp resolve_page_header(resource_or_ui_module, actions, l10n) do
+  defp resolve_page_header(resource_or_ui_module, actions, contexts, l10n) do
     case AshA2ui.Info.page_header(resource_or_ui_module) do
       nil ->
         nil
@@ -1459,11 +2118,46 @@ defmodule AshA2ui.ResolvedView do
         %{
           header
           | breadcrumb_label: Label.translate(l10n, header.breadcrumb_label),
+            eyebrow: header.eyebrow && Label.translate(l10n, header.eyebrow),
             crumbs: Enum.map(header.crumbs, &%{&1 | label: Label.translate(l10n, &1.label)}),
             tags: Enum.map(header.tags, &translate_header_item(&1, l10n)),
             meta: Enum.map(header.meta, &translate_header_item(&1, l10n)),
-            actions: Enum.map(header.actions, &translate_header_action(&1, actions, l10n))
+            actions: page_acts(header, actions, contexts, l10n)
         }
+    end
+  end
+
+  defp resolve_pinned_acts(resource_or_ui_module, actions, contexts, l10n) do
+    case AshA2ui.Info.pinned_acts(resource_or_ui_module) do
+      nil ->
+        nil
+
+      bar ->
+        none =
+          if bar.none,
+            do: Label.translate(l10n, bar.none),
+            else: L10n.t(l10n, msg("Nothing is chosen."))
+
+        %{bar | none: none, actions: page_acts(bar, actions, contexts, l10n)}
+    end
+  end
+
+  # The buttons of the page header or of the pinned acts, each with the rules that
+  # refuse its action on the record of the context, and the conditions on that record its
+  # `action` entity shows under.
+  defp page_acts(%{context: context, actions: acts}, actions, contexts, l10n) do
+    resource = Enum.find_value(contexts, &(&1.name == context && &1.resource))
+
+    for act <- acts do
+      refusals = if resource, do: AshA2ui.Refusal.rules(resource, act.run), else: []
+      setting = act.run && actions[act.run]
+
+      %{
+        translate_header_action(act, actions, l10n)
+        | refusals: refusals,
+          effects: setting && setting.effects,
+          visible_when: (setting && setting.visible_when) || []
+      }
     end
   end
 
@@ -1479,6 +2173,7 @@ defmodule AshA2ui.ResolvedView do
     %{
       action
       | label: header_action_label(action, actions, l10n),
+        tone: action.tone || header_action_tone(action, actions),
         title: action.title && Label.translate(l10n, action.title)
     }
   end
@@ -1490,6 +2185,14 @@ defmodule AshA2ui.ResolvedView do
     case run && Map.get(actions, run) do
       %{label: label} when is_binary(label) -> Label.translate(l10n, label)
       _none -> Label.resolve(l10n, nil, run || name)
+    end
+  end
+
+  # Catalog 3.59: a button that runs an action is drawn in its tone.
+  defp header_action_tone(%{run: run}, actions) do
+    case run && Map.get(actions, run) do
+      %{tone: tone} -> tone
+      _none -> nil
     end
   end
 
@@ -1514,9 +2217,35 @@ defmodule AshA2ui.ResolvedView do
               translate(l10n, bar.discard_label) || L10n.t(l10n, msg("Discard changes")),
             saved_message:
               translate(l10n, bar.saved_message) || L10n.t(l10n, msg("Changes saved.")),
-            confirm: resolve_confirm(bar.confirm, l10n)
+            saved_message_when:
+              Enum.map(bar.saved_message_when, fn {field, text} ->
+                {field, translate(l10n, text)}
+              end),
+            message_saved: resolve_message_saved(bar, l10n),
+            confirm: resolve_confirm(bar.confirm, l10n),
+            leave_guard: resolve_leave_guard(bar.leave_guard, l10n)
         }
     end
+  end
+
+  # Catalog 3.93: the saved state's words, only on a bar that stays up.
+  defp resolve_message_saved(%{show_always: false}, _l10n), do: nil
+
+  defp resolve_message_saved(bar, l10n),
+    do: translate(l10n, bar.message_saved) || L10n.t(l10n, msg("All changes saved"))
+
+  # Catalog 3.93: the leave guard's words, as an editable document's (3.31).
+  defp resolve_leave_guard(nil, _l10n), do: nil
+
+  defp resolve_leave_guard(guard, l10n) do
+    %{
+      guard
+      | title: translate(l10n, guard.title),
+        body: translate(l10n, guard.body),
+        keep_label: translate(l10n, guard.keep_label) || L10n.t(l10n, msg("Keep editing")),
+        discard_label:
+          translate(l10n, guard.discard_label) || L10n.t(l10n, msg("Discard and leave"))
+    }
   end
 
   defp resolve_confirm(nil, _l10n), do: nil
@@ -1572,6 +2301,15 @@ defmodule AshA2ui.ResolvedView do
     |> Enum.uniq()
   end
 
+  # The rules that refuse a row action. One that a host's function runs (`via`) may
+  # not run the action that has the rule, so nothing is said of it.
+  defp row_refusals(resource, component, actions) do
+    for name <- component.row_actions,
+        not match?(%{via: {module, _, _}} when not is_nil(module), actions[name]),
+        [_ | _] = rules <- [AshA2ui.Refusal.rules(resource, name)],
+        do: {name, rules}
+  end
+
   # A primary action's `label_from` is loaded with the table when it is a
   # calculation or aggregate, whether or not it is one of the table's fields.
   defp primary_action_loads(resource, %{primary_action: %{label_from: name}})
@@ -1580,6 +2318,20 @@ defmodule AshA2ui.ResolvedView do
   end
 
   defp primary_action_loads(_resource, _component), do: []
+
+  # Catalog 3.37: a step bar action's `href_field` is loaded with the table
+  # whose selected row it reads, when it is a calculation or aggregate.
+  defp step_bar_loads(resource_or_ui_module, resource, table) do
+    for name <- AshA2ui.StepBar.href_fields(AshA2ui.Info.step_bar(resource_or_ui_module), table),
+        calculation_or_aggregate?(resource, name),
+        do: name
+  end
+
+  defp row_link_loads(resource, %{row_link: %{href: name}}) when not is_nil(name) do
+    if calculation_or_aggregate?(resource, name), do: [name], else: []
+  end
+
+  defp row_link_loads(_resource, _component), do: []
 
   # --- relationship selects ---------------------------------------------------
 
@@ -1727,7 +2479,12 @@ defmodule AshA2ui.ResolvedView do
 
   # The option-label fallback chain: the first existing public attribute of
   # [:name, :title, :label, :username, :email], else the option value itself.
-  defp default_option_label(destination, option_value) do
+  @doc false
+  # The default option label of a destination: the first public attribute of
+  # `[:name, :title, :label, :username, :email]`, else the option value.
+  # Shared with editable documents' record choices.
+  @spec default_option_label(module, atom) :: atom
+  def default_option_label(destination, option_value) do
     Enum.find(@option_label_fallbacks, option_value, fn name ->
       match?(%{public?: true}, ResourceInfo.attribute(destination, name))
     end)
@@ -1752,9 +2509,10 @@ defmodule AshA2ui.ResolvedView do
   # entry per relationship prefix of a `source` column ([:user, :email] ->
   # :user; [:a, :b, :attr] -> {:a, [:b]}) plus the name of every field that
   # is a public calculation or aggregate of the resource.
-  defp loads(resource, table, fields), do: field_loads(resource, table.fields, fields)
+  defp loads(resource, table, fields),
+    do: field_loads(resource, table.fields, fields, AshA2ui.Matrix.beside(table))
 
-  defp field_loads(resource, field_names, fields) do
+  defp field_loads(resource, field_names, fields, layout \\ nil) do
     source_loads =
       field_names
       |> Enum.map(&(fields[&1] && fields[&1].source))
@@ -1779,10 +2537,21 @@ defmodule AshA2ui.ResolvedView do
           calculation_or_aggregate?(resource, visible),
           do: visible
 
+    receipt_loads =
+      for {_field, source} <- AshA2ui.Receipt.sources(fields, field_names, layout),
+          calculation_or_aggregate?(resource, source),
+          do: source
+
+    mark_loads =
+      AshA2ui.Mark.loads(resource, AshA2ui.Mark.sources(fields, field_names, layout))
+
     Enum.uniq(
       source_loads ++
         calc_loads ++
-        review_loads ++ action_loads ++ AshA2ui.Links.loads(resource, field_names, fields)
+        review_loads ++
+        action_loads ++
+        receipt_loads ++
+        mark_loads ++ AshA2ui.Links.loads(resource, field_names, fields)
     )
   end
 
@@ -1835,6 +2604,13 @@ defmodule AshA2ui.ResolvedView do
     order
   end
 
+  defp page_flow(resource_or_ui_module) do
+    case AshA2ui.Info.a2ui_page_flow(resource_or_ui_module) do
+      {:ok, flow} -> flow
+      :error -> nil
+    end
+  end
+
   defp optional_label(resource_or_ui_module, fun) do
     case apply(AshA2ui.Info, fun, [resource_or_ui_module]) do
       {:ok, value} when is_binary(value) -> value
@@ -1874,7 +2650,7 @@ defmodule AshA2ui.ResolvedView do
   # Effective field metadata for every field referenced by a component or
   # declared as a `field` entity, with label/widget defaults applied
   # (relationship-select fields default to `:choice_picker`).
-  defp normalize_fields(resource, components, declared_fields, select_names, l10n) do
+  defp normalize_fields(resource, components, declared_fields, arguments, select_names, l10n) do
     declared = Map.new(declared_fields, &{&1.name, &1})
 
     components
@@ -1882,7 +2658,7 @@ defmodule AshA2ui.ResolvedView do
     |> Enum.concat(Map.keys(declared))
     |> Enum.uniq()
     |> Map.new(fn name ->
-      field = declared[name] || %AshA2ui.Field{name: name}
+      field = declared[name] || %AshA2ui.Field{name: name, label: argument_label(arguments, name)}
 
       default_widget =
         if name in select_names do
@@ -1898,6 +2674,42 @@ defmodule AshA2ui.ResolvedView do
            widget: field.widget || default_widget
        }}
     end)
+  end
+
+  defp argument_label(arguments, name) do
+    case arguments do
+      %{^name => %AshA2ui.Argument{label: label}} -> label
+      _undeclared -> nil
+    end
+  end
+
+  # A prompt field's label comes from its `field` entity, else from its
+  # `argument` entity: an argument without a field entity lends its label
+  # to a bare one. (The verifiers keep a name from being declared as both.)
+  defp with_argument_labels(declared, arguments) do
+    Enum.reduce(arguments, declared, fn
+      {name, %AshA2ui.Argument{label: label}}, acc when is_binary(label) ->
+        Map.put_new(acc, name, %AshA2ui.Field{name: name, label: label})
+
+      _argument, acc ->
+        acc
+    end)
+  end
+
+  defp translate_argument(argument, l10n) do
+    %{
+      translate_texts(argument, l10n)
+      | columns: Enum.map(argument.columns, &translate_texts(&1, l10n))
+    }
+  end
+
+  defp translate_texts(entity, l10n) do
+    %{
+      entity
+      | label: entity.label && Label.translate(l10n, entity.label),
+        help: entity.help && Label.translate(l10n, entity.help),
+        placeholder: entity.placeholder && Label.translate(l10n, entity.placeholder)
+    }
   end
 
   # Effective rendering list: hidden fields dropped, ordered by field order

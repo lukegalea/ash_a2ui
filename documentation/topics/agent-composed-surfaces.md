@@ -40,14 +40,19 @@ composer chooses among the same knobs a DSL author has, nothing more.
 }
 ```
 
-The full vocabulary — components (`table` / `form` / `detail`), field
-overrides, queries with presets and range filters, `row_layout` cards (with
+The full vocabulary — components (`table` / `form` / `detail`, and those
+that read a source), a `layout`, a `document_pane`, a `page_header`, field overrides, queries with presets and range filters, `row_layout` cards (with
 `badge_text` and `badge_tones`), form `groups` and `nested_forms`,
 sectioned tables (`sections`), `action` metadata (`label`, `refreshes`,
 `prompt_fields`, `visible_when`, `via`), `contexts` with the tables'
 `select_context` / `context_filter` / `require_context`, related tables,
-reference links, calendar tables and boards — mirrors the DSL entity for
-entity.
+reference links, calendar tables, timelines, matrices and boards —
+mirrors the DSL entity for entity. Inline editing, file export, wizard steps, bulk actions, diagrams, a
+section navigation and a save bar are declared in the DSL only.
+
+Every key is drawn or refused. A key that is misspelt, at any depth, or
+that another kind of component draws, is an `AshA2ui.Dynamic.Error` with
+its path. All of one entity's unknown keys come back together.
 
 A master/detail surface, as a spec: a pickerless context selected from the
 people table, and a related table over `Note` scoped by it, with a link
@@ -154,6 +159,59 @@ records, swimlane by a calculation that maps `nil` to a value of its own
 (for example `if is_nil(region), do: :none, else: region` with a
 `one_of` constraint that includes `:none`).
 
+A layout, as a spec. Its columns hold components by name (a component
+without a name is called by its kind), under the rules of the Layout topic:
+at most two rows, two or three columns in each, and one column `expanded`:
+
+```json
+{
+  "resource": "Ticket",
+  "contexts": [{"name": "ticket", "resource": "Ticket", "picker": false}],
+  "components": [
+    {"kind": "table", "name": "queue", "fields": ["subject"], "select_context": "ticket"},
+    {"kind": "detail", "name": "record", "context": "ticket", "fields": ["subject", "status"]}
+  ],
+  "layout": {
+    "name": "review",
+    "columns": [
+      {"name": "queue", "label": "Tickets", "components": ["queue"], "min": 280},
+      {"name": "record", "components": ["record"], "weight": 2, "expanded": true}
+    ]
+  }
+}
+```
+
+A `document_pane` (`name`, `context`, `source`, `regions`, `shown_when`,
+`label`, `description`) shows the document a field of the selected record
+holds; `shown_when` names a true/false field of that record that opens it by
+default. The
+address parameter that opens it is the host's, so it is no key of a spec.
+
+A `page_header` is the heading of a page over one record, drawn as the DSL's:
+
+```json
+{
+  "resource": "Account",
+  "contexts": [{"name": "account", "resource": "Account", "picker": false}],
+  "components": [{"kind": "detail", "context": "account", "fields": ["state", "opened_on"]}],
+  "page_header": {
+    "context": "account",
+    "title": "name",
+    "eyebrow": "Account",
+    "tags": [{"field": "state", "tone": "state_tone"}],
+    "actions": [{"name": "greet", "run": "greet"}]
+  }
+}
+```
+
+Its breadcrumb and its buttons that are links are the host's, since they go to
+pages of the host. The host gives the breadcrumb when it resolves the spec, as
+`crumbs:` (a list of what the DSL's `crumb` takes: `label`, `href`, `page`,
+`live`); a link to the host's own page of the record can be its last step. The
+crumbs are not part of the spec, so a promoted surface declares its own. Its buttons run actions, so a spec has them only where the
+host names the surface that has the word on them (`actions_from:`, below);
+without it a `page_header` with `actions` is refused.
+
 A related table's `resource` is an allowlisted name like a context's; its
 fields, query, `context_filter` keys, `source` paths and links resolve
 against that resource, and the related-table rules (read-only, no
@@ -163,11 +221,165 @@ relationship; `link_label` a destination attribute.
 `AshA2ui.Dynamic.spec_schema/1` returns a JSON Schema of the whole spec,
 ready to hand to an LLM as a tool parameter schema.
 
+## The host's word on an action
+
+That an action asks first, is drawn in red, says what it will do, scopes the
+options of its prompt or runs code of the host is the host's statement. A spec
+has no key for `confirm`, `tone`, `effects` or `prompt_options`. The host says
+them where it does for its own pages, and names that surface:
+
+```elixir
+AshA2ui.Dynamic.resolve(spec, allowlist: allowlist, actions_from: MyApp.AccountUI)
+```
+
+The actions the spec offers are then drawn as that surface draws them: the same
+label, tone, question and prompt. A list names several surfaces. The first one
+of the action's resource with an `action` entity for it has the word.
+
+The spec cannot take the word away. Refused, each with its path:
+
+- a `label`, an `icon`, a `prompt_title`, `prompt_fields`, a `visible_when` or a
+  `via` that is not the host's, a second entry for the action, and another label
+  or a tooltip on its button in a page header;
+- other words for what its prompt asks;
+- an action that no named surface offers. The host has said nothing of it, and a
+  plain button would look as if the host had called it harmless;
+- an action in a place that cannot carry what the host says of it. A button in a
+  page header does not ask for a confirmation, so an action with `confirm`
+  belongs in `row_actions`. It does ask for the host's `prompt_fields` (admin
+  catalog 3.91), but only on a context of the spec's own resource.
+
+A spec may say `refreshes`, which names its own tables. It still writes its
+headings, and chooses which of the offered actions are there. So what must not
+happen belongs in the policies and validations of the action. See
+`AshA2ui.Dynamic.HostActions` and
+[ADR 0054](https://github.com/lukegalea/ash_a2ui/blob/main/docs/adr/0054-the-host-has-the-word-on-an-action-of-a-composed-surface.md).
+
+## Components that read a source
+
+A `chart`, `report`, `tree`, `graph`, `diff`, `log_tail`, `tape` or `receipt`
+reads something of the host. A spec names it, and the name means what the
+host says it means:
+
+```elixir
+sources = %{
+  "components" => MyApp.Parts.TreeSource,
+  "lineage" => MyApp.Jobs.GraphSource,
+  "cash" => {MyApp.Account, :balance_by_week, fields: [:week, :balance]},
+  "forecast" =>
+    {MyApp.Account, :projected_balance, fields: [:week, :balance], simulated: true}
+}
+
+AshA2ui.Dynamic.resolve(spec, allowlist: allowlist, sources: sources)
+```
+
+```json
+{"kind": "chart", "name": "cash", "source": "cash", "type": "line",
+ "x": "week", "y": ["balance"]}
+```
+
+- A **module** serves the kinds whose `Source` behaviour it implements. It is
+  given the actor, the tenant and the world, as on a declared surface, and
+  decides what they may see.
+- **`{resource, action, fields: [...]}`** serves charts and reports on a surface
+  over that resource. `fields` lists the keys of the action's rows that a spec
+  may show. A spec may ask the reader for the action's public arguments
+  (`params`, all of them when it names none). The action runs as the reader,
+  under its policies.
+- `simulated: true` and `synthetic: true` or `false` say what the rows are. The
+  chart then carries the label. A spec has no key for either, nor for `action`
+  or `world`. A `"type": "calibration"` needs `synthetic` to be stated.
+  Simulated and made-up rows are offered to charts only, since a report has no
+  label for them.
+
+Pass the same `:sources` to `spec_schema/2`, which then describes them, to
+`to_dsl_source/2`, which writes the module or the action in their place, to
+`deserialize/2`, and to `AshA2ui.Dynamic.Importer.import/2`. A wrong offer is a
+mistake of the host and raises.
+
+## Recipes
+
+A recipe is an arrangement that a person wrote. A spec names it and says what
+goes in it:
+
+```json
+{
+  "recipe": "review",
+  "bindings": {
+    "resource": "Claim",
+    "queue": ["number", "status"],
+    "record": ["number", "claimant", "amount", "status"],
+    "evidence": [{"kind": "graph", "name": "links", "source": "claim_links", "context": "record"}]
+  }
+}
+```
+
+The host says which there are. Without this, none:
+
+```elixir
+config :ash_a2ui, :recipes, [
+  AshA2ui.Dynamic.Recipes.Review,
+  AshA2ui.Dynamic.Recipes.Directory,
+  AshA2ui.Dynamic.Recipes.Compare,
+  MyApp.Recipes
+]
+```
+
+| Recipe | Arrangement |
+| --- | --- |
+| `review` | a queue, the record chosen in it, the evidence for it |
+| `directory` | a list, the record chosen in it |
+| `compare` | two records of one resource, each chosen by the reader |
+
+`AshA2ui.Dynamic.Recipe` shows how to write one. What it makes is a spec like
+any other: the same allowlist, sources, limits and verifiers hold, and it cannot
+name another recipe. A recipe that raises is refused in words. The log says where
+it raised, and not the bindings.
+
+`resolve/2` returns a surface that holds the spec the recipe made, so a stored
+surface does not change when the recipe does. `surface.recipe` and the promoted
+source say which recipe it was.
+
+## Evaluating composed surfaces
+
+Three questions, in this order:
+
+1. Is the spec valid? `spec_schema/2` is a JSON Schema.
+2. Can it be built? `resolve/2`, over what the host allows.
+3. Does it answer what was asked? `AshA2ui.Dynamic.Judge.judge/2` asks the judge
+   the host configured:
+
+```elixir
+config :ash_a2ui, :judge, MyApp.SurfaceJudge
+```
+
+This package ships no judge and calls no model. Without a judge, or when it
+fails, the answer is `{:not_judged, reason}`. Count it apart: it is not a pass.
+
+## Limits of a spec
+
+| What | Limit |
+| --- | --- |
+| Depth | 12 levels |
+| Values, in all | 5,000 |
+| Text, in all | 200,000 bytes |
+| Entries in a list of names or entities | 64 |
+| A page | 100 rows |
+| Options of a select or a context | 500 |
+| Lines of a log tail | `AshA2ui.LogTail.max_limit/0` |
+
+The schema states the range of every number. One outside it is refused, not
+cut down to it.
+
+Text is plain words. A Markdown link or picture is refused, and a table's
+`footer_link` is an address on the same site (`/...`, `#...` or `?...`).
+
 ## The validation pipeline
 
 `AshA2ui.Dynamic.resolve(spec, allowlist: allowlist)` runs:
 
-1. **Allowlist gate** — the spec's `resource` (and every context
+1. **Bounds** — the size of the spec, before anything in it is read.
+   Then the **allowlist gate** — the spec's `resource` (and every context
    `resource`, related-table `resource` and `sections` source) must be in
    the host-configured allowlist. Nothing outside it is introspectable or
    renderable.
@@ -176,7 +388,12 @@ ready to hand to an LLM as a tool parameter schema.
    so Spark's option schemas (types, `one_of` values, required options,
    defaults) apply to specs exactly as to DSL blocks. Identifier strings are
    format-checked (`^[a-zA-Z]\w*$`, ≤ 64 bytes) before becoming atoms, and
-   list sizes are bounded.
+   list sizes are bounded. New names are refused once half of the node's
+   atom table is in use. A name may end in `?` where a field or an action of
+   the resource has that name (`"blind?"`). It is looked up and never becomes
+   a new atom, and a spec cannot give a part of its own such a name. Sources, their row keys and their arguments, and the
+   modules and functions of a `via`, are compared as text and never become
+   atoms.
 3. **Field inference** — `AshA2ui.Transformers.InferFields`, unchanged:
    tables without `fields` get the public attributes, forms the create
    action's accepts.

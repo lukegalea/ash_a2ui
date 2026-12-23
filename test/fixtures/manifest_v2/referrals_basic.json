@@ -1,0 +1,205 @@
+{
+  "attributes": {
+    "column": "data-a2ui-column",
+    "action": "data-a2ui-action",
+    "component": "data-a2ui-id",
+    "row_id": "data-a2ui-row-id"
+  },
+  "module": "Elixir.AshA2ui.Test.Referral",
+  "version": 2,
+  "title": "Referral",
+  "resource": "Elixir.AshA2ui.Test.Referral",
+  "tables": [
+    {
+      "id": "table",
+      "label": "Referral",
+      "display": "list",
+      "columns": [
+        {
+          "label": "Code",
+          "name": "code"
+        },
+        {
+          "label": "Status",
+          "name": "status"
+        },
+        {
+          "label": "Status label",
+          "name": "status_label"
+        },
+        {
+          "label": "Contact email",
+          "name": "contact_email"
+        }
+      ],
+      "resource": "Elixir.AshA2ui.Test.Referral",
+      "query": {
+        "name": "default",
+        "default_preset": "active",
+        "default_sort": [
+          {
+            "field": "status_priority",
+            "direction": "asc"
+          },
+          {
+            "field": "code",
+            "direction": "asc"
+          }
+        ],
+        "page_size": 5,
+        "preset_picker_label": "View"
+      },
+      "read_action": "read",
+      "records_path": "/records",
+      "presets": [
+        {
+          "label": "Active",
+          "name": "active",
+          "filter": [
+            {
+              "value": null,
+              "op": "is_nil",
+              "field": "deleted_at"
+            }
+          ],
+          "read_action": "read"
+        },
+        {
+          "label": "Pending",
+          "name": "pending",
+          "filter": [
+            {
+              "value": "pending",
+              "op": "eq",
+              "field": "status"
+            },
+            {
+              "value": null,
+              "op": "is_nil",
+              "field": "deleted_at"
+            }
+          ],
+          "read_action": "read"
+        },
+        {
+          "label": "Closed",
+          "name": "closed",
+          "filter": [
+            {
+              "value": [
+                "approved",
+                "declined"
+              ],
+              "op": "in",
+              "field": "status"
+            },
+            {
+              "value": null,
+              "op": "is_nil",
+              "field": "deleted_at"
+            }
+          ],
+          "read_action": "read"
+        },
+        {
+          "label": "Deleted",
+          "name": "deleted",
+          "filter": [],
+          "read_action": "deleted"
+        }
+      ],
+      "context_filter": [],
+      "require_context": [],
+      "row_actions": [
+        "table.approve",
+        "table.decline",
+        "table.soft_delete"
+      ],
+      "sectioned": false,
+      "component_id": "record_row_content",
+      "row_frame": {
+        "selector": "[data-a2ui-row-id]",
+        "visible_only": false
+      }
+    }
+  ],
+  "surface_id": "referrals",
+  "row_actions": [
+    {
+      "id": "table.approve",
+      "label": "Approve",
+      "table": "table",
+      "confirm": null,
+      "via": false,
+      "resource": "Elixir.AshA2ui.Test.Referral",
+      "prompt_title": null,
+      "prompt_fields": [],
+      "visible_when": [
+        {
+          "value": "pending",
+          "op": "eq",
+          "field": "status"
+        },
+        {
+          "value": null,
+          "op": "is_nil",
+          "field": "deleted_at"
+        }
+      ],
+      "ash_action": "approve",
+      "action_type": "update",
+      "confirm_label": null,
+      "selector": "[data-a2ui-action=\"approve\"]"
+    },
+    {
+      "id": "table.decline",
+      "label": "Decline",
+      "table": "table",
+      "confirm": "prompt",
+      "via": false,
+      "resource": "Elixir.AshA2ui.Test.Referral",
+      "prompt_title": "Decline referral",
+      "prompt_fields": [
+        {
+          "label": "Notes",
+          "name": "notes",
+          "type": "Elixir.Ash.Type.String",
+          "options": null,
+          "required": true,
+          "widget": "text_field",
+          "relationship": null
+        }
+      ],
+      "visible_when": [
+        {
+          "value": [
+            "pending",
+            "approved"
+          ],
+          "op": "in",
+          "field": "status"
+        }
+      ],
+      "ash_action": "decline",
+      "action_type": "update",
+      "confirm_label": "Confirm",
+      "selector": "[data-a2ui-action=\"decline\"]"
+    },
+    {
+      "id": "table.soft_delete",
+      "label": "Soft delete",
+      "table": "table",
+      "confirm": null,
+      "via": false,
+      "resource": "Elixir.AshA2ui.Test.Referral",
+      "prompt_title": null,
+      "prompt_fields": [],
+      "visible_when": [],
+      "ash_action": "soft_delete",
+      "action_type": "update",
+      "confirm_label": null,
+      "selector": "[data-a2ui-action=\"soft_delete\"]"
+    }
+  ],
+  "catalog": "basic"
+}

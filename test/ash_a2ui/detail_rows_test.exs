@@ -5,10 +5,9 @@ defmodule AshA2ui.DetailRowsTest do
   a detail's `hide_empty` rows.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.Dynamic.Importer
@@ -17,7 +16,6 @@ defmodule AshA2ui.DetailRowsTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       for resource <- [Appointment, Clinic, Owner], do: Ets.stop(resource)
     end)
 
@@ -35,7 +33,7 @@ defmodule AshA2ui.DetailRowsTest do
   end
 
   defp surface(catalog, appointment) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     surface =
       AshA2ui.Info.build_surface(AppointmentPageUI,
@@ -108,7 +106,7 @@ defmodule AshA2ui.DetailRowsTest do
 
   describe "compile-time checks" do
     test "a badge tone outside the vocabulary" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule BadTone do
                  @moduledoc false
                  use AshA2ui.Standalone
@@ -128,24 +126,25 @@ defmodule AshA2ui.DetailRowsTest do
              end) =~ ~r/badge_tones for :scheduled must be one of/
     end
 
-    test "hide_empty on a table, or naming a field the card does not show" do
-      assert capture_io(:stderr, fn ->
-               defmodule HideOnTable do
+    test "hide_empty on another component, or naming a field the card does not show" do
+      assert Warnings.capture(fn ->
+               defmodule HideOnForm do
                  @moduledoc false
                  use AshA2ui.Standalone
 
                  a2ui do
                    for_resource AshA2ui.Test.Appointment
 
-                   component :table do
+                   component :form do
+                     create_action :create
                      fields [:title]
                      hide_empty([:title])
                    end
                  end
                end
-             end) =~ ~r/hide_empty is only valid on :detail/
+             end) =~ ~r/hide_empty is only valid on :detail and :table/
 
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule HideUnknown do
                  @moduledoc false
                  use AshA2ui.Standalone

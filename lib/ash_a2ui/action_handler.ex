@@ -116,6 +116,12 @@ defmodule AshA2ui.ActionHandler do
       text, `/errors/<field>` mapping, `/ui/feedback`) unchanged. The
       client neither knows nor needs to know `via` exists.
 
+    * `"act_effects"` — the context of an `"invoke"` or a `"page_action"`, with that
+      name under `"of"`. Sent by the dialog that asks before an action with `effects`
+      is run (admin catalog 3.75, `AshA2ui.Effects`). Reads the preview for the record and
+      answers the call with it, as `%{"known" => true, "effects" => [text]}` or
+      `%{"known" => false, "why" => text}`. Writes nothing, to the surface either.
+
     * `"prompt"` — context `%{"action" => name, "recordId" => id}`. Sent by
       the trigger button of a prompt Modal (see `AshA2ui.Encoder`)
       when it opens. The action must be an allowlisted row action declaring
@@ -136,6 +142,12 @@ defmodule AshA2ui.ActionHandler do
       it is refused, and search results go to
       `/prompt/options/<action>/<field>`. `"invoke"` re-reads every picked
       value through the scope of the row it is invoked on before the write.
+      With `"place"` (`"page_header"` or `"pinned_acts"`) the prompt is that
+      of a `header_action` or an `act` that runs an action declaring
+      `prompt_fields`: `"action"` names the button, never the Ash action, and
+      the record is that of the button's context, read and checked as
+      `"page_action"` reads and checks it. The pre-fill is a row's, from that
+      record.
 
     * `"field_action"` — context `%{"component" => detail, "field" => name,
       "recordId" => id, "contexts" => selections}`. Runs the `field_action`
@@ -165,7 +177,13 @@ defmodule AshA2ui.ActionHandler do
       is the allowlist. The record is re-read through the header's context
       as the actor, and refused unless the button's `visible` field holds
       and `Ash.can?/3` lets the actor run the action on it. The update
-      action then runs on it with no input. A success re-reads the header's
+      action then runs on it with no input, or, when the button asks for
+      its action's `prompt_fields` (`AshA2ui.PageHeader.prompt/3`) and the
+      context carries `"values"`, with them taken as an
+      `"invoke"` takes a prompt's (filtered, cast, picked records re-read;
+      field errors at `/errors/<field>`). The button's `inputs` (`"inputs"`,
+      by argument name) go with it, are passed to `Ash.can?/3`, and no value
+      of the prompt replaces one of those arguments. A success re-reads the header's
       record into `/detail/<context>` (every detail of that context) and
       refreshes the tables the action's `refreshes` names, every table by
       default.
@@ -181,13 +199,20 @@ defmodule AshA2ui.ActionHandler do
       then runs on it with the changed fields' values, cast to the
       attributes they edit (a field's `edit`). Every card's write runs in one
       transaction (on a data layer that has them): one refusal saves
-      nothing. `"then"` also runs the save bar `confirm`'s `then_action` on
+      nothing. Cards of one record save one after another, each from the
+      row the save before it left, so an update action with an optimistic
+      lock takes them all. `"then"` also runs the save bar `confirm`'s `then_action` on
       the bar's record (`recordId`, refused unless its `then_visible`
       holds), in the same transaction. A success clears `/ui/edits` and
       `/ui/edit_errors`, re-reads each saved card's record into
       `/detail/<context>`, refreshes the tables the update action's
       `refreshes` names (every table by default), and reports the bar's
-      `saved_message` (`then_saved_message` after `"then"`). A refusal
+      `saved_message` (`then_saved_message` after `"then"`). With
+      `saved_message_when` (admin catalog 3.98) and no `then_saved_message`
+      said, the bar's record is read again as the actor after the commit
+      (with the saved cards' records, or on its own when no saved card is
+      of the bar's context), and the first pair whose field is `true` on
+      it gives the message, else `saved_message`. A refusal
       keeps the changes, writes each edited field's message to
       `/ui/edit_errors/<card>/<field>`, and reports the rest as the outcome.
       On a surface with recalculated fields a success also clears
@@ -207,6 +232,56 @@ defmodule AshA2ui.ActionHandler do
       `/ui/preview`: the stored values show, and Save reports the refusal.
       Quiet: it leaves `/ui/feedback` alone.
 
+    * `"document_check"` — context `%{"document" => name, "draft" =>
+      drafts}`, the drafts of an `editable_document` (admin catalog 3.22,
+      `/ui/document/<name>`). Parses every value's text by its kind (see
+      `AshA2ui.EditableDocument.Value`), reading only the document's
+      declared fields and columns, and writes each value's message and the
+      rows' totals to `/ui/document_check/<name>`. A record choice's value
+      (admin catalog 3.24) is the draft's `value`, read again as the actor:
+      one the actor cannot read is refused at the value. Reads nothing
+      else, writes nothing else; quiet.
+
+    * `"option_select"` with `"component" => card` — a record picked for a
+      `record_choice` field of an editable `:detail` card (admin catalog
+      3.96): context `"field"` and `"value"`. Reads the record again
+      through the choice's read action as the actor; one it does not return
+      is refused, its message written to `/ui/edit_errors/<card>/<field>`
+      and the outcome. Writes nothing else: the pick waits at `/ui/edits`.
+      `"save_changes"` reads every picked record again the same way before
+      the update action runs, and refuses the save at the field's input.
+      Its `"option_search"` names the field `"<card>.<field>"` and writes
+      the options to `/options/<card>.<field>`.
+
+    * `"option_search"` with `"document" => name` — a record choice of that
+      editable document (admin catalog 3.24): context `"field"` is the
+      choice's key (a field, or `<rows>.<column>`) and `"search"` the text.
+      Reads the choice's options as the actor, searched over its
+      `option_search` attributes, and writes them to
+      `/document/<name>/choices/<key>`. A choice without `option_search` is
+      refused. Quiet.
+
+    * `"document_submit"` — context `%{"document" => name, "draft" =>
+      drafts, "contexts" => selections}`, and `"confirmed" => true` when
+      sent from the document's confirmation (catalog 3.30). Parses every text again (the
+      client's word is never taken for a value), and refuses the submit
+      with each value's message while any text does not parse. Otherwise
+      calls the document's source again as the actor (`phase: :submit`)
+      for its `inputs`, and runs the document's create or generic action
+      with the inputs and the parsed values (and, under the document's
+      `pending_argument`, the values the drafts still hold as waiting for
+      review: see `AshA2ui.EditableDocument.pending/3`; the action decides
+      what they mean; and, under its `confirm_pending` argument, `true`
+      when the context says `"confirmed" => true`, the submit sent from the
+      confirmation). The action's errors land on
+      their values in `/ui/document_check/<name>` (a rows field's by row),
+      and the rest read in the outcome. A success clears the check and
+      reports the document's `success_message`, with the created record's
+      `id` (or a generic action's map result) as the feedback's `result`.
+      A `carried_document` (catalog 3.40) names the document of its
+      `from`: the same submit, its values read and its action run on that
+      module's resource, the source given this surface's selections.
+
     * `"document_pane"` / `"document_region"` — a `document_pane` (admin
       catalog 3.4, see `AshA2ui.DocumentPane`) shown or hidden, and a region
       of it a person went to. Context `%{"pane" => name, "shown" =>
@@ -216,6 +291,32 @@ defmodule AshA2ui.ActionHandler do
       `/ui/documents/<name>/selected`, so a host sees it like any other
       action (`AshA2ui.LiveRenderer` writes `shown` to the address). Both
       are quiet and read nothing.
+
+    * `"tree"` — an entry of a `:tree` opened or closed (admin catalog 3.56, see
+      `AshA2ui.Tree`). Context `%{"tree" => name, "open" => paths, "path" =>
+      path, "to" => "open" | "closed"}`, a path being the ids on the way to an
+      entry. Follow-up: `/tree/<name>`, with those open.
+    * `"tape"` — a `:tape` moved (admin catalog 3.52, see `AshA2ui.Tape`).
+      Context `%{"component" => name, "at" => instant}`, the instant as
+      `AshA2ui.AsOf.parse/1` reads it, or `"now" => true`. The tape must be
+      one the surface declares, and an instant that cannot be read is
+      refused. The action writes nothing: `AshA2ui.LiveRenderer` moves
+      `?as_of=` in the address, and another transport reads the moment with
+      `AshA2ui.Tape.requested/1`. Quiet, and allowed on a pinned surface.
+
+    * `"world"` — the button of a surface in a world that is not the live one
+      (see `AshA2ui.World`). Context `%{"live" => true}`: show the live one. The
+      only action a surface whose world was refused answers, and refused on a
+      surface with no world. The action writes nothing: `AshA2ui.LiveRenderer`
+      removes `?world=` from the address. Quiet.
+
+    * `"fork_world"` — makes a new world from the one the surface shows, on a
+      surface that declares `action :fork_world` (see `AshA2ui.World`). It runs
+      the resource's generic action of that name as the actor, with the
+      reference of the world shown as `from` (`nil` on the live one): what the
+      client sends is not read. The success feedback's `"result"` is
+      `%{"world" => ref}`, the reference of the new one, which
+      `AshA2ui.LiveRenderer` puts in the address.
 
     * `"bulk_invoke"` / `"bulk_select"` — bulk actions over a row selection
       on tables declaring `bulk_actions` (see `AshA2ui.Bulk` and the Bulk
@@ -367,18 +468,22 @@ defmodule AshA2ui.ActionHandler do
   strings, atoms to strings).
   """
 
-  import Ash.Expr
   import AshA2ui.Gettext, only: [msg: 1, msg_plural: 2]
 
   require Ash.Query
   require Logger
 
+  alias Ash.Error.Changes.InvalidArgument
   alias Ash.Error.Changes.InvalidAttribute
   alias Ash.Error.Invalid
+  alias Ash.Error.Query.NotFound
   alias Ash.Error.Unknown.UnknownError
   alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.Board.Counts
   alias AshA2ui.Bulk
+  alias AshA2ui.Chart
   alias AshA2ui.Conditions
+  alias AshA2ui.ContextForm
   alias AshA2ui.ContextRunner
   alias AshA2ui.Csv
   alias AshA2ui.DocumentPane
@@ -388,7 +493,11 @@ defmodule AshA2ui.ActionHandler do
   alias AshA2ui.Label
   alias AshA2ui.Masked
   alias AshA2ui.QueryRunner
+  alias AshA2ui.ReadErrors
+  alias AshA2ui.Refusal
   alias AshA2ui.ResolvedView
+  alias AshA2ui.WireValue
+  alias AshA2ui.World
 
   # The ash_a2ui catalog function every server-handled control calls.
   @ash_action "ashAction"
@@ -407,13 +516,18 @@ defmodule AshA2ui.ActionHandler do
   # handler leaves /ui/feedback as it was (see quiet_actions/0).
   @quiet_actions ~w(query option_search context_search option_select nested_add nested_remove
                     bulk_select prompt wizard_next wizard_back open_surface document_pane
-                    document_region preview_changes)
+                    document_region preview_changes document_check tape world act_effects)
 
   # Actions that write, or open a form that would. On a surface pinned to an
   # instant (`:as_of`) every one is refused.
+  # The record task actions: none on a surface whose form is bound to a
+  # context (AshA2ui.ContextForm), which has no task panel to open.
+  @record_tasks ~w(start_create view_record start_edit cancel_record_task)
+
   @writes ~w(submit_form invoke field_action page_action save_changes preview_changes bulk_invoke
              prompt edit_cell
-             nested_add nested_remove start_create start_edit wizard_next wizard_back)
+             nested_add nested_remove start_create start_edit wizard_next wizard_back
+             document_submit fork_world act_effects)
 
   @pinned_refusal msg(
                     "This view shows an earlier moment, so nothing on it can be changed. Return to now to make changes."
@@ -424,7 +538,8 @@ defmodule AshA2ui.ActionHandler do
   pickers and panel steps (`query`, `option_search`, `context_search`,
   `option_select`, `nested_add`, `nested_remove`, `bulk_select`, `prompt`,
   `wizard_next`, `wizard_back`, `open_surface`, `document_pane`,
-  `document_region`, `preview_changes`).
+  `document_region`, `preview_changes`, `document_check`, `tape`,
+  `world`, `act_effects`).
 
   A renderer writes no pending feedback for an `ashAction` call to one of
   them, and the handler leaves `/ui/feedback` as it was unless the action
@@ -545,25 +660,68 @@ defmodule AshA2ui.ActionHandler do
       reports, exports) run at that instant; every action that writes, or
       opens a form that would, is refused with feedback, because the write
       would land on the present while the reader looks at the past.
+    * `:world` — the world the surface shows (see `AshA2ui.World` and
+      `AshA2ui.Info.build_surface/2`). Reads are of that world, and every
+      action carries its provider's `action_context/2`; one it cannot be had
+      for is refused with the code `WORLD_REFUSED` and does not run, as is
+      everything on a surface whose world was refused.
     * `:locale` / `:gettext_backend` / `:gettext_fn` / `:metadata_domain` / `:errors_domain` —
       translate the feedback, status lines and any re-rendered chrome (see
       `AshA2ui.Info.build_surface/2`). Pass the same values the surface was
       built with.
     * `:catalog` — the catalog the surface was built with (see
       `AshA2ui.Info.build_surface/2`); omitted, the configured one.
+    * `:follow_logs` — the value the surface was built with (see
+      `AshA2ui.Info.build_surface/2`).
     * `:on_function_response` — a 1-arity function called with the body of
       a valid `rendererFunctionResponse` (`%{"functionCallId" => id,
       "value" => value}` or `%{"functionCallId" => id, "error" => %{"code"
       => code, "message" => message}}`). Correlating the id with the call
       that asked for it is the transport's job; `AshA2ui.LiveRenderer`
       does it for the calls it pushed.
+    * `:uploads` — the files that arrived with a `submit_form`, by upload
+      field (see `AshA2ui.Upload`): `%{"<field>" => {:ok, files}}`, the
+      files as the argument casts them (`Plug.Upload` structs, say), or
+      `%{"<field>" => {:error, [{file_name, reason}]}}` when some did not
+      arrive whole (`reason` is LiveView's: `:not_accepted`, `:too_large`,
+      `:too_many_files`, or a failed transfer). The files replace whatever
+      the message's values hold under the field; an error refuses the
+      submit with the field's error and runs nothing. `AshA2ui.LiveRenderer`
+      passes it.
+    * `:inputs` — inputs the host supplies to an action, which the person
+      cannot edit: `%{action => %{argument_or_attribute => value}}`, atom
+      keys (`%{attach_copy: %{user_agent: ua}}`). On a `submit_form` (and a
+      stepped form's `wizard_next`, so Next checks what Submit writes) the
+      form's action gets its entry, and on a `document_submit` the
+      document's action gets its own; they are merged last, over the
+      client's values, so a client that sends the same key never sets it.
+      No other call reads them. `AshA2ui.LiveRenderer` passes its
+      `:inputs_fn`'s.
+    * `:on_form_submit` — a 2-arity function `(result, action) -> any`
+      called once a `submit_form` succeeds, before `handle/3` returns, with
+      the record the form's action returned (`__metadata__` included) and
+      the action's name. Its return is ignored. A refused or failed submit
+      never calls it. `AshA2ui.LiveRenderer` passes one when it has an
+      `:on_form_submit` of its own.
   """
   @spec handle(module | Spark.Dsl.t(), message :: map, opts :: keyword) ::
           {:ok, [map]} | {:error, [map]}
   def handle(resource_or_ui_module, message, opts \\ []) do
+    {uploads, opts} = Keyword.pop(opts, :uploads, %{})
+    {inputs, opts} = Keyword.pop(opts, :inputs, %{})
+    {on_form_submit, opts} = Keyword.pop(opts, :on_form_submit)
+
+    transport = %{
+      uploads: uploads || %{},
+      inputs: host_inputs!(inputs),
+      on_form_submit: on_form_submit,
+      locale: opts[:locale],
+      follow_logs: opts[:follow_logs]
+    }
+
     case message |> drop_transport_keys() |> parse() do
       {:call, call_id, name, context} ->
-        run(resource_or_ui_module, name, context, call_id, opts)
+        run(resource_or_ui_module, name, context, call_id, opts, transport)
 
       :refuse_event ->
         Logger.warning(
@@ -593,33 +751,257 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp run(resource_or_ui_module, name, context, call_id, opts) do
+  @doc false
+  # The messages that bring the tables named `names` (runtime names) up to
+  # date, read as a refresh after an action reads them: what
+  # `AshA2ui.LiveRenderer` pushes for a message on a board cell's topic.
+  # `opts` are `AshA2ui.Info.build_data_model/2`'s, the carried
+  # `:query_state` and `:context_state` included, and a failed read raises
+  # as it does there.
+  @spec refresh_tables!(module | Spark.Dsl.t(), [atom | String.t()], keyword) :: [map]
+  def refresh_tables!(resource_or_ui_module, names, opts) do
+    unexpanded = ResolvedView.resolve(resource_or_ui_module, opts)
+    ash_opts = ash_opts(unexpanded, opts)
+
+    with {:ok, view} <- AshA2ui.Sections.expand(unexpanded, ash_opts),
+         selected = ContextRunner.selected(view, opts[:context_state]),
+         env = %{
+           view: view,
+           ash_opts: ash_opts,
+           refresh: refresh_params(view, %{"query" => opts[:query_state]})
+         },
+         {:ok, messages} <-
+           view.tables |> Enum.filter(&(&1.name in names)) |> tables_messages(selected, env) do
+      messages
+    else
+      {:error, error} -> raise Ash.Error.to_error_class(error)
+    end
+  end
+
+  @doc false
+  # What a refresh that nobody asked for says of the record that a person has
+  # open (`AshA2ui.Refresh`), read again as the actor:
+  #
+  #   `:gone`            it is not there any more, or may not be read or changed
+  #   `{:view, record}`  the View panel's values
+  #   `{:edit, edit}`    `form` and `select` as the form would be filled now, the
+  #                      fields `hidden` from the actor, and the `lock` field
+  #   `:unknown`         the read failed, which says nothing of the record
+  #
+  # `opts` are `AshA2ui.Info.build_data_model/2`'s, the carried `:context_state`
+  # included.
+  @spec refresh_panel(module | Spark.Dsl.t(), String.t(), String.t() | nil, keyword) ::
+          :gone | :unknown | {:view, map} | {:edit, map}
+  def refresh_panel(resource_or_ui_module, mode, record_id, opts) do
+    view = ResolvedView.resolve(resource_or_ui_module, opts)
+    ash_opts = ash_opts(view, opts)
+
+    with {:ok, record} <- panel_record(view, mode, record_id, ash_opts, opts),
+         :ok <- still_open_to(view, mode, record, ash_opts) do
+      if mode == "view",
+        do: {:view, panel_record_values(view, record, ash_opts)},
+        else: {:edit, refreshed_edit(view, record)}
+    else
+      {:error, error} -> if gone?(error), do: :gone, else: :unknown
+      _none -> :gone
+    end
+  rescue
+    World.Refused -> :gone
+  end
+
+  defp panel_record(view, mode, record_id, ash_opts, opts) do
+    cond do
+      ContextForm.context_form?(view) ->
+        ContextForm.fetch(view, ContextRunner.selected(view, opts[:context_state]), ash_opts)
+
+      mode == "view" ->
+        fetch_record(view, record_id, ash_opts, view_loads(view))
+
+      true ->
+        fetch_record(view, record_id, ash_opts, ResolvedView.form_loads(view))
+    end
+  end
+
+  # A context form is open to whoever may read its record, as it is when the
+  # record is chosen.
+  defp still_open_to(%{form_context: context}, _mode, _record, _ash_opts) when context != nil,
+    do: :ok
+
+  defp still_open_to(_view, "view", _record, _ash_opts), do: :ok
+  defp still_open_to(%{update_action: nil}, _mode, _record, _ash_opts), do: :gone
+  defp still_open_to(view, _mode, record, ash_opts), do: authorize_update(view, record, ash_opts)
+
+  defp refreshed_edit(view, record) do
+    {form, select} = form_values(view, record)
+
+    %{
+      # The files a person picked are theirs alone.
+      form: Map.drop(form, Enum.map(view.uploads, fn {name, _upload} -> to_string(name) end)),
+      select: select || %{},
+      hidden: hidden_fields(view, record),
+      lock: lock_fields(view)
+    }
+  end
+
+  defp hidden_fields(view, record) do
+    fields = for field <- form_fields(view), do: {field, field_source(view, field)}
+    nested = for {name, %{relationship: name_of}} <- view.nested_forms, do: {name, [name_of]}
+
+    for {name, source} <- fields ++ nested,
+        Masked.forbidden_source?(record, source),
+        do: to_string(name)
+  end
+
+  defp field_source(view, field) do
+    case view.fields[field] do
+      %{source: [_ | _] = source} -> source
+      _declared -> [field]
+    end
+  end
+
+  # The version that the update action compares (`optimistic_lock/1`). A form
+  # that carries it carries the one it was opened with.
+  defp lock_fields(view) do
+    action = ResourceInfo.action(view.resource, view.update_action)
+
+    for %{change: {Ash.Resource.Change.OptimisticLock, opts}} <-
+          action.changes ++ ResourceInfo.changes(view.resource, :update),
+        do: to_string(opts[:attribute])
+  end
+
+  defp gone?(error) do
+    case error_class(error) do
+      %Ash.Error.Forbidden{} -> true
+      %Ash.Error.Invalid{errors: [_ | _] = errors} -> Enum.all?(errors, &is_struct(&1, NotFound))
+      _other -> false
+    end
+  end
+
+  @doc false
+  # The same for the dialog of a row action's `prompt_fields`, opened on the
+  # record `record_id`: `:gone` also when the action is not offered on it any
+  # more, and else the prompt's fields that are hidden from the actor.
+  @spec refresh_prompt(module | Spark.Dsl.t(), String.t(), String.t(), keyword) ::
+          :gone | :unknown | {:hidden, [String.t()]}
+  def refresh_prompt(resource_or_ui_module, action, record_id, opts) do
+    view = ResolvedView.resolve(resource_or_ui_module, opts)
+    ash_opts = ash_opts(view, opts)
+
+    with {_name, setting} <- Enum.find(view.actions, &(to_string(elem(&1, 0)) == action)),
+         loads = Conditions.condition_loads(view.resource, setting.visible_when),
+         {:ok, record} <- fetch_record(view, record_id, ash_opts, loads),
+         true <- Conditions.visible?(view.resource, setting.visible_when, record) do
+      {:hidden,
+       for(
+         field <- setting.prompt_fields,
+         Masked.masked?(Map.get(record, field)),
+         do: to_string(field)
+       )}
+    else
+      {:error, error} -> if gone?(error), do: :gone, else: :unknown
+      _not_offered -> :gone
+    end
+  rescue
+    World.Refused -> :gone
+  end
+
+  @doc false
+  # The messages that close the panel of a record that is gone, and say so.
+  @spec close_gone_panel(module | Spark.Dsl.t(), keyword) :: [map]
+  def close_gone_panel(resource_or_ui_module, opts) do
+    view = ResolvedView.resolve(resource_or_ui_module, opts)
+    {:ok, closed} = cancel_record_task(%{view: view})
+    said = Experience.feedback("warning", gone_text(resource_or_ui_module, opts))
+
+    Enum.reject(closed, &feedback_write?/1) ++
+      select_clear(view) ++ [update_data_model(view, "/ui/feedback", said)]
+  end
+
+  @doc false
+  def gone_text(resource_or_ui_module, opts) do
+    resource_or_ui_module
+    |> ResolvedView.resolve(opts)
+    |> t(msg("This record is no longer available, so what was open on it is closed."))
+  end
+
+  defp run(resource_or_ui_module, name, context, call_id, opts, transport) do
     view = ResolvedView.resolve(resource_or_ui_module, opts)
 
     result =
-      if name in @writes and AshA2ui.AsOf.pinned?(opts) do
-        {:error, [status(view, t(view, @pinned_refusal), "READ_ONLY_AS_OF")]}
-      else
-        expand_and_dispatch(view, ash_opts(view, opts), name, context)
+      cond do
+        World.refused?(view.world) and name != "world" ->
+          world_refused(view, view.world)
+
+        name in @writes and AshA2ui.AsOf.pinned?(opts) ->
+          {:error, [status(view, t(view, @pinned_refusal), "READ_ONLY_AS_OF")]}
+
+        true ->
+          refusing(view, fn ->
+            expand_and_dispatch(view, ash_opts(view, opts), name, context, transport)
+          end)
       end
 
     settle(result, view, call_id, name)
   end
 
-  defp expand_and_dispatch(view, ash_opts, name, context) do
-    case AshA2ui.Sections.expand(view, ash_opts) do
+  # A provider that could not say how to read its world, or what an action in
+  # it must carry: nothing is read or run in its place.
+  defp refusing(view, fun) do
+    fun.()
+  rescue
+    refused in World.Refused -> world_refused(view, refused.world)
+  end
+
+  defp world_refused(view, world),
+    do: {:error, [status(view, World.Notice.refusal(world, view.l10n), "WORLD_REFUSED")]}
+
+  # The host's `:inputs`: action names to maps keyed by atoms. Anything else
+  # is the host's mistake, raised rather than dropped.
+  defp host_inputs!(nil), do: %{}
+
+  defp host_inputs!(inputs) when is_map(inputs) do
+    Enum.each(inputs, fn
+      {action, values} when is_atom(action) and is_map(values) ->
+        unless Enum.all?(Map.keys(values), &is_atom/1) do
+          raise ArgumentError,
+                ":inputs for #{inspect(action)} must be keyed by atoms, got: #{inspect(values)}"
+        end
+
+      other ->
+        raise ArgumentError,
+              ":inputs must map action names to maps of inputs, got: #{inspect(other)}"
+    end)
+
+    inputs
+  end
+
+  defp host_inputs!(other),
+    do: raise(ArgumentError, ":inputs must be a map, got: #{inspect(other)}")
+
+  # The inputs the host supplies to `action`, merged over the client's.
+  defp put_host_inputs(params, env, action),
+    do: Map.merge(params, env |> Map.get(:inputs, %{}) |> Map.get(action, %{}))
+
+  defp expand_and_dispatch(unexpanded, ash_opts, name, context, transport) do
+    case AshA2ui.Sections.expand(unexpanded, ash_opts) do
       {:ok, view} ->
         env = %{
           view: view,
           ash_opts: ash_opts,
           refresh: refresh_params(view, context),
-          selected: ContextRunner.selected(view, Map.get(context, "contexts"))
+          selected: ContextRunner.selected(view, Map.get(context, "contexts")),
+          row_groups: row_group_templates(unexpanded),
+          uploads: transport.uploads,
+          inputs: transport.inputs,
+          on_form_submit: transport.on_form_submit,
+          locale: transport.locale,
+          follow_logs: transport.follow_logs
         }
 
         dispatch(name, context, env)
 
       {:error, error} ->
-        {:error, error_messages(view, error)}
+        {:error, error_messages(unexpanded, error)}
     end
   end
 
@@ -637,6 +1019,11 @@ defmodule AshA2ui.ActionHandler do
   # renderer resolves the call: `value` is the final feedback map (an empty
   # map when the call left the feedback alone), `error` its code and
   # message.
+  #
+  # An `{:answer, value}` is all the call is for: nothing on the surface changes.
+  defp settle({:answer, value}, _view, call_id, _name),
+    do: {:ok, [Encoder.agent_function_response(call_id, {:ok, value})]}
+
   defp settle({tag, messages}, view, call_id, name) do
     messages =
       cond do
@@ -895,11 +1282,19 @@ defmodule AshA2ui.ActionHandler do
       actor: opts[:actor],
       tenant: opts[:tenant],
       authorize?: Keyword.get(opts, :authorize?, true)
-    ] ++ AshA2ui.AsOf.read_opt(opts)
+    ] ++ AshA2ui.AsOf.read_opt(opts) ++ World.read_opt(opts)
   end
 
   # --- dispatch --------------------------------------------------------------
 
+  defp dispatch(name, _context, %{view: %{form_context: context} = view})
+       when name in @record_tasks and not is_nil(context) do
+    {:error,
+     [status(view, "This surface's form edits its context's record; it has no record task.")]}
+  end
+
+  # A context form's submit updates the context's record whatever recordId
+  # the client sends (AshA2ui.ContextForm): form_record/2 reads it again.
   defp dispatch("submit_form", context, env) do
     values = Map.get(context, "values") || %{}
 
@@ -908,9 +1303,20 @@ defmodule AshA2ui.ActionHandler do
       |> Map.put(:submitted, values)
       |> Map.put(:shown_fields, form_shown_fields(env.view))
 
-    case Map.get(context, "recordId") do
-      nil -> create(env, values)
-      record_id -> update(env, record_id, values)
+    record_id =
+      if ContextForm.context_form?(env.view),
+        do: :context,
+        else: Map.get(context, "recordId")
+
+    case {upload_problems(env) ++ picked_elsewhere(env, values), record_id} do
+      {[_ | _] = problems, _record_id} ->
+        after_write({:error, Ash.Error.to_error_class(problems)}, env, nil)
+
+      {[], nil} ->
+        create(env, values)
+
+      {[], record_id} ->
+        update(env, record_id, values)
     end
   end
 
@@ -920,47 +1326,37 @@ defmodule AshA2ui.ActionHandler do
 
   defp dispatch("page_action", context, env), do: page_action(context, env)
 
+  defp dispatch("act_effects", context, env), do: act_effects(context, env)
+
   defp dispatch("save_changes", context, env), do: save_changes(context, env)
+  defp dispatch("document_check", context, env), do: document_check(context, env)
+  defp dispatch("document_submit", context, env), do: document_submit(context, env)
   defp dispatch("preview_changes", context, env), do: preview_changes(context, env)
 
   defp dispatch("bulk_invoke", context, env), do: bulk_invoke(context, env)
 
   defp dispatch("bulk_select", context, env), do: bulk_select(context, env)
 
-  defp dispatch("prompt", context, %{view: view, ash_opts: ash_opts}) do
-    requested = Map.get(context, "action")
-    allowed = requested && Enum.find(view.row_actions, &(to_string(&1) == requested))
-    setting = allowed && Map.get(view.actions, allowed)
-    record_id = Map.get(context, "recordId")
-
+  # A bulk action's prompt (`"bulk": true`) opens empty for the whole run;
+  # a row action's is pre-filled from its row, and an act's (`"place"`) from
+  # the record of its context.
+  defp dispatch("prompt", context, env) do
     cond do
-      not is_binary(requested) ->
-        {:error, [status(view, ~s(Malformed prompt action: context is missing "action".))]}
-
-      is_nil(allowed) ->
-        {:error,
-         [
-           status(
-             view,
-             "Action #{inspect(requested)} is not allowed: it is not listed in the " <>
-               "view's row_actions."
-           )
-         ]}
-
-      not match?(%{prompt_fields: [_ | _]}, setting) ->
-        {:error, [status(view, "Action #{inspect(requested)} does not declare prompt_fields.")]}
-
-      is_nil(record_id) ->
-        {:error, [status(view, ~s(Malformed prompt action: context is missing "recordId".))]}
-
-      true ->
-        prompt(view, setting, record_id, ash_opts)
+      Map.get(context, "bulk") == true -> bulk_prompt_dispatch(context, env)
+      Map.has_key?(context, "place") -> act_prompt_dispatch(context, env)
+      true -> row_prompt_dispatch(context, env)
     end
   end
 
   defp dispatch("report", context, %{view: view, ash_opts: ash_opts}) do
     with {:ok, report} <- report_target(view, context) do
       run_report(view, report, Map.get(context, "params"), ash_opts)
+    end
+  end
+
+  defp dispatch("chart", context, %{view: view, ash_opts: ash_opts}) do
+    with {:ok, chart} <- chart_target(view, context) do
+      run_chart(view, chart, Map.get(context, "params"), ash_opts)
     end
   end
 
@@ -985,12 +1381,12 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp dispatch("query", context, %{view: view, ash_opts: ash_opts, selected: selected}) do
+  defp dispatch("query", context, %{view: view, selected: selected} = env) do
     with {:table, {:ok, table}} <- {:table, query_table(view, context)},
          {:parse, {:ok, params}} <- {:parse, QueryRunner.parse(table, context)} do
       case ContextRunner.table_scope(view, table, selected) do
         :require_unmet -> {:ok, require_unmet_messages(view, table, params)}
-        {:ok, scope} -> run_scoped_query(view, table, params, scope, ash_opts)
+        {:ok, scope} -> run_scoped_query(view, table, params, scope, env)
       end
     else
       {:table, {:error, reason}} -> {:error, [status(view, reason)]}
@@ -1037,22 +1433,31 @@ defmodule AshA2ui.ActionHandler do
   defp dispatch("option_search", context, %{view: view} = env) do
     name = Map.get(context, "field")
     search = Map.get(context, "search") || ""
+    target = is_binary(name) && option_select_target(view, name, Map.get(context, "prompt"))
 
-    case is_binary(name) && option_select_target(view, name, Map.get(context, "prompt")) do
-      {{:prompt, _action}, _field, %{scope: %{}}} = target ->
+    cond do
+      # An editable document's record choice (catalog 3.24).
+      Map.has_key?(context, "document") ->
+        document_option_search(context, env)
+
+      match?({{:prompt, _action}, _field, %{scope: %{}}}, target) ->
         scoped_option_search(target, search, context, env)
 
-      _form_or_unscoped ->
+      true ->
         option_search(name, search, env)
     end
   end
 
-  defp dispatch("option_select", context, %{view: view, ash_opts: ash_opts}) do
+  defp dispatch("option_select", context, %{view: view, ash_opts: ash_opts} = env) do
     name = Map.get(context, "field")
     value = unwrap_picked(Map.get(context, "value"))
     select = is_binary(name) && option_select_target(view, name, Map.get(context, "prompt"))
 
     cond do
+      # An editable card's record choice (catalog 3.96).
+      Map.has_key?(context, "component") ->
+        edit_option_select(context, env)
+
       not is_binary(name) ->
         {:error, [status(view, ~s(Malformed option_select action: context is missing "field".))]}
 
@@ -1124,6 +1529,27 @@ defmodule AshA2ui.ActionHandler do
   defp dispatch("document_pane", context, env), do: document_pane(context, env)
   defp dispatch("document_region", context, env), do: document_region(context, env)
 
+  defp dispatch("tape", context, env), do: tape(context, env)
+
+  defp dispatch("tree", context, %{view: view} = env) do
+    case Enum.find(view.trees, &(to_string(&1.name) == context["tree"])) do
+      nil ->
+        {:error, [status(view, "Unknown tree component #{inspect(context["tree"])}.")]}
+
+      tree ->
+        state = AshA2ui.Tree.turn(view, tree, context, source_opts(env))
+        {:ok, [update_data_model(view, tree.path, state)]}
+    end
+  end
+
+  defp dispatch("world", context, env), do: world(context, env)
+
+  defp dispatch("fork_world", _context, %{view: view} = env) do
+    if World.Fork.offered?(view),
+      do: fork_world(env),
+      else: {:error, [status(view, "No world can be made from this surface.")]}
+  end
+
   defp dispatch(name, _context, %{view: view}) do
     unknown_action(view, name)
   end
@@ -1158,6 +1584,45 @@ defmodule AshA2ui.ActionHandler do
 
       _not_an_id ->
         {:error, [status(view, ~s(Malformed document_region action: "regionId" must be text.))]}
+    end
+  end
+
+  # A tape moved: nothing to write, the address is the transport's (see
+  # AshA2ui.Tape.requested/1). A moment that cannot be read is refused: it
+  # must not read as now.
+  defp tape(context, %{view: view}) do
+    name = Map.get(context, "component")
+
+    cond do
+      not Enum.any?(view.tapes, &(to_string(&1.name) == name)) ->
+        {:error, [status(view, "This surface has no such timeline.")]}
+
+      AshA2ui.Tape.requested(context) == :error ->
+        {:error, [status(view, t(view, msg("Choose a date and a time first.")))]}
+
+      true ->
+        {:ok, []}
+    end
+  end
+
+  # The way back to the live records: nothing to write, as for a tape.
+  defp world(%{"live" => true}, %{view: %{world: %World{}}}), do: {:ok, []}
+
+  defp world(_context, %{view: view}),
+    do: {:error, [status(view, "This surface has no such world to show.")]}
+
+  defp fork_world(%{view: view, ash_opts: ash_opts} = env) do
+    case World.Fork.run(view, ash_opts) do
+      {:ok, ref} ->
+        text = t(view, msg("The new world was made."))
+        {:ok, success_feedback(env, text, %{"result" => %{"world" => ref}})}
+
+      {:error, :not_opened} ->
+        text = t(view, msg("A world was made, and it cannot be opened."))
+        {:error, [status(view, text, "WORLD_REFUSED")]}
+
+      {:error, error} ->
+        {:error, error_messages(view, error)}
     end
   end
 
@@ -1242,7 +1707,8 @@ defmodule AshA2ui.ActionHandler do
   end
 
   defp authorize_update(view, record, ash_opts) do
-    changeset = Ash.Changeset.for_update(record, view.update_action, %{}, ash_opts)
+    opts = World.action_opts(ash_opts, view.resource, view.update_action)
+    changeset = Ash.Changeset.for_update(record, view.update_action, %{}, opts)
 
     if Ash.can?(changeset, ash_opts[:actor]) do
       :ok
@@ -1354,6 +1820,34 @@ defmodule AshA2ui.ActionHandler do
   end
 
   defp invoke_dispatch(context, %{view: view} = env) do
+    with {:ok, action} <- invoke_target(view, context) do
+      action
+      |> invoke(Map.get(context, "recordId"), Map.get(context, "values"), env)
+      |> read_again(view.resource, action, env)
+    end
+  end
+
+  # An act that says why it cannot be done (AshA2ui.Refusal) was offered, and did not
+  # succeed: what the page has was read before that was so. It is read again, for the
+  # button to say why, and for a record that is gone to leave. What went wrong is said
+  # in any case.
+  defp read_again(answer, resource, action, env, cards \\ fn -> {:ok, []} end)
+
+  defp read_again({:error, messages}, resource, action, env, cards) do
+    with [_ | _] <- Refusal.rules(resource, action),
+         {:ok, rows} <- refresh_messages(Map.put(env, :invoked, action)),
+         {:ok, details} <- cards.() do
+      {:error, rows ++ details ++ messages}
+    else
+      _not_read -> {:error, messages}
+    end
+  rescue
+    _error -> {:error, messages}
+  end
+
+  defp read_again(answer, _resource, _action, _env, _cards), do: answer
+
+  defp invoke_target(view, context) do
     requested = Map.get(context, "action")
     allowed = requested && Enum.find(view.row_actions, &(to_string(&1) == requested))
 
@@ -1372,8 +1866,79 @@ defmodule AshA2ui.ActionHandler do
          ]}
 
       true ->
-        invoke(allowed, Map.get(context, "recordId"), Map.get(context, "values"), env)
+        {:ok, allowed}
     end
+  end
+
+  # --- what an act will do (3.75, AshA2ui.Effects) -------------------------------
+
+  # The press that a dialog asks about, with its name under "of". It is checked as the
+  # press itself is, and whatever stands in its way is an answer that is not known: the
+  # act says why when it is pressed.
+  defp act_effects(%{"of" => "page_action"} = context, %{view: view} = env) do
+    header = page_action_place(view, context)
+
+    with {:ok, action} <- page_action_target(view, header, context),
+         {:ok, record_id} <- page_action_record_id(view, context) do
+      resource = view.contexts[header.context].resource
+      inputs = page_action_inputs(action, context)
+
+      previewed(view, resource, action.run, action.effects, fn loads ->
+        page_action_record(view, header, action, record_id, inputs, env, loads)
+      end)
+    end
+  end
+
+  defp act_effects(%{"of" => "invoke"} = context, %{view: view} = env) do
+    with {:ok, name} <- invoke_target(view, context) do
+      setting = Map.get(view.actions, name)
+      record_id = Map.get(context, "recordId")
+
+      previewed(
+        view,
+        view.resource,
+        name,
+        setting && setting.effects,
+        &offered_row(view, setting, record_id, env.ash_opts, &1)
+      )
+    end
+  end
+
+  defp act_effects(_context, %{view: view}),
+    do:
+      {:error, [status(view, ~s(Malformed act_effects: "of" is neither invoke nor page_action.))]}
+
+  defp offered_row(view, setting, record_id, ash_opts, loads) do
+    with :ok <- enforce_visibility(view, setting, record_id, ash_opts),
+         do: fetch_record(view, record_id, ash_opts, loads)
+  end
+
+  defp previewed(view, _resource, action, nil, _read) do
+    {:error,
+     [
+       status(
+         view,
+         "Action #{inspect(to_string(action))} declares no effects, so there is nothing to show."
+       )
+     ]}
+  end
+
+  defp previewed(view, resource, _action, name, read) do
+    result = resource |> AshA2ui.Effects.loads(name) |> read_preview(read, name)
+    {:answer, AshA2ui.Effects.answer(result, name, view.l10n)}
+  end
+
+  # A calculation that raises takes its read with it. The log gets what it raised,
+  # without the message, which can have values of the record in it.
+  defp read_preview(loads, read, name) do
+    read.(loads)
+  rescue
+    refused in World.Refused ->
+      reraise refused, __STACKTRACE__
+
+    error ->
+      Logger.error("the preview #{inspect(name)} raised #{inspect(error.__struct__)}")
+      {:error, error}
   end
 
   # --- option search / nested rows ---------------------------------------------
@@ -1399,6 +1964,64 @@ defmodule AshA2ui.ActionHandler do
       {:error, error} ->
         {:error, error_messages(view, error)}
     end
+  end
+
+  # Catalog 3.96: a record picked for an editable card's field, read again
+  # as the actor: one the actor cannot read (or that was never offered) is
+  # refused at the field's input. Nothing else is written: the pick waits
+  # at /ui/edits until Save, which reads it again.
+  defp edit_option_select(context, %{view: view, ash_opts: ash_opts}) do
+    card = Map.get(context, "component")
+    field = Map.get(context, "field")
+    value = unwrap_picked(Map.get(context, "value"))
+
+    case edit_choice_target(view, card, field) do
+      nil ->
+        {:error,
+         [
+           status(
+             view,
+             "option_select of #{inspect(field)} on #{inspect(card)} is not allowed: it is " <>
+               "no record choice of an editable :detail."
+           )
+         ]}
+
+      _source when not is_binary(value) or value == "" ->
+        {:error, [status(view, ~s(Malformed option_select action: context is missing "value".))]}
+
+      source ->
+        case picked_record(source, value, ash_opts) do
+          {:ok, _record} -> {:ok, []}
+          :not_found -> {:error, choice_refused(view, card, field)}
+          {:error, error} -> {:error, error_messages(view, error)}
+        end
+    end
+  end
+
+  defp edit_choice_target(view, card, field) when is_binary(card) and is_binary(field) do
+    view.details
+    |> Enum.find(&(to_string(&1.name) == card and &1[:editable]))
+    |> then(&(&1 && ResolvedView.edit_choice(&1, field)))
+  end
+
+  defp edit_choice_target(_view, _card, _field), do: nil
+
+  # The record behind a picked value, read as the actor through the choice's
+  # read action. A value that does not cast to the option value's type is
+  # no record.
+  defp picked_record(source, value, ash_opts) do
+    case AshA2ui.OptionReads.fetch_all(source, [value], ash_opts) do
+      {:ok, found} when map_size(found) == 1 -> {:ok, found |> Map.values() |> hd()}
+      {:ok, _none} -> :not_found
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  # A refused pick's message at its field's input
+  # (`/ui/edit_errors/<card>/<field>`), and as the outcome.
+  defp choice_refused(view, card, field) do
+    text = t(view, msg("The selected option was not found."))
+    [update_data_model(view, "/ui/edit_errors/#{card}/#{field}", text), status(view, text)]
   end
 
   # The searchable select an option_select addresses: a form select by
@@ -1520,89 +2143,13 @@ defmodule AshA2ui.ActionHandler do
     |> Enum.find(fn {source_name, _source} -> to_string(source_name) == name end)
   end
 
-  # Runs the allowlisted option search: a case-insensitive contains over the
-  # declared option_search fields (OR'd), through the destination's primary
-  # read with the surface's actor/tenant/authorize? opts, sorted by
-  # option_sort and capped at option_limit. An empty search returns the
-  # default first page (same as the initial load).
-  defp search_options(source, search, ash_opts, row \\ nil) do
-    query =
-      source
-      |> option_query(ash_opts, row)
-      |> apply_option_search(source.search_fields, search)
-      |> Ash.Query.sort([{source.option_sort, :asc}])
-      |> Ash.Query.limit(source.option_limit)
+  # The option reads (search, and the re-read of a picked value) are shared
+  # with editable documents' record choices: AshA2ui.OptionReads.
+  defp search_options(source, search, ash_opts, row \\ nil),
+    do: AshA2ui.OptionReads.search(source, search, ash_opts, row)
 
-    case Ash.read(query) do
-      {:ok, records} -> {:ok, Enum.map(records, &AshA2ui.Info.option_entry(&1, source))}
-      {:error, error} -> {:error, error}
-    end
-  end
-
-  defp apply_option_search(query, _fields, ""), do: query
-
-  defp apply_option_search(query, fields, search) do
-    ci_search = Ash.CiString.new(search)
-
-    condition =
-      fields
-      |> Enum.map(&expr(contains(^ref(&1), ^ci_search)))
-      |> Enum.reduce(&expr(^&2 or ^&1))
-
-    Ash.Query.filter(query, ^condition)
-  end
-
-  # Reads the destination record behind a picked option value (authorized —
-  # a value the actor cannot read cannot be selected; through the row's
-  # scope when the source is scoped — a value outside it cannot either).
-  defp fetch_option(source, value, ash_opts, row \\ nil) do
-    query =
-      source
-      |> option_query(ash_opts, row)
-      |> Ash.Query.filter(^ref(source.option_value) == ^value)
-      |> Ash.Query.limit(1)
-
-    case Ash.read(query) do
-      {:ok, [record]} -> {:ok, record}
-      {:ok, []} -> :not_found
-      {:error, error} -> {:error, error}
-    end
-  end
-
-  # The read every option list and option re-read goes through: the
-  # destination's primary read, or — for a prompt field scoped per row
-  # (prompt_options) — the scope's read action with the row's primary key
-  # as its record_argument. Both run with the surface's actor, tenant and
-  # authorize? opts; the client contributes no filter.
-  defp option_query(
-         %{scope: %{read_action: action, record_argument: argument}} = source,
-         ash_opts,
-         row
-       ) do
-    Ash.Query.for_read(
-      source.destination,
-      action,
-      %{argument => row_key(row)},
-      destination_opts(source.destination, ash_opts)
-    )
-  end
-
-  defp option_query(source, ash_opts, _row) do
-    Ash.Query.for_read(
-      source.destination,
-      ResourceInfo.primary_action!(source.destination, :read).name,
-      %{},
-      destination_opts(source.destination, ash_opts)
-    )
-  end
-
-  defp destination_opts(destination, ash_opts) do
-    Keyword.put(
-      ash_opts,
-      :domain,
-      ResourceInfo.domain(destination) || ash_opts[:domain]
-    )
-  end
+  defp fetch_option(source, value, ash_opts, row \\ nil),
+    do: AshA2ui.OptionReads.fetch(source, value, ash_opts, row)
 
   defp nested_target(view, context) do
     name = Map.get(context, "argument")
@@ -1773,19 +2320,20 @@ defmodule AshA2ui.ActionHandler do
     records_messages(view, table, []) ++ query_state_messages(view, table, state, [])
   end
 
-  defp run_scoped_query(view, table, params, scope, ash_opts) do
-    case QueryRunner.run(table, params, ash_opts, scope, view.l10n) do
-      {:ok, records, query_state} ->
-        rows = rows(view, table, records, ash_opts)
+  defp run_scoped_query(view, table, params, scope, %{ash_opts: ash_opts} = env) do
+    [table] =
+      Counts.put_totals(
+        view,
+        [table],
+        fn _table -> params end,
+        env.selected,
+        ash_opts
+      )
 
-        {:ok,
-         view
-         |> records_messages(table, rows)
-         |> Kernel.++(query_state_messages(view, table, query_state, rows))
-         |> with_swimlane_totals(view)}
-
-      {:error, error} ->
-        {:error, error_messages(view, error)}
+    case scoped_table_refresh(view, table, params, ash_opts, scope) do
+      {:ok, messages} -> {:ok, with_swimlane_totals(messages, view)}
+      {:unread, messages} -> {:error, could_not_read(view, with_swimlane_totals(messages, view))}
+      {:error, error} -> {:error, error_messages(view, error)}
     end
   end
 
@@ -1797,6 +2345,7 @@ defmodule AshA2ui.ActionHandler do
   # carried-or-default query params, like any other refresh).
   defp context_change_messages(change, %{view: view} = env) do
     with {:ok, detail_messages} <- context_detail_messages(view, change, env.ash_opts),
+         {:ok, form_messages} <- context_change_form(view, change, env.ash_opts),
          {:ok, table_messages} <- context_table_messages(view, change, env) do
       option_messages =
         for {name, options} <- change.options do
@@ -1810,12 +2359,71 @@ defmodule AshA2ui.ActionHandler do
        [update_data_model(view, "/context", ContextRunner.state(view, change.selected))] ++
          option_messages ++
          detail_messages ++
+         form_messages ++
          table_messages ++
+         tape_messages(view, change.selected, source_opts(env)) ++
+         receipt_messages(view, change, source_opts(env)) ++
+         log_tail_messages(view, change.selected, source_opts(env)) ++
+         diff_messages(view, change, source_opts(env)) ++
+         graph_messages(view, change.selected, source_opts(env)) ++
          [update_data_model(view, "/ui/feedback", Experience.clear_feedback())]}
     else
       {:error, error} -> {:error, error_messages(view, error)}
     end
   end
+
+  # What a source of the host's is asked as: the reader, and their language.
+  defp source_opts(env),
+    do: [locale: env.locale, follow_logs: env.follow_logs] ++ env.ash_opts
+
+  # A tape's source is given the selection, so it is read again.
+  defp tape_messages(view, selected, opts) do
+    states = AshA2ui.Tape.load_all(view, selected, opts)
+    for tape <- view.tapes, do: update_data_model(view, tape.path, states[tape.name])
+  end
+
+  defp log_tail_messages(view, selected, opts) do
+    states = AshA2ui.LogTail.load_all(view, selected, opts)
+    for tail <- view.log_tails, do: update_data_model(view, tail.path, states[tail.name])
+  end
+
+  # The receipts of the contexts that changed: read for the new address, or
+  # emptied with the selection.
+  defp receipt_messages(view, change, opts) do
+    receipts = Enum.filter(view.receipts, &(&1.context in change.changed))
+    states = AshA2ui.Receipt.load_all(%{view | receipts: receipts}, change.selected, opts)
+    for receipt <- receipts, do: update_data_model(view, receipt.path, states[receipt.name])
+  end
+
+  # The comparisons of the contexts that changed.
+  defp diff_messages(view, change, opts) do
+    diffs = Enum.filter(view.diffs, &(&1.context in change.changed))
+    states = AshA2ui.Diff.load_all(%{view | diffs: diffs}, change.selected, opts)
+    for diff <- diffs, do: update_data_model(view, diff.path, states[diff.name])
+  end
+
+  # As with a tape: a graph's source is given the selection.
+  defp graph_messages(view, selected, opts) do
+    states = AshA2ui.Graph.load_all(view, selected, opts)
+    for graph <- view.graphs, do: update_data_model(view, graph.path, states[graph.name])
+  end
+
+  # A context form follows its context: filled from the newly selected
+  # record, closed when the context is cleared.
+  defp context_change_form(%{form_context: context} = view, change, ash_opts)
+       when not is_nil(context) do
+    if context in change.changed do
+      case ContextForm.fetch(view, change.selected, ash_opts) do
+        {:ok, record} -> {:ok, context_form_messages(view, record)}
+        {:error, error} -> {:error, error}
+        _none -> {:ok, context_form_messages(view, nil)}
+      end
+    else
+      {:ok, []}
+    end
+  end
+
+  defp context_change_form(_view, _change, _ash_opts), do: {:ok, []}
 
   # One /detail/<context> write per changed context that has detail
   # components (details of the same context share the path — loads and
@@ -1834,7 +2442,27 @@ defmodule AshA2ui.ActionHandler do
           {:halt, {:error, error}}
       end
     end)
+    |> with_baselines(view, change.changed, change.selected, ash_opts)
   end
+
+  # The details of `world :live` are at paths of their own
+  # (`/detail_live/<context>`): written wherever `/detail/<context>` is.
+  defp with_baselines({:ok, messages}, view, contexts, selected, ash_opts) do
+    with {:ok, values} <- World.Baseline.load(view, selected, ash_opts, contexts) do
+      written =
+        for {context, value} <- values,
+            do: update_data_model(view, World.Baseline.path(context), value)
+
+      {:ok, messages ++ written}
+    end
+  end
+
+  defp with_baselines(error, _view, _contexts, _selected, _ash_opts), do: error
+
+  defp error_text_messages({:error, error}, view) when not is_list(error),
+    do: {:error, error_messages(view, error)}
+
+  defp error_text_messages(result, _view), do: result
 
   defp context_detail_value(view, context_name, details, selected, ash_opts) do
     case Map.get(selected, context_name) do
@@ -1856,11 +2484,17 @@ defmodule AshA2ui.ActionHandler do
           {:ok, record} ->
             {:ok,
              view
-             |> linked_record_values(record, fields, ash_opts)
+             |> ResolvedView.record_values(
+               record,
+               fields,
+               [stored: ResolvedView.stored_fields(details)] ++ ash_opts
+             )
              |> Map.merge(ResolvedView.detail_badge_data(view, record, fields))
              |> Map.merge(ResolvedView.detail_steps_data(view, record, fields))
              |> Map.merge(ResolvedView.detail_review_data(view, record, fields, context_name))
              |> Map.merge(ResolvedView.detail_field_action_data(view, record, fields))
+             |> Map.merge(ResolvedView.receipt_data(view, record, fields))
+             |> ResolvedView.put_marks(view, record, fields)
              |> Map.merge(ResolvedView.detail_edit_data(view, details, record))
              |> Map.merge(ResolvedView.detail_document_data(view, context_name, record, fields))
              |> Map.merge(ResolvedView.detail_context_data(view, context_name, record, ash_opts))}
@@ -1880,13 +2514,7 @@ defmodule AshA2ui.ActionHandler do
     |> Enum.filter(fn table ->
       Enum.any?(table.context_filter, fn {_attribute, name} -> name in change.changed end)
     end)
-    |> Enum.reduce_while({:ok, []}, fn table, {:ok, acc} ->
-      case table_refresh(view, table, env.refresh[table.name], env.ash_opts, change.selected) do
-        {:ok, messages} -> {:cont, {:ok, acc ++ messages}}
-        {:error, error} -> {:halt, {:error, error}}
-      end
-    end)
-    |> with_swimlane_totals(view)
+    |> tables_messages(change.selected, env)
   end
 
   # --- submit_form -----------------------------------------------------------
@@ -1894,7 +2522,7 @@ defmodule AshA2ui.ActionHandler do
   defp create(%{view: view} = env, values) do
     env = Map.put(env, :invoked, form_action(view, nil))
     result = with {:ok, changeset} <- form_changeset(env, nil, values), do: Ash.create(changeset)
-    after_write(result, env, t(view, msg("Created successfully.")))
+    form_written(result, env, t(view, msg("Created successfully.")))
   end
 
   defp update(%{view: view} = env, record_id, values) do
@@ -1903,7 +2531,44 @@ defmodule AshA2ui.ActionHandler do
     result =
       with {:ok, changeset} <- form_changeset(env, record_id, values), do: Ash.update(changeset)
 
-    after_write(result, env, t(view, msg("Updated successfully.")))
+    form_written(result, env, t(view, msg("Updated successfully.")))
+  end
+
+  # A form's write that succeeded says what its result declares
+  # (`success_from`/`success_messages`), else `stock`, and hands the
+  # record to the transport's `:on_form_submit` (AshA2ui.LiveRenderer's).
+  defp form_written({:ok, record} = result, %{view: view} = env, stock) do
+    case after_write(result, env, form_success_text(view, record) || stock) do
+      {:ok, _messages} = outcome ->
+        notify_form_submit(env, record)
+        outcome
+
+      refresh_failed ->
+        refresh_failed
+    end
+  end
+
+  defp form_written(result, env, stock), do: after_write(result, env, stock)
+
+  defp notify_form_submit(%{on_form_submit: callback, invoked: action}, record)
+       when is_function(callback, 2),
+       do: callback.(record, action)
+
+  defp notify_form_submit(_env, _record), do: :ok
+
+  # The text a form declares for its result: the `success_messages` entry
+  # named by the value its `success_from` key holds in the record's
+  # `__metadata__`, translated in the metadata domain. nil without one.
+  defp form_success_text(view, record) do
+    with %{success_from: key, success_messages: [_ | _] = texts} when not is_nil(key) <-
+           Enum.find(view.components, &(&1.name == :form)),
+         value when not is_nil(value) <- record |> Map.get(:__metadata__, %{}) |> Map.get(key),
+         {_value, text} <-
+           Enum.find(texts, fn {name, _text} -> to_string(name) == to_string(value) end) do
+      Label.translate(view.l10n, text)
+    else
+      _none -> nil
+    end
   end
 
   # The one changeset path for a form write. submit_form (create/update)
@@ -1912,18 +2577,64 @@ defmodule AshA2ui.ActionHandler do
   # cast. A stepped form keeps only its own fields' keys (see
   # AshA2ui.Wizard.form_values/2); a form without steps casts every key the
   # action accepts, as it always has.
-  defp form_changeset(%{view: view, ash_opts: ash_opts}, record_id, values) do
+  defp form_changeset(%{view: view, ash_opts: ash_opts} = env, record_id, values) do
     action = form_action(view, record_id)
-    cast = cast_values(view.resource, action, form_write_values(view, values))
+
+    cast =
+      view.resource
+      |> cast_values(
+        action,
+        view
+        |> form_write_values(values)
+        |> AshA2ui.Upload.put_files(view.uploads, sent_files(env))
+      )
+      |> put_host_inputs(env, action)
 
     case record_id do
       nil ->
-        {:ok, Ash.Changeset.for_create(view.resource, action, cast, ash_opts)}
+        opts = World.action_opts(ash_opts, view.resource, action)
+        {:ok, Ash.Changeset.for_create(view.resource, action, cast, opts)}
 
       record_id ->
-        with {:ok, record} <- fetch_record(view, record_id, ash_opts) do
-          {:ok, Ash.Changeset.for_update(record, action, cast, ash_opts)}
+        with {:ok, record} <- form_record(env, record_id) do
+          opts = World.action_opts(ash_opts, view.resource, action)
+          {:ok, Ash.Changeset.for_update(record, action, cast, opts)}
         end
+    end
+  end
+
+  # The record a form's update runs on: the row the client named, read
+  # through the surface's read, or a context form's context record, read
+  # through the context's read (never an id from the client).
+  defp form_record(%{view: view, ash_opts: ash_opts} = env, record_id) do
+    if ContextForm.context_form?(view) do
+      case ContextForm.fetch(view, env.selected, ash_opts) do
+        {:ok, record} -> {:ok, record}
+        {:error, error} -> {:error, error}
+        _none -> {:error, NotFound.exception(resource: view.resource)}
+      end
+    else
+      fetch_record(view, record_id, ash_opts)
+    end
+  end
+
+  # The files that arrived with a submit, by upload field (`:uploads`). A
+  # wizard_next carries none: the files go with the submit only.
+  defp sent_files(env) do
+    for {field, {:ok, files}} <- Map.get(env, :uploads, %{}), into: %{}, do: {field, files}
+  end
+
+  # The files of a submit that did not all arrive, as one InvalidArgument
+  # per upload field (its message names each file and its problem), so the
+  # refusal lands at /errors/<field> like any value's error.
+  defp upload_problems(%{view: view} = env) do
+    for {field, {:error, [_ | _] = problems}} <- Map.get(env, :uploads, %{}),
+        {name, upload} <- view.uploads,
+        Atom.to_string(name) == field do
+      InvalidArgument.exception(
+        field: name,
+        message: AshA2ui.Upload.problems_text(upload, problems, view.l10n)
+      )
     end
   end
 
@@ -1998,10 +2709,11 @@ defmodule AshA2ui.ActionHandler do
       params = record |> field_action_params(action, field) |> put_item(item)
       result = update_record(record, action, params, env.ash_opts)
 
-      with {:ok, messages} <- after_write(result, env, completed_text(view, action)),
-           {:ok, detail_messages} <- field_action_detail(view, target, record_id, env) do
-        {:ok, detail_messages ++ messages}
-      end
+      text = completed_text(view, action)
+      card = fn -> field_action_detail(view, target, record_id, env) end
+
+      with {:ok, messages} <- after_write(result, env, text),
+           do: followed_by(env, text, messages, card)
     end
   end
 
@@ -2077,6 +2789,10 @@ defmodule AshA2ui.ActionHandler do
 
   # `{{kind, card_or_table}, field}` when `source` is the named component and
   # one of its `fields` is the named field declaring a field action.
+  # One that shows the live records of another world does not act on them.
+  defp declared_target(_view, _kind, %{component: %{world: :live}}, _fields, _component, _name),
+    do: nil
+
   defp declared_target(view, kind, source, fields, component, name) do
     if to_string(source.name) == component do
       case Enum.find_value(fields, &declared_field_action(view, &1, name)) do
@@ -2129,7 +2845,7 @@ defmodule AshA2ui.ActionHandler do
         |> QueryRunner.preset_read(nil, env.ash_opts)
         |> ContextRunner.apply_scope(scope)
         |> Ash.Query.filter(id == ^record_id)
-        |> Ash.Query.load(table.loads)
+        |> World.load(table.loads, env.ash_opts)
         |> Ash.read_one()
         |> found()
         |> offered_record(view, field)
@@ -2168,8 +2884,13 @@ defmodule AshA2ui.ActionHandler do
       )
 
     case context_detail_value(view, detail.context, details, selected, ash_opts) do
-      {:ok, value} -> {:ok, [update_data_model(view, "/detail/#{detail.context}", value)]}
-      {:error, error} -> {:error, error_messages(view, error)}
+      {:ok, value} ->
+        {:ok, [update_data_model(view, "/detail/#{detail.context}", value)]}
+        |> with_baselines(view, [detail.context], selected, ash_opts)
+        |> error_text_messages(view)
+
+      {:error, error} ->
+        {:error, error_messages(view, error)}
     end
   end
 
@@ -2194,6 +2915,8 @@ defmodule AshA2ui.ActionHandler do
           {:halt, {:error, error_messages(view, error)}}
       end
     end)
+    |> with_baselines(view, Keyword.values(table.context_filter), env.selected, ash_opts)
+    |> error_text_messages(view)
   end
 
   # --- save_changes ----------------------------------------------------------
@@ -2273,8 +2996,9 @@ defmodule AshA2ui.ActionHandler do
   defp save_target(view, card, _entry),
     do: {:error, [status(view, "Malformed save_changes: #{inspect(card)} is not a map.")]}
 
-  # Each changed field's value under the attribute its input edits, cast
-  # against the card's update action. A cleared input is no value. A field
+  # Each changed field's value under the attribute its input edits; it is
+  # cast once the record, and so the update action a save of it runs, is
+  # known (`fetch_save_record/3`). A cleared input is no value. A field
   # edited through a relationship goes in the relationship's map, the input
   # `manage_relationship` takes (the related record's key joins it once the
   # record is read, `put_related_keys/3`).
@@ -2298,14 +3022,6 @@ defmodule AshA2ui.ActionHandler do
             ]}}
       end
     end)
-    |> case do
-      {:ok, params} ->
-        resource = view.contexts[detail.context].resource
-        {:ok, cast_values(resource, editable.update_action, params)}
-
-      error ->
-        error
-    end
   end
 
   defp put_edited(params, [relationship, attribute], value) do
@@ -2381,19 +3097,101 @@ defmodule AshA2ui.ActionHandler do
            detail.loads
          ) do
       {:ok, record} ->
-        if ResolvedView.editable_offered?(detail.editable, record),
-          do:
-            {:ok,
-             target
-             |> Map.put(:record, record)
-             |> Map.put(:params, put_related_keys(target.params, detail, record))},
-          else: unavailable
+        cond do
+          not (ResolvedView.editable_offered?(detail.editable, record) and
+                   related_in_world?(target, record, ash_opts)) ->
+            unavailable
+
+          refused = unreadable_choices(target, ash_opts) ->
+            {:error, refused_choices(view, detail, refused)}
+
+          true ->
+            save_of(view, target, record)
+        end
 
       :not_found ->
         unavailable
 
       {:error, error} ->
         {:error, error_messages(view, error)}
+    end
+  end
+
+  # Catalog 3.96: the record choices of a save whose picked record the actor
+  # cannot read (or whose read failed), or nil. A cleared choice is no pick.
+  defp unreadable_choices(%{detail: detail, values: values}, ash_opts) do
+    refused =
+      for {field, value} <- values,
+          source = ResolvedView.edit_choice(detail, field),
+          value not in [nil, ""],
+          not match?({:ok, _record}, picked_record(source, value, ash_opts)),
+          do: field
+
+    if refused == [], do: nil, else: refused
+  end
+
+  # A save naming a record the actor cannot read: nothing is saved, each such
+  # field's message at its input, the changes kept.
+  defp refused_choices(view, detail, fields) do
+    text = t(view, msg("The selected option was not found."))
+    card = to_string(detail.name)
+
+    [
+      update_data_model(view, "/ui/edit_errors", %{card => Map.new(fields, &{&1, text})}),
+      status(view, text)
+    ]
+  end
+
+  # A field edited through a relationship is written to the related record. In a
+  # world that has none, the action would find one of its own: the live one.
+  defp related_in_world?(%{detail: %{editable: editable}, values: values}, record, ash_opts) do
+    World.of(ash_opts) == nil or
+      Enum.all?(editable.edits, fn
+        {field, [relationship, _attribute]} ->
+          not Map.has_key?(values, to_string(field)) or Map.get(record, relationship) != nil
+
+        _own ->
+          true
+      end)
+  end
+
+  # A save of `record`: the update action it runs (the card's, or the one
+  # its `update_action_when` names for this record), its changed fields cast
+  # against that action. A field the action does not accept is not editable
+  # on this record, and the save is refused.
+  defp save_of(view, %{detail: detail} = target, record) do
+    editable = detail.editable
+    action = ResolvedView.editable_action(editable, record)
+
+    refused =
+      Enum.find(editable.fields, fn field ->
+        Map.has_key?(target.values, to_string(field)) and
+          not ResolvedView.editable_field?(editable, record, field)
+      end)
+
+    case refused do
+      nil ->
+        resource = view.contexts[detail.context].resource
+
+        params =
+          resource |> cast_values(action, target.params) |> put_related_keys(detail, record)
+
+        {:ok,
+         target
+         |> Map.put(:record, record)
+         |> Map.put(:action, action)
+         |> Map.put(:params, params)}
+
+      field ->
+        {:error,
+         [
+           status(
+             view,
+             "save_changes field #{inspect(to_string(field))} of " <>
+               "#{inspect(to_string(detail.name))} is not allowed: it is not editable on " <>
+               "this record."
+           )
+         ]}
     end
   end
 
@@ -2446,6 +3244,11 @@ defmodule AshA2ui.ActionHandler do
   # Every write in one transaction: the cards' saves, then the then_action
   # on the bar's record read again (a save may have changed it).
   defp run_saves(view, bar, saves, then, %{ash_opts: ash_opts} = env) do
+    saves = Enum.map(saves, &with_action_opts(&1, ash_opts))
+
+    then =
+      then && Map.put(then, :opts, World.action_opts(ash_opts, then.resource, then.action))
+
     resources =
       (Enum.map(saves, &view.contexts[&1.detail.context].resource) ++
          List.wrap(then && then.resource))
@@ -2453,7 +3256,7 @@ defmodule AshA2ui.ActionHandler do
 
     result =
       Ash.DataLayer.transaction(resources, fn ->
-        with :ok <- write_saves(saves, ash_opts),
+        with :ok <- write_saves(saves),
              :ok <- write_then(view, then, env) do
           :ok
         else
@@ -2480,14 +3283,32 @@ defmodule AshA2ui.ActionHandler do
       else: error
   end
 
-  defp write_saves(saves, ash_opts) do
-    Enum.reduce_while(saves, :ok, fn save, :ok ->
-      case update_record(save.record, save.detail.editable.update_action, save.params, ash_opts) do
-        {:ok, _record} -> {:cont, :ok}
+  # What each save's action carries is settled before the first one runs.
+  defp with_action_opts(%{record: %resource{}} = save, ash_opts),
+    do: Map.put(save, :opts, World.action_opts(ash_opts, resource, save.action))
+
+  # Cards of one record save one after another, each from the row the save
+  # before it left: every card's record was read before any write, so an
+  # update action with an optimistic lock would refuse the second card's
+  # save of that record as stale.
+  defp write_saves(saves) do
+    saves
+    |> Enum.reduce_while({:ok, %{}}, fn save, {:ok, written} ->
+      record = Map.get(written, record_key(save.record), save.record)
+
+      case update_record(record, save.action, save.params, save.opts) do
+        {:ok, updated} -> {:cont, {:ok, Map.put(written, record_key(updated), updated)}}
         {:error, error} -> {:halt, {:error, {save, error}}}
       end
     end)
+    |> case do
+      {:ok, _written} -> :ok
+      error -> error
+    end
   end
+
+  defp record_key(%resource{} = record),
+    do: {resource, Map.take(record, Ash.Resource.Info.primary_key(resource))}
 
   defp write_then(_view, nil, _env), do: :ok
 
@@ -2501,7 +3322,7 @@ defmodule AshA2ui.ActionHandler do
              ash_opts,
              then.loads
            ),
-         {:ok, _record} <- update_record(record, then.action, %{}, ash_opts) do
+         {:ok, _record} <- update_record(record, then.action, %{}, then.opts) do
       :ok
     else
       :not_found -> {:error, {:unavailable, then.action}}
@@ -2574,19 +3395,13 @@ defmodule AshA2ui.ActionHandler do
   defp saved(view, bar, saves, then, env) do
     action =
       (then && then.action) ||
-        (List.first(saves) && List.first(saves).detail.editable.update_action)
+        (List.first(saves) && List.first(saves).action)
 
     env =
       env
       |> Map.put(:invoked, action)
       |> Map.put(:setting, action && Map.get(view.actions, action))
       |> Map.put(:shown_fields, [])
-
-    text =
-      case {then, bar.confirm} do
-        {%{}, %{then_saved_message: message}} when is_binary(message) -> message
-        _save -> bar.saved_message
-      end
 
     contexts =
       (Enum.map(saves, & &1.detail.context) ++ List.wrap(then && then.context.name))
@@ -2596,21 +3411,87 @@ defmodule AshA2ui.ActionHandler do
       Map.new(saves, &{&1.detail.context, &1.record_id})
       |> then_record_id(then)
 
-    with {:ok, messages} <- success(env, text),
-         {:ok, details} <- saved_details(view, contexts, record_ids, env) do
+    result =
+      case then_message(bar, then) do
+        nil when bar.saved_message_when != [] ->
+          saved_as_chosen(view, bar, contexts, record_ids, env)
+
+        then_text ->
+          saved_as_said(view, then_text || bar.saved_message, contexts, record_ids, env)
+      end
+
+    with {:ok, messages} <- result do
       {:ok,
        [
          update_data_model(view, "/ui/edits", %{}),
          update_data_model(view, "/ui/edit_errors", %{})
-       ] ++ preview_cleared(view) ++ details ++ messages}
+       ] ++ preview_cleared(view) ++ messages}
+    end
+  end
+
+  defp saved_as_said(view, text, contexts, record_ids, env) do
+    with {:ok, messages} <- success(env, text) do
+      followed_by(env, text, messages, fn ->
+        saved_details(view, contexts, record_ids, env)
+      end)
+    end
+  end
+
+  defp then_message(_bar, nil), do: nil
+
+  defp then_message(%{confirm: %{then_saved_message: message}}, _then) when is_binary(message),
+    do: message
+
+  defp then_message(_bar, _then), do: nil
+
+  # Catalog 3.98: the message is chosen by the bar's record as saved, so the
+  # records are read again first (the bar's with them, or on its own when no
+  # saved card is of its context), then the success is said. A world no
+  # longer readable says `saved_message`.
+  defp saved_as_chosen(view, bar, contexts, record_ids, env) do
+    done(env, bar.saved_message, fn ->
+      with {:ok, details, values} <- saved_detail_values(view, contexts, record_ids, env),
+           {bar_details, bar_values} = bar_record(view, bar, contexts, env),
+           text = chosen_text(bar, Map.merge(values, bar_values)),
+           {:ok, messages} <- success(env, text) do
+        {:ok, details ++ bar_details ++ messages}
+      end
+    end)
+  end
+
+  defp chosen_text(bar, values),
+    do: AshA2ui.SaveBar.chosen_message(bar, Map.get(values, bar.context)) || bar.saved_message
+
+  # The bar's record read on its own, when no saved card is of its context.
+  # The save has committed by then: a read that fails (a calculation that
+  # raises, a policy that errors rather than filters) only chooses no
+  # message, so `saved_message` says the save.
+  defp bar_record(view, %{context: context}, contexts, env) do
+    case {context in contexts, Map.get(env.selected, context)} do
+      {false, %{value: value}} when not is_nil(value) and value != "" ->
+        case saved_detail_values(view, [context], %{context => value}, env) do
+          {:ok, details, values} -> {details, values}
+          {:error, _messages} -> {[], %{}}
+        end
+
+      _read_or_unselected ->
+        {[], %{}}
     end
   end
 
   defp then_record_id(ids, nil), do: ids
   defp then_record_id(ids, then), do: Map.put_new(ids, then.context.name, then.record_id)
 
-  defp saved_details(view, contexts, record_ids, %{ash_opts: ash_opts} = env) do
-    Enum.reduce_while(contexts, {:ok, []}, fn context, {:ok, acc} ->
+  defp saved_details(view, contexts, record_ids, env) do
+    with {:ok, messages, _values} <- saved_detail_values(view, contexts, record_ids, env),
+         do: {:ok, messages}
+  end
+
+  # Each saved context's record read again, written to `/detail/<context>`;
+  # the values by context too, for the bar's message (catalog 3.98).
+  defp saved_detail_values(view, contexts, record_ids, %{ash_opts: ash_opts} = env) do
+    contexts
+    |> Enum.reduce_while({:ok, [], %{}}, fn context, {:ok, acc, values} ->
       details =
         view |> ResolvedView.detail_sources() |> Enum.filter(&(&1.context == context))
 
@@ -2621,11 +3502,32 @@ defmodule AshA2ui.ActionHandler do
 
       case context_detail_value(view, context, details, selected, ash_opts) do
         {:ok, value} ->
-          {:cont, {:ok, acc ++ [update_data_model(view, "/detail/#{context}", value)]}}
+          {:cont,
+           {:ok, acc ++ [update_data_model(view, "/detail/#{context}", value)],
+            Map.put(values, context, value)}}
 
         {:error, error} ->
           {:halt, {:error, error_messages(view, error)}}
       end
+    end)
+    |> case do
+      {:ok, messages, values} ->
+        {:ok, messages}
+        |> with_baselines(view, contexts, saved_selection(env.selected, record_ids), ash_opts)
+        |> error_text_messages(view)
+        |> case do
+          {:ok, messages} -> {:ok, messages, values}
+          error -> error
+        end
+
+      error ->
+        error
+    end
+  end
+
+  defp saved_selection(selected, record_ids) do
+    Enum.reduce(record_ids, selected, fn {context, id}, selected ->
+      Map.update(selected, context, %{value: id}, &Map.put(&1, :value, id))
     end)
   end
 
@@ -2677,13 +3579,14 @@ defmodule AshA2ui.ActionHandler do
     resources = saves |> Enum.map(&view.contexts[&1.detail.context].resource) |> Enum.uniq()
 
     if Enum.all?(resources, &Ash.DataLayer.data_layer_can?(&1, :transact)) do
+      saves = Enum.map(saves, &with_action_opts(&1, ash_opts))
       key = {__MODULE__, :preview, make_ref()}
       queued = Process.get(:ash_notifications)
 
       try do
         Ash.DataLayer.transaction(resources, fn ->
           result =
-            with :ok <- write_previews(saves, ash_opts),
+            with :ok <- write_previews(saves),
                  do: preview_values(view, saves, env)
 
           Process.put(key, result)
@@ -2705,10 +3608,10 @@ defmodule AshA2ui.ActionHandler do
 
   # The saves as `save_changes` runs them, their notifications returned
   # rather than sent (the transaction is rolled back).
-  defp write_previews(saves, ash_opts) do
+  defp write_previews(saves) do
     Enum.reduce_while(saves, :ok, fn save, :ok ->
       save.record
-      |> Ash.Changeset.for_update(save.detail.editable.update_action, save.params, ash_opts)
+      |> Ash.Changeset.for_update(save.action, save.params, save.opts)
       |> Ash.update(return_notifications?: true)
       |> case do
         {:ok, _record, _notifications} -> {:cont, :ok}
@@ -2763,7 +3666,7 @@ defmodule AshA2ui.ActionHandler do
   end
 
   defp preview_entries(view, record, fields) do
-    values = display_record_values(view, record, fields)
+    values = ResolvedView.display_values(view, record, fields)
     steps = ResolvedView.detail_steps_data(view, record, fields)
 
     Map.new(fields, fn field ->
@@ -2791,25 +3694,95 @@ defmodule AshA2ui.ActionHandler do
   # the button's `visible` field and `Ash.can?/3` gate it on the server as
   # on the screen.
   defp page_action(context, %{view: view} = env) do
-    header = view.page_header
+    header = page_action_place(view, context)
 
     with {:ok, action} <- page_action_target(view, header, context),
-         {:ok, record_id} <- page_action_record_id(view, context),
-         {:ok, record} <- page_action_record(view, header, action, record_id, env) do
+         {:ok, record_id} <- page_action_record_id(view, context) do
+      card = fn -> page_action_detail(view, header, record_id, env) end
+      inputs = page_action_inputs(action, context)
+      values = Map.get(context, "values")
+
+      header
+      |> run_page_action(action, {record_id, inputs, values}, card, env)
+      |> read_again(view.contexts[header.context].resource, action.run, env, card)
+    end
+  end
+
+  # An act whose action declares `prompt_fields` (`AshA2ui.PageHeader.prompt/3`)
+  # runs with the values of its prompt, which are those of a row action's:
+  # filtered to the prompt fields and cast, the records they pick read again as
+  # the person. Its field errors are the prompt's, at /errors/<field>. Any other
+  # runs with no input, and without values so does this one. What the act sends
+  # of its record as it was shown (`inputs`) goes with them, and no value of the
+  # prompt replaces one of its arguments, sent or not.
+  defp run_page_action(header, action, {record_id, inputs, values}, card, %{view: view} = env) do
+    setting = Map.get(view.actions, action.run)
+    prompt = AshA2ui.PageHeader.prompt(view, header, action)
+    values = without_inputs(values, action)
+
+    with {:ok, record} <- page_action_record(view, header, action, record_id, inputs, env),
+         :ok <- check_prompt_options(view, prompt, record_id, values, env.ash_opts, record) do
       env =
         env
         |> Map.put(:invoked, action.run)
-        |> Map.put(:setting, Map.get(view.actions, action.run))
-        |> Map.put(:shown_fields, [])
+        |> Map.put(:setting, setting)
+        |> Map.put(:shown_fields, (prompt && prompt.prompt_fields) || [])
+        |> Map.put(:sent_fields, Keyword.keys(action.inputs))
 
-      result = update_record(record, action.run, %{}, env.ash_opts)
+      params = view |> prompt_params(prompt, action.run, values) |> Map.merge(inputs)
+      result = run_act(record, action.run, record_id, params, env.ash_opts)
+      text = page_action_done(view, action)
 
-      with {:ok, messages} <- after_write(result, env, page_action_done(view, action)),
-           {:ok, detail_messages} <- page_action_detail(view, header, record_id, env) do
-        {:ok, detail_messages ++ messages}
-      end
+      with {:ok, messages} <- after_write(result, env, text),
+           do: followed_by(env, text, messages, card)
     end
   end
+
+  # An act runs an update action on its record, or a generic action of the record's
+  # resource with the record's id as `record_id` (the verifier holds it to that), as a row
+  # action's generic action is run. The record was read and checked through the context first.
+  defp run_act(%resource{} = record, action_name, record_id, params, ash_opts) do
+    case ResourceInfo.action(resource, action_name) do
+      %{type: :action} ->
+        resource
+        |> Ash.ActionInput.for_action(
+          action_name,
+          Map.put(params, :record_id, record_id),
+          World.action_opts(ash_opts, resource, action_name)
+        )
+        |> Ash.run_action()
+
+      _update ->
+        update_record(record, action_name, params, ash_opts)
+    end
+  end
+
+  # The prompt of an act (`"place"` names the page header or the pinned acts),
+  # pre-filled from the record of its context as a row's is from its row: the
+  # record is read through the context as the person, and the act must be
+  # offered on it, as when it is run.
+  defp act_prompt_dispatch(context, %{view: view} = env) do
+    header = page_action_place(view, context)
+
+    with {:ok, action} <- page_action_target(view, header, context),
+         {:ok, setting} <- act_prompt_setting(view, header, action),
+         {:ok, record_id} <- page_action_record_id(view, context),
+         inputs = page_action_inputs(action, context),
+         {:ok, record} <- page_action_record(view, header, action, record_id, inputs, env) do
+      prompt_prefill_messages(view, setting, record, env.ash_opts)
+    end
+  end
+
+  defp act_prompt_setting(view, header, action) do
+    case AshA2ui.PageHeader.prompt(view, header, action) do
+      nil -> {:error, [status(view, "Act #{inspect(action.name)} asks for no prompt_fields.")]}
+      setting -> {:ok, setting}
+    end
+  end
+
+  # A button of the header, or one of the acts pinned to the page (3.73).
+  defp page_action_place(view, %{"place" => "pinned_acts"}), do: view.pinned_acts
+  defp page_action_place(view, _context), do: view.page_header
 
   defp page_action_target(view, header, context) do
     name = Map.get(context, "action")
@@ -2840,14 +3813,39 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp page_action_record(view, header, action, record_id, %{ash_opts: ash_opts} = env) do
+  # What the button sends of its record as it was shown (`inputs`), by argument name: only
+  # the arguments it declares, whatever else the client sends.
+  defp page_action_inputs(action, context) do
+    case Map.get(context, "inputs") do
+      %{} = sent -> AshA2ui.PageHeader.sent_inputs(action, sent)
+      _none -> %{}
+    end
+  end
+
+  # The values of a prompt, without the arguments the act sends itself (`inputs`).
+  defp without_inputs(values, %{inputs: [_ | _] = inputs}) when is_map(values) do
+    sent = MapSet.new(inputs, fn {argument, _field} -> Atom.to_string(argument) end)
+    Map.reject(values, fn {key, _value} -> normalize_key(key) in sent end)
+  end
+
+  defp without_inputs(values, _action), do: values
+
+  defp page_action_record(
+         view,
+         header,
+         action,
+         record_id,
+         inputs,
+         %{ash_opts: ash_opts} = env,
+         loads \\ []
+       ) do
     context = view.contexts[header.context]
-    loads = if action.visible, do: [action.visible], else: []
+    loads = Enum.reject([action.visible | Keyword.keys(action.visible_when)], &is_nil/1) ++ loads
     loads = Enum.filter(loads, &ResolvedView.calculation_or_aggregate?(context.resource, &1))
 
     case ContextRunner.fetch_selected(view, context, record_id, env.selected, ash_opts, loads) do
       {:ok, record} ->
-        if AshA2ui.PageHeader.offered?(action, record, ash_opts),
+        if AshA2ui.PageHeader.offered?(action, record, ash_opts, inputs),
           do: {:ok, record},
           else: {:error, [status(view, unavailable_text(view, action.run))]}
 
@@ -2877,8 +3875,13 @@ defmodule AshA2ui.ActionHandler do
       )
 
     case context_detail_value(view, header.context, details, selected, ash_opts) do
-      {:ok, value} -> {:ok, [update_data_model(view, "/detail/#{header.context}", value)]}
-      {:error, error} -> {:error, error_messages(view, error)}
+      {:ok, value} ->
+        {:ok, [update_data_model(view, "/detail/#{header.context}", value)]}
+        |> with_baselines(view, [header.context], selected, ash_opts)
+        |> error_text_messages(view)
+
+      {:error, error} ->
+        {:error, error_messages(view, error)}
     end
   end
 
@@ -2960,7 +3963,11 @@ defmodule AshA2ui.ActionHandler do
          with({:ok, record} <- fetch.(), do: update_record(record, action_name, params, ash_opts))}
 
       %{type: :action} = action ->
-        {:generic, run_generic(view, action, record_id, params, ash_opts)}
+        {:generic,
+         with(
+           :ok <- in_its_world(fetch, ash_opts),
+           do: run_generic(view, action, record_id, params, ash_opts)
+         )}
 
       _other ->
         :not_invocable
@@ -3006,14 +4013,18 @@ defmodule AshA2ui.ActionHandler do
   # The delegate call itself, shared by a single-row invoke and each record
   # of a bulk run: the raw MFA return, no follow-ups.
   defp call_via(module, function, extra_args, record, %{view: view, ash_opts: ash_opts} = env) do
-    context = %{
-      record: record,
-      actor: ash_opts[:actor],
-      tenant: ash_opts[:tenant],
-      action: env.invoked,
-      surface_id: view.surface_id,
-      selected: env.selected
-    }
+    context =
+      Map.merge(
+        %{
+          record: record,
+          actor: ash_opts[:actor],
+          tenant: ash_opts[:tenant],
+          action: env.invoked,
+          surface_id: view.surface_id,
+          selected: env.selected
+        },
+        env[:delegate] || World.delegate_context(ash_opts, module, view.resource, env.invoked)
+      )
 
     apply(module, function, [context | List.wrap(extra_args)])
   end
@@ -3113,12 +4124,16 @@ defmodule AshA2ui.ActionHandler do
   # spoofed or stale id) is refused as a field error on that prompt field.
   # A field scoped per row (prompt_options) is re-read through the scope of
   # the row being invoked on, so a value outside it is refused the same way.
+  # An act passes the record it has already read and checked as `row`.
+  defp check_prompt_options(view, setting, record_id, values, opts, row \\ nil)
+
   defp check_prompt_options(
          view,
          %{name: action, prompt_fields: [_ | _] = fields} = setting,
          record_id,
          values,
-         opts
+         opts,
+         row
        )
        when is_map(values) do
     picked =
@@ -3126,7 +4141,7 @@ defmodule AshA2ui.ActionHandler do
           (picks = prompt_option_values(values, name)) != [],
           do: {name, select, picks}
 
-    with {:ok, row} <- scope_row_for(view, setting, record_id, picked, opts) do
+    with {:ok, row} <- scope_row_for(view, setting, {record_id, row}, picked, opts) do
       unavailable =
         for {name, select, picks} <- picked,
             Enum.any?(picks, &(not match?({:ok, _record}, fetch_option(select, &1, opts, row)))),
@@ -3142,14 +4157,45 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp check_prompt_options(_view, _setting, _record_id, _values, _opts), do: :ok
+  defp check_prompt_options(_view, _setting, _record_id, _values, _opts, _row), do: :ok
 
   # The invoked row, read once when a scoped field has a picked value.
-  defp scope_row_for(view, setting, record_id, picked, opts) do
-    if Enum.any?(picked, fn {_name, select, _picks} -> scoped_select?(select) end),
-      do: prompt_row(view, setting, record_id, opts),
-      else: {:ok, nil}
+  defp scope_row_for(view, setting, {record_id, row}, picked, opts) do
+    cond do
+      not Enum.any?(picked, fn {_name, select, _picks} -> scoped_select?(select) end) ->
+        {:ok, nil}
+
+      row ->
+        {:ok, row}
+
+      true ->
+        prompt_row(view, setting, record_id, opts)
+    end
   end
+
+  # The records a form picks, on a surface of a world: each is looked for there,
+  # as a prompt's are, for the action could write to it. The form offers none
+  # that is not, so a live one was named by the client.
+  defp picked_elsewhere(%{view: view, ash_opts: ash_opts}, values) when is_map(values) do
+    if World.of(ash_opts) do
+      selects = for {name, select} <- view.selects, do: {name, select, values}
+
+      pickers =
+        for {name, %{mode: :pick_existing} = nested} <- view.nested_forms,
+            do: {name, nested, prepare_nested_values(view, values)}
+
+      for {name, source, values} <- selects ++ pickers,
+          Enum.any?(
+            prompt_option_values(values, name),
+            &(not match?({:ok, _record}, fetch_option(source, &1, ash_opts)))
+          ),
+          do: InvalidAttribute.exception(field: name, message: @unavailable)
+    else
+      []
+    end
+  end
+
+  defp picked_elsewhere(_env, _malformed), do: []
 
   # A prompt field's picked values: a ChoicePicker binds a list, a
   # searchable select a single value; blanks are left to the action's own
@@ -3161,9 +4207,22 @@ defmodule AshA2ui.ActionHandler do
     |> Enum.reject(&(&1 in [nil, ""]))
   end
 
+  # A generic action is given the id of its row and reads what it likes. In a
+  # world the row is first found there, so that the id of a live record the
+  # client names never reaches it.
+  defp in_its_world(fetch, ash_opts) do
+    if World.of(ash_opts) do
+      with {:ok, _record} <- fetch.(), do: :ok
+    else
+      :ok
+    end
+  end
+
   defp destroy_record(record, action_name, params, ash_opts) do
+    opts = World.action_opts(ash_opts, record.__struct__, action_name)
+
     record
-    |> Ash.Changeset.for_destroy(action_name, params, ash_opts)
+    |> Ash.Changeset.for_destroy(action_name, params, opts)
     |> Ash.destroy()
   end
 
@@ -3172,8 +4231,10 @@ defmodule AshA2ui.ActionHandler do
   # blocks / defaults), or with the cast prompt values when the action
   # declares prompt_fields. Never the form's update action.
   defp update_record(record, action_name, params, ash_opts) do
+    opts = World.action_opts(ash_opts, record.__struct__, action_name)
+
     record
-    |> Ash.Changeset.for_update(action_name, params, ash_opts)
+    |> Ash.Changeset.for_update(action_name, params, opts)
     |> Ash.update()
   end
 
@@ -3182,7 +4243,7 @@ defmodule AshA2ui.ActionHandler do
     |> Ash.ActionInput.for_action(
       action.name,
       Map.merge(generic_params(action, record_id), params),
-      ash_opts
+      World.action_opts(ash_opts, view.resource, action.name)
     )
     |> Ash.run_action()
   end
@@ -3193,6 +4254,86 @@ defmodule AshA2ui.ActionHandler do
   # prompt field's current record value when it is a public attribute of the
   # resource, "" otherwise (arguments have no stored value). Clears /errors
   # so stale validation messages don't show inside a fresh prompt.
+  defp bulk_prompt_dispatch(context, %{view: view}) do
+    requested = Map.get(context, "action")
+    allowed = is_binary(requested) && Enum.find(view.bulk_actions, &(to_string(&1) == requested))
+    setting = allowed && Map.get(view.actions, allowed)
+
+    cond do
+      not is_binary(requested) ->
+        {:error, [status(view, ~s(Malformed prompt action: context is missing "action".))]}
+
+      is_nil(allowed) or allowed == false ->
+        {:error,
+         [
+           status(
+             view,
+             "Action #{inspect(requested)} is not allowed: it is not listed in the " <>
+               "view's bulk_actions."
+           )
+         ]}
+
+      not match?(%{prompt_fields: [_ | _]}, setting) ->
+        {:error, [status(view, "Action #{inspect(requested)} does not declare prompt_fields.")]}
+
+      true ->
+        bulk_prompt(view, setting)
+    end
+  end
+
+  defp row_prompt_dispatch(context, %{view: view, ash_opts: ash_opts}) do
+    requested = Map.get(context, "action")
+    allowed = requested && Enum.find(view.row_actions, &(to_string(&1) == requested))
+    setting = allowed && Map.get(view.actions, allowed)
+    record_id = Map.get(context, "recordId")
+
+    cond do
+      not is_binary(requested) ->
+        {:error, [status(view, ~s(Malformed prompt action: context is missing "action".))]}
+
+      is_nil(allowed) ->
+        {:error,
+         [
+           status(
+             view,
+             "Action #{inspect(requested)} is not allowed: it is not listed in the " <>
+               "view's row_actions."
+           )
+         ]}
+
+      not match?(%{prompt_fields: [_ | _]}, setting) ->
+        {:error, [status(view, "Action #{inspect(requested)} does not declare prompt_fields.")]}
+
+      is_nil(record_id) ->
+        {:error, [status(view, ~s(Malformed prompt action: context is missing "recordId".))]}
+
+      true ->
+        prompt(view, setting, record_id, ash_opts)
+    end
+  end
+
+  # A bulk prompt opens empty: the run's values are the person's, for
+  # every selected record, so nothing is pre-filled from any one row.
+  defp bulk_prompt(view, setting) do
+    empty = Map.new(setting.prompt_fields, &{Atom.to_string(&1), ""})
+
+    select_state =
+      for %{widget: :select, select: %{search_fields: [_ | _]}} = field <-
+            Map.get(view.prompts, setting.name, []),
+          into: %{},
+          do: {Atom.to_string(field.name), %{"search" => "", "label" => ""}}
+
+    {:ok,
+     [
+       update_data_model(view, "/prompt/values/#{setting.name}", empty),
+       update_data_model(view, "/errors", %{})
+     ] ++
+       if(select_state == %{},
+         do: [],
+         else: [update_data_model(view, "/prompt/select/#{setting.name}", select_state)]
+       )}
+  end
+
   defp prompt(view, setting, record_id, ash_opts) do
     with {:ok, record} <- prompt_row(view, setting, record_id, ash_opts) do
       prompt_prefill_messages(view, setting, record, ash_opts)
@@ -3228,7 +4369,7 @@ defmodule AshA2ui.ActionHandler do
   defp prompt_prefill_messages(view, setting, record, ash_opts) do
     stored =
       Map.new(setting.prompt_fields, fn field ->
-        {Atom.to_string(field), prefill_value(view.resource, record, field)}
+        {Atom.to_string(field), prefill_value(view, record, field)}
       end)
 
     {prefill, select_state} = prompt_select_prefill(view, setting.name, stored, record, ash_opts)
@@ -3328,9 +4469,9 @@ defmodule AshA2ui.ActionHandler do
 
   defp row_id(record), do: to_string(row_key(record))
 
-  defp prefill_value(resource, record, field) do
-    if ResourceInfo.attribute(resource, field) do
-      case json_value(Map.get(record, field)) do
+  defp prefill_value(view, record, field) do
+    if ResourceInfo.attribute(view.resource, field) do
+      case WireValue.input(Map.get(record, field), view.l10n) do
         nil -> ""
         value -> value
       end
@@ -3342,8 +4483,8 @@ defmodule AshA2ui.ActionHandler do
   defp generic_result({:ok, result}, env, status_text)
        when is_map(result) and not is_struct(result) do
     success(env, status_text, %{
-      "result" => json_map(result),
-      "resultText" => action_result_text(result)
+      "result" => WireValue.value(result, env.view.l10n),
+      "resultText" => action_result_text(result, env.view.l10n)
     })
   end
 
@@ -3375,18 +4516,83 @@ defmodule AshA2ui.ActionHandler do
   # `invoke` makes). Records do not share a transaction: one failure never
   # rolls back the others. The targets refresh once, as `invoke` does —
   # and not at all when no record was written.
-  defp bulk_invoke(context, %{view: view} = env) do
+  # The template names of the tables grouped by their own rows: a group the
+  # page still shows may have no rows left, so no longer expands.
+  defp row_group_templates(view) do
+    for %{sections: %{source: :rows}} = table <- view.tables, do: to_string(table.name)
+  end
+
+  # A group the page still shows whose rows are all gone (decided, moved
+  # to another group): it no longer expands, so a bulk event naming it is
+  # answered by emptying it on the page, instead of an unknown-table error.
+  # The group leaves the page when the surface is next built.
+  defp emptied_group(context, %{view: view, row_groups: templates}) do
+    component = Map.get(context, "component")
+
+    if is_binary(component) and templates != [] and
+         not Enum.any?(view.tables, &(to_string(&1.name) == component)) and
+         Enum.any?(templates, &String.starts_with?(component, &1 <> "_")),
+       do: component
+  end
+
+  defp emptied_group_messages(view, component) do
+    {:ok,
+     [
+       update_data_model(view, "/records/#{component}", []),
+       update_data_model(view, AshA2ui.Board.total_path(%{name: component}), "0"),
+       update_data_model(
+         view,
+         "/ui/feedback",
+         Experience.feedback("warning", t(view, msg("Nothing is left in this group.")))
+       )
+     ]}
+  end
+
+  defp bulk_invoke(context, env) do
+    case emptied_group(context, env) do
+      nil -> run_bulk_invoke(context, env)
+      component -> emptied_group_messages(env.view, component)
+    end
+  end
+
+  defp run_bulk_invoke(context, %{view: view} = env) do
     with {:ok, action_name} <- Bulk.allowed_action(view, context),
          {:ok, table} <- Bulk.target_table(view, context, action_name, "bulk_invoke"),
          {:ok, ids} <- Bulk.selection(table, context, view.l10n) do
       setting = Map.get(view.actions, action_name)
-      env = env |> Map.put(:invoked, action_name) |> Map.put(:setting, setting)
 
-      bulk_run(table, action_name, setting, ids, env)
+      env =
+        env
+        |> Map.put(:invoked, action_name)
+        |> Map.put(:setting, setting)
+        |> Map.put(:shown_fields, (setting && setting.prompt_fields) || [])
+
+      with {:ok, params} <- bulk_params(view, setting, action_name, context, env) do
+        bulk_run(table, action_name, setting, ids, Map.put(env, :bulk_params, params))
+      end
     else
       {:error, text} -> {:error, [status(view, text)]}
     end
   end
+
+  # A bulk action with prompt_fields runs every record with the one set of
+  # values the person gave: filtered to the prompt fields and cast against
+  # the action as a single-row prompt's are, its relationship values
+  # re-read as the actor once (a bulk prompt has no field scoped per row).
+  # Without prompt_fields, no values are passed.
+  defp bulk_params(view, %{prompt_fields: [_ | _]} = setting, action_name, context, env) do
+    values =
+      case Map.get(context, "values") do
+        values when is_map(values) -> values
+        _missing -> %{}
+      end
+
+    with :ok <- check_prompt_options(view, setting, nil, values, env.ash_opts) do
+      {:ok, prompt_params(view, setting, action_name, values)}
+    end
+  end
+
+  defp bulk_params(_view, _setting, _action_name, _context, _env), do: {:ok, %{}}
 
   defp bulk_run(table, action_name, setting, ids, %{view: view} = env) do
     conditions = (setting && setting.visible_when) || []
@@ -3394,13 +4600,23 @@ defmodule AshA2ui.ActionHandler do
 
     case bulk_records(view, table, ids, loads, env) do
       {:ok, records} ->
-        outcomes = Enum.map(records, &bulk_outcome(action_name, setting, conditions, &1, env))
+        run = bulk_run_env(action_name, setting, env)
+        outcomes = Enum.map(records, &bulk_outcome(action_name, setting, conditions, &1, run))
         bulk_messages(table, action_name, length(ids), Bulk.result(length(ids), outcomes), env)
 
       {:error, error} ->
         {:error, error_messages(view, error)}
     end
   end
+
+  # What the action carries is settled once, before it runs on any record.
+  defp bulk_run_env(action_name, %{via: {module, _function, _args}}, %{view: view} = env) do
+    delegate = World.delegate_context(env.ash_opts, module, view.resource, action_name)
+    Map.put(env, :delegate, delegate)
+  end
+
+  defp bulk_run_env(action_name, _setting, %{view: view} = env),
+    do: %{env | ash_opts: World.action_opts(env.ash_opts, view.resource, action_name)}
 
   # An unmet require_context means the table shows nothing: every id is
   # refused, without a read. The re-read runs under the table's active
@@ -3434,13 +4650,13 @@ defmodule AshA2ui.ActionHandler do
     call_via(module, function, extra_args, record, env)
   end
 
-  defp bulk_dispatch(action_name, _setting, record, %{view: view, ash_opts: ash_opts}) do
+  defp bulk_dispatch(action_name, _setting, record, %{view: view, ash_opts: ash_opts} = env) do
     case run_direct(
            view,
            action_name,
            Map.get(record, :id),
            fn -> {:ok, record} end,
-           %{},
+           Map.get(env, :bulk_params, %{}),
            ash_opts
          ) do
       {_kind, result} -> result
@@ -3451,8 +4667,12 @@ defmodule AshA2ui.ActionHandler do
   defp bulk_record_outcome(:ok, _record, _view), do: :ok
   defp bulk_record_outcome({:ok, _result}, _record, _view), do: :ok
 
-  defp bulk_record_outcome({:error, error}, record, view),
-    do: {:failed, bulk_record_id(record), bulk_error_text(view, error)}
+  # A record the actor's policies forbid is refused, as a selected id the
+  # authorized re-read did not return is; any other error is a failure.
+  defp bulk_record_outcome({:error, error}, record, view) do
+    kind = if forbidden?(error), do: :refused, else: :failed
+    {kind, bulk_record_id(record), bulk_error_text(view, error)}
+  end
 
   defp bulk_record_outcome(other, record, _view) do
     {:failed, bulk_record_id(record),
@@ -3460,7 +4680,7 @@ defmodule AshA2ui.ActionHandler do
        inspect(other)}
   end
 
-  defp bulk_record_id(record), do: json_value(Map.get(record, :id))
+  defp bulk_record_id(record), do: WireValue.value(Map.get(record, :id), nil)
 
   # One line per failed record: its field errors ("score: must be ..."), or
   # the status text a single-row invoke would have shown.
@@ -3519,7 +4739,14 @@ defmodule AshA2ui.ActionHandler do
   # would read it (carried query state, context scope, as the actor) and its
   # rows are rewritten with "_selected" set — the client's rows are never
   # echoed back.
-  defp bulk_select(context, %{view: view} = env) do
+  defp bulk_select(context, env) do
+    case emptied_group(context, env) do
+      nil -> run_bulk_select(context, env)
+      component -> emptied_group_messages(env.view, component)
+    end
+  end
+
+  defp run_bulk_select(context, %{view: view} = env) do
     selected = Map.get(context, "selected")
 
     with {:ok, table} <- Bulk.target_table(view, context, nil, "bulk_select"),
@@ -3528,6 +4755,9 @@ defmodule AshA2ui.ActionHandler do
         {:ok, messages} ->
           messages = Enum.map(messages, &mark_selected(&1, table, selected))
           {:ok, messages ++ capped_selection_status(view, table, messages, selected)}
+
+        {:unread, messages} ->
+          {:error, could_not_read(view, messages)}
 
         {:error, error} ->
           {:error, error_messages(view, error)}
@@ -3583,12 +4813,26 @@ defmodule AshA2ui.ActionHandler do
   # argument's relationship), then the searchable selects' label rewrite
   # (/select).
   defp form_population(view, record) do
+    {form, select} = form_values(view, record)
+    [update_data_model(view, "/form", form)] ++ maybe_select_message(view, select)
+  end
+
+  defp maybe_select_message(_view, nil), do: []
+  defp maybe_select_message(view, select), do: [update_data_model(view, "/select", select)]
+
+  @doc false
+  # The form's values for `record` (`/form`, an upload field's empty list
+  # of descriptions included) and its searchable selects' state (`/select`,
+  # `nil` without one). Shared with `AshA2ui.ContextForm`.
+  @spec form_values(ResolvedView.t(), Ash.Resource.record()) :: {map, map | nil}
+  def form_values(view, record) do
     form =
       view
-      |> record_values(record, form_fields(view))
+      |> record_values(record, form_fields(view), &WireValue.input/2)
       |> Map.merge(nested_row_values(view, record))
+      |> Map.merge(Map.new(view.uploads, fn {name, _upload} -> {to_string(name), []} end))
 
-    [update_data_model(view, "/form", form) | select_state_messages(view, record)]
+    {form, select_state(view, record)}
   end
 
   # The VIEW task's population — the read-only half of the state machine.
@@ -3597,21 +4841,26 @@ defmodule AshA2ui.ActionHandler do
   # masquerade as edit-minus-save. Same field values the form would have
   # shown (nested-form rows are edit machinery and stay out of the display).
   defp panel_record_population(view, record, ash_opts) do
-    [
-      update_data_model(
-        view,
-        "/ui/panel/record",
-        linked_record_values(view, record, form_fields(view), ash_opts)
-      )
-    ]
+    [update_data_model(view, "/ui/panel/record", panel_record_values(view, record, ash_opts))]
+  end
+
+  defp panel_record_values(view, record, ash_opts) do
+    view
+    |> ResolvedView.record_values(record, form_fields(view), ash_opts)
+    |> ResolvedView.put_marks(view, record, form_fields(view))
   end
 
   # The view task loads the form's relationship loads plus whatever its
-  # linked fields need (the display record carries "_links").
+  # linked and marked fields need (the display record carries "_links" and
+  # "_mark_<field>").
   defp view_loads(view) do
     Enum.uniq(
       ResolvedView.form_loads(view) ++
-        AshA2ui.Links.loads(view.resource, form_fields(view), view.fields)
+        AshA2ui.Links.loads(view.resource, form_fields(view), view.fields) ++
+        AshA2ui.Mark.loads(
+          view.resource,
+          AshA2ui.Mark.sources(view.fields, form_fields(view))
+        )
     )
   end
 
@@ -3623,30 +4872,31 @@ defmodule AshA2ui.ActionHandler do
   defp nested_row_values(view, record) do
     Map.new(view.nested_forms, fn {name, nested} ->
       related = related_list(record, nested.relationship)
-      {Atom.to_string(name), Enum.map(related, &nested_row(nested, &1))}
+      {Atom.to_string(name), Enum.map(related, &nested_row(nested, &1, view.l10n))}
     end)
   end
 
   defp related_list(record, relationship) do
     case Map.get(record, relationship) do
       %Ash.NotLoaded{} -> []
+      %Ash.ForbiddenField{} -> []
       nil -> []
       related when is_list(related) -> related
       related -> [related]
     end
   end
 
-  defp nested_row(%{mode: :pick_existing} = nested, related) do
+  defp nested_row(%{mode: :pick_existing} = nested, related, _l10n) do
     entry = AshA2ui.Info.option_entry(related, nested)
     %{"_row" => entry["value"], "id" => entry["value"], "label" => entry["label"]}
   end
 
-  defp nested_row(%{mode: :create_inline} = nested, related) do
+  defp nested_row(%{mode: :create_inline} = nested, related, l10n) do
     pk_fields = Ash.Resource.Info.primary_key(nested.destination)
 
     row =
       Map.new(pk_fields ++ nested.fields, fn field ->
-        {Atom.to_string(field), json_value(Map.get(related, field))}
+        {Atom.to_string(field), WireValue.input(Map.get(related, field), l10n)}
       end)
 
     Map.put(row, "_row", Enum.map_join(pk_fields, "-", &to_string(Map.get(related, &1))))
@@ -3654,23 +4904,20 @@ defmodule AshA2ui.ActionHandler do
 
   # One wholesale /select rewrite: searchable selects get their current
   # selection's label (through the loaded belongs_to), pickers reset.
-  defp select_state_messages(view, record) do
+  defp select_state(view, record) do
     case ResolvedView.select_state(view) do
       state when state == %{} ->
-        []
+        nil
 
       state ->
-        filled =
-          Enum.reduce(view.selects, state, fn
-            {name, %{search_fields: [_ | _]} = select}, acc ->
-              label = related_label(record, select)
-              Map.put(acc, to_string(name), %{"search" => "", "label" => label})
+        Enum.reduce(view.selects, state, fn
+          {name, %{search_fields: [_ | _]} = select}, acc ->
+            label = related_label(record, select)
+            Map.put(acc, to_string(name), %{"search" => "", "label" => label})
 
-            _plain_select, acc ->
-              acc
-          end)
-
-        [update_data_model(view, "/select", filled)]
+          _plain_select, acc ->
+            acc
+        end)
     end
   end
 
@@ -3712,6 +4959,133 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
+  # The chart a "chart" action targets: the only chart on single-chart
+  # surfaces; otherwise the context carries the source "component".
+  defp chart_target(%ResolvedView{charts: [chart]}, _context), do: {:ok, chart}
+
+  defp chart_target(%ResolvedView{charts: []} = view, _context) do
+    {:error, [status(view, "This surface declares no :chart components.")]}
+  end
+
+  defp chart_target(view, context) do
+    case Map.get(context, "component") do
+      component when is_binary(component) ->
+        case Enum.find(view.charts, &(to_string(&1.name) == component)) do
+          nil -> {:error, [status(view, "Unknown chart component #{inspect(component)}.")]}
+          chart -> {:ok, chart}
+        end
+
+      _missing ->
+        {:error,
+         [
+           status(
+             view,
+             ~s(Malformed chart action: multi-chart surfaces require "component" in the context.)
+           )
+         ]}
+    end
+  end
+
+  # Runs the chart's declared generic action the way a report runs: the
+  # params filtered to the declared allowlist (blanks unset), cast against
+  # the action's arguments, actor-scoped. The returned row maps are trimmed
+  # to the chart's row keys (AshA2ui.Chart.row_keys/1) and written wholesale to
+  # the reserved /chart/<name>/points path; the feedback carries the count.
+  defp run_chart(view, chart, params, ash_opts) do
+    case invoke_chart(view, chart, params, ash_opts) do
+      {:ok, points} ->
+        {:ok,
+         [
+           update_data_model(view, "#{chart.path}/points", points),
+           update_data_model(
+             view,
+             "/ui/feedback",
+             Experience.feedback("success", chart_status_text(view, length(points)), %{
+               "result" => %{"count" => length(points)}
+             })
+           )
+         ]}
+
+      {:error, messages} ->
+        {:error, messages}
+    end
+  end
+
+  # A chart point: the row trimmed to the chart's row keys, atom or string
+  # row keys accepted. A value the actor's field policies forbid is null and
+  # named under "_masked": the text a masked field has elsewhere would join
+  # the x axis as a category.
+  defp chart_row(view, chart, row) when is_map(row) and not is_struct(row) do
+    values = Map.new(chart.row_keys, &{Atom.to_string(&1), row_value(row, Atom.to_string(&1))})
+    masked = for {key, value} <- values, Masked.masked?(value), do: key
+    events = chart.events && Atom.to_string(chart.events)
+
+    values
+    |> Map.new(fn
+      {^events, value} -> {events, Chart.events(value, &WireValue.value(&1, view.l10n))}
+      {key, value} -> {key, WireValue.value(value, view.l10n)}
+    end)
+    |> Map.merge(Masked.row_data(masked, view.l10n))
+  end
+
+  defp chart_row(view, chart, _not_a_map), do: chart_row(view, chart, %{})
+
+  defp row_value(row, key) do
+    case Map.fetch(row, key) do
+      {:ok, value} ->
+        value
+
+      :error ->
+        row |> Map.keys() |> Enum.find_value(&atom_key_value(row, key, &1))
+    end
+  end
+
+  defp atom_key_value(row, key, atom) when is_atom(atom) do
+    if Atom.to_string(atom) == key, do: Map.get(row, atom)
+  end
+
+  defp atom_key_value(_row, _key, _other), do: nil
+
+  defp chart_status_text(view, count),
+    do:
+      L10n.tn(
+        view.l10n,
+        msg_plural("Chart complete: %{count} row.", "Chart complete: %{count} rows."),
+        count
+      )
+
+  defp invoke_chart(view, chart, params, ash_opts) do
+    allowed = MapSet.new(chart.params, &Atom.to_string/1)
+
+    filtered =
+      ((is_map(params) && params) || %{})
+      |> Map.filter(fn {key, value} -> normalize_key(key) in allowed and value != "" end)
+
+    view.resource
+    |> Ash.ActionInput.for_action(
+      chart.action,
+      cast_values(view.resource, chart.action, filtered),
+      ash_opts |> World.for_component(chart) |> World.action_opts(view.resource, chart.action)
+    )
+    |> Ash.run_action()
+    |> case do
+      {:ok, rows} when is_list(rows) ->
+        {:ok, Enum.map(rows, &chart_row(view, chart, &1))}
+
+      {:ok, _not_a_list} ->
+        {:error,
+         [
+           status(
+             view,
+             "Chart #{inspect(to_string(chart.name))} did not return a list of rows."
+           )
+         ]}
+
+      {:error, error} ->
+        {:error, error_messages(view, error)}
+    end
+  end
+
   # Runs the report's declared generic action (actor-scoped, authorized like
   # any invocation) with the client params filtered to the declared `params`
   # allowlist (blank inputs are unset — a "" never reaches the argument
@@ -3749,12 +5123,12 @@ defmodule AshA2ui.ActionHandler do
     |> Ash.ActionInput.for_action(
       report.action,
       cast_values(view.resource, report.action, filtered),
-      ash_opts
+      ash_opts |> World.for_component(report) |> World.action_opts(view.resource, report.action)
     )
     |> Ash.run_action()
     |> case do
       {:ok, rows} when is_list(rows) ->
-        {:ok, Enum.map(rows, &report_row(report, &1))}
+        {:ok, Enum.map(rows, &report_row(report, &1, view.l10n))}
 
       {:ok, _not_a_list} ->
         {:error,
@@ -3770,7 +5144,7 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp report_row(report, row) when is_map(row) and not is_struct(row) do
+  defp report_row(report, row, l10n) when is_map(row) and not is_struct(row) do
     Map.new(report.fields, fn field ->
       value =
         case Map.fetch(row, field) do
@@ -3778,11 +5152,11 @@ defmodule AshA2ui.ActionHandler do
           :error -> Map.get(row, Atom.to_string(field))
         end
 
-      {Atom.to_string(field), json_value(value)}
+      {Atom.to_string(field), WireValue.value(value, l10n)}
     end)
   end
 
-  defp report_row(report, _not_a_map) do
+  defp report_row(report, _not_a_map, _l10n) do
     Map.new(report.fields, &{Atom.to_string(&1), ""})
   end
 
@@ -3890,7 +5264,10 @@ defmodule AshA2ui.ActionHandler do
           # Raw values, not the table's display rows: a CSV export carries
           # stored enum values (as report exports do), not their labels.
           {:ok, records} ->
-            {:ok, Enum.map(records, &record_values(view, &1, fields))}
+            {:ok,
+             Enum.map(records, fn record ->
+               record_values(view, record, fields, &WireValue.value/2)
+             end)}
 
           {:error, error} ->
             {:error, error_messages(view, error)}
@@ -4031,12 +5408,14 @@ defmodule AshA2ui.ActionHandler do
     env = Map.put(env, :invoked, action)
 
     result =
-      with {:ok, record} <- fetch_record(view, record_id, ash_opts) do
+      with {:ok, record} <- fetch_record(view, record_id, ash_opts),
+           {[], _value} <- {picked_elsewhere(env, %{to_string(field) => value}), value} do
         params = cast_values(view.resource, action, %{to_string(field) => value})
 
-        record
-        |> Ash.Changeset.for_update(action, params, ash_opts)
-        |> Ash.update()
+        update_record(record, action, params, ash_opts)
+      else
+        {:error, error} -> {:error, error}
+        {problems, _value} -> {:error, Ash.Error.to_error_class(problems)}
       end
 
     case result do
@@ -4109,7 +5488,12 @@ defmodule AshA2ui.ActionHandler do
     with {:ok, index} <- wizard_index(view, context),
          {:ok, changeset} <-
            form_changeset(env, Map.get(context, "recordId"), Map.get(context, "values")) do
-      reached = AshA2ui.Wizard.reached_fields(view, index)
+      # The files go with the submit only, so Next never judges them.
+      reached =
+        MapSet.difference(
+          AshA2ui.Wizard.reached_fields(view, index),
+          MapSet.new(Map.keys(view.uploads))
+        )
 
       errors =
         Enum.filter(field_errors(view.l10n, %{errors: changeset.errors}), fn {[field | _rest],
@@ -4220,7 +5604,10 @@ defmodule AshA2ui.ActionHandler do
   defp after_write({:ok, _record}, env, status_text), do: success(env, status_text)
 
   defp after_write({:error, error}, %{view: view} = env, _status_text) do
-    messages = error_messages(view, error, shown_fields(env)) ++ nested_error_mirrors(env, error)
+    messages =
+      error_messages(view, error, shown_fields(env), Map.get(env, :sent_fields, [])) ++
+        nested_error_mirrors(env, error)
+
     {:error, messages ++ wizard_submit_failure(env, error)}
   end
 
@@ -4234,15 +5621,43 @@ defmodule AshA2ui.ActionHandler do
   # the named table components. `extra` is merged into the success
   # feedback: a map-returning generic action's `result` and `resultText`, a
   # bulk run's `result`.
-  defp success(%{view: view} = env, status_text, extra \\ %{}) do
+  defp success(env, status_text, extra \\ %{}) do
+    done(env, status_text, fn -> refreshed(env, status_text, extra) end)
+  end
+
+  # What follows an action that has run. Should its world no longer be readable
+  # (see AshA2ui.World), the action is said to be done all the same, with that
+  # the page could not be read again: answered as a refusal it would be taken
+  # for one that did not run, and run twice.
+  defp done(%{view: view} = env, status_text, follow_up) do
+    follow_up.()
+  rescue
+    refused in World.Refused ->
+      text = status_text <> " " <> World.Notice.refusal(refused.world, view.l10n)
+
+      {:ok,
+       form_reset(env) ++
+         [update_data_model(view, "/errors", %{})] ++
+         select_clear(view) ++
+         prompt_clear(env) ++
+         if(view.form_context, do: [], else: task_success(env, status_text)) ++
+         success_feedback(Map.put(env, :feedback_kind, "warning"), text, %{})}
+  end
+
+  # The messages of a success, after those of the cards it changed.
+  defp followed_by(env, status_text, messages, cards) do
+    done(env, status_text, fn ->
+      with {:ok, details} <- cards.(), do: {:ok, details ++ messages}
+    end)
+  end
+
+  defp refreshed(%{view: view} = env, status_text, extra) do
     case refresh_messages(env) do
       {:ok, refresh} ->
         {:ok,
          refresh ++
-           [
-             update_data_model(view, "/form", ResolvedView.initial_form(view)),
-             update_data_model(view, "/errors", %{})
-           ] ++
+           form_reset(env) ++
+           [update_data_model(view, "/errors", %{})] ++
            select_clear(view) ++
            prompt_clear(env) ++
            task_success(env, status_text) ++
@@ -4254,9 +5669,23 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
+  # A success empties /form, except a context form's submit, which fills it
+  # again from its record (context_form_success/1).
+  defp form_reset(%{submitted: _values, view: %{form_context: context}})
+       when not is_nil(context),
+       do: []
+
+  defp form_reset(%{view: view}),
+    do: [update_data_model(view, "/form", ResolvedView.initial_form(view))]
+
   # A successful task submission (submit_form) closes the panel and
   # returns to browse. The typed success feedback itself is written for
   # EVERY success (see success_feedback/2).
+  defp task_success(%{submitted: _values, view: %{form_context: context}} = env, _status_text)
+       when not is_nil(context) do
+    context_form_success(env)
+  end
+
   defp task_success(%{submitted: _values, view: view}, _status_text) do
     [
       update_data_model(view, "/ui/intent", "browse"),
@@ -4265,6 +5694,36 @@ defmodule AshA2ui.ActionHandler do
   end
 
   defp task_success(_env, _status_text), do: []
+
+  # A context form stays open after its submit: filled again from the record
+  # as the action left it (closed should the actor no longer read it), and
+  # the context's detail components read it again.
+  defp context_form_success(%{view: view, ash_opts: ash_opts, selected: selected}) do
+    record =
+      case ContextForm.fetch(view, selected, ash_opts) do
+        {:ok, record} -> record
+        _none_or_error -> nil
+      end
+
+    details =
+      case context_detail_messages(
+             view,
+             %{changed: [view.form_context], selected: selected},
+             ash_opts
+           ) do
+        {:ok, messages} -> messages
+        {:error, _error} -> []
+      end
+
+    context_form_messages(view, record) ++ details
+  end
+
+  defp context_form_messages(view, record) do
+    view
+    |> ContextForm.state(record)
+    |> Enum.sort()
+    |> Enum.map(fn {path, value} -> update_data_model(view, path, value) end)
+  end
 
   # Feedback for EVERY successful outcome, invoke and submit alike: the
   # /ui/feedback success value is what the status Text and the admin
@@ -4319,28 +5778,91 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  defp refresh_messages(%{view: view, ash_opts: ash_opts, refresh: refresh} = env) do
-    view
-    |> refresh_targets(env[:invoked])
-    |> Enum.reduce_while({:ok, []}, fn table, {:ok, acc} ->
-      case table_refresh(view, table, refresh[table.name], ash_opts, env.selected) do
-        {:ok, messages} -> {:cont, {:ok, acc ++ messages}}
+  defp refresh_messages(%{view: view} = env),
+    do: tables_messages(refresh_targets(view, env[:invoked]), env.selected, env)
+
+  # Re-reads `tables` under `selected`. A board's `counts_source` is asked
+  # once for all of them (see AshA2ui.Board.Counts). Reading some cells of a
+  # swimlaned board moves the totals of the rows and columns they are in, so
+  # the other cells of those boards are counted again, not read.
+  defp tables_messages(tables, selected, %{view: view} = env) do
+    counted = counted_only(view.tables, tables)
+
+    {read, count} =
+      view
+      |> Counts.put_totals(
+        tables ++ counted,
+        &env.refresh[&1.name],
+        selected,
+        env.ash_opts
+      )
+      |> Enum.split(length(tables))
+
+    with {:ok, messages} <-
+           each_table(
+             read,
+             &table_refresh(view, &1, env.refresh[&1.name], env.ash_opts, selected)
+           ),
+         {:ok, totals} <- each_table(count, &recount(&1, selected, env)) do
+      {:ok, with_swimlane_totals(messages ++ totals, view)}
+    end
+  end
+
+  defp each_table(tables, fun) do
+    Enum.reduce_while(tables, {:ok, []}, fn table, {:ok, acc} ->
+      case fun.(table) do
+        {read, messages} when read in [:ok, :unread] -> {:cont, {:ok, acc ++ messages}}
         {:error, error} -> {:halt, {:error, error}}
       end
     end)
-    |> with_swimlane_totals(view)
+  end
+
+  defp counted_only(all, tables) do
+    names = MapSet.new(tables, & &1.name)
+
+    boards =
+      for table <- tables, AshA2ui.Board.cell?(table), uniq: true, do: table.section.template
+
+    if boards == [] do
+      []
+    else
+      Enum.filter(
+        all,
+        &(AshA2ui.Board.cell?(&1) and &1.section.template in boards and &1.name not in names)
+      )
+    end
+  end
+
+  # One cell's total without its rows. A cell that cannot be counted alone
+  # (no query, or a data layer without counts) is read like the others.
+  defp recount(table, selected, %{view: view, ash_opts: ash_opts} = env) do
+    params = env.refresh[table.name]
+
+    with %{} <- params,
+         {:ok, scope} <- ContextRunner.table_scope(view, table, selected),
+         {:ok, text} <- cell_total(table, params, ash_opts, scope, view.l10n) do
+      {:ok, [update_data_model(view, AshA2ui.Board.total_path(table), text)]}
+    else
+      _not_countable -> table_refresh(view, table, params, ash_opts, selected)
+    end
+  end
+
+  defp cell_total(%{source_total: {:known, count}}, _params, _ash_opts, _scope, _l10n),
+    do: {:ok, Integer.to_string(count)}
+
+  defp cell_total(%{source_total: :unknown}, _params, _ash_opts, _scope, l10n),
+    do: {:ok, AshA2ui.Board.unknown_total(l10n)}
+
+  defp cell_total(table, params, ash_opts, scope, _l10n) do
+    with {:ok, count} <- QueryRunner.count(table, params, ash_opts, scope),
+         do: {:ok, Integer.to_string(count)}
   end
 
   # A swimlaned board's swimlane-row and stage-column totals follow the
   # cell totals a batch rewrote: every row or column whose cells all
   # refreshed gets its sum (see AshA2ui.Board.aggregate_totals/2); the
   # others keep theirs. A no-op without swimlaned boards.
-  defp with_swimlane_totals({:ok, messages}, view),
-    do: {:ok, with_swimlane_totals(messages, view)}
-
-  defp with_swimlane_totals({:error, _error} = error, _view), do: error
-
-  defp with_swimlane_totals(messages, view) when is_list(messages) do
+  defp with_swimlane_totals(messages, view) do
     cell_totals =
       for %{"updateDataModel" => %{"path" => "/_lane_total_" <> name, "value" => text}} <-
             messages,
@@ -4389,10 +5911,14 @@ defmodule AshA2ui.ActionHandler do
     records_messages(view, table, []) ++ query_state_messages(view, table, state, [])
   end
 
+  # `{:unread, messages}` is a table that says that it could not be read (AshA2ui.ReadErrors).
   defp scoped_table_refresh(view, %{query: nil} = table, _params, ash_opts, scope) do
-    case read_table(table, ash_opts, scope) do
+    case ReadErrors.read(view, table, fn -> read_table(table, ash_opts, scope) end) do
       {:ok, records} ->
         {:ok, records_messages(view, table, rows(view, table, records, ash_opts))}
+
+      :unread ->
+        {:unread, records_messages(view, table, :unread)}
 
       {:error, error} ->
         {:error, error}
@@ -4402,47 +5928,72 @@ defmodule AshA2ui.ActionHandler do
   defp scoped_table_refresh(view, table, params, ash_opts, scope) do
     params = params || QueryRunner.default_params(table)
 
-    case QueryRunner.run(table, params, ash_opts, scope, view.l10n) do
+    run = fn -> QueryRunner.run(table, params, ash_opts, scope, view.l10n) end
+
+    case ReadErrors.read(view, table, run) do
       {:ok, records, query_state} ->
         rows = rows(view, table, records, ash_opts)
 
         {:ok,
-         records_messages(view, table, rows) ++
+         records_messages(view, table, rows, query_state) ++
            query_state_messages(view, table, query_state, rows)}
+
+      :unread ->
+        state = QueryRunner.unread_state(table.query, params, view.l10n)
+
+        {:unread,
+         records_messages(view, table, :unread, state) ++
+           query_state_messages(view, table, state, [])}
 
       {:error, error} ->
         {:error, error}
     end
   end
 
+  # What an action that only reads the table answers when it could not: the table and the outcome both say so.
+  defp could_not_read(view, messages),
+    do: messages ++ [status(view, ReadErrors.text(view.l10n), "ACTION_FAILED")]
+
   # The records rewrite, plus the table's `_empty_visible` sentinel so the
   # empty state stays data-driven across refreshes.
-  defp records_messages(view, table, rows) do
-    [update_data_model(view, table.records_path, rows)]
+  defp records_messages(view, table, rows, query_state \\ nil)
+
+  defp records_messages(view, table, :unread, query_state) do
+    unread = %{"totalText" => AshA2ui.Board.unknown_total(view.l10n)}
+
+    [update_data_model(view, table.records_path, [])]
+    |> Kernel.++(empty_state_messages(view, table, :unread))
+    |> Kernel.++(lane_total_messages(view, table, [], unread))
+    |> Kernel.++(matrix_messages(view, table, [], query_state))
+  end
+
+  defp records_messages(view, table, rows, query_state) do
+    [update_data_model(view, table.records_path, AshA2ui.Matrix.records(table, rows))]
     |> Kernel.++(empty_state_messages(view, table, rows))
     |> Kernel.++(lane_total_messages(view, table, rows, nil))
-    |> Kernel.++(matrix_messages(view, table, rows))
+    |> Kernel.++(matrix_messages(view, table, rows, query_state))
   end
 
   # A matrix rewrites its grid at /_matrix_<table> beside its records (see
   # AshA2ui.Matrix).
-  defp matrix_messages(view, table, rows) do
+  defp matrix_messages(view, table, rows, query_state) do
     if AshA2ui.Matrix.matrix?(table),
       do: [
         update_data_model(
           view,
           AshA2ui.Matrix.path(table),
-          Encoder.matrix_data(view, table, rows)
+          Encoder.matrix_data(view, table, rows, query_state)
         )
       ],
       else: []
   end
 
-  # Board lanes rewrite their /_lane_total_<lane> beside their records (see
-  # AshA2ui.Board). A lane with a query takes its total from the query state,
-  # so its records rewrite leaves the total to query_state_messages/4.
+  # Board lanes, and groups over a table's own rows, rewrite their
+  # /_lane_total_<lane> beside their records (see AshA2ui.Board). A lane
+  # with a query takes its total from the query state, so its records
+  # rewrite leaves the total to query_state_messages/4.
   defp lane_total_messages(view, table, rows, state) do
-    if AshA2ui.Board.lane?(table) and (is_nil(table.query) or not is_nil(state)) do
+    if AshA2ui.Board.counted?(table) and (is_nil(table.query) or not is_nil(state)) do
       text = AshA2ui.Board.total_text(length(rows), state)
       [update_data_model(view, AshA2ui.Board.total_path(table), text)]
     else
@@ -4451,13 +6002,15 @@ defmodule AshA2ui.ActionHandler do
   end
 
   defp empty_state_messages(view, table, rows) do
-    [
-      update_data_model(
-        view,
-        Experience.empty_visible_path(view, table),
-        Experience.sentinel(rows == [])
-      )
-    ]
+    data = Experience.empty_data(view, table, rows)
+
+    # The words for no records change only where they can also say that the read failed.
+    data =
+      if ReadErrors.shown?(view),
+        do: data,
+        else: Map.reject(data, fn {key, _text} -> String.starts_with?(key, "_empty_message") end)
+
+    for {key, value} <- Enum.sort(data), do: update_data_model(view, "/" <> key, value)
   end
 
   # The query-state rewrite, with the pagination sentinels re-derived
@@ -4488,9 +6041,9 @@ defmodule AshA2ui.ActionHandler do
 
   # Human-readable, selectable text for a map-returning generic action:
   # one "Humanized key: value" line per key, sorted by key.
-  defp action_result_text(result) do
+  defp action_result_text(result, l10n) do
     result
-    |> Enum.map(fn {key, value} -> {to_string(key), json_value(value)} end)
+    |> Enum.map(fn {key, value} -> {to_string(key), WireValue.value(value, l10n)} end)
     |> Enum.sort_by(fn {key, _value} -> key end)
     |> Enum.map_join("\n", fn {key, value} ->
       "#{Label.humanize(key)}: #{display_value(value)}"
@@ -4500,21 +6053,349 @@ defmodule AshA2ui.ActionHandler do
   defp display_value(value) when is_binary(value), do: value
   defp display_value(value), do: Jason.encode!(value)
 
+  # --- editable documents (admin catalog 3.22, see AshA2ui.EditableDocument) ---
+
+  defp document_check(context, %{view: view, ash_opts: ash_opts}) do
+    with {:ok, document, view} <- editable_document(view, context, "document_check") do
+      check = AshA2ui.EditableDocument.check(document, view, context["draft"], nil, ash_opts)
+      path = AshA2ui.EditableDocument.check_path(document)
+      {:ok, [update_data_model(view, path, check.state)]}
+    end
+  end
+
+  defp document_submit(context, %{view: view, ash_opts: ash_opts, selected: selected} = env) do
+    with {:ok, document, view} <- editable_document(view, context, "document_submit"),
+         :ok <- document_upload_problems(document, view, env) do
+      case AshA2ui.EditableDocument.call_source(document, view, selected, ash_opts, :submit) do
+        :error ->
+          {:error, [status(view, t(view, msg("This document is unavailable.")), "ACTION_FAILED")]}
+
+        {:ok, loaded} ->
+          draft = context["draft"]
+          confirmed? = context["confirmed"] == true
+          files = {document_uploads(document, view), sent_files(env)}
+
+          loaded = %{loaded | inputs: put_host_inputs(loaded.inputs, env, document.action)}
+
+          submit_checked_document(document, view, {draft, confirmed?, files}, loaded, ash_opts)
+      end
+    end
+  end
+
+  # 3.43: the upload fields a carried document's page takes (its `fields`
+  # that resolved to uploads), by name.
+  defp document_uploads(%{carried: %{fields: [_ | _] = fields}}, view),
+    do: Map.take(view.uploads, fields)
+
+  defp document_uploads(_document, _view), do: %{}
+
+  # 3.43: a file LiveView refused refuses the submit at its field, as a
+  # form's does, and nothing runs.
+  defp document_upload_problems(document, view, env) do
+    uploads = document_uploads(document, view)
+
+    case upload_problems(%{env | view: %{view | uploads: uploads}}) do
+      [] ->
+        :ok
+
+      problems ->
+        errors =
+          Map.new(problems, fn %{field: field, message: message} ->
+            {to_string(field), message}
+          end)
+
+        {:error,
+         [
+           update_data_model(view, "/errors", errors),
+           status(
+             view,
+             t(view, msg("Validation failed. Please review the field errors.")),
+             "VALIDATION_FAILED"
+           )
+         ]}
+    end
+  end
+
+  # The draft is parsed again against what the source returns at submit
+  # time; only a draft with no messages runs the action, with the source's
+  # `inputs` added (and, 3.43, the files sent with it). Otherwise the
+  # messages land at the document's check path.
+  defp submit_checked_document(document, view, {draft, confirmed?, files}, loaded, ash_opts) do
+    check = AshA2ui.EditableDocument.check(document, view, draft, loaded.currency, ash_opts)
+    {uploads, sent} = files
+
+    if check.valid? do
+      params =
+        check.params
+        |> Map.merge(loaded.inputs)
+        |> put_pending(document, draft, loaded)
+        |> put_confirmed(document, confirmed?)
+        |> AshA2ui.Upload.put_files(uploads, sent)
+
+      document
+      |> run_document_action(view, params, ash_opts)
+      |> document_outcome(document, view, {draft, uploads}, check.state)
+    else
+      {:error,
+       [
+         update_data_model(view, AshA2ui.EditableDocument.check_path(document), check.state),
+         document_validation_status(view, document)
+       ]}
+    end
+  end
+
+  # The outcome when every error of a submit lands on a value: the generic
+  # sentence, the document's `validation_message` in its place, or (with
+  # `validation_message false`) the idle feedback, still coded
+  # VALIDATION_FAILED, so the outcome settles the submit and shows nothing.
+  defp document_validation_status(view, %{validation_message: false}),
+    do:
+      update_data_model(
+        view,
+        "/ui/feedback",
+        Experience.feedback("", "", %{"code" => "VALIDATION_FAILED"})
+      )
+
+  defp document_validation_status(view, document) do
+    text =
+      translate_declared(view, document.validation_message) ||
+        t(view, msg("Validation failed. Please review the field errors."))
+
+    status(view, text, "VALIDATION_FAILED")
+  end
+
+  # The action's outcome with the generic sentence (written only when every
+  # error has a value to sit on) replaced as the document says.
+  defp document_validation_outcome(outcome, view, document) do
+    generic = t(view, msg("Validation failed. Please review the field errors."))
+
+    Enum.map(outcome, fn
+      %{
+        "updateDataModel" => %{
+          "path" => "/ui/feedback",
+          "value" => %{"code" => "VALIDATION_FAILED", "message" => ^generic}
+        }
+      } ->
+        document_validation_status(view, document)
+
+      message ->
+        message
+    end)
+  end
+
+  # The document's `pending_argument`: the values the submitted drafts still
+  # hold as waiting, read as the other inputs are. Put last, so neither the
+  # client's values nor the source's inputs set it.
+  defp put_pending(params, %{pending_argument: nil}, _draft, _loaded), do: params
+
+  defp put_pending(params, document, draft, loaded) do
+    Map.put(
+      params,
+      document.pending_argument,
+      AshA2ui.EditableDocument.pending(document, draft, loaded.filled)
+    )
+  end
+
+  # The `confirm_pending` argument: `true` on a submit sent from the
+  # confirmation (context `"confirmed" => true`), and left unset on every
+  # other, so a plain submit never says the person confirmed. Put last, as
+  # the pending list is. Like that list, it is the client's word: the action
+  # decides what it allows.
+  defp put_confirmed(params, %{confirm_pending: %{argument: argument}}, true),
+    do: Map.put(params, argument, true)
+
+  defp put_confirmed(params, _document, _confirmed?), do: params
+
+  # A record choice's search (context `"document"`, `"field"`: the choice's
+  # key, `"search"`): the options read as the actor, written to
+  # `/document/<name>/choices/<key>`. Only a choice declaring option_search.
+  defp document_option_search(context, %{view: view, ash_opts: ash_opts}) do
+    search = Map.get(context, "search") || ""
+
+    with {:ok, document, view} <- editable_document(view, context, "option_search") do
+      case AshA2ui.EditableDocument.choice(document, view.resource, context["field"]) do
+        {key, %{search_fields: [_ | _]} = source} when is_binary(search) ->
+          path = "#{AshA2ui.EditableDocument.data_path(document)}/choices/#{key}"
+          document_options_messages(view, path, search_options(source, search, ash_opts))
+
+        {_key, %{search_fields: [_ | _]}} ->
+          {:error, [status(view, ~s(Malformed option_search action: "search" must be a string.))]}
+
+        _none_or_unsearchable ->
+          {:error,
+           [
+             status(
+               view,
+               "Field #{inspect(context["field"])} is not a searchable record choice of " <>
+                 "the document: it declares no option_search."
+             )
+           ]}
+      end
+    end
+  end
+
+  defp document_options_messages(view, path, {:ok, options}),
+    do: {:ok, [update_data_model(view, path, options)]}
+
+  defp document_options_messages(view, _path, {:error, error}),
+    do: {:error, error_messages(view, error)}
+
+  defp editable_document(view, context, name) do
+    requested = Map.get(context, "document")
+
+    case Enum.find(view.editable_documents, &(to_string(&1.name) == requested)) do
+      nil ->
+        {:error,
+         [status(view, ~s(Malformed #{name} action: "document" names no editable document.))]}
+
+      # 3.40: a carried document's values are read, and its action run, on
+      # the resource of the module declaring it.
+      document ->
+        {:ok, document, AshA2ui.EditableDocument.action_view(document, view)}
+    end
+  end
+
+  defp run_document_action(document, view, params, ash_opts) do
+    opts = World.action_opts(ash_opts, view.resource, document.action)
+
+    case ResourceInfo.action(view.resource, document.action) do
+      %{type: :create} ->
+        view.resource
+        |> Ash.Changeset.for_create(document.action, params, opts)
+        |> Ash.create()
+
+      %{type: :action} ->
+        view.resource
+        |> Ash.ActionInput.for_action(document.action, params, opts)
+        |> Ash.run_action()
+    end
+  end
+
+  defp document_outcome({:error, error}, document, view, {draft, uploads}, check) do
+    error = error_class(error)
+    path = AshA2ui.EditableDocument.check_path(document)
+    shown = document.fields ++ Enum.map(document.rows, & &1.name) ++ Map.keys(uploads)
+
+    outcome =
+      error_messages(view, error, shown)
+      |> Enum.reject(fn
+        %{"updateDataModel" => %{"path" => "/errors/" <> _field}} -> true
+        _message -> false
+      end)
+      |> document_validation_outcome(view, document)
+
+    check =
+      if match?(%Ash.Error.Forbidden{}, error),
+        do: check,
+        else: document_errors(document, check, draft, field_errors(view.l10n, error))
+
+    {:error,
+     [update_data_model(view, path, check) | upload_error_messages(view, uploads, error)] ++
+       outcome}
+  end
+
+  defp document_outcome(ok, document, view, {_draft, uploads}, check) do
+    result =
+      case ok do
+        {:ok, %{__struct__: _} = record} when is_map_key(record, :id) ->
+          %{"id" => to_string(record.id)}
+
+        {:ok, result} when is_map(result) ->
+          WireValue.value(result, view.l10n)
+
+        _other ->
+          nil
+      end
+
+    text =
+      translate_declared(view, document.success_message) || t(view, msg("Saved."))
+
+    extra = if result, do: %{"result" => result}, else: %{}
+    cleared = %{check | "errors" => %{}, "rowErrors" => %{}}
+
+    {:ok,
+     [update_data_model(view, AshA2ui.EditableDocument.check_path(document), cleared)] ++
+       upload_error_messages(view, uploads, nil) ++
+       [update_data_model(view, "/ui/feedback", Experience.feedback("success", text, extra))]}
+  end
+
+  # 3.43: a carried page's upload fields show the action's errors on their
+  # files under the field (/errors/<field>: every message of the field and
+  # its items, in order), and lose them on the next outcome. A page with no
+  # upload field writes nothing there.
+  defp upload_error_messages(_view, uploads, _error) when map_size(uploads) == 0, do: []
+
+  defp upload_error_messages(view, uploads, error) do
+    names = MapSet.new(uploads, fn {name, _upload} -> to_string(name) end)
+    field_errors = if error, do: field_errors(view.l10n, error), else: []
+
+    errors =
+      Enum.reduce(field_errors, %{}, fn {segments, text}, acc ->
+        # The field, or a list field's item (`path: [:attachments, 1]`).
+        case Enum.find(segments, &MapSet.member?(names, to_string(&1))) do
+          nil -> acc
+          field -> Map.update(acc, to_string(field), text, &(&1 <> " " <> text))
+        end
+      end)
+
+    [update_data_model(view, "/errors", errors)]
+  end
+
+  # The action's field errors, on their values: a field's at its name, a
+  # rows field's at its row (the position among the rows the client sent,
+  # blank rows included) and column.
+  defp document_errors(document, check, draft, field_errors) do
+    Enum.reduce(field_errors, check, fn
+      {[field], text}, acc ->
+        if Enum.any?(document.fields, &(to_string(&1) == to_string(field))),
+          do: put_in(acc, ["errors", to_string(field)], text),
+          else: acc
+
+      {[rows, index, column], text}, acc when is_integer(index) ->
+        case AshA2ui.EditableDocument.rows_entity(document, rows) do
+          nil -> acc
+          entity -> put_row_error(acc, draft, entity.name, index, to_string(column), text)
+        end
+
+      _other, acc ->
+        acc
+    end)
+  end
+
+  defp put_row_error(check, draft, rows, index, column, text) do
+    case Enum.at(AshA2ui.EditableDocument.row_positions(draft, rows), index) do
+      nil ->
+        check
+
+      position ->
+        key = to_string(rows)
+        list = Map.get(check["rowErrors"], key) || []
+        list = list ++ List.duplicate(%{}, max(position + 1 - length(list), 0))
+        list = List.update_at(list, position, &Map.put(&1, column, text))
+        put_in(check, ["rowErrors", key], list)
+    end
+  end
+
+  defp translate_declared(_view, nil), do: nil
+  defp translate_declared(view, text), do: Label.translate(view.l10n, text)
+
   # --- Ash invocation helpers ------------------------------------------------
 
   defp read_table(table, ash_opts, scope) do
     # A related table reads a resource that may live in another domain.
     ash_opts =
-      Keyword.put(ash_opts, :domain, ResourceInfo.domain(table.resource) || ash_opts[:domain])
+      ash_opts
+      |> Keyword.put(:domain, ResourceInfo.domain(table.resource) || ash_opts[:domain])
+      |> World.for_component(table)
 
     table.resource
-    |> Ash.Query.for_read(
+    |> World.for_read(
       table.read_action || primary_action(table.resource, :read),
       %{},
       ash_opts
     )
     |> ContextRunner.apply_scope(scope)
-    |> Ash.Query.load(table.loads)
+    |> World.load(table.loads, ash_opts)
     |> Ash.read()
   end
 
@@ -4528,7 +6409,7 @@ defmodule AshA2ui.ActionHandler do
       |> Keyword.put(:action, read_action(view))
       |> Keyword.put(:load, loads)
 
-    Ash.get(view.resource, record_id, opts)
+    World.get(view.resource, record_id, opts)
   end
 
   defp read_action(view), do: view.read_action || primary_action(view.resource, :read)
@@ -4611,10 +6492,13 @@ defmodule AshA2ui.ActionHandler do
   #     string refusal, an unknown error) → their messages;
   #   * field errors on fields the action shows no input for (`shown`: the
   #     invoked action's prompt fields, or the submitted form's fields) →
-  #     "<Label>: <message>", so they are not lost;
+  #     "<Label>: <message>", so they are not lost. One on a value the act
+  #     sent of its record as the page showed it (`sent`, an act's `inputs`)
+  #     is its message alone: the person typed nothing there, and the label
+  #     would name no field of the page;
   #   * only shown field errors → "Validation failed. Please review the
   #     field errors."
-  defp error_messages(view, error, shown \\ :all) do
+  defp error_messages(view, error, shown \\ :all, sent \\ []) do
     error = error_class(error)
 
     if match?(%Ash.Error.Forbidden{}, error) do
@@ -4636,11 +6520,7 @@ defmodule AshA2ui.ActionHandler do
       unshown =
         for {[field | _rest] = segments, text} <- field_errors,
             not shown_field?(shown, field),
-            do:
-              t(view, msg("%{field}: %{message}"),
-                field: error_field_label(view, segments),
-                message: text
-              )
+            do: unshown_text(view, segments, text, sent)
 
       code = if field_messages == [], do: "ACTION_FAILED", else: "VALIDATION_FAILED"
 
@@ -4655,18 +6535,34 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
+  defp forbidden?(error) when is_binary(error), do: false
+  defp forbidden?(error), do: match?(%Ash.Error.Forbidden{}, error_class(error))
+
   defp error_class(error) do
     Ash.Error.to_error_class(error)
   rescue
     _not_an_error -> error
   end
 
+  defp unshown_text(view, [field | _rest] = segments, text, sent) do
+    if Enum.any?(sent, &(to_string(&1) == to_string(field))),
+      do: text,
+      else:
+        t(view, msg("%{field}: %{message}"),
+          field: error_field_label(view, segments),
+          message: text
+        )
+  end
+
   defp shown_field?(:all, _field), do: true
   defp shown_field?(shown, field), do: Enum.any?(shown, &(to_string(&1) == to_string(field)))
 
   defp error_field_label(view, [field | _rest]) do
-    case Enum.find(view.fields, fn {name, _field} -> to_string(name) == to_string(field) end) do
-      {_name, %{label: label}} when is_binary(label) -> label
+    named = fn {name, _entity} -> to_string(name) == to_string(field) end
+
+    case {Enum.find(view.fields, named), Enum.find(view.arguments, named)} do
+      {{_name, %{label: label}}, _argument} when is_binary(label) -> label
+      {_field, {_name, %{label: label}}} when is_binary(label) -> label
       _undeclared -> Label.resolve(view.l10n, nil, field)
     end
   end
@@ -4775,6 +6671,9 @@ defmodule AshA2ui.ActionHandler do
   defp leaf_messages(%{field: field}, _l10n) when not is_nil(field), do: []
   defp leaf_messages(%{fields: [_ | _]}, _l10n), do: []
   defp leaf_messages(message, _l10n) when is_binary(message), do: [message]
+
+  defp leaf_messages(%AshA2ui.Refusal.Refused{reasons: r}, l10n),
+    do: AshA2ui.Refusal.words(r, l10n)
 
   defp leaf_messages(%UnknownError{error: message} = error, _l10n)
        when is_binary(message) do
@@ -4912,99 +6811,31 @@ defmodule AshA2ui.ActionHandler do
   # (`form_population/2`) and the CSV export cells. A forbidden field stays
   # `null` — submitting the form unchanged must never write the masked word
   # into the column, and an export keeps the empty cell it always had. The
-  # display paths mask instead (`display_record_values/3`).
-  defp record_values(view, record, fields) do
+  # display paths mask instead (`ResolvedView.display_values/4`).
+  defp record_values(view, record, fields, sent) do
     fields
-    |> Map.new(fn field -> {Atom.to_string(field), field_value(view, record, field)} end)
-    |> Map.put("id", json_value(Map.get(record, :id)))
+    |> Map.new(fn field -> {Atom.to_string(field), field_value(view, record, field, sent)} end)
+    |> Map.put("id", WireValue.value(Map.get(record, :id), view.l10n))
   end
 
   # `source` columns read through the loaded relationship path (nil-safe: a
   # nil or unloaded relationship serializes to ""); plain fields read the
   # record key directly. Forbidden values serialize as `nil` here — see
-  # `record_values/3` — never as the inspected placeholder struct.
-  defp field_value(view, record, field) do
+  # `record_values/4` — never as the inspected placeholder struct.
+  defp field_value(view, record, field, sent) do
     case view.fields[field] do
       %{source: [_ | _] = source} ->
         case walk_source(record, source) do
           nil -> ""
-          value -> json_value(value)
+          value -> sent.(value, view.l10n)
         end
 
       declared ->
         case AshA2ui.Links.virtual_value(declared, record) do
           {:ok, value} -> value
-          :not_virtual -> json_value(Map.get(record, field))
+          :not_virtual -> sent.(Map.get(record, field), view.l10n)
         end
     end
-  end
-
-  # The DISPLAY variant of `record_values/3`: a field the actor's field
-  # policies forbid draws the masked text (`AshA2ui.Masked`) — never `null`,
-  # which would read as known-and-empty — and the record carries the
-  # reserved `"_masked"` key with the field's reason. Shared by the detail
-  # refresh and the view panel's record, through `linked_record_values/4`.
-  defp display_record_values(view, record, fields) do
-    {row, masked_fields} =
-      fields
-      |> Enum.reduce({%{}, []}, fn field, {row, masked_fields} ->
-        case display_field_value(view, record, field) do
-          {:masked, text} ->
-            {Map.put(row, Atom.to_string(field), text), [field | masked_fields]}
-
-          {:value, value} ->
-            {Map.put(row, Atom.to_string(field), value), masked_fields}
-        end
-      end)
-
-    row
-    |> Map.put("id", json_value(Map.get(record, :id)))
-    |> Map.merge(Masked.row_data(Enum.reverse(masked_fields), view.l10n))
-  end
-
-  # `display_record_values/3`'s field reader: the same treatment the
-  # encoder's `field_value/3` gives a table row.
-  defp display_field_value(view, record, field) do
-    case view.fields[field] do
-      %{source: [_ | _] = source} ->
-        source_value(view, record, source)
-
-      declared ->
-        case AshA2ui.Links.virtual_value(declared, record) do
-          {:ok, value} -> {:value, value}
-          :not_virtual -> stored_value(view, record, field)
-        end
-    end
-  end
-
-  defp source_value(view, record, source) do
-    if Masked.forbidden_source?(record, source) do
-      {:masked, Masked.text(view.l10n)}
-    else
-      case walk_source(record, source) do
-        nil -> {:value, ""}
-        value -> {:value, json_value(value)}
-      end
-    end
-  end
-
-  defp stored_value(view, record, field) do
-    value = Map.get(record, field)
-
-    if Masked.masked?(value),
-      do: {:masked, Masked.text(view.l10n)},
-      else: {:value, json_value(value)}
-  end
-
-  # record_values plus the reserved "_links" of the linked fields (detail
-  # and view-panel records; table rows merge theirs in rows/4).
-  defp linked_record_values(view, record, fields, ash_opts) do
-    row = display_record_values(view, record, fields)
-
-    record.__struct__
-    |> AshA2ui.Links.context(view.fields, fields, ash_opts)
-    |> AshA2ui.Links.row_data(record, row)
-    |> Map.merge(row)
   end
 
   defp walk_source(record, [attribute]), do: Map.get(record, attribute)
@@ -5016,31 +6847,6 @@ defmodule AshA2ui.ActionHandler do
       related -> walk_source(related, rest)
     end
   end
-
-  defp json_map(map) do
-    Map.new(map, fn {key, value} -> {to_string(key), json_value(value)} end)
-  end
-
-  # A calculation/aggregate that slipped past `loads` must not leak an
-  # inspect()-ed struct onto the wire.
-  defp json_value(%Ash.NotLoaded{}), do: nil
-  # A field the actor's field policies forbid serializes as empty, never as
-  # the inspected placeholder struct.
-  defp json_value(%Ash.ForbiddenField{}), do: nil
-  defp json_value(%Ash.CiString{} = value), do: to_string(value)
-  defp json_value(%Decimal{} = value), do: Decimal.to_string(value)
-  defp json_value(%Date{} = value), do: Date.to_iso8601(value)
-  defp json_value(%Time{} = value), do: Time.to_iso8601(value)
-  defp json_value(%DateTime{} = value), do: DateTime.to_iso8601(value)
-  defp json_value(%NaiveDateTime{} = value), do: NaiveDateTime.to_iso8601(value)
-  defp json_value(value) when is_struct(value), do: inspect(value)
-  defp json_value(value) when is_map(value), do: json_map(value)
-  defp json_value(value) when is_list(value), do: Enum.map(value, &json_value/1)
-
-  defp json_value(value) when is_atom(value) and not is_boolean(value) and not is_nil(value),
-    do: Atom.to_string(value)
-
-  defp json_value(value), do: value
 
   # A library-owned string for the reader, translated with the surface's
   # translator (see AshA2ui.L10n) exactly once, where the message is made.

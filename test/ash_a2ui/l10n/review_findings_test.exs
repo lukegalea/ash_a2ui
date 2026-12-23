@@ -4,7 +4,7 @@ defmodule AshA2ui.L10n.ReviewFindingsTest do
   reproduced a defect before its fix.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Dynamic
@@ -26,10 +26,6 @@ defmodule AshA2ui.L10n.ReviewFindingsTest do
 
   @pseudo [gettext_fn: {DomainPseudoLocale, :translate}, locale: "pseudo"]
   @fr [gettext_backend: {TestGettext, "ash_a2ui"}, locale: "fr"]
-
-  setup do
-    on_exit(fn -> Application.delete_env(:ash_a2ui, :catalog) end)
-  end
 
   defp envelope(name, context) do
     Messages.call(name, "experience_task", context)
@@ -107,7 +103,7 @@ defmodule AshA2ui.L10n.ReviewFindingsTest do
   end
 
   test "an imported spec renders its declared labels through the catalog" do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
     declared = MinimalUI |> Info.build_surface([authorize?: false] ++ @fr) |> Jason.encode!()
     assert declared =~ "Nom (autonome)"
 

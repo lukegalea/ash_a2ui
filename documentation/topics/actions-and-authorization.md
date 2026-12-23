@@ -54,6 +54,7 @@ The `action.name` vocabulary (for `ashAction`, `args.name`):
 |---|---|---|
 | `"submit_form"` | The form component was submitted | The form's `create_action` or `update_action` (with `recordId` → update, without → create) |
 | `"invoke"` | A row action button was clicked (or a prompt Modal confirmed) | The named action in `row_actions` |
+| `"act_effects"` | The dialog of an action with `effects` opened | No Ash write — the call is answered with what the action will do, and the surface is left as it was |
 | `"prompt"` | A prompt Modal's trigger was clicked | No Ash write — pre-fills `/prompt/values/<action>` for the Modal inputs |
 | `"start_create"` | The Create button was clicked | No Ash write — opens the task panel in create mode over a fresh `/form` |
 | `"view_record"` | A row's View control was clicked | An authorized read — the record shows read-only in the panel (`/ui/panel/record`); `/form` is untouched |
@@ -198,6 +199,41 @@ errors. A stock basic renderer closes it through its × button only.
 Prompt inputs bind **absolute** `/prompt/...` paths because the catalog's `Action.context` values cannot nest objects; the shared state
 is safe because only one Modal is open at a time.
 
+### Acts that ask first
+
+A `header_action` or an `act` of `pinned_acts` that `run`s an action with
+`prompt_fields` asks for them as a row does (admin catalog 3.91). Nothing
+is declared on the button: the fields are the `action` entity's.
+
+```elixir
+pinned_acts do
+  context :visit
+  label :name
+
+  act :dismiss do
+    run :dismiss                         # an update action with a `reason` argument
+    visible :planned?
+  end
+end
+
+action :dismiss do
+  prompt_fields [:reason]
+end
+```
+
+The button's entry carries the same `prompt` a `rowActions` entry does. Its
+`open` envelope is the `"prompt"` call with the button's name, its
+`"place"` (`"page_header"` or `"pinned_acts"`) and the record's id, and its
+`confirm` is the button's own `"page_action"` envelope with `"values"`
+bound to `/prompt/values/<action>`; the button's `action` carries no values.
+The server reads the record through the act's context as the actor and
+refuses both calls unless it is readable there and the act is offered on it
+(`visible` and `Ash.can?/3`), pre-fills the prompt from it, and runs the
+action with the values filtered and cast as an `invoke`'s. Only an act on a
+context of the surface's resource asks; another runs with no input, as
+before. The prompt is the confirmation, so the action declares neither
+`confirm` nor `effects`.
+
 ### Per-row option scopes (`prompt_options`)
 
 A relationship prompt field lists every option the actor can read. When
@@ -274,6 +310,30 @@ selected records done."). It is a plain string with no markup or
 interpolation, so translated text goes in as is. Like every DSL option it
 is fixed when the UI module compiles.
 
+## A button that refuses, removes or stops (`tone`)
+
+```elixir
+action :reject do
+  label "Reject"
+  tone :danger
+end
+```
+
+Every button that runs the action is drawn red, in both renderers: red words, or a red face where the
+button is a primary one. The label still has to say what it does, because a colour is not announced.
+
+The tone asks nothing. To have the person confirm, declare `confirm :destructive`, which is red as well.
+A destroy always asks. The two options are independent:
+
+| | red | asks first |
+| --- | --- | --- |
+| `tone :danger` | yes | no |
+| `confirm :destructive` | in the admin catalog | in the admin catalog |
+| a destroy | in the admin catalog | in the admin catalog |
+
+In a basic `Button` the tone is in the component's own metadata
+(`@metadata.extensions.ash_a2ui.tone`). A client that does not know it draws the button in its variant.
+
 ## Conditional row actions (`visible_when`)
 
 Per-row availability driven by record state:
@@ -312,6 +372,81 @@ Two halves, with different guarantees:
 Note `visible_when` is a UX affordance layered *inside* the `row_actions`
 allowlist — it narrows when an allowlisted action applies, and Ash policies
 remain the real authorization boundary.
+
+## An action that cannot be run yet (`AshA2ui.Refusal`)
+
+`visible_when` hides an action. One that is the reader's to run, and cannot be run yet, says why instead (admin catalog
+3.74). The reasons come from the action itself:
+
+```elixir
+update :approve do
+  validate {AshA2ui.Refusal, reasons: :approval_reasons}
+end
+
+calculations do
+  # [] when nothing speaks against it, else ["The delivery is not confirmed.", ...]
+  calculate :approval_reasons, {:array, :string}, MyApp.ApprovalReasons, public?: true
+end
+```
+
+The action refuses while there is a reason, whoever runs it. Each surface that has the action in its `row_actions`, its
+`page_header` or its `pinned_acts` reads the same calculation and needs no declaration. The button stays, is reached with
+the keyboard, is announced as not available with its reasons, and only shows them when it is pressed.
+
+Only an empty list lets the action run. `nil`, anything that is no list and a failure mean that it is not known, and
+refuse it. Put `:withheld` in the place of a reason that the reader may not know. `AshA2ui.Refusal` has the rules for
+fields that a policy hides, and
+[ADR 0041](https://github.com/lukegalea/ash_a2ui/blob/main/docs/adr/0041-the-rule-that-refuses-an-act-says-why.md) the
+reasons.
+
+## What an action will do (`effects`)
+
+An action can say what it will do to a record before it is confirmed (admin catalog 3.75):
+
+```elixir
+action :release do
+  effects :release_effects
+end
+
+# on the resource: ["The carrier is told by mail.", ...], or [] when there is nothing more to say
+calculate :release_effects, {:array, :string}, MyApp.ReleaseEffects, public?: true
+```
+
+Its row action, its `header_action` and its `act` of `pinned_acts` then open a dialog that asks, reads the calculation
+for that record and shows the list. Only an empty list is shown as nothing more. `nil`, a failure, an answer that takes
+longer than ten seconds and a calculation that a field policy hides are shown as not known, with the warning that the act
+can have effects that are not shown. The reader can still confirm it then. `AshA2ui.Effects` has the rules.
+
+The dialog does not refuse anything. What must not be done yet is for `AshA2ui.Refusal`.
+
+## A key for an act
+
+For people who decide on one record after another, an act can have a key:
+
+```elixir
+action :approve do
+  key "v"          # on the row that has the focus
+end
+
+pinned_acts do
+  context :invoice
+  label :number
+
+  act :send_back do
+    run :send_back
+    key "b"        # on the chosen record, wherever the focus is
+  end
+end
+```
+
+The key presses the button. What the button asks, shows or refuses is the same, and where there is no button there is no
+key. Nothing happens while the person types or while a dialog is open. A key is one letter from a to z, and two acts of
+a surface cannot have the same one. `a` opens the menu of a row's other actions, and anything with a modifier belongs to
+the browser, the shell or a screen reader: those do not compile, and the message says why.
+
+After its last row the page gets a button, "Keyboard shortcuts", that lists the keys. `?` opens the same list. In it a
+person turns the keys off, for this browser, which somebody who speaks to their computer needs (WCAG 2.1.4).
+`AshA2ui.Keys` has the rules. The basic catalog has no keys.
 
 ## `row_actions` is the allowlist
 
@@ -364,3 +499,30 @@ Workarounds today: define separate surfaces per audience in standalone UI
 modules (`use AshA2ui.Standalone`, one module per audience) and choose which
 to render in plain Elixir. First-class support arrives with the roadmap
 context struct (`audience`-conditional surfaces) and field-visibility rules.
+
+## What the browser shows while the act runs (`optimistic`)
+
+```elixir
+action :move_ticket do
+  prompt_fields [:status]
+  optimistic {:set, :status, from: :status}
+  on_failure :restore
+end
+```
+
+Catalog 3.86. The moment the row action dispatches, the browser writes an overlay into the call's
+pending entry (`/ui/pending/<scope>`, a client-only path): `:remove` takes the row out of its list;
+`{:set, field, from: prompt_field}` moves a copy of the row — carrying `field = value` — into the lane
+whose section value is the typed value. The overlay is keyed by the call, so two rows' actions never
+interfere. When the answer lands it replaces the overlay; when the call fails, `on_failure :restore`
+drops it, the row returns, and the error is drawn beside the row.
+
+The rules, verified at compile time:
+
+* row actions only, and never on `confirm :destructive`, `tone :danger`, `prompt_fields` with
+  `optimistic :remove`, or `via` actions — those are answered through a dialog or the host;
+* `on_failure :restore` is required with `optimistic`;
+* the `field` of a `{:set, ...}` is a public attribute or public calculation of the resource, and
+  the `from:` field is one of the action's `prompt_fields`.
+
+A renderer that ignores the overlay draws rows as the server last wrote them, as before.

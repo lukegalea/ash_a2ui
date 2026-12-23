@@ -7,7 +7,7 @@ defmodule AshA2ui.Wizard.WizardSecurityTest do
   atom is created from client input.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

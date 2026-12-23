@@ -8,7 +8,7 @@ defmodule AshA2ui.Calendar.CalendarGranularityTest do
   carry it both ways; and the DSL rules hold.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -22,7 +22,6 @@ defmodule AshA2ui.Calendar.CalendarGranularityTest do
   alias AshA2ui.Test.SchemaHelper
 
   setup do
-    on_exit(fn -> Application.delete_env(:ash_a2ui, :catalog) end)
     :ok
   end
 
@@ -182,7 +181,7 @@ defmodule AshA2ui.Calendar.CalendarGranularityTest do
     assert Map.has_key?(plain, "calendar_nav")
     refute Map.has_key?(plain, "calendar_granularity_month_button")
 
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
     admin = SwitchUI |> AshA2ui.Info.build_surface(authorize?: false) |> components_by_id()
     view = admin["calendar"]
 

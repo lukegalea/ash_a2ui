@@ -12,7 +12,7 @@ defmodule AshA2ui.Shell.Search do
       entries = MyAppWeb.Shell.searchable(actor)
 
       AshA2ui.Shell.Search.find(term, entries, actor: actor, tenant: tenant)
-      #=> %{hits: [%{key: :contracts, id: "...", field: :number, path: "/app/r/contracts/...", entry: entry}],
+      #=> %{hits: [%{key: :contracts, id: "...", field: :number, label: "Laundry, east wing", path: "/app/r/contracts/...", entry: entry}],
       #     failed: []}
 
   ## What it does
@@ -36,11 +36,15 @@ defmodule AshA2ui.Shell.Search do
   re-authorizes the record when it is opened. A search result is never
   trusted on its own.
 
+  `AshA2ui.Shell.Component` lists the records in its launcher when the host
+  says as whom to read them (`c:AshA2ui.Shell.Host.search_opts/1`).
+
   The host decides what is searchable, who may search it, and what a hit
   opens; this module only casts, reads and reports.
   """
 
   alias Ash.Resource.Info
+  alias AshA2ui.WireValue
 
   @default_limit 10
 
@@ -51,6 +55,12 @@ defmodule AshA2ui.Shell.Search do
     * `resource` — the Ash resource to read;
     * `fields` — the attributes of `resource` that identify one record to a
       person;
+    * `label` — optional: the attribute, calculation or aggregate whose text
+      names a record to a person (a contract's title), so that two records
+      found by one reference can be told apart. It is read with the record,
+      as the same actor;
+    * `title` — optional: what the surface is called, in the reader's
+      language;
     * `path` — the deep link for a record id (`fn id -> "/app/r/contracts/" <> id end`).
 
   Any other keys are kept, and come back in the hit's `entry` (a host puts
@@ -61,14 +71,21 @@ defmodule AshA2ui.Shell.Search do
           required(:resource) => module(),
           required(:fields) => [atom()],
           required(:path) => (String.t() -> String.t()),
+          optional(:label) => atom(),
+          optional(:title) => String.t(),
           optional(atom()) => term()
         }
 
-  @typedoc "One record found: the entry it was found in, its id, the field that matched, its deep link."
+  @typedoc """
+  One record found: the entry it was found in, its id, the field that
+  matched, its deep link, and its `label`: `nil` when the entry names none,
+  the record has none, or the actor may not see it.
+  """
   @type hit :: %{
           key: term(),
           id: String.t(),
           field: atom(),
+          label: String.t() | nil,
           path: String.t(),
           entry: entry()
         }
@@ -134,6 +151,7 @@ defmodule AshA2ui.Shell.Search do
     entry.resource
     |> Ash.Query.do_filter(filter)
     |> Ash.Query.limit(limit)
+    |> Ash.Query.load(label!(entry))
     |> Ash.read(read_opts)
     |> case do
       {:ok, records} -> {:ok, Enum.map(records, &hit(entry, &1, matches))}
@@ -143,6 +161,25 @@ defmodule AshA2ui.Shell.Search do
     end
   end
 
+  defp label!(%{label: label, resource: resource}) when label != nil do
+    if Info.attribute(resource, label) || Info.calculation(resource, label) ||
+         Info.aggregate(resource, label),
+       do: [label],
+       else: raise(ArgumentError, "#{inspect(resource)} has no #{inspect(label)} to name it by")
+  end
+
+  defp label!(_entry), do: []
+
+  # A label that the actor may not see is no label (`AshA2ui.WireValue.label/1`).
+  defp label(%{label: label}, record) when label != nil do
+    case record |> Map.get(label) |> WireValue.label() |> String.trim() do
+      "" -> nil
+      text -> text
+    end
+  end
+
+  defp label(_entry, _record), do: nil
+
   defp hit(entry, record, matches) do
     id = to_string(record.id)
 
@@ -150,6 +187,7 @@ defmodule AshA2ui.Shell.Search do
       key: entry.key,
       id: id,
       field: matched_field(record, matches),
+      label: label(entry, record),
       path: entry.path.(id),
       entry: entry
     }

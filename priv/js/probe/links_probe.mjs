@@ -23,8 +23,11 @@ import {cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {dirname, join, resolve} from "node:path";
 import {spawn} from "node:child_process";
+import {copyPage} from "./import_map.mjs";
 
 const probeDir = dirname(fileURLToPath(import.meta.url));
+// Screenshots for the record land in screenshots/, or in $PROBE_SCREENSHOTS when it is set.
+const shotDir = process.env.PROBE_SCREENSHOTS ?? join(probeDir, "screenshots");
 const repoPrivJs = resolve(probeDir, "..");
 
 const args = process.argv.slice(2);
@@ -62,7 +65,7 @@ async function serve() {
   symlinkSync(repoPrivJs, join(root, "catalog"), "dir");
   mkdirSync(join(root, "fixtures"), {recursive: true});
   cpSync(join(probeDir, "fixtures"), join(root, "fixtures"), {recursive: true});
-  cpSync(join(probeDir, "links_probe.html"), join(root, "links_probe.html"));
+  copyPage(probeDir, root, "links_probe.html", nodeModules);
 
   const server = spawn("python3", ["-m", "http.server", String(port), "--directory", root], {
     stdio: "ignore",
@@ -255,16 +258,16 @@ async function main() {
       const detail = await page.evaluate(() => {
         const displays = window.__deepAll("ash-admin-field-display");
         const textOf = (label) =>
-          displays.find((d) => d.shadowRoot?.querySelector(".field-label")?.textContent.trim() === label);
+          displays.find((d) => (d.shadowRoot ?? d).querySelector(".field-label")?.textContent.trim() === label);
         const person = textOf("Person");
         const body = textOf("Body");
         return {
-          personLink: person?.shadowRoot?.querySelector(".am-link")?.textContent.trim(),
-          bodyItems: [...(body?.shadowRoot?.querySelectorAll("ul.am-list li") ?? [])].map((li) =>
+          personLink: (person?.shadowRoot ?? person)?.querySelector(".am-link")?.textContent.trim(),
+          bodyItems: [...((body?.shadowRoot ?? body)?.querySelectorAll("ul.am-list li") ?? [])].map((li) =>
             li.textContent.trim(),
           ),
           participants: [
-            ...(textOf("Participants")?.shadowRoot?.querySelectorAll(".am-link") ?? []),
+            ...((textOf("Participants")?.shadowRoot ?? textOf("Participants"))?.querySelectorAll(".am-link") ?? []),
           ].map((a) => a.textContent.trim()),
         };
       });
@@ -285,10 +288,10 @@ async function main() {
     await check("pager: windowed chips 1 … 3 4 5 … 7 with aria-current", async () => {
       const pager = await page.evaluate(() => {
         const host = window.__deepAll("ash-admin-pagination")[0];
-        const chips = [...host.shadowRoot.querySelectorAll(".pager-pages > *")].map((el) =>
+        const chips = [...(host.shadowRoot ?? host).querySelectorAll(".pager-pages > *")].map((el) =>
           el.textContent.trim(),
         );
-        const current = host.shadowRoot.querySelector('[aria-current="page"]')?.textContent.trim();
+        const current = (host.shadowRoot ?? host).querySelector('[aria-current="page"]')?.textContent.trim();
         return {chips, current};
       });
       expect(pager.chips, ["1", "…", "3", "4", "5", "…", "7"], "window");
@@ -299,7 +302,7 @@ async function main() {
       await page.evaluate(() => {
         window.__dispatched.length = 0;
         const host = window.__deepAll("ash-admin-pagination")[0];
-        [...host.shadowRoot.querySelectorAll("button.pager-chip")]
+        [...(host.shadowRoot ?? host).querySelectorAll("button.pager-chip")]
           .find((button) => button.textContent.trim() === "7")
           .click();
       });
@@ -315,7 +318,7 @@ async function main() {
       await page.evaluate(() => {
         window.__dispatched.length = 0;
         const host = window.__deepAll("ash-admin-pagination")[0];
-        [...host.shadowRoot.querySelectorAll("button")]
+        [...(host.shadowRoot ?? host).querySelectorAll("button")]
           .find((button) => button.textContent.includes("Previous"))
           .click();
       });
@@ -327,7 +330,7 @@ async function main() {
     await check("no console errors (paged case)", async () => {
       expect(page.__errors, [], "errors");
     });
-    await page.screenshot({path: join(probeDir, "screenshots", "links_paged.png"), fullPage: true});
+    await page.screenshot({path: join(shotDir, "links_paged.png"), fullPage: true});
     await page.close();
 
     /* --- sortable headers (1.7) ------------------------------------------- */
@@ -396,7 +399,7 @@ async function main() {
       expect(styles.headerBg, "rgb(10, 20, 30)", "header background token");
       expect(styles.successBg, "rgb(0, 200, 80)", "badge tone token");
     });
-    await page.screenshot({path: join(probeDir, "screenshots", "links_tokens.png"), fullPage: true});
+    await page.screenshot({path: join(shotDir, "links_tokens.png"), fullPage: true});
     await page.close();
   } finally {
     await browser.close();

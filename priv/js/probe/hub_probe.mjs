@@ -36,6 +36,7 @@ import {cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {dirname, join, resolve} from "node:path";
 import {spawn} from "node:child_process";
+import {copyPage} from "./import_map.mjs";
 
 const probeDir = dirname(fileURLToPath(import.meta.url));
 const repoPrivJs = resolve(probeDir, "..");
@@ -79,7 +80,7 @@ async function serve() {
   symlinkSync(repoPrivJs, join(root, "catalog"), "dir");
   mkdirSync(join(root, "fixtures"), {recursive: true});
   cpSync(join(probeDir, "fixtures"), join(root, "fixtures"), {recursive: true});
-  cpSync(join(probeDir, "hub_probe.html"), join(root, "hub_probe.html"));
+  copyPage(probeDir, root, "hub_probe.html", nodeModules);
 
   const server = spawn("python3", ["-m", "http.server", String(port), "--directory", root], {
     stdio: "ignore",
@@ -162,7 +163,7 @@ async function main() {
 
     const pickerText = (id) =>
       page.evaluate((target) => {
-        const host = window.__deepAll("ash-admin-choicepicker").find(
+        const host = window.__deepAll("ash-admin-filter-picker").find(
           (element) => element.context?.componentModel?.id === target,
         );
         return host ? window.__deepText(host) : null;
@@ -179,10 +180,10 @@ async function main() {
 
     await check("picking the group writes its leaves, and only them", async () => {
       await page.evaluate(() => {
-        const host = window.__deepAll("ash-admin-choicepicker").find(
+        const host = window.__deepAll("ash-admin-filter-picker").find(
           (element) => element.context?.componentModel?.id === "query_filter_status",
         );
-        host.shadowRoot.querySelector(".choice-group input").click();
+        (host.shadowRoot ?? host).querySelector(".choice-group input").click();
       });
       await page.waitForTimeout(200);
       const value = await page.evaluate(() => window.__surface.dataModel.get("/query/filters/status"));
@@ -197,8 +198,8 @@ async function main() {
     await check("the search box has the placeholder and keeps its label", async () => {
       const input = await page.evaluate(() => {
         const field = window.__deepAll("ash-admin-textfield")[0];
-        const el = field.shadowRoot.querySelector("input");
-        return {placeholder: el.placeholder, label: field.shadowRoot.querySelector("label")?.textContent};
+        const el = (field.shadowRoot ?? field).querySelector("input");
+        return {placeholder: el.placeholder, label: (field.shadowRoot ?? field).querySelector("label")?.textContent};
       });
       expect(input, {placeholder: "Search contracts or vendors", label: "Search"});
     });
@@ -273,7 +274,7 @@ async function main() {
     await check("searched for nothing: the no-results state with its clear action", async () => {
       const facts = await empty.evaluate(() => {
         const host = window.__deepAll("ash-admin-empty-state")[0];
-        const root = host.shadowRoot;
+        const root = host.shadowRoot ?? host;
         return {
           title: root.querySelector(".empty-title")?.textContent.trim(),
           message: root.querySelector(".empty-message")?.textContent.trim(),
@@ -290,7 +291,7 @@ async function main() {
     await check("the clear action clears search and filters, then sends the query", async () => {
       const before = await empty.evaluate(() => window.__dispatched.length);
       await empty.evaluate(() =>
-        window.__deepAll("ash-admin-empty-state")[0].shadowRoot.querySelector(".empty-action button").click(),
+        ((e) => e.shadowRoot ?? e)(window.__deepAll("ash-admin-empty-state")[0]).querySelector(".empty-action button").click(),
       );
       await empty.waitForTimeout(200);
       const sent = await empty.evaluate((n) => window.__dispatched.slice(n), before);

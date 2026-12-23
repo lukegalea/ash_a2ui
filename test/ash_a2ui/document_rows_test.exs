@@ -5,11 +5,9 @@ defmodule AshA2ui.DocumentRowsTest do
   `footer_note` and `footer_link` under its rows.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.Dynamic.Importer
@@ -17,7 +15,6 @@ defmodule AshA2ui.DocumentRowsTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       for resource <- [Appointment, Clinic, Owner], do: Ets.stop(resource)
     end)
 
@@ -33,7 +30,7 @@ defmodule AshA2ui.DocumentRowsTest do
   end
 
   defp build(catalog, owner) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(DocumentVisitsUI,
@@ -105,7 +102,7 @@ defmodule AshA2ui.DocumentRowsTest do
 
   describe "compile-time checks" do
     test "download without a link_url" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule DownloadWithoutUrl do
                  @moduledoc false
                  use AshA2ui.Standalone
@@ -126,7 +123,7 @@ defmodule AshA2ui.DocumentRowsTest do
     end
 
     test "a footer on a detail card" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule FooterOnDetail do
                  @moduledoc false
                  use AshA2ui.Standalone
@@ -150,7 +147,7 @@ defmodule AshA2ui.DocumentRowsTest do
     end
 
     test "a footer note the context's resource does not have" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule FooterUnknown do
                  @moduledoc false
                  use AshA2ui.Standalone

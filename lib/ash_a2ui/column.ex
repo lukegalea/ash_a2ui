@@ -2,12 +2,13 @@ defmodule AshA2ui.Column do
   @moduledoc """
   Target struct for the `column` DSL entity — how a `:table` component's
   data grid draws one field's cell beyond its value: a second line under
-  it (`subtitle`), a leading icon chosen per row (`icon`), a "+N more" tag
+  it (`subtitle`), a leading icon chosen per row (`icon`), a status tag
+  after it (`tag`), a "+N more" tag
   from a count (`more`), a detail line under it (`detail`) and a third line
   (`caption`).
 
-  The fields a column reads from (`subtitle`, `icon`, `more`, `detail`,
-  `detail_date`, `caption`) are table fields, so rows carry them; the data
+  The fields a column reads from (`subtitle`, `icon`, `tag`, `more`,
+  `detail`, `detail_date`, `caption`) are table fields, so rows carry them; the data
   grid draws them inside the column rather than as columns of their own.
   """
 
@@ -20,6 +21,7 @@ defmodule AshA2ui.Column do
     :name,
     :subtitle,
     :icon,
+    :tag,
     :more,
     :detail,
     :detail_date,
@@ -36,6 +38,8 @@ defmodule AshA2ui.Column do
     icon_names: [],
     icon_tones: [],
     icon_labels: [],
+    tag_labels: [],
+    tag_tones: [],
     detail_text: [],
     detail_icon_names: [],
     detail_icon_tones: [],
@@ -49,6 +53,9 @@ defmodule AshA2ui.Column do
           icon_names: keyword(atom),
           icon_tones: keyword(atom),
           icon_labels: keyword(String.t()),
+          tag: atom | nil,
+          tag_labels: keyword(String.t()),
+          tag_tones: keyword(atom),
           more: atom | nil,
           detail: atom | nil,
           detail_date: atom | nil,
@@ -67,19 +74,24 @@ defmodule AshA2ui.Column do
           more_noun: String.t() | nil
         }
 
-  @icons ~w(check x user_check user_x alert clock info refresh extend)a
+  @icons ~w(check x user_check user_x alert clock info refresh extend file file_pdf file_doc file_image chevron_right eye)a
 
   @doc """
   The icon vocabulary `icon_names` values are drawn from. Generic names;
-  each renderer maps them onto its own icon set.
+  each renderer maps them onto its own icon set. The file icons (`:file`,
+  `:file_pdf`, `:file_doc` for word-processing documents, `:file_image`)
+  mark a row's file by its kind. `:chevron_right` (admin catalog 3.35)
+  points on to a next step, as on a table's `primary_action` button;
+  `:eye` (3.39) marks a link that shows a record (a `row_link`'s
+  "Preview").
   """
   @spec icons() :: [atom]
   def icons, do: @icons
 
   @doc """
   The fields a column reads from besides its own: its subtitle, icon,
-  count, detail, detail date, detail help, values and caption fields, in
-  that order.
+  count, detail, detail date, detail help, values, caption and tag fields,
+  in that order.
   """
   @spec source_fields(t()) :: [atom]
   def source_fields(column) do
@@ -92,7 +104,8 @@ defmodule AshA2ui.Column do
         column.detail_date,
         Map.get(column, :detail_help),
         Map.get(column, :more_values),
-        Map.get(column, :caption)
+        Map.get(column, :caption),
+        Map.get(column, :tag)
       ],
       &is_nil/1
     )
@@ -130,7 +143,10 @@ defmodule AshA2ui.Column do
   `icon_names` entry matching the record's value), `"_icon_tone_<column>"`
   (the `icon_tones` entry, `"neutral"` when unmatched) and
   `"_icon_label_<column>"` (the `icon_labels` entry, else the humanized
-  value); a column with a `detail` adds `"_detail_<column>"` (the
+  value); a column with a `tag` adds `"_tag_<column>"` (the `tag_labels`
+  entry, else the humanized value; `""` for a nil or `""` value) and
+  `"_tag_tone_<column>"` (the `tag_tones` entry, `"neutral"` when
+  unmatched); a column with a `detail` adds `"_detail_<column>"` (the
   `detail_text` entry, with any `{date}` left for the renderer to fill)
   and, when it declares `detail_icon_names`, `"_detail_icon_<column>"` and
   `"_detail_icon_tone_<column>"` (the icon and tone for the line, picked
@@ -159,6 +175,7 @@ defmodule AshA2ui.Column do
 
   defp column_data(column, record, l10n) do
     icon_data(column, record, l10n) ++
+      tag_data(column, record, l10n) ++
       detail_data(column, record, l10n) ++
       more_values_data(column, record) ++ more_text_data(column, record, l10n)
   end
@@ -257,6 +274,28 @@ defmodule AshA2ui.Column do
 
   defp icon_label(column, value, _name, l10n),
     do: Label.translate(l10n, lookup(column.icon_labels, value) || Label.humanize(value))
+
+  # A tag is drawn for every value but an empty one: its words are the
+  # declared label, else the humanized value.
+  defp tag_data(column, record, l10n) do
+    case Map.get(column, :tag) do
+      nil ->
+        []
+
+      field ->
+        value = Map.get(record, field)
+
+        [
+          {"_tag_#{column.name}", tag_label(column, value, l10n)},
+          {"_tag_tone_#{column.name}", to_string(lookup(column.tag_tones, value) || :neutral)}
+        ]
+    end
+  end
+
+  defp tag_label(_column, value, _l10n) when value in [nil, ""], do: ""
+
+  defp tag_label(column, value, l10n),
+    do: Label.translate(l10n, lookup(column.tag_labels, value) || Label.humanize(value))
 
   defp detail_data(%{detail: nil}, _record, _l10n), do: []
 

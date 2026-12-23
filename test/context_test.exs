@@ -8,7 +8,7 @@ defmodule AshA2ui.ContextTest do
   validated against the vendored A2UI 1.0 JSON Schemas.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -508,7 +508,7 @@ defmodule AshA2ui.ContextTest do
 
       assert_all_valid(messages)
 
-      assert %{"title" => "Ada North checkup", "status" => "scheduled"} =
+      assert %{"title" => "Ada North checkup", "status" => "Scheduled"} =
                value_at(messages, "/detail/appointment")
 
       # The owner/clinic selections are untouched; no table filters on

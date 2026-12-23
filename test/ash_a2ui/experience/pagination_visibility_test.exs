@@ -5,7 +5,7 @@ defmodule AshA2ui.Experience.PaginationVisibilityTest do
   and the `_range_text` result range, plus the data-driven empty state.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Encoder
   alias AshA2ui.Experience

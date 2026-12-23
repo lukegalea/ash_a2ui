@@ -5,7 +5,7 @@ defmodule AshA2ui.DynamicLifecycleTest do
   runtime spec into a checked-in standalone DSL module.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Dynamic
   alias AshA2ui.Dynamic.Diff

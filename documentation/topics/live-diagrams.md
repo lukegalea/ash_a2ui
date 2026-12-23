@@ -129,16 +129,32 @@ Status styling uses the BPMN viewer's marker conventions:
 | Status | Style |
 |---|---|
 | `waiting` | dashed and hollow |
-| `executing` | pulses (no animation under reduced motion) |
+| `executing` | a ring that grows (none under reduced motion) |
 | `active` | solid |
 | `failed` | the danger fill |
-| `done` | muted |
+| `done` | an outline, without the fill |
+
+A badge's accessible name starts with its initials, then says what it marks: "AL, Ada
+Lovelace — Review (Waiting)".
 
 Tones color the fill and the ink. The pairs are the
 `--a2ui-marker-<tone>-background` and `--a2ui-marker-<tone>-color` tokens
 in `ash_a2ui_theme.css`, set for light and dark at a contrast of at least
 6.9:1. Override a tone with `--ash-admin-diagram-<tone>` and
 `--ash-admin-diagram-<tone>-ink`.
+
+The diagram itself is drawn in the page's colours, and again when its theme changes:
+
+| Token | Default | Colours |
+|---|---|---|
+| `--ash-admin-diagram-background` | the surface | the frame, and behind a label on a line |
+| `--ash-admin-diagram-node-background` | the sunken surface | nodes and notes |
+| `--ash-admin-diagram-node-border` | the strong border | their outline |
+| `--ash-admin-diagram-line` | the muted text | lines and arrow heads |
+
+Text takes the theme's text colour. A host that calls `mermaid.initialize` with a `theme`
+other than `"default"` keeps that theme for every diagram, and a diagram's own
+`%%{init: …}%%` applies to that diagram.
 
 ### Loading mermaid
 

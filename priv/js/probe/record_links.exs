@@ -4,28 +4,37 @@
 #
 # (run against a fresh test build — the link fixtures live in shared ETS).
 
+Code.require_file("recording.exs", __DIR__)
+alias AshA2ui.Probe.Recording
+
 alias AshA2ui.Test.Links.{Note, Participant, Person, NotesUI, PagedNotesUI}
 
 Application.put_env(:ash_a2ui, :catalog, :admin_v1)
 Application.put_env(:ash_a2ui, :open_surface_url, "/app/r/{surface}/{recordId}")
 
-ada = Ash.create!(Person, %{name: "Ada"}, authorize?: false)
-bob = Ash.create!(Person, %{name: "Bob"}, authorize?: false)
-hidden = Ash.create!(Person, %{name: "Hidden", visible: false}, authorize?: false)
+ada = Recording.create!(Person, %{name: "Ada"})
+bob = Recording.create!(Person, %{name: "Bob"})
+hidden = Recording.create!(Person, %{name: "Hidden", visible: false})
 
 kickoff =
-  Ash.create!(Note, %{title: "Kickoff", person_id: ada.id, subject_id: bob.id, amount: 1200,
-    status: :open, body: "- first point\n- second point\n- third point"}, authorize?: false)
+  Recording.create!(Note, %{
+    title: "Kickoff",
+    person_id: ada.id,
+    subject_id: bob.id,
+    amount: 1200,
+    status: :open,
+    body: "- first point\n- second point\n- third point"
+  })
 
-for p <- [ada, bob, hidden], do: Ash.create!(Participant, %{note_id: kickoff.id, person_id: p.id}, authorize?: false)
+for p <- [ada, bob, hidden],
+    do: Recording.create!(Participant, %{note_id: kickoff.id, person_id: p.id})
 
-Ash.create!(Note, %{title: "Retro", person_id: bob.id, amount: 7, status: :closed}, authorize?: false)
-for i <- 1..5, do: Ash.create!(Note, %{title: "Zz #{i}", amount: i}, authorize?: false)
+Recording.create!(Note, %{title: "Retro", person_id: bob.id, amount: 7, status: :closed})
+for i <- 1..5, do: Recording.create!(Note, %{title: "Zz #{i}", amount: i})
 
-out = "priv/js/probe/fixtures"
-write = fn name, messages -> File.write!(Path.join(out, name), Jason.encode!(%{messages: messages})) end
+write = fn name, messages -> Recording.write!(name, %{messages: messages}) end
 
-write.("links_payload.json", AshA2ui.Info.build_surface(NotesUI))
+write.("links_payload", AshA2ui.Info.build_surface(NotesUI))
 
 {:ok, select} =
   AshA2ui.ActionHandler.handle(NotesUI, %{
@@ -45,9 +54,9 @@ write.("links_payload.json", AshA2ui.Info.build_surface(NotesUI))
     }
   })
 
-write.("links_select_payload.json", select)
+write.("links_select_payload", select)
 
 # page 4 of 8 — the windowed pager shows 1 … 3 4 5 … 8
 paged = AshA2ui.Info.build_surface(PagedNotesUI, query_state: %{"page" => 4})
-write.("links_paged_payload.json", paged)
+write.("links_paged_payload", paged)
 IO.puts("recorded")

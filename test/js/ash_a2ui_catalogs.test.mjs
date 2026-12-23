@@ -306,7 +306,11 @@ test("a row action stays busy past the watchdog until the server's outcome", asy
     code: "TIMEOUT",
     functionCallId,
   });
-  assert.ok(gridElement._amBusyRowAction, "still busy: the server may still be running it");
+  // Catalog 3.86: the timeout answered the call with no batch to clear its
+  // scoped pending entry, so the hook clears it here — the button
+  // re-enables (the call is over), while the surface banner still says the
+  // server may still be running it.
+  assert.equal(gridElement._amBusyRowAction, null, "the timeout cleared the call's own pending entry");
 
   hook.processMessages([
     {
@@ -319,7 +323,7 @@ test("a row action stays busy past the watchdog until the server's outcome", asy
     },
   ]);
   await settle();
-  assert.equal(gridElement._amBusyRowAction, null, "the late outcome settles it");
+  assert.equal(gridElement._amBusyRowAction, null, "still settled");
 });
 
 test("a filterPicker renders on an admin surface with its hint", async () => {
@@ -458,8 +462,9 @@ test("a calendar move stays in flight until its own window arrives", async () =>
   assert.notEqual(calendar.calendarElement()?.getAttribute("month"), "2026-12-01");
 });
 
-// A basic-catalog prompt: a Modal whose Confirm sends `invoke`.
-function promptSurface(hook) {
+// A basic-catalog prompt: a Modal whose Confirm sends `invoke` (a bulk
+// action's prompt sends `bulk_invoke`).
+function promptSurface(hook, confirmAction = "invoke") {
   hook.processMessages([
     {
       version: "1.0",
@@ -490,7 +495,7 @@ function promptSurface(hook) {
               functionCall: {
                 "@call": "ashAction",
                 catalogId: ASH_A2UI_CATALOG_ID,
-                args: {name: "invoke", sourceComponentId: "confirm", context: {action: "delegate"}},
+                args: {name: confirmAction, sourceComponentId: "confirm", context: {action: "delegate"}},
               },
             },
           },
@@ -525,6 +530,35 @@ test("the prompt Modal closes on its invoke's success", async () => {
   hook.processMessages(answer(functionCallId, "success", "Delegated"));
   await settle();
   assert.equal(modal.isOpen, false);
+});
+
+test("a bulk action's prompt Modal closes when the run wrote every record", async () => {
+  const hook = mountHook({catalogs: [mergedCatalog], actionTimeoutMs: 0});
+  promptSurface(hook, "bulk_invoke");
+  const modal = await openPrompt(hook);
+
+  modal.querySelector(".a2ui-modal-content button:not(.a2ui-modal-close)").click();
+  await settle();
+  const {functionCallId} = sent(hook)[0].callAgentFunction;
+  hook.processMessages(answer(functionCallId, "success", "Approve: 3 of 3 selected records done."));
+  await settle();
+  assert.equal(modal.isOpen, false);
+});
+
+test("a bulk action's prompt Modal stays open on a partial run, with its line", async () => {
+  const hook = mountHook({catalogs: [mergedCatalog], actionTimeoutMs: 0});
+  promptSurface(hook, "bulk_invoke");
+  const modal = await openPrompt(hook);
+
+  modal.querySelector(".a2ui-modal-content button:not(.a2ui-modal-close)").click();
+  await settle();
+  const {functionCallId} = sent(hook)[0].callAgentFunction;
+  const line = "Approve: 2 of 3 selected records done; 1 refused.";
+  hook.processMessages(answer(functionCallId, "warning", line));
+  await settle();
+
+  assert.equal(modal.isOpen, true);
+  assert.equal(modal.querySelector(".ash-a2ui-prompt-error").textContent, line);
 });
 
 test("the prompt Modal shows the outcome of a failed invoke", async () => {
@@ -627,4 +661,16 @@ test("the Text element's skin selects the DOM the renderer draws", async () => {
     "a level-4 title takes no chip tone",
   );
   assert.ok(title.classList.contains("nb-title"));
+});
+
+test("a Button uses the page's font, and a theme can change its font and its press", () => {
+  const css = [customElements.get("ash-a2ui-button").styles]
+    .flat(Infinity)
+    .map((sheet) => (typeof sheet === "string" ? sheet : sheet.cssText ?? ""))
+    .join("\n");
+
+  assert.match(css, /font-family: var\(--a2ui-button-font-family, inherit\)/);
+  const presses = css.match(/transform: [^;]*translate\(4px, 4px\)[^;]*;/g);
+  assert.equal(presses.length, 3);
+  for (const press of presses) assert.match(press, /var\(--a2ui-button-press-transform, translate\(4px, 4px\)\)/);
 });

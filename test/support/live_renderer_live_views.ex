@@ -97,7 +97,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     def notify(message) do
-      case Application.get_env(:ash_a2ui, :live_renderer_test_listener) do
+      case ScopedEnv.get_env(:ash_a2ui, :live_renderer_test_listener) do
         pid when is_pid(pid) -> send(pid, message)
         _ -> :ok
       end
@@ -120,7 +120,17 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     def surface(ui, opts) do
       Fixtures.notify({:surface_fn, ui, opts})
-      Fixtures.surface_messages()
+
+      # The refresh-granularity tests set the fixture table's rows (see
+      # `data_model/2`); the surface starts with them, so a later refresh can
+      # find them and write only what changed.
+      case ScopedEnv.get_env(:ash_a2ui, :live_renderer_test_records) do
+        rows when is_list(rows) ->
+          [put_in(Fixtures.create_surface(), ["createSurface", "dataModel", "records"], rows)]
+
+        nil ->
+          Fixtures.surface_messages()
+      end
     end
 
     # A surface carrying the host page's values it was built with, at /page.
@@ -133,9 +143,22 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # The host page's values: the address the page is at.
     def page_values(socket), do: %{at: socket.assigns[:ash_a2ui_uri] || "mount"}
 
+    # A flow's page values: `from_source` while the address carries `from=`.
+    def flow_page_values(socket) do
+      uri = socket.assigns[:ash_a2ui_uri] || ""
+      %{from_source: if(String.contains?(uri, "from="), do: "q-17")}
+    end
+
     def data_model(ui, opts) do
       Fixtures.notify({:data_model_fn, ui, opts})
-      Fixtures.update_data_model()
+
+      # The refresh-granularity tests set this to the fixture table's rows
+      # (read back in the test process — Minimal's ETS table is private)
+      # so a refresh reflects an `Ash.update!/2` one row changed.
+      case ScopedEnv.get_env(:ash_a2ui, :live_renderer_test_records) do
+        rows when is_list(rows) -> Fixtures.write("/", %{"records" => rows})
+        nil -> Fixtures.update_data_model()
+      end
     end
 
     # A document pane's surface (VisitDocumentUI): the visit's record at
@@ -155,7 +178,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp visit_detail do
       document =
-        Application.get_env(:ash_a2ui, :live_renderer_test_document, %{
+        ScopedEnv.get_env(:ash_a2ui, :live_renderer_test_document, %{
           "src" => "/referrals/1/file",
           "fileName" => "referral.pdf",
           "regions" => []
@@ -181,6 +204,27 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           }
         } ->
           {:ok, [Fixtures.download_call(call_id)]}
+
+        # A write that holds its lane until the test releases it.
+        %{
+          "callAgentFunction" => %{
+            "callFunction" => %{"args" => %{"context" => %{"hold" => true}}}
+          }
+        } ->
+          Fixtures.notify({:held, self()})
+
+          receive do
+            :release -> {:ok, Fixtures.action_ok_messages()}
+          end
+
+        # A preview that takes as long as the test says.
+        %{"callAgentFunction" => %{"callFunction" => %{"args" => %{"name" => "act_effects"}}}} ->
+          Fixtures.notify({:preview, self()})
+
+          receive do
+            {:answer, messages} -> {:ok, messages}
+            :fail -> raise "the preview failed"
+          end
 
         %{"callAgentFunction" => _call} ->
           {:ok, Fixtures.action_ok_messages()}
@@ -235,6 +279,24 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     # Reference-link navigation callback (`open_surface:`).
+    # An editable document's submit result, handed on by
+    # `:on_document_submit`: notified, and a created record opened.
+    def document_submitted(result, document, socket) do
+      Fixtures.notify({:document_submitted, result, document})
+
+      case result do
+        %{"id" => id} -> Phoenix.LiveView.push_navigate(socket, to: "/agreements/#{id}")
+        _other -> socket
+      end
+    end
+
+    # A form's submit result, handed on by `:on_form_submit`: notified, and
+    # the host's own outcome assigned.
+    def form_submitted(record, action, socket) do
+      Fixtures.notify({:form_submitted, record, action})
+      Phoenix.Component.assign(socket, :submitted, record.__metadata__[:outcome])
+    end
+
     def open_surface(args, socket) do
       Fixtures.notify({:open_surface, args})
       {:noreply, socket}
@@ -357,7 +419,15 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # Real defaults against the query-enabled fixture, proving the "query"
     # action needs no LiveRenderer changes: it flows through the same
     # "a2ui:message" event into AshA2ui.ActionHandler.handle/3.
-    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.Paginated
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.PageItem
+  end
+
+  defmodule AshA2ui.Test.QueryUrlLive do
+    @moduledoc false
+
+    # Real defaults against the query-enabled fixture, keeping the URL's q
+    # params in step with the /query state.
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.PageItem, query_in_url: true
   end
 
   defmodule AshA2ui.Test.QueryPubsubLive do
@@ -367,8 +437,36 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # PubSub-driven refresh re-runs the client's last query state instead of
     # resetting the surface to the query defaults.
     use AshA2ui.LiveRenderer,
-      ui: AshA2ui.Test.Paginated,
+      ui: AshA2ui.Test.PageItem,
       pubsub: [module: AshA2ui.Test.PubSub, topics: ["ash_a2ui_test:paginated"]]
+  end
+
+  defmodule AshA2ui.Test.DeskLive do
+    @moduledoc false
+
+    # Real defaults over the desk's shared records, on the page's own surface
+    # and on one beside it, so that a refresh finds a person at work on either.
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.Desk.ItemsUI,
+      surfaces: [steps: [ui: AshA2ui.Test.Desk.ItemStepsUI]],
+      actor_fn: fn _socket -> %{id: "ada"} end,
+      pubsub: [module: AshA2ui.Test.PubSub, topics: ["desk"]]
+  end
+
+  defmodule AshA2ui.Test.BoardCellsLive do
+    @moduledoc false
+
+    # Real defaults against a swimlaned board in shared ETS, one topic per
+    # cell, published by the resource's own notifier.
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.CountedBoardUI,
+      actor_fn: fn _socket -> %{id: "ada"} end,
+      tenant_fn: fn _socket -> "north" end,
+      pubsub: [
+        module: AshA2ui.Test.PubSub,
+        topics: ["counted:all"],
+        cell_topics: [board: ["counted", :stage, :role]]
+      ]
   end
 
   defmodule AshA2ui.Test.MultiTableLive do
@@ -377,7 +475,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # Real defaults against the multi-table fixture: PubSub refreshes must
     # rebuild the data model for every table.
     use AshA2ui.LiveRenderer,
-      ui: AshA2ui.Test.ReviewItem,
+      ui: AshA2ui.Test.PageReviewItem,
       pubsub: [module: AshA2ui.Test.PubSub, topics: ["ash_a2ui_test:review"]]
   end
 
@@ -448,6 +546,24 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       data_model_fn: &Stubs.document_data_model/2
   end
 
+  defmodule AshA2ui.Test.FilledDraftLive do
+    @moduledoc false
+
+    # Unstubbed: a document pane that opens by default on a draft whose
+    # values were filled into it (`shown_when`, catalog 3.94), over a shared
+    # table, the draft named in the address (`?ctx[draft]=<id>`).
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.FilledDraftUI, deep_link: true
+  end
+
+  defmodule AshA2ui.Test.ReportDeepLinkLive do
+    @moduledoc false
+
+    # Unstubbed: the real Info build and ActionHandler over the report
+    # fixture, so a `?report[...]` deep link fills in and runs the report the
+    # way a Run click does.
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.CountReportUI
+  end
+
   defmodule AshA2ui.Test.OpenSurfaceCallbackLive do
     @moduledoc false
 
@@ -457,6 +573,47 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       ui: AshA2ui.Test.MinimalUI,
       open_surface: &Stubs.open_surface/2,
       surface_fn: &Stubs.surface/2
+  end
+
+  defmodule AshA2ui.Test.DocumentSubmitLive do
+    @moduledoc false
+
+    # An editable document whose successful submit opens the record it made.
+    alias AshA2ui.Test.LiveRendererStubs, as: Stubs
+
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.AgreementDocumentUI,
+      on_document_submit: &Stubs.document_submitted/3
+  end
+
+  defmodule AshA2ui.Test.HostInputsLive do
+    @moduledoc false
+
+    # A form whose action gets an input from the host page (`inputs_fn`).
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.ReceiptUI,
+      inputs_fn: &__MODULE__.inputs/1
+
+    def inputs(_socket), do: %{file_receipt: %{channel: "live-page"}}
+  end
+
+  defmodule AshA2ui.Test.FormSubmitLive do
+    @moduledoc false
+
+    # A form whose successful submit hands the host its record.
+    alias AshA2ui.Test.LiveRendererStubs, as: Stubs
+
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.SignupUI,
+      on_form_submit: &Stubs.form_submitted/3
+  end
+
+  defmodule AshA2ui.Test.PacketLive do
+    @moduledoc false
+
+    # A form whose fields take files (AshA2ui.Upload), through LiveView's
+    # own uploads.
+    use AshA2ui.LiveRenderer, ui: AshA2ui.Test.PacketUI
   end
 
   defmodule AshA2ui.Test.SurfacesLive do
@@ -492,6 +649,36 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       locale_fn: &Stubs.pseudo_locale/1,
       gettext_fn: {AshA2ui.Test.PseudoLocale, :translate},
       surface_fn: &Stubs.surface/2,
+      action_fn: &Stubs.action/3
+  end
+
+  defmodule AshA2ui.Test.TitledLive do
+    @moduledoc false
+
+    alias AshA2ui.Test.LiveRendererStubs, as: Stubs
+
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.MinimalUI,
+      surface_fn: &Stubs.surface/2,
+      action_fn: &Stubs.action/3
+
+    # A host that names the page itself.
+    def mount(params, session, socket) do
+      socket = Phoenix.Component.assign(socket, :page_title, "The host's own title")
+      AshA2ui.LiveRenderer.mount(__ash_a2ui_config__(), params, session, socket)
+    end
+  end
+
+  defmodule AshA2ui.Test.FlowValuesLive do
+    @moduledoc false
+
+    alias AshA2ui.Test.LiveRendererStubs, as: Stubs
+
+    use AshA2ui.LiveRenderer,
+      ui: AshA2ui.Test.DossierFlowUI,
+      deep_link: true,
+      page_fn: &Stubs.flow_page_values/1,
+      surface_fn: &Stubs.page_surface/2,
       action_fn: &Stubs.action/3
   end
 

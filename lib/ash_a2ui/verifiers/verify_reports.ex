@@ -52,7 +52,8 @@ defmodule AshA2ui.Verifiers.VerifyReports do
   defp verify_report_options_placement(components, module) do
     case Enum.find(
            components,
-           &(&1.name != :report and (&1.action || &1.params || &1.param_placeholders))
+           &(&1.name not in [:report, :chart] and
+               (&1.action || &1.params || &1.param_placeholders))
          ) do
       nil ->
         :ok
@@ -66,7 +67,7 @@ defmodule AshA2ui.Verifiers.VerifyReports do
            path: [:a2ui, :component, key],
            message:
              "component #{inspect(key)} cannot declare `action`/`params`/`param_placeholders`: they are " <>
-               ":report component options"
+               ":report or :chart component options"
          )}
     end
   end

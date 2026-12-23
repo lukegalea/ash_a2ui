@@ -32,3 +32,8 @@ ash_a2ui-*.tar
 
 # The @a2ui runtime the node tests drive (npm ci --prefix test/js).
 /test/js/node_modules/
+
+# devenv and direnv state.
+.devenv*
+.direnv/
+/devenv.local.nix

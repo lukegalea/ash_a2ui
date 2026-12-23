@@ -17,7 +17,9 @@ defmodule AshA2ui.RecordPageTest do
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
   alias AshA2ui.Gettext.Metadata
-  alias AshA2ui.Test.{Dossier, DossierPageUI, Messages, SchemaHelper}
+  alias AshA2ui.Test.{Dossier, DossierActsUI, DossierAiAlertUI, DossierPageUI, Messages}
+  alias AshA2ui.Test.HostWord.AccountUI
+  alias AshA2ui.Test.SchemaHelper
 
   @manager %{id: "m1", role: :manager}
   @clerk %{id: "c1", role: :clerk}
@@ -46,7 +48,7 @@ defmodule AshA2ui.RecordPageTest do
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(
-        DossierPageUI,
+        Keyword.get(opts, :ui, DossierPageUI),
         [actor: Keyword.get(opts, :actor, @manager), context_state: selection(dossier)] ++
           Keyword.take(opts, [:page, :as_of])
       )
@@ -67,7 +69,7 @@ defmodule AshA2ui.RecordPageTest do
     }
 
     ActionHandler.handle(
-      DossierPageUI,
+      Keyword.get(opts, :ui, DossierPageUI),
       Messages.call("page_action", "dossier_page", context),
       [actor: Keyword.get(opts, :actor, @manager)] ++ Keyword.take(opts, [:as_of])
     )
@@ -210,6 +212,27 @@ defmodule AshA2ui.RecordPageTest do
       assert model["detail"]["dossier"]["closed?"] == true
     end
 
+    test "an :ai alert is an alertBanner with the ai variant (3.32)", %{dossier: dossier} do
+      Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+
+      [%{"createSurface" => surface} = message] =
+        AshA2ui.Info.build_surface(DossierAiAlertUI,
+          actor: @manager,
+          context_state: selection(dossier)
+        )
+
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+      assert Enum.find(surface["components"], &(&1["id"] == "detail_filled")) == %{
+               "id" => "detail_filled",
+               "component" => "alertBanner",
+               "variant" => "ai",
+               "layout" => "inline",
+               "title" => "These values were filled in for you",
+               "message" => %{"@path" => "/detail/dossier/notes"}
+             }
+    end
+
     test "an alert infers no field rows: its record reads only what the alert names",
          %{dossier: dossier} do
       {components, _model} = surface(:admin_v1, dossier)
@@ -305,6 +328,35 @@ defmodule AshA2ui.RecordPageTest do
     end
   end
 
+  describe "a header button of an action that shows by a rule" do
+    test "is offered while the rule holds on the record", %{dossier: dossier} do
+      {_components, model} = surface(:admin_v1, dossier, ui: DossierActsUI)
+
+      assert %{"_header_action_close" => true, "_header_action_reopen" => false} =
+               model["detail"]["dossier"]
+
+      closed = Ash.update!(dossier, %{state: :closed}, authorize?: false)
+      {_components, model} = surface(:admin_v1, closed, ui: DossierActsUI)
+
+      assert %{"_header_action_close" => false, "_header_action_reopen" => true} =
+               model["detail"]["dossier"]
+
+      # The rule does not stand in for the policy.
+      {_components, model} = surface(:admin_v1, dossier, ui: DossierActsUI, actor: @clerk)
+      assert model["detail"]["dossier"]["_header_action_close"] == false
+    end
+
+    test "is refused while the rule does not hold", %{dossier: dossier} do
+      assert {:error, _messages} = page_action(dossier, "reopen", ui: DossierActsUI)
+      assert state(dossier) == :open
+
+      closed = Ash.update!(dossier, %{state: :closed}, authorize?: false)
+      assert {:error, _messages} = page_action(closed, "close", ui: DossierActsUI)
+      assert {:ok, _messages} = page_action(closed, "reopen", ui: DossierActsUI)
+      assert state(dossier) == :open
+    end
+  end
+
   test "the metadata template collects the header's, the nav's and the alert's words" do
     keys = Metadata.surface_messages(DossierPageUI) |> Enum.map(&elem(&1, 1))
 
@@ -322,6 +374,16 @@ defmodule AshA2ui.RecordPageTest do
         ] do
       assert text in keys, "#{text} is not collected"
     end
+  end
+
+  test "a small word over the title says what kind of record the page is of" do
+    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    [message] = AshA2ui.Info.build_surface(AccountUI, authorize?: false)
+    SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+
+    components = message["createSurface"]["components"]
+    assert %{"eyebrow" => "Account"} = Enum.find(components, &(&1["component"] == "entityPage"))
+    assert "Account" in (AccountUI |> Metadata.surface_messages() |> Enum.map(&elem(&1, 1)))
   end
 
   describe "compile-time checks" do
@@ -353,6 +415,26 @@ defmodule AshA2ui.RecordPageTest do
           end
         )
       end)
+    end
+
+    test "two small words over one title" do
+      body =
+        quote do
+          page_header do
+            context :dossier
+            title :name
+            eyebrow("Dossier")
+          end
+
+          flow_progress do
+            current :two
+            step_eyebrow true
+            flow_step(:one, label: "One")
+            flow_step(:two, label: "Two")
+          end
+        end
+
+      assert compile("TwoEyebrows", body) =~ "in the place of the header's: keep one"
     end
 
     test "a header field that is not a field of the context's record" do

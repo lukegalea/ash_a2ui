@@ -8,32 +8,30 @@
 # `link_buttons_select` reply fills the link-aware detail. Driven by
 # priv/js/probe/link_buttons_probe.mjs.
 
+Code.require_file("recording.exs", __DIR__)
+alias AshA2ui.Probe.Recording
+
 alias AshA2ui.Test.Links.{Note, Participant, Person, NotesUI}
 
 Application.delete_env(:ash_a2ui, :catalog)
 
-ada = Ash.create!(Person, %{name: "Ada"}, authorize?: false)
-bob = Ash.create!(Person, %{name: "Bob"}, authorize?: false)
+ada = Recording.create!(Person, %{name: "Ada"})
+bob = Recording.create!(Person, %{name: "Bob"})
 
 kickoff =
-  Ash.create!(
+  Recording.create!(
     Note,
-    %{title: "Kickoff", person_id: ada.id, subject_id: bob.id, amount: 1200, status: :open},
-    authorize?: false
+    %{title: "Kickoff", person_id: ada.id, subject_id: bob.id, amount: 1200, status: :open}
   )
 
 for p <- [ada, bob],
-    do: Ash.create!(Participant, %{note_id: kickoff.id, person_id: p.id}, authorize?: false)
+    do: Recording.create!(Participant, %{note_id: kickoff.id, person_id: p.id})
 
-Ash.create!(Note, %{title: "Unlinked", amount: 7, status: :closed}, authorize?: false)
+Recording.create!(Note, %{title: "Unlinked", amount: 7, status: :closed})
 
-out = "priv/js/probe/fixtures"
+write = fn name, messages -> Recording.write!(name, %{messages: messages}) end
 
-write = fn name, messages ->
-  File.write!(Path.join(out, name), Jason.encode!(%{messages: messages}))
-end
-
-write.("link_buttons_payload.json", AshA2ui.Info.build_surface(NotesUI, link_buttons: true))
+write.("link_buttons_payload", AshA2ui.Info.build_surface(NotesUI, link_buttons: true))
 
 {:ok, select} =
   AshA2ui.ActionHandler.handle(
@@ -49,13 +47,12 @@ write.("link_buttons_payload.json", AshA2ui.Info.build_surface(NotesUI, link_but
           "args" => %{
             "name" => "context_select",
             "sourceComponentId" => "data_grid",
-            "context" => %{"context" => "note", "value" => kickoff.id
+            "context" => %{"context" => "note", "value" => kickoff.id}
           }
         }
-      }
       }
     }
   )
 
-write.("link_buttons_select_payload.json", select)
+write.("link_buttons_select_payload", select)
 IO.puts("recorded")

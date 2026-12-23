@@ -7,7 +7,7 @@ defmodule AshA2ui.Calendar.CalendarPresetTest do
   filters.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

@@ -1,0 +1,136 @@
+{
+  "status": {
+    "stage": "early",
+    "note": "0.1.0, git only, no release tag. APIs may change until v0.1.0 is tagged."
+  },
+  "spectrum": {
+    "rung": "schema",
+    "note": "A surface is declared and verified. A spec that a model composes passes the same verifiers."
+  },
+  "links": {
+    "domain_map": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/DOMAIN-MAP.md",
+    "spectrum": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/manifesto/08-models-observe-declarations-decide.md#the-spectrum"
+  },
+  "works_with": [
+    {
+      "package": "phoenix_live_view",
+      "enables": "A LiveView that draws a surface, routes its actions and refreshes it from PubSub.",
+      "evidence": "lib/ash_a2ui/live_renderer.ex"
+    },
+    {
+      "package": "ash_state_machine",
+      "enables": "A resource's state machine drawn on the canvas graph.",
+      "evidence": "lib/ash_a2ui/canvas/graph/builder.ex"
+    },
+    {
+      "package": "ash_journeys",
+      "enables": "A tour of a surface, built by the host from a journey and played in the browser.",
+      "evidence": "priv/js/ash_a2ui_tour.js"
+    },
+    {
+      "package": "ash_judgments",
+      "enables": "Screens for verdicts, band tables, certifications, calibration and facts.",
+      "evidence": "lib/ash_a2ui/standalone.ex"
+    },
+    {
+      "package": "ash_operations",
+      "enables": "Screens for webhook deliveries: table, detail and report.",
+      "evidence": "lib/ash_a2ui/standalone.ex"
+    },
+    {
+      "package": "ash_ontology",
+      "enables": "A screen over the generated description of your resources.",
+      "evidence": "lib/ash_a2ui/standalone.ex"
+    },
+    {
+      "package": "kino_ash",
+      "enables": "A surface shown in a Livebook notebook.",
+      "evidence": "lib/ash_a2ui/info.ex"
+    }
+  ],
+  "surfaces": [
+    {
+      "name": "`a2ui` block and `AshA2ui.Standalone`",
+      "kind": "DSL: tables, forms, fields, queries, actions",
+      "evidence": "lib/ash_a2ui/standalone.ex"
+    },
+    {
+      "name": "`AshA2ui.Info.build_surface/2`",
+      "kind": "function: the message list",
+      "evidence": "lib/ash_a2ui/info.ex"
+    },
+    {
+      "name": "`AshA2ui.ActionHandler`",
+      "kind": "function: client messages into Ash actions",
+      "evidence": "lib/ash_a2ui/action_handler.ex"
+    },
+    {
+      "name": "`AshA2ui.LiveRenderer`",
+      "kind": "LiveView transport",
+      "evidence": "lib/ash_a2ui/live_renderer.ex"
+    },
+    {
+      "name": "`AshA2ui.Dynamic`",
+      "kind": "surfaces composed at run time from a JSON spec",
+      "evidence": "lib/ash_a2ui/dynamic.ex"
+    },
+    {
+      "name": "`priv/js`",
+      "kind": "hooks, catalogs, theme and tour player",
+      "evidence": "priv/js/hooks.js"
+    },
+    {
+      "name": "`mix ash_a2ui.*`",
+      "kind": "mix tasks: install and gettext",
+      "evidence": "lib/mix/tasks/ash_a2ui.install.ex"
+    }
+  ],
+  "journeys": [
+    {
+      "title": "Approve a waiting task",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/approve_a_waiting_task.md"
+    },
+    {
+      "title": "See why a control is breached",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/see_why_a_control_is_breached.md"
+    },
+    {
+      "title": "Check an agent's mission",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/check_an_agents_mission.md"
+    },
+    {
+      "title": "Work with the old system's people",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/work_with_the_old_systems_people.md"
+    },
+    {
+      "title": "Read an uncertain judgment",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/read_an_uncertain_judgment.md"
+    },
+    {
+      "title": "Acknowledge a policy",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/acknowledge_a_policy.md"
+    }
+  ],
+  "figures": [
+    {
+      "path": "priv/js/probe/screenshots/adoption_admin.png",
+      "alt": "A Job surface: a read-only View Job panel, a Create Job button, and a table of jobs with status, priority and row actions"
+    },
+    {
+      "path": "priv/js/probe/screenshots/calendar_admin.png",
+      "alt": "An Event surface: a status filter, a month calendar with marked days, and a table of the selected day's events"
+    },
+    {
+      "path": "priv/js/probe/screenshots/document_pane.png",
+      "alt": "An Appointment surface: record fields marked Not reviewed with page links, beside page 2 of a PDF with the matching text highlighted"
+    }
+  ],
+  "example": "test/ash_a2ui_test.exs",
+  "limits": [
+    "It is not on Hex, and the Hex release waits for an `@a2ui` npm release. Until then you build the renderer from upstream source.",
+    "It draws nothing by itself. The host supplies the actor, the JavaScript bundle with the renderer, and the styling.",
+    "Under the admin catalog, sections, reports, nested forms, bulk actions, wizard steps and boards still use basic components.",
+    "Nested forms do not edit join-row fields of a `many_to_many`, and do not nest recursively.",
+    "There is no A2A or raw WebSocket transport."
+  ]
+}

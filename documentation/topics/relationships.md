@@ -437,12 +437,13 @@ primary-coloured underline and a focus ring, with no button box. A stock basic-c
 own borderless Button: the browser's button font and the
 `--a2ui-color-on-secondary` text colour.
 
-One limitation: the Button sits in the row template, so every row gets
-it, including rows with no link for that field (a nil reference, or a
-target the authorized load pruned). On those rows `_links/<field>` is
-absent, the Button sends no surface, and the handler acknowledges it
-without navigating — a control that does nothing, usually around an
-empty value. The basic catalog has no per-row conditional to avoid it.
+The Button sits in the row template, so every row gets it, including rows
+with no link for that field (a nil reference, or a target the authorized
+load pruned), where `_links/<field>` is absent. The merged catalog draws
+the value alone there, as a cell without a link does, and nothing where
+there is no value. A stock basic-catalog renderer draws the Button, which
+sends no surface: the handler acknowledges it without navigating. The basic
+catalog has no per-row conditional to avoid it.
 
 ## Deferred (roadmap)
 

@@ -21,6 +21,7 @@ defmodule AshA2ui.Masked do
 
   import AshA2ui.Gettext, only: [msg: 1]
 
+  alias Ash.Resource.Info, as: ResourceInfo
   alias AshA2ui.L10n
 
   @doc "Whether `value` is a field the actor's field policies forbid."
@@ -69,4 +70,29 @@ defmodule AshA2ui.Masked do
       related -> forbidden_source?(related, rest)
     end
   end
+
+  @doc """
+  Whether a `source` field has no value for a reason that its `record` does not
+  give: a step that was not read, or a related record that the record names and
+  that was not found. That is one its reader may not see, or one that is gone.
+  A record that names none has none.
+  """
+  @spec unread_source?(Ash.Resource.record(), [atom]) :: boolean
+  def unread_source?(record, [attribute]),
+    do: match?(%{^attribute => %Ash.NotLoaded{}}, record)
+
+  def unread_source?(%resource{} = record, [name | rest]) do
+    case Map.get(record, name) do
+      %Ash.NotLoaded{} -> true
+      %Ash.ForbiddenField{} -> false
+      nil -> names_one?(record, ResourceInfo.relationship(resource, name))
+      related -> unread_source?(related, rest)
+    end
+  end
+
+  defp names_one?(record, %{type: :belongs_to, source_attribute: attribute}),
+    do: not is_nil(Map.get(record, attribute))
+
+  # Nothing in the record says whether there is one.
+  defp names_one?(_record, _relationship), do: true
 end

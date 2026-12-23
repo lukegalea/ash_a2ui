@@ -41,8 +41,11 @@ import {cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {dirname, join, resolve} from "node:path";
 import {spawn} from "node:child_process";
+import {copyPage} from "./import_map.mjs";
 
 const probeDir = dirname(fileURLToPath(import.meta.url));
+// Screenshots for the record land in screenshots/, or in $PROBE_SCREENSHOTS when it is set.
+const shotDir = process.env.PROBE_SCREENSHOTS ?? join(probeDir, "screenshots");
 const repoPrivJs = resolve(probeDir, "..");
 
 const args = process.argv.slice(2);
@@ -88,7 +91,7 @@ async function serve() {
   symlinkSync(repoPrivJs, join(root, "catalog"), "dir");
   mkdirSync(join(root, "fixtures"), {recursive: true});
   cpSync(join(probeDir, "fixtures"), join(root, "fixtures"), {recursive: true});
-  cpSync(join(probeDir, "swimlanes_probe.html"), join(root, "swimlanes_probe.html"));
+  copyPage(probeDir, root, "swimlanes_probe.html", nodeModules);
 
   const server = spawn("python3", ["-m", "http.server", String(port), "--directory", root], {
     stdio: "ignore",
@@ -312,7 +315,7 @@ async function main() {
       await check(`no console errors (swimlanes, ash, ${scheme})`, async () => {
         expect(page.__errors, [], "errors");
       });
-      await page.screenshot({path: join(probeDir, "screenshots", `swimlanes_ash_${scheme}.png`), fullPage: true});
+      await page.screenshot({path: join(shotDir, `swimlanes_ash_${scheme}.png`), fullPage: true});
       await page.close();
     }
 
@@ -338,7 +341,7 @@ async function main() {
     await check("no console errors (swimlanes, stock)", async () => {
       expect(page.__errors, [], "errors");
     });
-    await page.screenshot({path: join(probeDir, "screenshots", "swimlanes_stock.png"), fullPage: true});
+    await page.screenshot({path: join(shotDir, "swimlanes_stock.png"), fullPage: true});
     await page.close();
   } finally {
     await browser.close();

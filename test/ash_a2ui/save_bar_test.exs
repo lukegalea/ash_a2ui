@@ -7,19 +7,24 @@ defmodule AshA2ui.SaveBarTest do
   the save bar `confirm`'s `then_action` after them on `"then"`.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
-  alias AshA2ui.Test.{Messages, SchemaHelper, Statement, StatementEditUI}
+
+  alias AshA2ui.Test.{
+    Messages,
+    SchemaHelper,
+    Statement,
+    StatementDraftUI,
+    StatementEditUI,
+    StatementSavedMessageUI
+  }
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Statement)
     end)
 
@@ -34,11 +39,11 @@ defmodule AshA2ui.SaveBarTest do
   defp contexts(statement),
     do: %{"statement" => %{"value" => statement.id, "label" => statement.title}}
 
-  defp surface(catalog, statement) do
-    Application.put_env(:ash_a2ui, :catalog, catalog)
+  defp surface(catalog, statement, ui \\ StatementEditUI) do
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
 
     [%{"createSurface" => surface} = message] =
-      AshA2ui.Info.build_surface(StatementEditUI,
+      AshA2ui.Info.build_surface(ui,
         authorize?: false,
         context_state: %{
           "statement" => %{"search" => "", "value" => statement.id, "label" => "x"}
@@ -52,7 +57,7 @@ defmodule AshA2ui.SaveBarTest do
   end
 
   defp save(statement, values, opts \\ []) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     edits =
       Keyword.get(opts, :edits, %{
@@ -317,7 +322,7 @@ defmodule AshA2ui.SaveBarTest do
   describe "the verifiers" do
     test "an editable detail card needs a save bar" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule EditableWithoutBar do
             @moduledoc false
             use AshA2ui.Standalone
@@ -348,7 +353,7 @@ defmodule AshA2ui.SaveBarTest do
 
     test "an edited attribute the update action does not accept does not compile cleanly" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule EditableNotAccepted do
             @moduledoc false
             use AshA2ui.Standalone
@@ -385,7 +390,7 @@ defmodule AshA2ui.SaveBarTest do
 
     test "a confirm's then_action must be an update action of the bar's record" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BarThenUnknown do
             @moduledoc false
             use AshA2ui.Standalone
@@ -425,7 +430,7 @@ defmodule AshA2ui.SaveBarTest do
 
     test "show_while_waiting names a field of the bar's record" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule BarShowUnknown do
             @moduledoc false
             use AshA2ui.Standalone
@@ -495,6 +500,551 @@ defmodule AshA2ui.SaveBarTest do
       assert bar.status_reviewed == nil and bar.status_reviewed_one == nil
       assert AshA2ui.SaveBar.show_field(AshA2ui.Info.save_bar(BarShowAlways)) == nil
       assert AshA2ui.Info.save_bar(StatementEditUI).show_while_waiting == :correctable
+    end
+  end
+
+  describe "catalog 3.93: a bar kept on a record being drafted, and a leave guard" do
+    test "the bar says it stays on the record where its field holds, with its saved words",
+         %{statement: statement} do
+      {components, detail} = surface(:admin_v1, statement, StatementDraftUI)
+      bar = components["save_bar"]
+
+      assert bar["showAlways"] == "drafting"
+      assert bar["messageSaved"] == "All changes saved"
+      assert bar["message"] == "You have unsaved changes"
+      # the record carries the field keeping it up, read with the bar's record
+      assert detail["drafting"] == true
+
+      reviewed = Ash.update!(statement, %{}, action: :review, authorize?: false)
+      {_components, detail} = surface(:admin_v1, reviewed, StatementDraftUI)
+      assert detail["drafting"] == false
+    end
+
+    test "the leave guard is sent with the bar, its choices worded by the library by default",
+         %{statement: statement} do
+      {components, _detail} = surface(:admin_v1, statement, StatementDraftUI)
+
+      assert components["save_bar"]["leaveGuard"] == %{
+               "title" => "Leave without saving?",
+               "body" => "Your changes to this statement will be lost.",
+               "keepLabel" => "Keep editing",
+               "discardLabel" => "Discard and leave"
+             }
+    end
+
+    test "a bar declaring neither sends neither", %{statement: statement} do
+      {components, _detail} = surface(:admin_v1, statement)
+      bar = components["save_bar"]
+
+      refute Map.has_key?(bar, "showAlways")
+      refute Map.has_key?(bar, "messageSaved")
+      refute Map.has_key?(bar, "leaveGuard")
+    end
+
+    test "show_always true keeps the bar on every record, with the library's saved words",
+         %{statement: statement} do
+      defmodule BarAlwaysOn do
+        @moduledoc false
+        use AshA2ui.Standalone
+
+        a2ui do
+          for_resource AshA2ui.Test.Statement
+
+          context :statement do
+            resource AshA2ui.Test.Statement
+            picker false
+          end
+
+          component :detail, :facts do
+            context :statement
+            fields [:title]
+
+            editable do
+              fields [:title]
+              update_action :correct
+            end
+          end
+
+          save_bar do
+            context :statement
+            show_always(true)
+
+            leave_guard do
+              title "Leave?"
+              keep_label "Stay"
+              discard_label "Leave anyway"
+            end
+          end
+        end
+      end
+
+      bar = AshA2ui.Info.save_bar(BarAlwaysOn)
+      assert bar.show_always == true
+      assert AshA2ui.SaveBar.always_field(bar) == nil
+      assert AshA2ui.SaveBar.always_field(AshA2ui.Info.save_bar(StatementDraftUI)) == :drafting
+
+      {components, _detail} = surface(:admin_v1, statement, BarAlwaysOn)
+      assert components["save_bar"]["showAlways"] == true
+      assert components["save_bar"]["messageSaved"] == "All changes saved"
+
+      assert components["save_bar"]["leaveGuard"] == %{
+               "title" => "Leave?",
+               "keepLabel" => "Stay",
+               "discardLabel" => "Leave anyway"
+             }
+    end
+
+    test "show_always names a field of the bar's record" do
+      result =
+        Warnings.capture(fn ->
+          defmodule BarAlwaysUnknown do
+            @moduledoc false
+            use AshA2ui.Standalone
+
+            a2ui do
+              for_resource AshA2ui.Test.Statement
+
+              context :statement do
+                resource AshA2ui.Test.Statement
+                picker false
+              end
+
+              component :detail, :facts do
+                context :statement
+                fields [:title]
+
+                editable do
+                  fields [:title]
+                  update_action :correct
+                end
+              end
+
+              save_bar do
+                context :statement
+                show_always(:nowhere)
+              end
+            end
+          end
+        end)
+
+      assert result =~ ~r/show_always :nowhere is not an attribute/
+    end
+
+    test "a draft's bar saves its changes as any bar does", %{statement: statement} do
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
+
+      context = %{
+        "edits" => %{
+          "facts" => %{"recordId" => statement.id, "values" => %{"title" => "Yearly fee"}}
+        },
+        "choice" => "save",
+        "recordId" => statement.id,
+        "contexts" => contexts(statement)
+      }
+
+      ActionHandler.handle(
+        StatementDraftUI,
+        Messages.call("save_changes", "statement_draft", context),
+        authorize?: false
+      )
+
+      assert reload(statement).title == "Yearly fee"
+    end
+  end
+
+  describe "catalog 3.98: a message chosen by the record as saved" do
+    def translate("Statement saved. It now needs approval.", _bindings, "fr"),
+      do: "Relevé enregistré. Il doit maintenant être approuvé."
+
+    def translate(_msgid, _bindings, _locale), do: nil
+
+    defp save_as(ui, surface_id, statement, edits, opts \\ []) do
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
+      other = Keyword.get(opts, :other)
+
+      contexts =
+        if other,
+          do: Map.put(contexts(statement), "other", %{"value" => other.id, "label" => "x"}),
+          else: contexts(statement)
+
+      context = %{
+        "edits" => edits,
+        "choice" => Keyword.get(opts, :choice, "save"),
+        "recordId" => statement.id,
+        "contexts" => contexts
+      }
+
+      ActionHandler.handle(
+        ui,
+        Messages.call("save_changes", surface_id, context),
+        Keyword.merge([authorize?: false], Keyword.get(opts, :handle, []))
+      )
+    end
+
+    defp save_chosen(statement, edits, opts \\ []),
+      do: save_as(StatementSavedMessageUI, "statement_saved_message", statement, edits, opts)
+
+    defp facts(statement, values),
+      do: %{"facts" => %{"recordId" => statement.id, "values" => values}}
+
+    defp writes(messages, path),
+      do: Enum.count(messages, &match?(%{"updateDataModel" => %{"path" => ^path}}, &1))
+
+    defp message(messages), do: Messages.feedback(messages)["message"]
+
+    defp reads(count \\ 0) do
+      receive do
+        :statement_read -> reads(count + 1)
+      after
+        0 -> count
+      end
+    end
+
+    test "the first pair whose field holds after the save gives the message",
+         %{statement: statement} do
+      assert {:ok, messages} =
+               save_chosen(statement, facts(statement, %{"amount_text" => "9000"}))
+
+      assert reload(statement).amount == 9000
+      assert Messages.feedback(messages)["kind"] == "success"
+      assert message(messages) == "Statement saved. It now needs approval."
+    end
+
+    test "no pair holding gives saved_message", %{statement: statement} do
+      assert {:ok, messages} = save_chosen(statement, facts(statement, %{"title" => "Yearly"}))
+      assert message(messages) == "Statement saved."
+    end
+
+    test "with no saved_message, no pair holding gives the library's message",
+         %{statement: statement} do
+      defmodule BarChosenNoSavedMessage do
+        @moduledoc false
+        use AshA2ui.Standalone
+
+        a2ui do
+          for_resource AshA2ui.Test.Statement
+          surface_id "bar_chosen_default"
+
+          context :statement do
+            resource AshA2ui.Test.Statement
+            picker false
+          end
+
+          component :detail, :facts do
+            context :statement
+            fields [:title]
+
+            editable do
+              fields [:title]
+              update_action :correct
+            end
+          end
+
+          save_bar do
+            context :statement
+            saved_message_when(needs_approval: "Needs approval.")
+          end
+        end
+      end
+
+      assert {:ok, messages} =
+               save_as(
+                 BarChosenNoSavedMessage,
+                 "bar_chosen_default",
+                 statement,
+                 facts(statement, %{"title" => "Yearly"})
+               )
+
+      assert message(messages) == "Changes saved."
+    end
+
+    test "when two pairs hold, the first declared wins", %{statement: statement} do
+      defmodule BarChosenBothHold do
+        @moduledoc false
+        use AshA2ui.Standalone
+
+        a2ui do
+          for_resource AshA2ui.Test.Statement
+          surface_id "bar_chosen_both"
+
+          context :statement do
+            resource AshA2ui.Test.Statement
+            picker false
+          end
+
+          component :detail, :facts do
+            context :statement
+            fields [:title]
+
+            editable do
+              fields [:title]
+              update_action :correct
+            end
+          end
+
+          save_bar do
+            context :statement
+            saved_message_when(correctable: "First.", review_open: "Second.")
+          end
+        end
+      end
+
+      assert {:ok, messages} =
+               save_as(
+                 BarChosenBothHold,
+                 "bar_chosen_both",
+                 statement,
+                 facts(statement, %{"title" => "Yearly"})
+               )
+
+      assert message(messages) == "First."
+    end
+
+    test "the record is read after the write, both ways", %{statement: statement} do
+      # false before, true after
+      assert {:ok, messages} = save_chosen(statement, facts(statement, %{"amount_text" => ""}))
+      assert message(messages) == "Statement saved. It has no amount yet."
+
+      # true before, false after
+      assert {:ok, messages} = save_chosen(statement, facts(statement, %{"amount_text" => "300"}))
+      assert message(messages) == "Statement saved."
+    end
+
+    test "a refused save says why, with no success and no record written",
+         %{statement: statement} do
+      assert {:error, messages} =
+               save_chosen(statement, facts(statement, %{"amount_text" => "-5"}))
+
+      assert reload(statement).amount == 1200
+      assert Messages.feedback(messages)["kind"] == "error"
+      assert writes(messages, "/detail/statement") == 0
+    end
+
+    test "a then_saved_message still words a then choice, whatever the pairs say",
+         %{statement: statement} do
+      defmodule BarChosenThenWorded do
+        @moduledoc false
+        use AshA2ui.Standalone
+
+        a2ui do
+          for_resource AshA2ui.Test.Statement
+          surface_id "bar_chosen_then"
+
+          context :statement do
+            resource AshA2ui.Test.Statement
+            picker false
+          end
+
+          component :detail, :facts do
+            context :statement
+            fields [:title, :amount_text]
+
+            editable do
+              fields [:title, :amount_text]
+              update_action :correct
+            end
+          end
+
+          field :amount_text, do: edit(:amount)
+
+          save_bar do
+            context :statement
+            saved_message_when(needs_approval: "Needs approval.")
+
+            confirm do
+              title "Finish?"
+              then_action :review
+              then_saved_message "Saved and finished."
+            end
+          end
+        end
+      end
+
+      assert {:ok, messages} =
+               save_as(
+                 BarChosenThenWorded,
+                 "bar_chosen_then",
+                 statement,
+                 facts(statement, %{"amount_text" => "9000"}),
+                 choice: "then"
+               )
+
+      assert reload(statement).reviewed
+      assert message(messages) == "Saved and finished."
+
+      # and a bar with no pairs keeps it as before
+      fresh = Ash.create!(Statement, %{title: "Fresh", amount: 10}, authorize?: false)
+      assert {:ok, messages} = save(fresh, %{"kind" => "quote"}, choice: "then")
+      assert message(messages) == "Saved and finished."
+    end
+
+    test "a then choice with no then_saved_message is worded by the pairs",
+         %{statement: statement} do
+      assert {:ok, messages} =
+               save_chosen(statement, facts(statement, %{"amount_text" => "9000"}),
+                 choice: "then"
+               )
+
+      saved = reload(statement)
+      assert saved.reviewed and saved.amount == 9000
+      assert message(messages) == "Statement saved. It now needs approval."
+    end
+
+    test "two cards of one record saved together read it once and say one message",
+         %{statement: statement} do
+      edits =
+        statement
+        |> facts(%{"amount_text" => "9000"})
+        |> Map.put("kind_card", %{"recordId" => statement.id, "values" => %{"kind" => "quote"}})
+
+      assert {:ok, messages} =
+               save_chosen(statement, edits, handle: [actor: %{reads_to: self()}])
+
+      # Each card's write reads its row; then the record is read once, for
+      # both cards and the bar's message.
+      assert reads() == 2 + 1
+
+      saved = reload(statement)
+      assert saved.amount == 9000 and saved.kind == :quote
+      assert writes(messages, "/detail/statement") == 1
+      assert writes(messages, "/ui/feedback") == 1
+      assert message(messages) == "Statement saved. It now needs approval."
+    end
+
+    test "a save of another context's card is worded by the bar's record",
+         %{statement: statement} do
+      Ash.update!(statement, %{amount: 9000}, authorize?: false)
+
+      other =
+        Ash.create!(Statement, %{title: "Other", amount: 10, kind: :quote}, authorize?: false)
+
+      edits = %{"other_facts" => %{"recordId" => other.id, "values" => %{"amount_text" => "20"}}}
+
+      assert {:ok, messages} = save_chosen(statement, edits, other: other)
+
+      assert Ash.get!(Statement, other.id, authorize?: false).amount == 20
+      assert writes(messages, "/detail/other") == 1
+      assert writes(messages, "/detail/statement") == 1
+      assert message(messages) == "Statement saved. It now needs approval."
+    end
+
+    test "the bar's record is read as the actor: one it cannot read words nothing",
+         %{statement: statement} do
+      Ash.update!(statement, %{amount: 9000}, authorize?: false)
+
+      other =
+        Ash.create!(Statement, %{title: "Other", amount: 10, kind: :quote}, authorize?: false)
+
+      edits = %{"other_facts" => %{"recordId" => other.id, "values" => %{"amount_text" => "20"}}}
+
+      assert {:ok, messages} =
+               save_chosen(statement, edits,
+                 other: other,
+                 handle: [actor: %{hidden_statements: [statement.id]}]
+               )
+
+      assert Ash.get!(Statement, other.id, authorize?: false).amount == 20
+      assert message(messages) == "Statement saved."
+      refute inspect(messages) =~ "Annual fee"
+    end
+
+    test "a bar's record whose read fails words saved_message: the save stands",
+         %{statement: statement} do
+      Ash.update!(statement, %{amount: 9000}, authorize?: false)
+
+      other =
+        Ash.create!(Statement, %{title: "Other", amount: 10, kind: :quote}, authorize?: false)
+
+      edits = %{"other_facts" => %{"recordId" => other.id, "values" => %{"amount_text" => "20"}}}
+
+      assert {:ok, messages} =
+               save_chosen(statement, edits,
+                 other: other,
+                 handle: [actor: %{failing_statements: [statement.id]}]
+               )
+
+      assert Ash.get!(Statement, other.id, authorize?: false).amount == 20
+      assert Messages.feedback(messages)["kind"] == "success"
+      assert message(messages) == "Statement saved."
+      assert writes(messages, "/detail/other") == 1
+      assert writes(messages, "/detail/statement") == 0
+    end
+
+    test "the chosen message is translated", %{statement: statement} do
+      assert {:ok, messages} =
+               save_chosen(statement, facts(statement, %{"amount_text" => "9000"}),
+                 handle: [locale: "fr", gettext_fn: {__MODULE__, :translate}]
+               )
+
+      assert message(messages) == "Relevé enregistré. Il doit maintenant être approuvé."
+    end
+
+    test "a bar without the option says what it said before", %{statement: statement} do
+      assert {:ok, messages} = save(statement, %{"amount_text" => "9000"})
+      assert message(messages) == "Changes saved."
+      assert AshA2ui.Info.save_bar(StatementEditUI).saved_message_when == []
+    end
+
+    test "the struct names the fields its pairs read" do
+      bar = AshA2ui.Info.save_bar(StatementSavedMessageUI)
+      assert AshA2ui.SaveBar.saved_fields(bar) == [:needs_approval, :unpriced]
+      assert AshA2ui.SaveBar.saved_fields(AshA2ui.Info.save_bar(StatementEditUI)) == []
+    end
+
+    test "the pairs' fields are read with the bar's record", %{statement: statement} do
+      {_components, detail} = surface(:admin_v1, statement, StatementSavedMessageUI)
+      assert detail["needs_approval"] == false
+      assert detail["unpriced"] == false
+    end
+
+    for {name, pairs, pattern} <- [
+          {BarChosenUnknown, quote(do: [nowhere: "Saved."]),
+           "saved_message_when :nowhere is not an attribute, calculation or aggregate"},
+          {BarChosenBlank, quote(do: [needs_approval: "  "]),
+           "saved_message_when :needs_approval has a blank message"},
+          {BarChosenRepeated, quote(do: [needs_approval: "One.", needs_approval: "Two."]),
+           "saved_message_when names :needs_approval more than once"},
+          {BarChosenNotBoolean, quote(do: [amount_text: "Priced."]),
+           "saved_message_when :amount_text is not a boolean"},
+          {BarChosenPrivate, quote(do: [internally_flagged: "Flagged."]),
+           "saved_message_when :internally_flagged is not public"}
+        ] do
+      test "the verifier refuses #{inspect(name)}" do
+        result =
+          Warnings.capture(fn ->
+            defmodule unquote(Module.concat(__MODULE__, name)) do
+              @moduledoc false
+              use AshA2ui.Standalone
+
+              a2ui do
+                for_resource AshA2ui.Test.Statement
+
+                context :statement do
+                  resource AshA2ui.Test.Statement
+                  picker false
+                end
+
+                component :detail, :facts do
+                  context :statement
+                  fields [:title]
+
+                  editable do
+                    fields [:title]
+                    update_action :correct
+                  end
+                end
+
+                save_bar do
+                  context :statement
+                  saved_message_when(unquote(pairs))
+                end
+              end
+            end
+          end)
+
+        assert result =~ unquote(pattern)
+        assert result =~ "a2ui -> save_bar -> saved_message_when"
+      end
     end
   end
 end

@@ -110,6 +110,73 @@ first. Unknown preset names are rejected before Ash is called, like every
 other allowlist violation. Presets are UX scoping, not a security boundary —
 authorization stays in Ash policies.
 
+### Presets as tabs, with their counts
+
+A list beside the record it shows is often read by its presets: open
+tickets, mine, closed. Two options draw that, without a page of your own
+around the surface:
+
+```elixir
+query :default do
+  search_fields [:title]
+  filters [:priority]
+  default_preset :open
+  preset_counts true
+  preset_display :tabs
+
+  preset :open do
+    filter status: :open
+  end
+
+  preset :mine do
+    read_action :mine
+  end
+
+  preset :closed do
+    filter status: :closed
+  end
+end
+```
+
+`preset_counts true` adds `"presetCounts" => %{"open" => 12, "mine" => 3,
+"closed" => 140}` to the `/query` state on every read (on a multi-table
+surface, `/query/<table>/presetCounts`). Each preset is counted under its
+own `filter` or `read_action`, not the one that is chosen, with the
+search, ranges, the context scope, a calendar's window and every filter
+applied, as the actor, so a count never includes a record the reader may
+not read. A preset with a `calendar_anchor` that is not the chosen one is
+counted in the window choosing it would show (the month holding today plus
+its anchor), not in the one shown. One `Ash.count/2` per preset, except the
+chosen one, whose count is the read's `totalCount`. A preset that cannot be counted
+(the data layer cannot count, or the read fails) has no key; the "All"
+option of a query without `default_preset` has no count either. Beside the
+counts, `"presetLabels"` holds each preset's label with its count after it,
+or the plain label where there is none (`"Open (12)"`, `"Mine"`).
+
+`preset_display :tabs` (admin catalog 3.90) draws the presets as a
+`presetTabs` component (`query_preset_tabs`) over the controls, in place of
+the picker. It binds `/query/preset` and the counts, and carries the query
+event at page 1: a chosen tab writes its preset and sends that event, as
+Apply would. On an `apply_on_change` query with a controls card the tabs
+carry no event: the hidden Apply button applies the changed preset, so a
+chosen tab is one query. It is a WAI-ARIA tablist: the chosen tab is in the
+tab order, the arrow keys, Home and End move between tabs and Enter or
+Space chooses. The tablist is marked `data-a2ui-preset-tabs="<component
+id>"` and each tab `data-a2ui-preset="<preset>"`; the surface's manifest
+lists each tab as a `:tab` anchor drawn by the catalog, and no picker. A
+renderer that does not know `presetTabs` draws nothing in its place.
+
+The basic catalog has no tabs and no counts on its picker. There the presets
+stay in the picker, and with `preset_counts` each option's label binds
+`/query/presetLabels/<preset>`: `"Open (12)"`, or `"Open"` while it has no
+count, never `"Open ()"`.
+Under the admin catalog a picker with counts is a `filterPicker` bound to
+the counts; a table the admin catalog draws with basic components (dynamic
+sections, a board, a timeline) keeps that picker instead of tabs.
+
+Both options need presets, and tabs need the picker that they replace:
+`preset_display :tabs` with `preset_picker false` does not compile.
+
 ## Client-driven range filters
 
 Presets cover *fixed* composite predicates; **`range_filters`** covers the
@@ -212,7 +279,8 @@ surfaces keep the plain `/query` paths and need no `"component"`.
 
 `AshA2ui.QueryRunner` validates the context before anything touches Ash:
 
-- a sort field not in `sortable` → rejected,
+- a sort field not in `sortable` → rejected, except the query's own
+  `default_sort` in its own direction (below),
 - a filter name not in `filters` → rejected,
 - a filter value that doesn't cast to the field's type/constraints →
   rejected,
@@ -231,6 +299,12 @@ Search builds a case-insensitive `contains` expression OR'd across the
 declared `search_fields`; filters are equality (`in` when a list of values
 is submitted, e.g. from a `multipleSelection` ChoicePicker); sort falls back
 to `default_sort` when the client requests none.
+
+The `default_sort` need not be `sortable`. The state the page is given names
+the sort its rows were read in (`"sort"`), and the page sends that state back,
+so the first field of the `default_sort` in its declared direction is read as
+no request: every field of the `default_sort` applies. The other direction of
+that field, and any other field, must be in `sortable`.
 
 ## Pagination mechanism
 
@@ -261,6 +335,24 @@ defaults). A live refresh therefore re-runs the user's current
 search/filters/sort/page instead of resetting the surface. Callers driving
 `build_data_model/2` directly get the default (page 1, default sort) unless
 they pass `:query_state` themselves.
+
+## A read that fails
+
+By default the read of one table that fails fails the surface: `AshA2ui.Info.build_surface/2` and `build_data_model/2`
+raise, and an action is answered with the error. With `read_errors: :show` that table says that it could not be read,
+and the rest of the page stays:
+
+```elixir
+use AshA2ui.LiveRenderer, ui: MyApp.OrdersUI, read_errors: :show
+```
+
+Such a table does not look like an empty one. It shows none of the records it had before, it counts nothing (a
+`totalCount` is `null`, a lane's total "Not known"), and it is told by `failed` on its `emptyState` to say so as a
+failure. The next read that succeeds takes that back. There is no button that tries again: a search, a filter, an act
+or a broadcast reads the table, as does opening the page anew.
+
+A refusal (`Ash.Error.Forbidden`) and an invalid request other than one that timed out fail the whole, as before, and
+the table never names a reason. See `AshA2ui.ReadErrors`.
 
 ## Limitations (v0)
 

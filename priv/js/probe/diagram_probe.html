@@ -82,6 +82,9 @@
       import {html, css, nothing} from "lit";
       import "@a2ui/lit";
       import {A2uiLitElement, A2uiController} from "@a2ui/lit";
+      import {Context} from "@a2ui/lit";
+      import {ContextProvider} from "@lit/context";
+      import {renderMarkdown} from "@a2ui/markdown-it";
       import {MessageProcessor, Catalog} from "@a2ui/web_core";
       import {createAshFunctionCatalog} from "./catalog/ash_a2ui_protocol.js";
       import {basicCatalog, ChoicePickerApi, ColumnApi} from "@a2ui/web_core/catalogs/basic/v1";
@@ -124,6 +127,8 @@
       window.__dispatched = [];
 
       const caseName = params.get("payload") || "diagram_admin";
+      // Headings render as headings, as on a host that passes `markdown` to configureAshA2ui.
+      new ContextProvider(document.getElementById("host"), {context: Context.markdown, initialValue: renderMarkdown});
       const surfaceEl = document.createElement("a2ui-surface");
       document.getElementById("host").appendChild(surfaceEl);
 

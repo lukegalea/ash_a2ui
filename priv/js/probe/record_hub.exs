@@ -9,6 +9,9 @@
 # values list and the empty states (a second fixture, searched for nothing).
 # Driven by priv/js/probe/hub_probe.mjs.
 
+Code.require_file("recording.exs", __DIR__)
+alias AshA2ui.Probe.Recording
+
 alias AshA2ui.Test.{HubContract, HubLine, HubRole}
 
 Application.put_env(:ash_a2ui, :catalog, :admin_v1)
@@ -23,35 +26,27 @@ contracts = [
 
 for {name, status, properties, vendor, help} <- contracts do
   contract =
-    Ash.create!(HubContract, %{name: name, status: status, status_help: help}, authorize?: false)
+    Recording.create!(HubContract, %{name: name, status: status, status_help: help})
 
   for property <- properties,
-      do: Ash.create!(HubLine, %{property: property, contract_id: contract.id}, authorize?: false)
+      do: Recording.create!(HubLine, %{property: property, contract_id: contract.id})
 
-  Ash.create!(HubRole, %{role: :vendor, party_name: vendor, contract_id: contract.id},
-    authorize?: false
-  )
+  Recording.create!(HubRole, %{role: :vendor, party_name: vendor, contract_id: contract.id})
 
-  Ash.create!(HubRole, %{role: :owner, party_name: "Acme Owner", contract_id: contract.id},
-    authorize?: false
-  )
+  Recording.create!(HubRole, %{role: :owner, party_name: "Acme Owner", contract_id: contract.id})
 end
 
-File.write!(
-  "priv/js/probe/fixtures/hub_admin_payload.json",
-  Jason.encode!(%{messages: AshA2ui.Info.build_surface(AshA2ui.Test.HubUI, authorize?: false)})
-)
+Recording.write!("hub_admin_payload", %{
+  messages: AshA2ui.Info.build_surface(AshA2ui.Test.HubUI, authorize?: false)
+})
 
 # The same surface searched for nothing: the no-results empty state.
-File.write!(
-  "priv/js/probe/fixtures/hub_admin_no_results_payload.json",
-  Jason.encode!(%{
-    messages:
-      AshA2ui.Info.build_surface(AshA2ui.Test.HubUI,
-        authorize?: false,
-        query_state: %{"search" => "zzz", "filters" => %{"status" => ["draft"]}}
-      )
-  })
-)
+Recording.write!("hub_admin_no_results_payload", %{
+  messages:
+    AshA2ui.Info.build_surface(AshA2ui.Test.HubUI,
+      authorize?: false,
+      query_state: %{"search" => "zzz", "filters" => %{"status" => ["draft"]}}
+    )
+})
 
 IO.puts("recorded")

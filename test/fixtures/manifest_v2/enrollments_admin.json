@@ -1,0 +1,54 @@
+{
+  "attributes": {
+    "column": "data-a2ui-column",
+    "action": "data-a2ui-action",
+    "component": "data-a2ui-id",
+    "row_id": "data-a2ui-row-id"
+  },
+  "module": "Elixir.AshA2ui.Test.Enrollment",
+  "version": 2,
+  "title": "Enrollment",
+  "resource": "Elixir.AshA2ui.Test.Enrollment",
+  "tables": [
+    {
+      "id": "table",
+      "label": "Enrollment",
+      "display": "list",
+      "columns": [
+        {
+          "label": "Name",
+          "name": "name"
+        },
+        {
+          "label": "Email",
+          "name": "email"
+        },
+        {
+          "label": "Role",
+          "name": "role"
+        },
+        {
+          "label": "Team",
+          "name": "team"
+        }
+      ],
+      "resource": "Elixir.AshA2ui.Test.Enrollment",
+      "query": null,
+      "read_action": "read",
+      "records_path": "/records",
+      "presets": [],
+      "context_filter": [],
+      "require_context": [],
+      "row_actions": [],
+      "sectioned": false,
+      "component_id": "data_grid",
+      "row_frame": {
+        "selector": "[data-a2ui-row-id]",
+        "visible_only": true
+      }
+    }
+  ],
+  "surface_id": "enrollments",
+  "row_actions": [],
+  "catalog": "admin_v1"
+}

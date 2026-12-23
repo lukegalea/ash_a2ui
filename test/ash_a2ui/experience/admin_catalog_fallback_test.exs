@@ -6,7 +6,7 @@ defmodule AshA2ui.Experience.AdminCatalogFallbackTest do
   is retired with the version switch; see no_version_switch_test.exs.)
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -16,8 +16,7 @@ defmodule AshA2ui.Experience.AdminCatalogFallbackTest do
   alias AshA2ui.Test.Ticket
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     :ok
   end
@@ -34,9 +33,9 @@ defmodule AshA2ui.Experience.AdminCatalogFallbackTest do
       # the basic emission while the core subtree upgrades.
       admin_surface = AshA2ui.Info.build_surface(Ticket, actor: nil)
 
-      Application.put_env(:ash_a2ui, :catalog, :basic)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
       basic_surface = AshA2ui.Info.build_surface(Ticket, actor: nil)
-      Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
       [%{"createSurface" => %{"components" => components_admin, "dataModel" => data_admin}}] =
         admin_surface
@@ -87,12 +86,12 @@ defmodule AshA2ui.Experience.AdminCatalogFallbackTest do
   describe "default configuration" do
     @tag ac: "A2UI-101B/AC-8"
     test "basic catalog output is unchanged" do
-      Application.delete_env(:ash_a2ui, :catalog)
+      ScopedEnv.Test.delete_env(:ash_a2ui, :catalog)
       refute Experience.admin?()
 
       unset_surface = AshA2ui.Info.build_surface(Task, actor: nil)
 
-      Application.put_env(:ash_a2ui, :catalog, :basic)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
       assert Experience.catalog() == :basic
       refute Experience.admin?()
 

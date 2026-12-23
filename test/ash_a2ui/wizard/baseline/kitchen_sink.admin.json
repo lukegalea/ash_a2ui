@@ -40,6 +40,7 @@
           "text": "Create Kitchen sink"
         },
         {
+          "actionsLabel": "Actions",
           "children": [
             "empty_state"
           ],
@@ -88,6 +89,7 @@
           "component": "dataGrid",
           "id": "data_grid",
           "label": "Kitchen sink",
+          "moreActionsLabel": "More actions",
           "rowActions": [
             {
               "action": "view_record",
@@ -123,6 +125,7 @@
             {
               "action": "invoke",
               "confirmBody": "This action cannot be undone.",
+              "confirmCancelLabel": "Cancel",
               "confirmTitle": "Destroy this record?",
               "context": {
                 "action": "destroy",

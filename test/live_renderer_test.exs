@@ -12,6 +12,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     import Phoenix.ConnTest
     import Phoenix.LiveViewTest
 
+    alias Ash.DataLayer.Ets
+    alias AshA2ui.Test.CountedTask
     alias AshA2ui.Test.Links.NotesUI
     alias AshA2ui.Test.LiveRendererFixtures, as: Fixtures
     alias AshA2ui.Test.{Messages, MinimalUI, SchemaHelper, Surface}
@@ -149,6 +151,42 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    describe "the tab's title" do
+      test "is the surface's heading", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/stubbed")
+
+        title = :sys.get_state(view.pid).socket.assigns.page_title
+        assert title == AshA2ui.Experience.surface_title(MinimalUI, [])
+        assert title =~ "Minimal"
+      end
+
+      test "is in the reader's language", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/localized")
+
+        title = :sys.get_state(view.pid).socket.assigns.page_title
+
+        assert title ==
+                 AshA2ui.Experience.surface_title(MinimalUI,
+                   locale: "pseudo",
+                   gettext_fn: {AshA2ui.Test.PseudoLocale, :translate}
+                 )
+
+        refute title == AshA2ui.Experience.surface_title(MinimalUI, [])
+      end
+
+      test "is the host's own when it gave one", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/titled")
+
+        assert :sys.get_state(view.pid).socket.assigns.page_title == "The host's own title"
+      end
+
+      test "is left alone for a :ui that is no module of the DSL", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/static")
+
+        refute Map.has_key?(:sys.get_state(view.pid).socket.assigns, :page_title)
+      end
+    end
+
     describe "the host page's values (page_fn)" do
       test "reach the build, and a change once built is pushed to /page", %{conn: conn} do
         {:ok, view, _html} = live(conn, "/live-renderer/page-values")
@@ -173,6 +211,85 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         })
 
         assert value == %{"at" => "http://www.example.com/live-renderer/page-values?q=late"}
+      end
+    end
+
+    describe "a flow's steps follow the host page's values" do
+      test "a change of /page re-sends /flow with it", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/flow-values")
+
+        assert_receive {:surface_fn, AshA2ui.Test.DossierFlowUI, _opts}, 1_000
+        assert_push_event(view, "a2ui:messages", %{messages: [%{"createSurface" => _} | _]})
+
+        render_patch(view, "/live-renderer/flow-values?from=q-17")
+
+        assert_push_event(view, "a2ui:messages", %{
+          messages: [
+            %{"updateDataModel" => %{"path" => "/page", "value" => %{"from_source" => "q-17"}}},
+            %{"updateDataModel" => %{"path" => "/flow", "value" => %{"steps" => steps}}}
+          ]
+        })
+
+        assert Enum.map(steps, &{&1["name"], &1["state"]}) == [
+                 {"template", "done"},
+                 {"source", "skipped"},
+                 {"details", "current"},
+                 {"send", "todo"}
+               ]
+      end
+    end
+
+    describe "a preview (AshA2ui.Effects) that takes long" do
+      defp asks(view) do
+        ask = Fixtures.action_envelope("act_effects", %{"of" => "invoke"})
+        render_hook(view, "a2ui:message", ask)
+        assert_receive {:preview, reader}, 1_000
+        {ask["callAgentFunction"]["functionCallId"], reader}
+      end
+
+      defp answer(call, value),
+        do: AshA2ui.Encoder.agent_function_response(call, {:ok, value})
+
+      setup %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/stubbed")
+        assert_push_event(view, "a2ui:messages", %{messages: [%{"createSurface" => _}]}, 1_000)
+        %{view: view}
+      end
+
+      test "does not hold up the act, and is pushed when it comes", %{view: view} do
+        {call, reader} = asks(view)
+
+        act = Fixtures.action_envelope()
+        render_hook(view, "a2ui:message", act)
+        assert_receive {:action_fn, MinimalUI, ^act, _opts}
+        assert_push_event(view, "a2ui:messages", %{messages: [_records, _feedback]})
+
+        send(reader, {:answer, [answer(call, "late")]})
+
+        assert_push_event(view, "a2ui:messages", %{
+          messages: [
+            %{"agentFunctionResponse" => %{"functionCallId" => ^call, "value" => "late"}}
+          ]
+        })
+      end
+
+      test "ends when another is asked for, and when it fails", %{view: view} do
+        {first, reader} = asks(view)
+        ref = Process.monitor(reader)
+        {second, other} = asks(view)
+
+        assert_receive {:DOWN, ^ref, :process, ^reader, _reason}, 1_000
+        send(other, :fail)
+
+        assert_push_event(view, "a2ui:messages", %{
+          messages: [%{"agentFunctionResponse" => %{"functionCallId" => ^second, "error" => _}}]
+        })
+
+        assert_push_event(view, "a2ui:messages", %{
+          messages: [%{"agentFunctionResponse" => %{"functionCallId" => ^first, "error" => _}}]
+        })
+
+        assert render(view) =~ "ash-a2ui-surface"
       end
     end
 
@@ -391,6 +508,92 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    describe "query_in_url: the address and the surface agree" do
+      test "a patch to a different page runs the table, and the address stays", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        # A query runs first, so the tracked state has a page to differ from.
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("query", "paginated", %{"query" => %{"page" => 1}},
+            source: "query_apply_button"
+          )
+        )
+
+        assert_push_event(view, "a2ui:messages", %{messages: _messages}, 1_000)
+
+        render_patch(view, "/live-renderer/query-url?q[page]=2")
+
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        Enum.each(messages, &SchemaHelper.assert_valid_agent_message/1)
+
+        assert %{"agentFunctionResponse" => %{}} = List.last(messages)
+
+        assert %{"updateDataModel" => %{"path" => "/query", "value" => query}} =
+                 Enum.find(
+                   messages,
+                   &(is_map_key(&1["updateDataModel"] || %{}, "path") &&
+                       match?(%{"updateDataModel" => %{"path" => "/query"}}, &1))
+                 )
+
+        assert query["page"] == 2
+      end
+
+      test "a patch whose address already matches runs nothing", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        # The tracked state holds what the person chose: page 1.
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("query", "paginated", %{"query" => %{"page" => 1}},
+            source: "query_apply_button"
+          )
+        )
+
+        assert_push_event(view, "a2ui:messages", %{messages: _messages}, 1_000)
+
+        render_patch(view, "/live-renderer/query-url?q[page]=1")
+        refute_push_event(view, "a2ui:messages", %{messages: _}, 200)
+      end
+
+      test "a patch during the bootstrap is applied when it lands", %{conn: conn} do
+        conn = Plug.Test.init_test_session(build_conn(), %{})
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+
+        # Patched before the bootstrap lands, the patch is remembered and run
+        # when it does (or at once, when the bootstrap already beat it here):
+        # either way the table ends at the address's page.
+        render_patch(view, "/live-renderer/query-url?q[page]=3")
+
+        pushes =
+          [1, 2, 3, 4, 5, 6]
+          |> Enum.map(fn _ -> try_push(view) end)
+          |> Enum.reject(&is_nil/1)
+
+        assert Enum.any?(pushes, fn messages ->
+                 Enum.any?(messages, fn
+                   %{"updateDataModel" => %{"path" => "/query", "value" => %{"page" => 3}}} ->
+                     true
+
+                   _other ->
+                     false
+                 end)
+               end),
+               "no push ran the table at the patched page"
+      end
+
+      defp try_push(view) do
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 500)
+        messages
+      rescue
+        _exited -> nil
+      end
+    end
+
     describe "integration with real defaults" do
       test "mount with default surface_fn pushes schema-valid messages", %{conn: conn} do
         {:ok, view, _html} = live(conn, "/live-renderer/defaults")
@@ -492,11 +695,239 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         refute_push_event(view, "a2ui:messages", %{messages: _messages}, 100)
       end
 
+      test "query_in_url: a query writes what was chosen to the q params, other params kept",
+           %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url?tab=all")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call(
+            "query",
+            "paginated",
+            %{
+              "query" => %{"search" => "a", "sort" => %{"field" => "name", "dir" => "desc"}},
+              "page" => 2
+            },
+            source: "query_apply_button"
+          )
+        )
+
+        %URI{path: "/live-renderer/query-url", query: query} =
+          view |> assert_patch() |> URI.parse()
+
+        params = Query.decode(query)
+        assert params["tab"] == "all"
+
+        # Blank filters and the derived keys (pageSize, totalCount, hasMore,
+        # the _-prefixed visibility keys) stay out of the address.
+        assert params["q"] == %{
+                 "search" => "a",
+                 "sort" => %{"field" => "name", "dir" => "desc"},
+                 "page" => "2"
+               }
+      end
+
+      test "query_in_url: the address it writes mounts the page as it was left", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call(
+            "query",
+            "paginated",
+            %{"query" => %{"sort" => %{"field" => "name", "dir" => "desc"}}, "page" => 1},
+            source: "query_apply_button"
+          )
+        )
+
+        path = assert_patch(view)
+        left = :sys.get_state(view.pid).socket.assigns.ash_a2ui_query_state
+
+        {:ok, again, _html} = live(Plug.Test.init_test_session(build_conn(), %{}), path)
+        assert_push_event(again, "a2ui:messages", %{messages: _initial}, 1_000)
+        restored = :sys.get_state(again.pid).socket.assigns.ash_a2ui_query_state
+
+        assert Map.take(restored, ~w(sort page search filters)) ==
+                 Map.take(left, ~w(sort page search filters))
+
+        assert restored["sort"] == %{"field" => "name", "dir" => "desc"}
+      end
+
+      test "query_in_url: the named-table address q[table][...] mounts the single table's state",
+           %{conn: conn} do
+        query_at = fn conn, address ->
+          {:ok, view, _html} = live(conn, address)
+          assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+          :sys.get_state(view.pid).socket.assigns.ash_a2ui_query_state
+        end
+
+        flat = query_at.(conn, "/live-renderer/query-url?q[sort][field]=name&q[sort][dir]=desc")
+
+        named =
+          query_at.(
+            Plug.Test.init_test_session(build_conn(), %{}),
+            "/live-renderer/query-url?q[table][sort][field]=name&q[table][sort][dir]=desc"
+          )
+
+        # The control: the flat address really moves the state off its default.
+        assert flat["sort"] == %{"field" => "name", "dir" => "desc"}
+        assert named["sort"] == flat["sort"]
+      end
+
+      test "a task_wrapper wraps the tasks the renderer starts, as a function or as {module, function}",
+           %{conn: conn} do
+        test_pid = self()
+        on_exit(fn -> Application.delete_env(:ash_a2ui, :task_wrapper) end)
+
+        # The wrapper runs in the process that starts the task, and returns what the task runs.
+        Application.put_env(:ash_a2ui, :task_wrapper, fn fun ->
+          send(test_pid, {:wrapped, :function, self()})
+          fn -> fun.() end
+        end)
+
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+        assert_receive {:wrapped, :function, starter}, 1_000
+        assert starter == view.pid
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        Application.put_env(:ash_a2ui, :probe_pid, test_pid)
+        Application.put_env(:ash_a2ui, :task_wrapper, {AshA2ui.TaskWrapperProbe, :wrap})
+        on_exit(fn -> Application.delete_env(:ash_a2ui, :probe_pid) end)
+
+        {:ok, view, _html} =
+          live(Plug.Test.init_test_session(build_conn(), %{}), "/live-renderer/query-url")
+
+        assert_receive {:wrapped, :mfa}, 1_000
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+      end
+
+      test "a task_wrapper binds a write queued behind another when it is sent, not when its lane frees",
+           %{conn: conn} do
+        test_pid = self()
+        on_exit(fn -> Application.delete_env(:ash_a2ui, :task_wrapper) end)
+
+        {:ok, view, _html} = live(conn, "/live-renderer/stubbed")
+        assert_push_event(view, "a2ui:messages", %{messages: [%{"createSurface" => _}]}, 1_000)
+
+        # Only what the wrapper is given after the mount counts.
+        Application.put_env(:ash_a2ui, :task_wrapper, fn fun ->
+          send(test_pid, {:bound, self()})
+          fn -> fun.() end
+        end)
+
+        hold = Fixtures.action_envelope("hold", %{"hold" => true})
+        render_hook(view, "a2ui:message", hold)
+        assert_receive {:held, first_task}, 1_000
+        assert_receive {:bound, bound_by}, 1_000
+        assert bound_by == view.pid
+
+        # The second write waits for the first one's lane. It is bound now, in the process that
+        # got the event, and not by whatever message frees the lane.
+        render_hook(view, "a2ui:message", Fixtures.action_envelope("hold", %{"hold" => true}))
+        assert_receive {:bound, bound_by}, 1_000
+        assert bound_by == view.pid
+        refute_receive {:held, _second_task}, 100
+
+        send(first_task, :release)
+        assert_receive {:held, second_task}, 1_000
+        send(second_task, :release)
+        assert_push_event(view, "a2ui:messages", %{messages: _done}, 1_000)
+      end
+
+      test "a job queued behind another runs with its own inputs, not those of the job that freed its lane",
+           %{conn: conn} do
+        flush = fn flush ->
+          receive do
+            {:data_model_fn, _ui, _opts} -> flush.(flush)
+            {:action_fn, _ui, _envelope, _opts} -> flush.(flush)
+          after
+            0 -> :ok
+          end
+        end
+
+        {:ok, view, _html} = live(conn, "/live-renderer/stubbed")
+        assert_push_event(view, "a2ui:messages", %{messages: [%{"createSurface" => _}]}, 1_000)
+        flush.(flush)
+
+        render_hook(view, "a2ui:message", Fixtures.action_envelope("hold", %{"hold" => true}))
+        assert_receive {:held, first_task}, 1_000
+        flush.(flush)
+
+        # A refresh and then a write queue behind the held write on the serial lane.
+        send(view.pid, {:ash_a2ui, :refresh})
+        render_hook(view, "a2ui:message", Fixtures.action_envelope("submit_form"))
+        refute_receive {:action_fn, _ui, _envelope, _opts}, 100
+        flush.(flush)
+
+        send(first_task, :release)
+
+        # The refresh reads with what a refresh reads with ...
+        assert_receive {:data_model_fn, _ui, refresh_read}, 1_000
+        assert Keyword.has_key?(refresh_read, :actor)
+        # ... and the write runs with the call's options: the refresh's inputs
+        # (`refresh_opts`, `held`, `cells`, `surfaces`) are not its own.
+        assert_receive {:action_fn, _ui, _envelope, write_opts}, 1_000
+        assert Keyword.has_key?(write_opts, :actor)
+        refute Keyword.has_key?(write_opts, :refresh_opts)
+        refute Keyword.has_key?(write_opts, :surfaces)
+      end
+
+      test "query_in_url: a query that leaves the state as it was, or fails, writes nothing",
+           %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query-url")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        call = fn query ->
+          Messages.call("query", "paginated", %{"query" => query, "page" => 1},
+            source: "query_apply_button"
+          )
+        end
+
+        render_hook(view, "a2ui:message", call.(%{"search" => "a"}))
+        assert_patch(view)
+
+        render_hook(view, "a2ui:message", call.(%{"search" => "a"}))
+        assert_raise ArgumentError, ~r/to patch, but got none/, fn -> assert_patch(view, 200) end
+
+        render_hook(view, "a2ui:message", call.(%{"search" => 7}))
+        assert_raise ArgumentError, ~r/to patch, but got none/, fn -> assert_patch(view, 200) end
+      end
+
+      test "without query_in_url a query leaves the address alone", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/query")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("query", "paginated", %{"query" => %{"search" => "a"}, "page" => 1},
+            source: "query_apply_button"
+          )
+        )
+
+        assert_push_event(view, "a2ui:messages", %{messages: _messages})
+        assert_raise ArgumentError, ~r/to patch, but got none/, fn -> assert_patch(view, 200) end
+      end
+
       test "a PubSub refresh re-runs the client's last query state, not the defaults", %{
         conn: conn
       } do
+        # Shared ETS (the refresh reads in a task): the table starts empty.
+        Ets.stop(AshA2ui.Test.PageItem)
+        on_exit(fn -> Ets.stop(AshA2ui.Test.PageItem) end)
+
         {:ok, view, _html} = live(conn, "/live-renderer/query-pubsub")
         assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        for name <- ["needle", "hay"] do
+          values = %{"values" => %{"name" => name}}
+          render_hook(view, "a2ui:message", Messages.call("submit_form", "paginated", values))
+          assert_push_event(view, "a2ui:messages", %{messages: _saved})
+        end
 
         envelope =
           Messages.call("query", "paginated", %{"query" => %{"search" => "needle"}, "page" => 1},
@@ -512,19 +943,30 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         Phoenix.PubSub.broadcast(
           AshA2ui.Test.PubSub,
           "ash_a2ui_test:paginated",
-          %Ash.Notifier.Notification{resource: AshA2ui.Test.Paginated}
+          %Ash.Notifier.Notification{resource: AshA2ui.Test.PageItem}
         )
 
-        assert_push_event(
-          view,
-          "a2ui:messages",
-          %{messages: [%{"updateDataModel" => %{"path" => "/", "value" => value}}]},
-          1_000
+        Phoenix.PubSub.broadcast(
+          AshA2ui.Test.PubSub,
+          "ash_a2ui_test:paginated",
+          %Ash.Notifier.Notification{resource: AshA2ui.Test.PageItem}
         )
 
-        # Without query-state tracking the refresh would rebuild with the
-        # declared defaults and push "search" => "".
-        assert %{"search" => "needle", "page" => 1} = value["query"]
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+
+        # The rows are what the last query found, so the refresh writes none
+        # of them again. Without query-state tracking it would rebuild with
+        # the declared defaults, find every record, and write the whole array.
+        records_writes =
+          for %{"updateDataModel" => %{"path" => path}} <- messages,
+              String.starts_with?(path, "/records"),
+              do: path
+
+        assert records_writes == []
+
+        # What the person typed is not the refresh's to write.
+        written = Surface.written(messages)
+        refute is_map_key(written["query"] || %{}, "search")
       end
 
       test "a PubSub refresh re-runs the client's last context state, not unselected", %{
@@ -561,22 +1003,161 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                }
       end
 
-      test "a PubSub refresh on a multi-table surface rebuilds every table", %{conn: conn} do
+      test "a PubSub refresh leaves the form a person has open, on every surface", %{conn: conn} do
+        alias AshA2ui.Test.Desk.Item
+        on_exit(fn -> Ets.stop(Item) end)
+        item = Ash.create!(Item, %{title: "Alpha"}, authorize?: false)
+
+        {:ok, view, _html} = live(conn, "/live-renderer/desk")
+        for _surface <- 1..2, do: assert_push_event(view, "a2ui:messages", %{}, 1_000)
+
+        for surface <- ["desk", "desk_steps"] do
+          edit = Messages.call("start_edit", surface, %{"recordId" => item.id})
+          render_hook(view, "a2ui:message", edit)
+          assert_push_event(view, "a2ui:messages", %{messages: opened})
+          assert Surface.written(opened)["form"]["title"] == "Alpha"
+        end
+
+        Ash.update!(item, %{title: "Omega"}, authorize?: false)
+        Phoenix.PubSub.broadcast(AshA2ui.Test.PubSub, "desk", :changed)
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        Enum.each(messages, &SchemaHelper.assert_valid_agent_message/1)
+
+        for surface <- ["desk", "desk_steps"] do
+          assert [
+                   %{"path" => "/records/0", "value" => %{"title" => "Omega"}}
+                 ] =
+                   for(
+                     %{"updateDataModel" => %{"path" => path} = update} <- messages,
+                     update["surfaceId"] == surface and String.starts_with?(path, "/records"),
+                     do: update
+                   )
+
+          written =
+            messages
+            |> Enum.filter(&(&1["updateDataModel"]["surfaceId"] == surface))
+            |> Surface.written()
+
+          refute is_map_key(written, "form")
+
+          assert written["ui"] == %{
+                   "panel" => %{"latest" => %{"form" => %{"title" => "Omega"}, "select" => %{}}}
+                 }
+        end
+
+        # The record goes: the form on it closes, and the page says why.
+        Ash.destroy!(item, authorize?: false)
+        Phoenix.PubSub.broadcast(AshA2ui.Test.PubSub, "desk", :changed)
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        assert Surface.written(messages)["ui"]["panel"]["visible"] == []
+      end
+
+      test "a board's cell topics re-read the cells a change left and entered", %{conn: conn} do
+        Ets.stop(CountedTask)
+        on_exit(fn -> Ets.stop(CountedTask) end)
+
+        [task, other] =
+          for name <- ["first", "second"] do
+            Ash.create!(CountedTask, %{name: name, owner_id: "ada"},
+              tenant: "north",
+              authorize?: false
+            )
+          end
+
+        {:ok, view, _html} = live(conn, "/live-renderer/board-cells")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        # The resource's own notifier: the old cell's topic and the new one's,
+        # coalesced into one push.
+        Ash.update!(task, %{}, action: :start, tenant: "north", actor: %{id: "ada"})
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        Enum.each(messages, &SchemaHelper.assert_valid_agent_message/1)
+
+        written =
+          for %{"updateDataModel" => %{"path" => path, "value" => value}} <- messages,
+              into: %{},
+              do: {path, value}
+
+        assert for("/records/" <> cell <- Map.keys(written), do: cell) ==
+                 ["board_doing__planner", "board_todo__planner"]
+
+        assert [%{"name" => "first"}] = written["/records/board_doing__planner"]
+        assert written["/_lane_total_board_todo"] == "1"
+        assert written["/_swimlane_total_board__planner"] == "2"
+
+        # A message on a topic of the whole surface still refreshes it all,
+        # also when a cell's message came first.
+        Ash.update!(other, %{}, action: :start, tenant: "north", actor: %{id: "ada"})
+        @endpoint.broadcast("counted:all", "changed", %{})
+
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        assert Surface.written(messages)["_lane_total_board_doing"] == "2"
+      end
+
+      test "a cell's refresh keeps the reader's query on that cell", %{conn: conn} do
+        Ets.stop(CountedTask)
+        on_exit(fn -> Ets.stop(CountedTask) end)
+
+        for name <- ["first", "second"] do
+          Ash.create!(CountedTask, %{name: name, owner_id: "ada"},
+            tenant: "north",
+            authorize?: false
+          )
+        end
+
+        {:ok, view, _html} = live(conn, "/live-renderer/board-cells")
+        assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("query", "counted_tasks", %{
+            "component" => "board_todo__planner",
+            "query" => %{"search" => "second"}
+          })
+        )
+
+        assert_push_event(view, "a2ui:messages", %{messages: _queried}, 1_000)
+        @endpoint.broadcast("counted:todo:planner", "changed", %{})
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+
+        assert [[%{"name" => "second"}]] =
+                 for(
+                   %{"updateDataModel" => %{"path" => "/records/board_todo__planner"} = update} <-
+                     messages,
+                   do: update["value"]
+                 )
+      end
+
+      test "a PubSub refresh on a multi-table surface writes only the table whose rows changed",
+           %{
+             conn: conn
+           } do
+        # Shared ETS (the refresh reads in a task): the table starts empty.
+        Ets.stop(AshA2ui.Test.PageReviewItem)
+        on_exit(fn -> Ets.stop(AshA2ui.Test.PageReviewItem) end)
+
+        item = Ash.create!(AshA2ui.Test.PageReviewItem, %{name: "Solo"}, authorize?: false)
+
         {:ok, view, _html} = live(conn, "/live-renderer/multi-table")
         assert_push_event(view, "a2ui:messages", %{messages: _initial}, 1_000)
+
+        Ash.update!(item, %{name: "Solo II"}, authorize?: false)
 
         Phoenix.PubSub.broadcast(
           AshA2ui.Test.PubSub,
           "ash_a2ui_test:review",
-          %Ash.Notifier.Notification{resource: AshA2ui.Test.ReviewItem}
+          %Ash.Notifier.Notification{resource: AshA2ui.Test.PageReviewItem}
         )
 
-        assert_push_event(view, "a2ui:messages", %{messages: [message]}, 1_000)
-        SchemaHelper.assert_valid_agent_message(message)
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        Enum.each(messages, &SchemaHelper.assert_valid_agent_message/1)
 
-        assert %{"updateDataModel" => %{"path" => "/", "value" => value}} = message
-        assert %{"new_items" => _, "done_items" => _} = value["records"]
-        assert %{"new_items" => %{"page" => 1}} = value["query"]
+        tables =
+          for %{"updateDataModel" => %{"path" => "/records/" <> rest}} <- messages,
+              do: rest |> String.split("/") |> hd()
+
+        assert tables == ["new_items"]
       end
     end
 
@@ -744,7 +1325,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         # Closed by the switch: both follow the person.
         hide = %{"pane" => "referral", "shown" => false}
         render_hook(view, "a2ui:message", Messages.call("document_pane", "visit_document", hide))
-        assert document_assigns(view) == {%{}, %{}}
+        # The action runs on the scheduler's serial lane (ADR 0058).
+        assert eventually(fn -> document_assigns(view) == {%{}, %{}} end)
 
         # Without one (an old or shared link to a record with no document):
         # the address holds the pane open, but nothing is drawn.
@@ -777,7 +1359,19 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
         send(view.pid, :anything_changed)
         assert_receive {:data_model_fn, AshA2ui.Test.VisitDocumentUI, _opts}, 1_000
-        assert document_assigns(view) == {%{"referral" => true}, %{"referral" => true}}
+
+        # The refresh runs in a task (ADR 0058): its delivery lands after the read.
+        assert eventually(fn ->
+                 document_assigns(view) == {%{"referral" => true}, %{"referral" => true}}
+               end)
+      end
+
+      defp eventually(fun, tries \\ 100) do
+        cond do
+          fun.() -> true
+          tries == 0 -> false
+          true -> Process.sleep(20) && eventually(fun, tries - 1)
+        end
       end
 
       # What the address holds open, and what is drawn.
@@ -958,6 +1552,242 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    describe "an editable document's submit result (:on_document_submit)" do
+      defp agreement_draft do
+        [%{"createSurface" => surface}] =
+          AshA2ui.Info.build_surface(AshA2ui.Test.AgreementDocumentUI,
+            catalog: :admin_v1,
+            authorize?: false
+          )
+
+        surface["dataModel"]["ui"]["document"]["agreement"]
+      end
+
+      defp submit(view, draft) do
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("document_submit", "agreement_document", %{
+            "document" => "agreement",
+            "draft" => draft
+          })
+        )
+      end
+
+      test "a successful submit hands the host its result, and the host opens it", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/document-submit")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+
+        # The submit runs in a task (ADR 0058): the redirect lands after the hook returns.
+        submit(view, agreement_draft())
+        {"/agreements/" <> id, _flash} = assert_redirect(view)
+
+        assert_receive {:document_submitted, %{"id" => ^id}, "agreement"}
+      end
+
+      test "a refused submit never calls it", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/document-submit")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+
+        draft =
+          put_in(agreement_draft(), ["values", "client"], %{
+            "text" => "Refused",
+            "state" => "typed"
+          })
+
+        assert submit(view, draft) =~ "ash-a2ui-surface"
+        refute_receive {:document_submitted, _result, _document}, 100
+      end
+    end
+
+    describe "inputs the host supplies (:inputs_fn)" do
+      test "the form's action gets them on the server, over what the client sends", %{
+        conn: conn
+      } do
+        {:ok, view, _html} = live(conn, "/live-renderer/host-inputs")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+
+        title = "Receipt #{System.unique_integer([:positive])}"
+
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("submit_form", "receipt", %{
+            "values" => %{"title" => title, "channel" => "forged"}
+          })
+        )
+
+        assert_receive {:receipt_channel, "live-page"}
+        assert_push_event(view, "a2ui:messages", %{messages: messages})
+        assert Messages.feedback(messages)["kind"] == "success"
+      end
+    end
+
+    describe "a form's submit result (:on_form_submit)" do
+      defp signup(view, name) do
+        render_hook(
+          view,
+          "a2ui:message",
+          Messages.call("submit_form", "signup", %{"values" => %{"name" => name}})
+        )
+      end
+
+      test "a successful submit hands the host the record its action returned", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/form-submit")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+
+        signup(view, "Ada")
+
+        assert_receive {:form_submitted, %AshA2ui.Test.Signup{name: "Ada"} = record, :register}
+        assert record.__metadata__[:outcome] == :existing
+
+        assert_push_event(view, "a2ui:messages", %{messages: messages})
+        assert Messages.feedback(messages)["message"] == "Already registered."
+      end
+
+      test "a refused submit never calls it", %{conn: conn} do
+        {:ok, view, _html} = live(conn, "/live-renderer/form-submit")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+
+        signup(view, "")
+        refute_receive {:form_submitted, _record, _action}, 100
+      end
+    end
+
+    describe "file uploads" do
+      defp packet_submit(view, sends) do
+        message =
+          Messages.call("submit_form", "packet", %{
+            "values" => %{
+              "title" => "Packet #{System.unique_integer([:positive])}",
+              "attachments" => [%{"id" => "f1", "name" => "forged.pdf"}]
+            }
+          })
+
+        render_hook(view, "a2ui:message", Map.put(message, "_uploads", sends))
+      end
+
+      defp mounted_packet(conn) do
+        {:ok, view, html} = live(conn, "/live-renderer/packet")
+        assert_push_event(view, "a2ui:messages", %{messages: [_ | _]}, 1_000)
+        {view, html}
+      end
+
+      defp pushed_outcome(view) do
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        Messages.response(messages)
+      end
+
+      defp pushed_messages(view) do
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        messages
+      end
+
+      test "allows each upload field and draws its hidden input", %{conn: conn} do
+        {view, html} = mounted_packet(conn)
+
+        assert html =~ ~s(id="ash-a2ui-uploads")
+        assert html =~ ~s(phx-change="a2ui:uploads")
+
+        assert has_element?(
+                 view,
+                 ~s(#ash-a2ui-uploads input[type="file"][name="attachments"][multiple])
+               )
+
+        assert has_element?(view, ~s(#ash-a2ui-uploads input[type="file"][name="cover"]))
+
+        assert has_element?(
+                 view,
+                 ~s(#ash-a2ui-uploads input[name="attachments"][accept=".pdf,text/plain"])
+               )
+      end
+
+      test "a page without upload fields draws no upload form", %{conn: conn} do
+        conn = get(conn, "/live-renderer/stubbed")
+        refute html_response(conn, 200) =~ "ash-a2ui-uploads"
+      end
+
+      test "a submit sent after its files runs with them", %{conn: conn} do
+        {view, _html} = mounted_packet(conn)
+
+        input =
+          file_input(view, "#ash-a2ui-uploads", :attachments, [
+            %{name: "a.pdf", content: "%PDF-a", type: "application/pdf"},
+            %{name: "b.txt", content: "bee", type: "text/plain"}
+          ])
+
+        assert render_upload(input, "a.pdf") =~ "ash-a2ui-uploads"
+        assert render_upload(input, "b.txt") =~ "ash-a2ui-uploads"
+
+        packet_submit(view, %{"attachments" => 2})
+        assert %{"value" => %{"kind" => "success"}} = pushed_outcome(view)
+
+        assert_receive {:packet_received, received}
+
+        assert received == [
+                 %{"name" => "a.pdf", "type" => "application/pdf", "bytes" => "%PDF-a"},
+                 %{"name" => "b.txt", "type" => "text/plain", "bytes" => "bee"}
+               ]
+      end
+
+      test "a submit sent before its files waits for them", %{conn: conn} do
+        {view, _html} = mounted_packet(conn)
+
+        input =
+          file_input(view, "#ash-a2ui-uploads", :attachments, [
+            %{name: "a.pdf", content: "%PDF-a", type: "application/pdf"}
+          ])
+
+        packet_submit(view, %{"attachments" => 1})
+        refute_push_event(view, "a2ui:messages", %{messages: _messages}, 100)
+
+        render_upload(input, "a.pdf")
+        assert %{"value" => %{"kind" => "success"}} = pushed_outcome(view)
+      end
+
+      test "a file LiveView refuses refuses the submit at its field, and nothing runs", %{
+        conn: conn
+      } do
+        {view, _html} = mounted_packet(conn)
+
+        input =
+          file_input(view, "#ash-a2ui-uploads", :attachments, [
+            %{name: "big.pdf", content: String.duplicate("x", 2000), type: "application/pdf"}
+          ])
+
+        render_upload(input, "big.pdf")
+        packet_submit(view, %{"attachments" => 1})
+
+        messages = pushed_messages(view)
+        assert %{"error" => %{"code" => "VALIDATION_FAILED"}} = Messages.response(messages)
+
+        assert Enum.any?(messages, fn
+                 %{"updateDataModel" => %{"path" => "/errors/attachments", "value" => text}} ->
+                   text == "big.pdf: This file is larger than 1 KB."
+
+                 _other ->
+                   false
+               end)
+      end
+
+      test "a submit with no files runs at once", %{conn: conn} do
+        {view, _html} = mounted_packet(conn)
+        packet_submit(view, %{})
+        assert %{"value" => %{"kind" => "success"}} = pushed_outcome(view)
+      end
+
+      test "the hidden inputs render from a host's own render" do
+        assigns = %{}
+
+        html =
+          rendered_to_string(~H"""
+          <AshA2ui.LiveRenderer.upload_inputs uploads={nil} names={[]} />
+          """)
+
+        assert html == ""
+      end
+    end
+
     describe "additional surfaces (:surfaces)" do
       setup do
         alias AshA2ui.Test.Links.{Note, Participant, Person}
@@ -1089,7 +1919,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         assert surface_id_of(notes) == "notes"
       end
 
-      test "a params change that changes the selection rebuilds the extra surface", %{
+      test "a params change that changes the selection retains a built extra surface", %{
         conn: conn,
         ada: ada,
         grace: grace
@@ -1102,17 +1932,26 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         render_patch(view, "/live-renderer/surfaces?person=#{ada.id}&tab=other")
         refute_receive {:surface_fn, _, _}, 100
 
+        # A built surface keeps its element: the new selection is re-read and
+        # pushed as one root write — no createSurface, no restart.
         render_patch(view, "/live-renderer/surfaces?person=#{grace.id}")
-        assert_receive {:surface_fn, NotesUI, opts}, 1_000
-        assert opts[:context_state]["person"]["label"] == "Grace"
-        refute_received {:surface_fn, MinimalUI, _}
+        refute_receive {:surface_fn, _, _}, 100
 
         assert_push_event(
           view,
           "a2ui:messages",
-          %{messages: [%{"createSurface" => %{"surfaceId" => "notes"}} | _]},
+          %{messages: messages},
           1_000
         )
+
+        # The notes surface's data model write, delivered as it is — no
+        # createSurface, so the browser never remounts the element.
+        assert Enum.any?(messages, fn
+                 %{"updateDataModel" => %{"surfaceId" => "notes"}} -> true
+                 _other -> false
+               end)
+
+        refute Enum.any?(messages, &is_map_key(&1, "createSurface"))
       end
 
       test "without :surfaces the pushes are exactly the main surface's", %{conn: conn} do

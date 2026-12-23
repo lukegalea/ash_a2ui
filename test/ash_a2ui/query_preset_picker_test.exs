@@ -6,7 +6,7 @@ defmodule AshA2ui.QueryPresetPickerTest do
   The option round-trips through dynamic specs.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Dynamic
   alias AshA2ui.Dynamic.Importer

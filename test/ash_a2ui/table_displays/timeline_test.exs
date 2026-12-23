@@ -5,10 +5,11 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
   DSL and composed-surface rules; and a requested sort still winning.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  alias AshA2ui.Test.Warnings
 
   import AshA2ui.Test.SchemaHelper
-  import ExUnit.CaptureIO
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Dynamic
@@ -42,7 +43,6 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
   end
 
   setup do
-    on_exit(fn -> Application.delete_env(:ash_a2ui, :catalog) end)
     :ok
   end
 
@@ -136,7 +136,7 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
 
     test "keeps the basic composition under the admin catalog" do
       seed()
-      Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
       messages = AshA2ui.Info.build_surface(TimelineUI, authorize?: false)
 
@@ -146,7 +146,68 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
         |> components_by_id()
 
       refute Enum.any?(Map.values(by_id), &(&1["component"] == "dataGrid"))
-      assert by_id["record_row_when"]["text"] == %{"@path" => "_timeline_when"}
+      Enum.each(messages, &assert_valid_agent_message(&1, catalogs: admin_catalogs()))
+
+      # The moment is the ISO value, written by the renderer as the page's datetime fields
+      # are (test/js/ash_a2ui_moment.test.mjs).
+      assert %{
+               "component" => "Text",
+               "text" => %{"@path" => "_timeline_at"},
+               "variant" => "caption",
+               "@metadata" => %{"extensions" => %{"ash_a2ui" => %{"format" => "datetime"}}}
+             } = by_id["record_row_when"]
+
+      # A datetime field of the row is written alike; a text field is not.
+      assert by_id["table_cell_seen_at_value"]["@metadata"] ==
+               by_id["record_row_when"]["@metadata"]
+
+      refute Map.has_key?(by_id["table_cell_summary_value"], "@metadata")
+    end
+
+    test "under a row layout, the moment heads the card, above its title" do
+      seed()
+
+      for catalog <- [:basic, :admin_v1] do
+        ScopedEnv.Test.put_env(:ash_a2ui, :catalog, catalog)
+
+        spec =
+          spec(%{
+            "fields" => ["summary", "note"],
+            "row_layout" => %{"title" => "summary", "meta" => ["note"]}
+          })
+
+        assert {:ok, surface} = Dynamic.resolve(spec, allowlist: @allowlist)
+
+        by_id =
+          surface
+          |> Dynamic.build_surface(authorize?: false)
+          |> Surface.components()
+          |> components_by_id()
+
+        assert ["record_row_when", "record_row_header" | _meta] =
+                 by_id["record_row_body"]["children"]
+
+        refute "record_row_when" in by_id["record_row_header"]["children"]
+      end
+    end
+
+    test "under the admin catalog, a surface written as data writes its moments alike" do
+      seed()
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
+
+      assert {:ok, surface} = Dynamic.resolve(spec(%{}), allowlist: @allowlist)
+
+      by_id =
+        surface
+        |> Dynamic.build_surface(authorize?: false)
+        |> Surface.components()
+        |> components_by_id()
+
+      assert by_id["record_row_when"]["text"] == %{"@path" => "_timeline_at"}
+
+      assert by_id["record_row_when"]["@metadata"] == %{
+               "extensions" => %{"ash_a2ui" => %{"format" => "datetime"}}
+             }
     end
   end
 
@@ -204,7 +265,7 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
     defp compile_ui(body) do
       name = "AshA2ui.TableDisplays.TimelineTest.Ui#{System.unique_integer([:positive])}"
 
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         try do
           Code.compile_string("""
           defmodule #{name} do
@@ -222,7 +283,7 @@ defmodule AshA2ui.TableDisplays.TimelineTest do
           end
           """)
         rescue
-          error -> IO.puts(:stderr, Exception.message(error))
+          error -> IO.warn(Exception.message(error), [])
         end
       end)
     end

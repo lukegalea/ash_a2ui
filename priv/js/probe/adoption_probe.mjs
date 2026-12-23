@@ -44,8 +44,11 @@ import {cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {dirname, join, resolve} from "node:path";
 import {spawn} from "node:child_process";
+import {copyPage} from "./import_map.mjs";
 
 const probeDir = dirname(fileURLToPath(import.meta.url));
+// Screenshots for the record land in screenshots/, or in $PROBE_SCREENSHOTS when it is set.
+const shotDir = process.env.PROBE_SCREENSHOTS ?? join(probeDir, "screenshots");
 const repoPrivJs = resolve(probeDir, "..");
 
 const args = process.argv.slice(2);
@@ -87,7 +90,7 @@ async function serve() {
   symlinkSync(repoPrivJs, join(root, "catalog"), "dir");
   mkdirSync(join(root, "fixtures"), {recursive: true});
   cpSync(join(probeDir, "fixtures"), join(root, "fixtures"), {recursive: true});
-  cpSync(join(probeDir, "adoption_probe.html"), join(root, "adoption_probe.html"));
+  copyPage(probeDir, root, "adoption_probe.html", nodeModules);
 
   const server = spawn("python3", ["-m", "http.server", String(port), "--directory", root], {
     stdio: "ignore",
@@ -139,11 +142,21 @@ async function openCase(browser, base, query, viewport = {width: 1280, height: 9
       return found;
     };
     // The buttons of the grid row whose first cell reads `title`.
-    window.__rowButtons = (title) => {
-      const row = window
-        .__deepAll(".grid-table tbody tr")
-        .find((tr) => tr.querySelector("th")?.textContent.trim() === title);
-      return row ? [...row.querySelectorAll("td.cell-actions button")] : null;
+    // The action buttons of the row titled `title`: the ones in the row and,
+    // past the first two, the ones in its "More actions" menu, which this
+    // opens (the table contract since 3.22).
+    window.__rowButtons = async (title) => {
+      const row = () =>
+        window.__deepAll(".grid-table tbody tr").find((tr) => tr.querySelector("th")?.textContent.trim() === title);
+      const opener = row()?.querySelector('[data-a2ui-reveal="actions"] button, button[data-a2ui-reveal="actions"]');
+      if (opener && !row().querySelector('[data-a2ui-menu="actions"]')) {
+        opener.click();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      const found = row();
+      return found
+        ? [...found.querySelectorAll("td.cell-actions button")].filter((b) => !b.closest('[data-a2ui-reveal="actions"]') && b.getAttribute("data-a2ui-reveal") !== "actions")
+        : null;
     };
     window.__dialog = () =>
       window.__deepAll('[role="dialog"]').find((el) => el.getClientRects().length > 0) ?? null;
@@ -178,9 +191,9 @@ async function main() {
     let page = await openCase(browser, base, "payload=adoption_admin");
 
     await check("admin: a visible_when row action shows only on the rows it applies to", async () => {
-      const labels = await page.evaluate(() => ({
-        open: window.__rowButtons("Open job")?.map((b) => b.textContent.trim()),
-        claimed: window.__rowButtons("Claimed job")?.map((b) => b.textContent.trim()),
+      const labels = await page.evaluate(async () => ({
+        open: (await window.__rowButtons("Open job"))?.map((b) => b.textContent.trim()),
+        claimed: (await window.__rowButtons("Claimed job"))?.map((b) => b.textContent.trim()),
       }));
       truthy(labels.open && labels.claimed, "both rows render");
       const claim = (list) => list.some((text) => /^(Claim|Take it)$/.test(text));
@@ -191,9 +204,9 @@ async function main() {
 
     /* --- admin: a prompt row action ------------------------------------- */
     await check("admin: a prompt row action opens a dialog and pre-fills through `prompt`", async () => {
-      await page.evaluate(() => {
+      await page.evaluate(async () => {
         window.__dispatched.length = 0;
-        window.__rowButtons("Open job").find((b) => b.textContent.trim() === "Annotate").click();
+        (await window.__rowButtons("Open job")).find((b) => b.textContent.trim() === "Annotate").click();
       });
       await page.waitForTimeout(200);
       const state = await page.evaluate(() => ({
@@ -260,8 +273,8 @@ async function main() {
     });
 
     await check("admin: Cancel closes the prompt without dispatching", async () => {
-      await page.evaluate(() => {
-        window.__rowButtons("Open job").find((b) => b.textContent.trim() === "Annotate").click();
+      await page.evaluate(async () => {
+        (await window.__rowButtons("Open job")).find((b) => b.textContent.trim() === "Annotate").click();
       });
       await page.waitForTimeout(200);
       await page.evaluate(() => {
@@ -276,8 +289,8 @@ async function main() {
     });
 
     await check("admin: Tab and Shift+Tab stay inside the prompt dialog", async () => {
-      await page.evaluate(() => {
-        window.__rowButtons("Open job").find((b) => b.textContent.trim() === "Annotate").click();
+      await page.evaluate(async () => {
+        (await window.__rowButtons("Open job")).find((b) => b.textContent.trim() === "Annotate").click();
       });
       await page.waitForTimeout(200);
       // What has focus inside the dialog's shadow root: "heading", a
@@ -312,8 +325,8 @@ async function main() {
     await check("admin: relationship and enum prompt fields render as pickers", async () => {
       const pickers = {};
       for (const action of ["Assign", "Reprioritize"]) {
-        await page.evaluate((label) => {
-          window.__rowButtons("Open job").find((b) => b.textContent.trim().startsWith(label)).click();
+        await page.evaluate(async (label) => {
+          (await window.__rowButtons("Open job")).find((b) => b.textContent.trim().startsWith(label)).click();
         }, action);
         await page.waitForTimeout(200);
         pickers[action] = await page.evaluate(() => {
@@ -356,10 +369,11 @@ async function main() {
             },
           ]);
         }, message);
-      const state = await page.evaluate(() => {
+      const state = await page.evaluate(async () => {
+        const lock = (await window.__rowButtons("Open job")).find((b) => b.textContent.trim() === "Lock");
         const baseline = window.__surface.dataModel.subscriptions.size;
         window.__dispatched.length = 0;
-        window.__rowButtons("Open job").find((b) => b.textContent.trim() === "Lock").click();
+        lock.click();
         const grid = window.__deepAll("*").find((el) => el._amBusyRowAction);
         window.__settled = 0;
         if (grid) {
@@ -378,7 +392,7 @@ async function main() {
       });
       truthy(state.grid, "the clicked grid is busy");
       expect(state.dispatched, ["invoke"], "the row action dispatched");
-      expect(state.busy, state.baseline + 2, "busy subscribes to the two outcome paths");
+      expect(state.busy, state.baseline + 1, "busy subscribes to the call's own pending entry");
 
       // A PubSub refresh queued ahead of the reply rewrites the whole data
       // model (resetting /ui/feedback): not the outcome, so still busy.
@@ -389,7 +403,22 @@ async function main() {
       }));
       expect(refreshed, {settled: 0, busy: true}, "a whole-model refresh does not settle");
 
-      await writeFeedback(`Locked ${Date.now()}`);
+      // Feedback is not the outcome (catalog 3.86): the call's own pending entry going is.
+      await writeFeedback(`Working ${Date.now()}`);
+      await page.waitForTimeout(100);
+      const early = await page.evaluate(() => window.__settled);
+      expect(early, 0, "a feedback write does not settle it");
+
+      // The answer: the hook removes the call's pending entry.
+      await page.evaluate(() => {
+        const pending = window.__surface.dataModel.get("/ui/pending") || {};
+        window.__feed(
+          Object.keys(pending).map((segment) => ({
+            version: "1.0",
+            updateDataModel: {surfaceId: "adoption_jobs", path: `/ui/pending/${segment}`, value: null},
+          })),
+        );
+      });
       await page.waitForTimeout(100);
       await writeFeedback(`Later feedback ${Date.now()}`);
       await page.waitForTimeout(100);
@@ -397,7 +426,7 @@ async function main() {
         size: window.__surface.dataModel.subscriptions.size,
         settled: window.__settled,
       }));
-      expect(after.settled, 1, "the action settles once, not on every later feedback write");
+      expect(after.settled, 1, "the action settles once, on its answer, not on every later feedback write");
       expect(after.size, state.baseline, "the outcome subscriptions are released");
     });
 
@@ -408,15 +437,15 @@ async function main() {
     await check("admin: View then Cancel leaves the View button enabled", async () => {
       const page = viewPage;
       const viewButton = () =>
-        page.evaluate(() => {
-          const button = window.__rowButtons("Open job")?.find((b) => /View/.test(b.textContent));
+        page.evaluate(async () => {
+          const button = (await window.__rowButtons("Open job"))?.find((b) => /View/.test(b.textContent));
           return button
             ? {disabled: button.disabled, busy: button.getAttribute("aria-busy"), spinner: !!button.querySelector(".am-spinner")}
             : null;
         });
-      await page.evaluate(() => {
+      await page.evaluate(async () => {
         window.__dispatched.length = 0;
-        window.__rowButtons("Open job").find((b) => /View/.test(b.textContent)).click();
+        (await window.__rowButtons("Open job")).find((b) => /View/.test(b.textContent)).click();
       });
       await page.waitForTimeout(100);
       expect(await page.evaluate(() => window.__dispatched.map((d) => d.name)), ["view_record"], "View dispatched");
@@ -433,7 +462,7 @@ async function main() {
       await feed(page, "adoption_admin_view");
       const panel = await page.evaluate(() => {
         const host = window.__deepAll("ash-admin-record-panel")[0];
-        const section = host?.shadowRoot?.querySelector("section.panel");
+        const section = (host?.shadowRoot ?? host)?.querySelector("section.panel");
         if (!section) return null;
         const buttons = [];
         const walk = (root) => {
@@ -450,7 +479,7 @@ async function main() {
 
       await page.evaluate(() => {
         window.__dispatched.length = 0;
-        const section = window.__deepAll("ash-admin-record-panel")[0].shadowRoot.querySelector("section.panel");
+        const section = ((host) => host.shadowRoot ?? host)(window.__deepAll("ash-admin-record-panel")[0]).querySelector("section.panel");
         const walk = (root) => {
           for (const el of root.querySelectorAll("*")) {
             if (el.tagName === "BUTTON" && /^(Cancel|Close)$/.test(window.__deepText(el))) return el;
@@ -471,7 +500,7 @@ async function main() {
     await check("no console errors (admin case)", async () => {
       expect(page.__errors, [], "errors");
     });
-    await page.screenshot({path: join(probeDir, "screenshots", "adoption_admin.png"), fullPage: true});
+    await page.screenshot({path: join(shotDir, "adoption_admin.png"), fullPage: true});
     await page.close();
 
 
@@ -489,7 +518,11 @@ async function main() {
     for (const kase of modalCases) {
       page = await openCase(browser, base, kase.query);
       await page.evaluate(() => {
-        window.__openModal = () => window.__deepAll("dialog").find((d) => d.open) ?? null;
+        // An open <dialog>, or a shown role=dialog box (the 0.15 Modal draws one).
+        window.__openModal = () =>
+          window.__deepAll("dialog").find((d) => d.open) ??
+          window.__deepAll('[role="dialog"]').find((d) => d.getClientRects().length > 0) ??
+          null;
         window.__modalButton = (text) =>
           window.__deepAll("button").find((b) => b.textContent.trim() === text && window.__openModal()?.contains(b)) ??
           (() => {
@@ -651,7 +684,7 @@ async function main() {
         expect(page.__errors, [], "errors");
       });
       await page.screenshot({
-        path: join(probeDir, "screenshots", `adoption_board_${catalog}.png`),
+        path: join(shotDir, `adoption_board_${catalog}.png`),
         fullPage: true,
       });
       await page.close();

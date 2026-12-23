@@ -5,12 +5,14 @@
 # Each `*_open_payload.json` is the start_create reply that opens the
 # surface's create panel, which is what makes its form composites render.
 
+Code.require_file("recording.exs", __DIR__)
+alias AshA2ui.Probe.Recording
+
 alias AshA2ui.ActionHandler
 alias AshA2ui.Test.{Paginated, Post, Promotion, TicketSearchUI}
 alias AshA2ui.Test.Experience.EstateUser
 
-out = "priv/js/probe/fixtures"
-write = fn name, messages -> File.write!(Path.join(out, name), Jason.encode!(%{messages: messages})) end
+write = fn name, messages -> Recording.write!(name, %{messages: messages}) end
 
 open = fn ui, surface ->
   {:ok, messages} =
@@ -27,10 +29,9 @@ open = fn ui, surface ->
             "args" => %{
               "name" => "start_create",
               "sourceComponentId" => "create_button",
-              "context" => %{
+              "context" => %{}
             }
           }
-        }
         }
       },
       authorize?: false
@@ -44,10 +45,10 @@ for {name, ui, surface} <- [
       {"ticket_search", TicketSearchUI, "tickets_search"},
       {"promotion", Promotion, "promotions"}
     ] do
-  write.("#{name}_payload.json", AshA2ui.Info.build_surface(ui, authorize?: false))
-  write.("#{name}_open_payload.json", open.(ui, surface))
+  write.("#{name}_payload", AshA2ui.Info.build_surface(ui, authorize?: false))
+  write.("#{name}_open_payload", open.(ui, surface))
 end
 
-write.("estate_user_payload.json", AshA2ui.Info.build_surface(EstateUser, authorize?: false))
-write.("paginated_payload.json", AshA2ui.Info.build_surface(Paginated, authorize?: false))
+write.("estate_user_payload", AshA2ui.Info.build_surface(EstateUser, authorize?: false))
+write.("paginated_payload", AshA2ui.Info.build_surface(Paginated, authorize?: false))
 IO.puts("recorded")

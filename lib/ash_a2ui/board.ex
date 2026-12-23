@@ -46,6 +46,11 @@ defmodule AshA2ui.Board do
   `_empty_visible` sentinels: push a full data model when the totals must
   move with the records.
 
+  A queried lane is counted with its own `Ash.count/2`. A `counts_source` on
+  the `sections` block counts every cell in one call instead
+  (`AshA2ui.Board.Counts`). A total it does not give reads "Not known", as
+  does every row and column total that would include it; it is never `0`.
+
   ## Lanes and `limit`
 
   On sections without a source, `limit` caps the number of lanes, not the
@@ -58,6 +63,8 @@ defmodule AshA2ui.Board do
   This is our own implementation over `sections`; see
   `notes/2026-10-15-pyro-maniac-borrowings.md`.
   """
+
+  import AshA2ui.Gettext, only: [msg: 1]
 
   @typedoc "One synthesized lane record (the source-less section record)."
   @type lane :: %{value: atom | String.t(), label: String.t()}
@@ -205,6 +212,15 @@ defmodule AshA2ui.Board do
   def lane?(%{component: %{display: :board}, section: %{}}), do: true
   def lane?(_table), do: false
 
+  @doc """
+  Whether an (expanded) resolved table carries a total at
+  `/_lane_total_<name>`: a board lane, or a group of a list grouped by its
+  own rows (`from_rows? true` sections, see `AshA2ui.Sections`).
+  """
+  @spec counted?(map) :: boolean
+  def counted?(%{section: %{rows?: true}}), do: true
+  def counted?(table), do: lane?(table)
+
   @doc "Whether an (expanded) resolved table is a cell of a swimlaned board."
   @spec cell?(map) :: boolean
   def cell?(%{component: %{display: :board}, section: %{swimlane: %{}}}), do: true
@@ -258,7 +274,8 @@ defmodule AshA2ui.Board do
   The swimlane-row and stage-column totals of a swimlaned board, as
   `{path, text}` pairs, from the cell totals in `cell_totals` (cell runtime
   name => total text, see `total_text/2`): a row's (or column's) total is
-  the sum of its cells', suffixed `+` when any cell's is. Only rows and
+  the sum of its cells', suffixed `+` when any cell's is, and "Not known"
+  when one of them is. Only rows and
   columns whose every cell has a total in `cell_totals` are returned, so a
   refresh covering some cells leaves the others' aggregates as they were.
   """
@@ -277,16 +294,28 @@ defmodule AshA2ui.Board do
   defp aggregate(path, cells, cell_totals) do
     texts = Enum.map(cells, &Map.get(cell_totals, &1.name))
 
-    if Enum.all?(texts, &is_binary/1) do
-      sum =
-        texts |> Enum.map(&(&1 |> String.trim_trailing("+") |> String.to_integer())) |> Enum.sum()
+    if Enum.all?(texts, &is_binary/1), do: [{path, sum_text(texts)}], else: []
+  end
 
-      more? = Enum.any?(texts, &String.ends_with?(&1, "+"))
-      [{path, if(more?, do: "#{sum}+", else: Integer.to_string(sum))}]
-    else
-      []
+  # A cell total that is not a number is a cell whose total is not known
+  # (unknown_total/1): the sum is not known either.
+  defp sum_text(texts) do
+    parsed = Enum.map(texts, &Integer.parse/1)
+
+    case Enum.find_index(parsed, &(&1 == :error)) do
+      nil ->
+        sum = parsed |> Enum.map(&elem(&1, 0)) |> Enum.sum()
+        if Enum.any?(parsed, &(elem(&1, 1) == "+")), do: "#{sum}+", else: Integer.to_string(sum)
+
+      index ->
+        Enum.at(texts, index)
     end
   end
+
+  @doc false
+  # What a total says when the board's `counts_source` did not give it.
+  @spec unknown_total(AshA2ui.L10n.t()) :: String.t()
+  def unknown_total(l10n), do: AshA2ui.L10n.t(l10n, msg("Not known"))
 
   defp group_in_order(cells, key_fun) do
     cells
@@ -306,13 +335,15 @@ defmodule AshA2ui.Board do
 
   @doc """
   The lane total text for `row_count` rows and the lane's `/query` state
-  (`nil` for lanes without a query): `totalCount` when known, else the row
+  (`nil` for lanes without a query): `totalCount` when known, the words of
+  `totalText` when the board's `counts_source` did not give it, else the row
   count, suffixed `+` when the query reports more rows.
   """
   @spec total_text(non_neg_integer, map | nil) :: String.t()
   def total_text(_row_count, %{"totalCount" => total}) when is_integer(total),
     do: Integer.to_string(total)
 
+  def total_text(_row_count, %{"totalText" => text}) when is_binary(text), do: text
   def total_text(row_count, %{"hasMore" => true}), do: "#{row_count}+"
   def total_text(row_count, _state), do: Integer.to_string(row_count)
 
@@ -322,6 +353,55 @@ defmodule AshA2ui.Board do
   @spec template_lanes([map], atom | String.t()) :: [map]
   def template_lanes(tables, template) do
     Enum.filter(tables, &(lane?(&1) and &1.section.template == template))
+  end
+
+  @doc false
+  # The topics of the cells of `ui`'s boards (AshA2ui.LiveRenderer's
+  # `cell_topics`): `%{topic => [cell runtime name]}`. A template is the
+  # parts Ash's notifier joins with ":", an atom standing for the cell's
+  # value of the lane or the swimlane attribute. A template that names only
+  # one of the two gives a topic of several cells.
+  @spec cell_topics(module, [{atom, [atom | String.t()]}]) :: %{String.t() => [String.t()]}
+  def cell_topics(_ui, []), do: %{}
+
+  def cell_topics(ui, templates) do
+    tables = AshA2ui.Sections.expand_static(AshA2ui.ResolvedView.resolve(ui)).tables
+
+    for {board, template} <- templates, cell <- board_cells!(tables, board), reduce: %{} do
+      topics ->
+        topic = Enum.map_join(template, ":", &topic_part!(&1, cell))
+        Map.update(topics, topic, [cell.name], &(&1 ++ [cell.name]))
+    end
+  end
+
+  defp board_cells!(tables, board) do
+    case template_lanes(tables, board) do
+      [] ->
+        raise ArgumentError,
+              "cell_topics names #{inspect(board)}, which is not a table with display :board"
+
+      cells ->
+        cells
+    end
+  end
+
+  defp topic_part!(part, _cell) when is_binary(part), do: part
+
+  defp topic_part!(part, %{section: section}) do
+    swimlane = section[:swimlane]
+
+    case {section.filter, swimlane && swimlane.filter} do
+      {{^part, lane}, _swimlane} ->
+        to_string(lane)
+
+      {_lane, {^part, value}} ->
+        to_string(value)
+
+      _neither ->
+        raise ArgumentError,
+              "cell_topics of #{inspect(section.template)} names #{inspect(part)}, which is " <>
+                "neither its scope_by nor its swimlanes_by attribute"
+    end
   end
 
   # --- enumeration ---

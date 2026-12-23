@@ -15,7 +15,7 @@ defmodule AshA2ui.Experience.SurfaceNamingTest do
   option would force one of the two to be ungrammatical.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Experience
   alias AshA2ui.ResolvedView
@@ -25,11 +25,7 @@ defmodule AshA2ui.Experience.SurfaceNamingTest do
   setup do
     # The heading lives on the admin catalog's `entityPage` root, so the
     # catalog has to be on for the encoder assertions to have anything to read.
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-
-    on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
-    end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     :ok
   end

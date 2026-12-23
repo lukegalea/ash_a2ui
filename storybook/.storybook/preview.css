@@ -1,0 +1,5 @@
+/* The page around a story: the theme's own page colour and the host font the components inherit. */
+body {
+  background: light-dark(#f8fafc, #0f172a);
+  font-family: system-ui, sans-serif;
+}

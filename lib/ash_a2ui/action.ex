@@ -19,9 +19,17 @@ defmodule AshA2ui.Action do
   * `icon` names an icon a renderer may draw the action's button as, the
     label becoming its accessible name and tooltip. Field actions (a
     field's `field_action`) carry it; other buttons draw the label.
+  * `tone` is `:danger` when the action's buttons are drawn as ones that
+    refuse, remove or stop; `nil` (the default) draws them as any other. It
+    paints and asks for nothing.
   * `confirm` is `:destructive` when the admin grid asks for confirmation
     through its ConfirmDialog before invoking the row action, as it does for
     every destroy; `nil` (the default) leaves that to the action's type.
+  * `effects` names the calculation that says what the action will do, shown
+    before it is confirmed (`AshA2ui.Effects`); `nil` (the default) asks for
+    nothing.
+  * `key` is the letter that presses the action's button on the row that has the
+    focus (`AshA2ui.Keys`); `nil` (the default) gives it none.
   * `via` delegates a row action to a host-provided function instead of
     running the mapped Ash action directly: the row button still emits the
     ordinary `invoke` event, but the handler calls
@@ -39,6 +47,11 @@ defmodule AshA2ui.Action do
     :prompt_title,
     :via,
     :confirm,
+    :tone,
+    :effects,
+    :key,
+    :optimistic,
+    :on_failure,
     prompt_fields: [],
     prompt_options: [],
     visible_when: [],
@@ -49,12 +62,30 @@ defmodule AshA2ui.Action do
           name: atom,
           label: String.t() | nil,
           icon: String.t() | nil,
-          refreshes: [atom] | nil,
+          refreshes: [atom | {atom, [atom | String.t()]}] | nil,
           prompt_fields: [atom],
           prompt_options: [AshA2ui.PromptOptions.t()],
           prompt_title: String.t() | nil,
           visible_when: [{atom, term}],
           via: {module, atom, [term]} | nil,
-          confirm: :destructive | nil
+          confirm: :destructive | nil,
+          tone: :danger | nil,
+          effects: atom | nil,
+          key: String.t() | nil,
+          optimistic: :remove | {:set, atom, [{:from, atom}]} | nil,
+          on_failure: :restore | nil
         }
+
+  # The Spark type cast for `optimistic`: `:remove`, or `{:set, field,
+  # from: prompt_field}` — the field is an atom, the prompt field an atom.
+  def cast_optimistic(:remove), do: {:ok, :remove}
+
+  def cast_optimistic({:set, field, from: prompt_field})
+      when is_atom(field) and is_atom(prompt_field),
+      do: {:ok, {:set, field, from: prompt_field}}
+
+  def cast_optimistic(other),
+    do:
+      {:error,
+       "expected :remove or {:set, <field>, from: <prompt_field>}, got: #{inspect(other)}"}
 end

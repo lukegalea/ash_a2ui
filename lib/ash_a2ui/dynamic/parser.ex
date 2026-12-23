@@ -13,20 +13,28 @@ defmodule AshA2ui.Dynamic.Parser do
   shape, resource-allowlist lookups for contexts, related tables and
   section sources).
 
-  Identifier atoms (component/query/group/preset/context names and field
-  references) are created from validated spec strings (`^[a-zA-Z]\\w*$`, at
-  most 64 bytes). Creation is bounded by the spec limits enforced by
-  `AshA2ui.Dynamic.spec_schema/1` and re-checked here; misspelled *field*
-  references still become atoms, on purpose — the shared verifiers then
-  reject them with the compile-time messages that list what is available,
-  which is what lets an LLM self-correct.
+  Every key that is not of the entity it is given on is an error that names its
+  path, and so is one that the component's kind would not draw.
+
+  The names a spec gives its own parts, and the fields and actions it names,
+  become atoms (`^[a-zA-Z]\\w*$`, at most 64 bytes). A misspelt one does too, on
+  purpose: the shared verifiers then reject it with the compile-time messages that
+  list what is available, which is what lets an LLM self-correct. A spec's size
+  bounds how many, and a name this node has never seen is refused once half of its
+  atom table is in use. The modules, resources and sources of the host are never
+  made from a spec's text: they are looked up in what the host allowed, as text.
+
+  A field or an action may have a name that ends in `?`. Such a name is one the
+  resource already has or is refused: it never becomes a new atom, and no part of a
+  spec is given one.
   """
 
-  alias AshA2ui.Dynamic.Error
+  alias AshA2ui.Dynamic.{Error, Sources}
   alias Spark.Dsl.Entity
   alias Spark.Options.ValidationError
 
-  @name_regex ~r/^[a-zA-Z][a-zA-Z0-9_]*$/
+  @name_regex ~r/\A[a-zA-Z][a-zA-Z0-9_]*\z/
+  @predicate_regex ~r/\A[a-zA-Z][a-zA-Z0-9_]*\?\z/
   @max_name_bytes 64
   @max_list_entries 64
 
@@ -34,8 +42,11 @@ defmodule AshA2ui.Dynamic.Parser do
   # would silently fall back to TextField — reject them loudly instead.
   @widgets ~w(text_field check_box choice_picker date_time_input)
   @formats ~w(date)
+  # Read from the value's own `<field>_<option>`; see own_mark/4.
+  @own [:mark, :evidence, :assurance, :disagreement]
 
-  @top_level_keys ~w(resource title components queries fields actions contexts)
+  @top_level_keys ~w(resource title components queries fields actions contexts layout
+                     document_pane page_header)
 
   @doc """
   Parses `spec` (a JSON-decoded, string-keyed map) into the `a2ui` section's
@@ -45,26 +56,48 @@ defmodule AshA2ui.Dynamic.Parser do
   `allowlist` is the `%{"Name" => module}` resource allowlist (used to
   resolve context resources). Returns `{:ok, entities}` or
   `{:error, [%AshA2ui.Dynamic.Error{}]}` with every problem found.
+
+  ## Options
+
+    * `:resource` — the resource the surface renders.
+    * `:sources` — what a component's `"source"` may name, as
+      `AshA2ui.Dynamic.resolve/2` takes it (default: nothing).
+    * `:via_allowlist` — the modules an action's `"via"` may name (default: none).
   """
-  @spec parse(map, %{String.t() => module}) ::
+  @spec parse(map, %{String.t() => module}, keyword) ::
           {:ok, [struct]} | {:error, [Error.t()]}
-  def parse(spec, allowlist) when is_map(spec) do
+  def parse(spec, allowlist, opts \\ [])
+
+  def parse(spec, allowlist, opts) when is_map(spec) do
+    host = %{
+      allowlist: allowlist,
+      resource: opts[:resource],
+      sources: Sources.new!(opts[:sources] || %{}),
+      via: opts[:via_allowlist] || []
+    }
+
+    # The names of a resource are there to be looked up once its module is loaded.
+    Enum.each([host.resource | Map.values(allowlist)], &(&1 && Code.ensure_loaded(&1)))
+
     with :ok <- check_unknown_keys(spec) do
-      collect_entities(spec, allowlist)
+      collect_entities(spec, host)
     end
   end
 
-  def parse(_spec, _allowlist) do
+  def parse(_spec, _allowlist, _opts) do
     {:error, [Error.new("", "the surface spec must be a JSON object")]}
   end
 
-  defp collect_entities(spec, allowlist) do
+  defp collect_entities(spec, host) do
     results = [
-      parse_entities(spec, "contexts", &parse_context(&1, &2, allowlist)),
+      parse_entities(spec, "contexts", &parse_context(&1, &2, host.allowlist)),
       parse_entities(spec, "queries", &parse_query/2),
-      parse_entities(spec, "components", &parse_component(&1, &2, allowlist)),
+      parse_entities(spec, "components", &parse_component(&1, &2, host)),
       parse_entities(spec, "fields", &parse_field/2),
-      parse_entities(spec, "actions", &parse_action/2)
+      parse_entities(spec, "actions", &parse_action(&1, &2, host.via)),
+      parse_one(spec, "layout", &parse_layout/2),
+      parse_one(spec, "document_pane", &parse_document_pane/2),
+      parse_one(spec, "page_header", &parse_page_header/2)
     ]
 
     case Enum.flat_map(results, fn {_entities, errors} -> errors end) do
@@ -118,19 +151,222 @@ defmodule AshA2ui.Dynamic.Parser do
     end
   end
 
+  # A surface has at most one of these, so it is an object and not an array.
+  defp parse_one(spec, key, parser) do
+    case Map.get(spec, key) do
+      nil -> {[], []}
+      entry when is_map(entry) -> entry |> parser.(key) |> one_result()
+      _not_an_object -> {[], [Error.new(key, "#{key} must be a JSON object")]}
+    end
+  end
+
+  defp one_result({:ok, entity}), do: {[entity], []}
+  defp one_result({:error, errors}), do: {[], errors}
+
+  # --- the layout and the document pane -----------------------------------------
+
+  @layout_keys %{"name" => {:name, :own_name}}
+
+  @layout_column_keys %{
+    "name" => {:name, :own_name},
+    "label" => :label,
+    "row" => {:row, {:integer, 1..2}},
+    "weight" => {:weight, {:integer, 1..12}},
+    "min" => {:min, {:integer, 0..2000}},
+    "expanded" => :expanded,
+    "collapse" => :collapse,
+    "components" => {:components, :name_list},
+    "contexts" => {:contexts, :name_list},
+    "preset" => {:preset, :existing_name},
+    "context" => {:context, :existing_name}
+  }
+
+  # How many columns, which is expanded and what stands in them is for the shared
+  # verifier (`AshA2ui.Verifiers.VerifySurfaceLayout`).
+  defp parse_layout(entry, path) do
+    with {:ok, opts} <- convert_options(entry, @layout_keys, ["columns"], path),
+         {:ok, columns} <- parse_list(entry, "columns", path, &parse_layout_column/2),
+         do: build_entity(:layout, entity_def(:layout), opts, [columns: columns], path)
+  end
+
+  defp parse_layout_column(entry, path) do
+    [column_def] = entity_def(:layout).entities[:columns]
+
+    with {:ok, opts} <- convert_options(entry, @layout_column_keys, [], path),
+         {:ok, opts} <-
+           preset_opts(Map.get(entry, "preset"), Map.get(entry, "context"), opts, path),
+         do: build_entity(:column, column_def, opts, [], path)
+  end
+
+  # `preset` + the context it shows, cast to the DSL's atoms. The entity
+  # schema carries no `context` (it is the preset's, on the wire), so it is
+  # folded into `contexts` for the column to carry one context exactly.
+  defp preset_opts(nil, nil, opts, _path), do: {:ok, opts}
+  defp preset_opts(nil, _context, opts, _path), do: {:ok, opts}
+
+  defp preset_opts(preset, context, opts, path) when is_binary(preset) and is_binary(context) do
+    # Presets are a fixed set; the context is a declared one. Neither creates
+    # an atom: an unknown name is refused, never minted.
+    with {:ok, preset} <- known_atom(preset, [:retained_inspector], path, "preset"),
+         {:ok, ctx} <- existing_atom(context, path, "context") do
+      contexts =
+        Keyword.get(opts, :contexts, []) |> List.wrap() |> Enum.uniq() |> Enum.reject(&is_nil/1)
+
+      contexts = if ctx in contexts, do: contexts, else: contexts ++ [ctx]
+
+      {:ok,
+       opts
+       |> Keyword.delete(:context)
+       |> Keyword.merge(preset: preset, contexts: contexts)}
+    end
+  end
+
+  defp preset_opts(_preset, _context, _opts, path),
+    do: {:error, [Error.new(path, "preset must name its context")]}
+
+  defp known_atom(string, allowed, path, what) do
+    atom = String.to_existing_atom(string)
+
+    if atom in allowed,
+      do: {:ok, atom},
+      else: {:error, [Error.new(path, "unknown #{what} #{inspect(string)}")]}
+  rescue
+    _ -> {:error, [Error.new(path, "unknown #{what} #{inspect(string)}")]}
+  end
+
+  defp existing_atom(string, path, what) do
+    {:ok, String.to_existing_atom(string)}
+  rescue
+    _ -> {:error, [Error.new(path, "unknown #{what} #{inspect(string)}")]}
+  end
+
+  # The address parameter that opens the pane is the host's, so it is no key.
+  @document_pane_keys %{
+    "name" => {:name, :own_name},
+    "context" => :context,
+    "source" => {:source, :existing_name},
+    "regions" => {:regions, :existing_name},
+    "shown_when" => {:shown_when, :existing_name},
+    "label" => :label,
+    "description" => :description
+  }
+
+  defp parse_document_pane(entry, path) do
+    with {:ok, opts} <- convert_options(entry, @document_pane_keys, [], path),
+         do: build_entity(:document_pane, entity_def(:document_pane), opts, [], path)
+  end
+
+  # --- the page header ------------------------------------------------------------
+
+  # A breadcrumb and a button that is a link go to addresses of the host's pages, and how a
+  # button is painted is the host's word, so none of them is a key.
+  @page_header_keys %{
+    "context" => :context,
+    "title" => {:title, :name},
+    "eyebrow" => {:eyebrow, :words}
+  }
+
+  @header_item_keys %{
+    "field" => {:field, :name},
+    "tone" => {:tone, :name},
+    "icon" => {:icon, :raw},
+    "icon_field" => {:icon_field, :name},
+    "help" => {:help, :raw},
+    "help_field" => {:help_field, :name},
+    "help_label" => {:help_label, :raw}
+  }
+
+  @header_variants Map.new(~w(primary secondary quiet)a, &{Atom.to_string(&1), &1})
+
+  @header_action_keys %{
+    "name" => {:name, :own_name},
+    "run" => {:run, :name},
+    "label" => :label,
+    "visible" => {:visible, :name},
+    "variant" => {:variant, {:enum, @header_variants}},
+    "title" => {:title, :raw}
+  }
+
+  defp parse_page_header(entry, path) do
+    lists = [tags: @header_item_keys, meta: @header_item_keys, actions: @header_action_keys]
+    nested = Enum.map(Keyword.keys(lists), &to_string/1)
+
+    with {:ok, opts} <- convert_options(entry, @page_header_keys, nested, path),
+         {:ok, parts} <- parse_header_parts(entry, lists, path),
+         do: build_entity(:page_header, entity_def(:page_header), opts, parts, path)
+  end
+
+  defp parse_header_parts(entry, lists, path) do
+    results =
+      for {list, keys} <- lists do
+        {list, parse_list(entry, to_string(list), path, &parse_header_part(list, keys, &1, &2))}
+      end
+
+    case Enum.flat_map(results, fn {_list, {_, found}} = each -> refused(each, found) end) do
+      [] -> {:ok, Enum.map(results, fn {list, {:ok, parts}} -> {list, parts} end)}
+      errors -> {:error, errors}
+    end
+  end
+
+  defp refused({_list, {:ok, _parts}}, _found), do: []
+  defp refused({_list, {:error, _errors}}, errors), do: errors
+
+  defp parse_header_part(:actions, _keys, entry, path) when not is_map_key(entry, "run"),
+    do: {:error, [Error.new("#{path}.run", "each button names the action that it runs")]}
+
+  defp parse_header_part(list, keys, entry, path) do
+    [definition] = entity_def(:page_header).entities[list]
+
+    with {:ok, opts} <- convert_options(entry, keys, [], path),
+         do: build_entity(definition.name, definition, opts, [], path)
+  end
+
+  # The entities under `key`, with the problems of every one of them.
+  defp parse_list(entry, key, path, parser) do
+    case Map.get(entry, key) do
+      nil ->
+        {:ok, []}
+
+      entries when is_list(entries) and length(entries) <= @max_list_entries ->
+        {parsed, errors} =
+          entries
+          |> Enum.with_index()
+          |> Enum.map(fn
+            {item, index} when is_map(item) ->
+              parser.(item, "#{path}.#{key}[#{index}]")
+
+            {_, index} ->
+              {:error, [Error.new("#{path}.#{key}[#{index}]", "must be a JSON object")]}
+          end)
+          |> Enum.split_with(&match?({:ok, _entity}, &1))
+
+        if errors == [],
+          do: {:ok, Enum.map(parsed, &elem(&1, 1))},
+          else: {:error, Enum.flat_map(errors, &elem(&1, 1))}
+
+      _not_a_list ->
+        {:error,
+         [
+           Error.new(
+             "#{path}.#{key}",
+             "#{key} must be an array of at most #{@max_list_entries} objects"
+           )
+         ]}
+    end
+  end
+
   # --- components -------------------------------------------------------------
 
   @component_keys %{
-    "kind" => :name,
-    "name" => :as,
+    "name" => {:as, :own_name},
     "label" => :label,
     "section" => :section,
     "section_note" => :section_note,
     "heading" => :heading,
     "description" => :description,
     "footer_note" => :footer_note,
-    "footer_link" => :footer_link,
-    "hide_empty" => :hide_empty,
+    "footer_link" => {:footer_link, :site_link},
+    "hide_empty" => {:hide_empty, :name_list},
     "fields" => :fields,
     "read_action" => :read_action,
     "create_action" => :create_action,
@@ -148,8 +384,77 @@ defmodule AshA2ui.Dynamic.Parser do
     "granularities" => :granularities,
     "row_field" => :row_field,
     "column_field" => :column_field,
-    "cell_field" => :cell_field
+    "cell_field" => :cell_field,
+    "cell_mark" => {:cell_mark, :mark},
+    "cell_evidence" => {:cell_evidence, :evidence},
+    "cell_assurance" => {:cell_assurance, :assurance},
+    "cell_disagreement" => {:cell_disagreement, :disagreement},
+    "cell_receipt" => {:cell_receipt, :address},
+    "cell_sign" => {:cell_sign, {:enum, %{"yes_no" => :yes_no}}},
+    "type" => {:type, {:enum, Map.new(AshA2ui.Chart.types(), &{Atom.to_string(&1), &1})}},
+    "window" => {:window, :window},
+    # A tool's parameter names have no "?", so neither does the key.
+    "live_end" => :live_end?,
+    "limit" => {:limit, {:integer, 1..AshA2ui.LogTail.max_limit()}},
+    "follow" => :follow
   }
+
+  # What a chart or a report shows of its source's rows and asks of its action: names the
+  # source offers, looked up in it as text.
+  @row_keys %{
+    chart: ~w(x y band rules events params),
+    report: ~w(fields params param_placeholders)
+  }
+  @source_keys Enum.uniq(List.flatten(Map.values(@row_keys))) -- ["fields"]
+
+  # A hundred years of weeks, which every unit's window is within.
+  @max_window_count 5_200
+
+  # Keys a person may well try, with who decides what they ask for.
+  @host_keys %{
+    "action" => "name a \"source\": the host decides which actions a chart or a report may run",
+    "simulated" => "the host says whether the rows of a source are simulated",
+    "synthetic" => "the host says whether the rows of a source were made up",
+    "confirm" => "the host says which actions ask first",
+    "effects" => "the host says what an action will do",
+    "tone" => "the host says which actions refuse, remove or stop",
+    "world" => "the host chooses the world a surface is shown in"
+  }
+
+  # The keys a component of each kind draws. One that another kind draws is refused, where
+  # the shared verifiers have nothing to say of it.
+  @any_kind ~w(kind)
+  @in_section ~w(name label section section_note)
+  @kind_keys %{
+    table:
+      @in_section ++
+        ~w(heading description footer_note footer_link fields resource read_action row_actions
+           query context_filter require_context select_context display date_field end_date_field
+           granularity granularities row_field column_field cell_field cell_mark cell_evidence
+           cell_assurance cell_disagreement cell_receipt cell_sign row_layout columns
+           sections primary_action hide_empty),
+    form: ~w(fields create_action update_action context groups nested_forms),
+    detail: @in_section ++ ~w(fields context hide_empty),
+    chart: @in_section ++ ~w(source type) ++ @row_keys.chart,
+    report: @in_section ++ ~w(source) ++ @row_keys.report,
+    tree: @in_section ++ ~w(source context),
+    graph: @in_section ++ ~w(source context),
+    diff: @in_section ++ ~w(source context),
+    log_tail: @in_section ++ ~w(source context limit follow),
+    tape: @in_section ++ ~w(source window live_end),
+    receipt: @in_section ++ ~w(source context)
+  }
+  @kinds Map.new(@kind_keys, fn {kind, _keys} -> {Atom.to_string(kind), kind} end)
+
+  @doc false
+  def kinds, do: @kinds
+
+  @doc false
+  # The keys a component of `kind` draws.
+  def kind_keys(kind), do: @any_kind ++ @kind_keys[kind]
+
+  @doc false
+  def max_window_count, do: @max_window_count
 
   # Closed vocabularies, string -> atom by lookup (never created from
   # input).
@@ -157,35 +462,199 @@ defmodule AshA2ui.Dynamic.Parser do
     "list" => :list,
     "rows" => :rows,
     "cards" => :cards,
+    "compact" => :compact,
     "board" => :board,
     "calendar" => :calendar,
     "timeline" => :timeline,
     "matrix" => :matrix
   }
   @button_variants Map.new(AshA2ui.PrimaryAction.variants(), &{Atom.to_string(&1), &1})
+  @window_units Map.new(AshA2ui.Tape.units(), &{Atom.to_string(&1), &1})
   @granularities Map.new(AshA2ui.Calendar.granularities(), &{Atom.to_string(&1), &1})
 
   @component_nested ~w(row_layout columns groups nested_forms sections primary_action)
 
-  defp parse_component(entry, path, allowlist) when is_map(entry) do
-    with :ok <- require_kind(entry, path),
+  defp component_keys do
+    ["kind", "resource", "source"] ++
+      Map.keys(@component_keys) ++ @source_keys ++ @component_nested
+  end
+
+  defp parse_component(entry, path, host) when is_map(entry) do
+    with :ok <- known_keys(entry, component_keys(), path),
+         {:ok, kind} <- component_kind(entry, path),
+         :ok <- kind_keys(entry, kind, path),
          :ok <- board_without_source(entry, path),
-         {:ok, resource} <- component_resource(entry, path, allowlist),
+         {:ok, resource} <- component_resource(entry, path, host.allowlist),
+         {:ok, grant} <- component_source(entry, kind, path, host),
+         {row_entry, entry} = Map.split(entry, Map.get(@row_keys, kind, [])),
          {:ok, opts} <-
-           convert_options(
-             Map.delete(entry, "resource"),
-             @component_keys,
-             ["resource" | @component_nested],
-             path
-           ),
-         {:ok, nested} <- parse_component_nested(entry, path, allowlist) do
+           entry
+           |> Map.drop(["kind", "resource", "source" | @component_nested])
+           |> convert_options(@component_keys, @component_nested, path),
+         :ok <- own_mark(opts, opts[:cell_field], path, AshA2ui.Matrix.beside_options()),
+         {:ok, source_opts} <- source_options(grant, kind, opts[:type], row_entry, path),
+         {:ok, nested} <- parse_component_nested(entry, path, host.allowlist) do
       opts = if resource, do: opts ++ [resource: resource], else: opts
-      build_entity(:component, entity_def(:component), opts, nested, path)
+
+      build_entity(
+        :component,
+        entity_def(:component),
+        [name: kind] ++ opts ++ source_opts,
+        nested,
+        path
+      )
     end
   end
 
-  defp parse_component(_entry, path, _allowlist),
+  defp parse_component(_entry, path, _host),
     do: {:error, [Error.new(path, "each component must be a JSON object")]}
+
+  defp component_kind(entry, path) do
+    with :ok <- require_kind(entry, path),
+         do: convert_enum(:kind, entry["kind"], @kinds, path)
+  end
+
+  defp kind_keys(entry, kind, path) do
+    drawn = kind_keys(kind)
+
+    case entry |> Map.keys() |> Enum.sort() |> Enum.reject(&(&1 in drawn)) do
+      [] ->
+        :ok
+
+      keys ->
+        {:error,
+         for key <- keys do
+           Error.new(
+             "#{path}.#{key}",
+             "a #{kind} does not draw #{inspect(key)} — it takes: #{Enum.join(drawn, ", ")}"
+           )
+         end}
+    end
+  end
+
+  # --- sources ---
+
+  # A kind without a source has refused the key already (`kind_keys/3`).
+  defp component_source(entry, kind, path, host) do
+    if kind in Sources.kinds(),
+      do: Sources.fetch(host.sources, entry["source"], kind, host.resource, "#{path}.source"),
+      else: {:ok, nil}
+  end
+
+  # What the component reads, as the host declared it. Whether a chart's rows are simulated
+  # or made up is the host's statement as well: a spec has no key for either.
+  defp source_options(nil, _kind, _type, _entry, _path), do: {:ok, []}
+  defp source_options(%{module: module}, _kind, _type, _entry, _path), do: {:ok, [source: module]}
+
+  defp source_options(grant, kind, type, entry, path) do
+    offered = Sources.params(grant)
+
+    with {:ok, shown} <- row_options(grant, kind, entry, path),
+         {:ok, params} <- param_names(entry["params"], offered, path),
+         {:ok, placeholders} <- placeholders(entry["param_placeholders"], params, path),
+         :ok <- calibration(grant, type, path) do
+      {:ok,
+       shown ++
+         placeholders ++ told(grant, kind) ++ [action: grant.action.name, params: params]}
+    end
+  end
+
+  defp told(%{synthetic: nil} = grant, :chart), do: [simulated: grant.simulated]
+
+  defp told(grant, :chart),
+    do: [simulated: grant.simulated, synthetic: grant.synthetic]
+
+  defp told(_grant, _kind), do: []
+
+  # Without any, the reader is asked for every argument the source offers.
+  defp param_names(nil, offered, _path), do: {:ok, offered}
+  defp param_names(names, offered, path), do: offered_names(names, offered, :params, path)
+
+  defp placeholders(nil, _params, _path), do: {:ok, []}
+
+  defp placeholders(texts, params, path) when is_map(texts) do
+    with {:ok, names} <- offered_names(Map.keys(texts), params, :param_placeholders, path),
+         :ok <- placeholder_words(Map.values(texts), path) do
+      texts = for name <- names, do: {name, texts[Atom.to_string(name)]}
+      {:ok, [param_placeholders: Enum.sort_by(texts, fn {name, _} -> Atom.to_string(name) end)]}
+    end
+  end
+
+  defp placeholders(_texts, _params, path) do
+    {:error,
+     [Error.new("#{path}.param_placeholders", "param_placeholders must be a JSON object")]}
+  end
+
+  defp placeholder_words(texts, path) do
+    if Enum.all?(texts, &words?/1),
+      do: :ok,
+      else: {:error, [Error.new("#{path}.param_placeholders", "a placeholder is plain words")]}
+  end
+
+  # The keys of the rows that the component shows, which are those the host lists.
+  @row_options %{
+    chart: [x: "x", y: "y", band: "band", rules: "rules", events: "events"],
+    report: [fields: "fields"]
+  }
+
+  defp row_options(grant, kind, entry, path) do
+    @row_options[kind]
+    |> Enum.filter(fn {_option, key} -> is_map_key(entry, key) end)
+    |> Enum.reduce_while({:ok, []}, fn {option, key}, {:ok, acc} ->
+      case row_option(option, entry[key], grant.fields, path) do
+        {:ok, converted} -> {:cont, {:ok, [{option, converted} | acc]}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp row_option(:band, [low, high] = band, _fields, _path)
+       when is_number(low) and is_number(high),
+       do: {:ok, band}
+
+  defp row_option(option, value, fields, path) when option in [:x, :events] do
+    with {:ok, [name]} <- offered_names([value], fields, option, path), do: {:ok, name}
+  end
+
+  defp row_option(option, value, fields, path), do: offered_names(value, fields, option, path)
+
+  # Names as the spec gives them against the atoms the host has: none is created.
+  defp offered_names(names, offered, option, path) when is_list(names) do
+    by_text = Map.new(offered, &{Atom.to_string(&1), &1})
+
+    case Enum.reject(names, &is_map_key(by_text, &1)) do
+      [] ->
+        {:ok, Enum.map(names, &by_text[&1])}
+
+      [unknown | _more] ->
+        {:error,
+         [
+           Error.new(
+             "#{path}.#{option}",
+             "#{inspect(unknown)} is not one the source offers: " <>
+               if(offered == [], do: "it has none", else: Enum.join(offered, ", "))
+           )
+         ]}
+    end
+  end
+
+  defp offered_names(_names, _offered, option, path),
+    do: {:error, [Error.new("#{path}.#{option}", "#{option} must be an array of names")]}
+
+  defp calibration(grant, type, path) do
+    if type == :calibration and is_nil(grant.synthetic) do
+      {:error,
+       [
+         Error.new(
+           "#{path}.type",
+           "the host does not say whether the rows of this source were made up, so they " <>
+             "cannot be drawn as a calibration"
+         )
+       ]}
+    else
+      :ok
+    end
+  end
 
   # A composed board's lanes are the enumerated values of `scope_by`:
   # resource-sourced lanes are declared in the DSL only.
@@ -242,7 +711,8 @@ defmodule AshA2ui.Dynamic.Parser do
        [
          Error.new(
            "#{path}.kind",
-           ~s(each component must declare a "kind": "table", "form" or "detail")
+           ~s(each component must declare a "kind": ) <>
+             (@kinds |> Map.keys() |> Enum.sort() |> Enum.join(", "))
          )
        ]}
     end
@@ -315,7 +785,12 @@ defmodule AshA2ui.Dynamic.Parser do
     "group_by" => :group_by,
     "group_subtitle" => :group_subtitle,
     "group_icon" => :group_icon,
-    "columns" => :columns
+    "receipt" => {:receipt, :receipt},
+    "mark" => {:mark, :mark},
+    "evidence" => {:evidence, :evidence},
+    "assurance" => {:assurance, :assurance},
+    "disagreement" => {:disagreement, :disagreement},
+    "columns" => {:columns, {:integer, 1..6}}
   }
 
   # The badge tone vocabulary, string -> atom over AshA2ui.RowLayout.tones/0:
@@ -328,6 +803,7 @@ defmodule AshA2ui.Dynamic.Parser do
     path = "#{path}.row_layout"
 
     with {:ok, opts} <- convert_options(entry, @row_layout_keys, [], path),
+         :ok <- own_mark(opts, opts[:title], path),
          {:ok, layout} <- build_entity(:row_layout, row_layout_def, opts, [], path) do
       {:ok, [layout]}
     end
@@ -387,7 +863,12 @@ defmodule AshA2ui.Dynamic.Parser do
          )
        ]}
 
-  @group_keys %{"name" => :name, "label" => :label, "columns" => :columns, "fields" => :fields}
+  @group_keys %{
+    "name" => {:name, :own_name},
+    "label" => :label,
+    "columns" => {:columns, {:integer, 1..6}},
+    "fields" => :fields
+  }
 
   defp parse_groups(nil, _def, _path), do: {:ok, []}
 
@@ -420,7 +901,7 @@ defmodule AshA2ui.Dynamic.Parser do
     "option_label" => :option_label,
     "option_value" => :option_value,
     "option_sort" => :option_sort,
-    "option_limit" => :option_limit,
+    "option_limit" => {:option_limit, {:integer, 1..500}},
     "option_search" => :option_search
   }
 
@@ -458,7 +939,7 @@ defmodule AshA2ui.Dynamic.Parser do
     "value" => :value,
     "read_action" => :read_action,
     "sort" => :sort,
-    "limit" => :limit
+    "limit" => {:limit, {:integer, 1..500}}
   }
 
   # Sectioned tables: the dynamic-section config that expands a `:table`
@@ -473,7 +954,7 @@ defmodule AshA2ui.Dynamic.Parser do
     "scope_by" => :scope_by,
     "values" => :values,
     "labels" => :labels,
-    "limit" => :limit,
+    "limit" => {:limit, {:integer, 1..500}},
     "swimlanes_by" => :swimlanes_by,
     "swimlane_values" => :swimlane_values,
     "swimlane_labels" => :swimlane_labels,
@@ -500,7 +981,7 @@ defmodule AshA2ui.Dynamic.Parser do
     section_path = "#{path}.sections"
 
     with {:ok, source} <- sections_source(entry, section_path, allowlist),
-         {:ok, label} <- optional_name(entry, "label", section_path),
+         {:ok, label} <- section_label(entry, section_path),
          entry = Map.delete(entry, "label"),
          {:ok, opts} <-
            convert_options(Map.delete(entry, "source"), @section_keys, [], section_path) do
@@ -539,26 +1020,13 @@ defmodule AshA2ui.Dynamic.Parser do
     end
   end
 
-  # An option that is a name when present and absent when not. `key` is the
-  # option's name, a literal in this module, never spec input.
-  # sobelow_skip ["DOS.StringToAtom"]
-  defp optional_name(entry, key, path) do
-    case Map.fetch(entry, key) do
-      {:ok, value} ->
-        case convert_name(String.to_atom(key), value, path, true) do
-          {:ok, name} -> {:ok, name}
-          {:error, errors} -> {:error, errors}
-        end
-
-      :error ->
-        {:ok, nil}
-    end
-  end
+  defp section_label(%{"label" => label}, path), do: convert_name(:label, label, path)
+  defp section_label(_entry, _path), do: {:ok, nil}
 
   # --- queries ----------------------------------------------------------------
 
   @query_keys %{
-    "name" => :name,
+    "name" => {:name, :own_name},
     "search_fields" => :search_fields,
     "sortable" => :sortable,
     "filters" => :filters,
@@ -568,8 +1036,8 @@ defmodule AshA2ui.Dynamic.Parser do
     "default_preset" => :default_preset,
     "preset_picker" => :preset_picker,
     "apply_on_change" => :apply_on_change,
-    "page_size" => :page_size,
-    "max_page_size" => :max_page_size
+    "page_size" => {:page_size, {:integer, 1..100}},
+    "max_page_size" => {:max_page_size, {:integer, 1..100}}
   }
 
   defp parse_query(entry, path) when is_map(entry) do
@@ -586,10 +1054,10 @@ defmodule AshA2ui.Dynamic.Parser do
     do: {:error, [Error.new(path, "each query must be a JSON object")]}
 
   @preset_keys %{
-    "name" => :name,
+    "name" => {:name, :own_name},
     "filter" => :filter,
     "read_action" => :read_action,
-    "calendar_anchor" => :calendar_anchor
+    "calendar_anchor" => {:calendar_anchor, {:integer, -366..366}}
   }
 
   defp parse_presets(nil, _def, _path), do: {:ok, []}
@@ -630,7 +1098,7 @@ defmodule AshA2ui.Dynamic.Parser do
     "option_label" => :option_label,
     "option_value" => :option_value,
     "option_sort" => :option_sort,
-    "option_limit" => :option_limit,
+    "option_limit" => {:option_limit, {:integer, 1..500}},
     "option_search" => :option_search,
     "link" => :link,
     "links" => :links,
@@ -640,9 +1108,15 @@ defmodule AshA2ui.Dynamic.Parser do
     "pairs" => :pairs,
     "steps" => :steps,
     "review" => :review,
+    "receipt" => {:receipt, :receipt},
+    "mark" => {:mark, :mark},
+    "evidence" => {:evidence, :evidence},
+    "assurance" => {:assurance, :assurance},
+    "disagreement" => {:disagreement, :disagreement},
     "field_action" => :field_action,
     "field_action_visible" => :field_action_visible,
     "note" => :note,
+    "hide_label" => :hide_label,
     "empty_text" => :empty_text,
     "badge_text" => :badge_text,
     "badge_tones" => :badge_tones,
@@ -651,6 +1125,7 @@ defmodule AshA2ui.Dynamic.Parser do
 
   defp parse_field(entry, path) when is_map(entry) do
     with {:ok, opts} <- convert_options(entry, @field_keys, [], path),
+         :ok <- own_mark(opts, opts[:name], path),
          :ok <- check_vocabulary(opts, :widget, @widgets, path),
          :ok <- check_vocabulary(opts, :format, @formats, path) do
       build_entity(:field, entity_def(:field), opts, [], path)
@@ -659,6 +1134,25 @@ defmodule AshA2ui.Dynamic.Parser do
 
   defp parse_field(_entry, path),
     do: {:error, [Error.new(path, "each field must be a JSON object")]}
+
+  # A spec says which of the record's values it shows. What mark a value has is
+  # the record's to say, so a spec can neither choose one nor show a value under
+  # the mark, or the evidence, of another.
+  # `options` is what the entry calls each, where that is not its own name.
+  defp own_mark(opts, field, path, options \\ []) do
+    foreign =
+      for option <- @own,
+          key = Keyword.get(options, option, option),
+          {:calc, name} <- [opts[key]],
+          to_string(name) != "#{field}_#{option}" do
+        Error.new(
+          "#{path}.#{key}",
+          "a spec can only show the value's own #{option}, from #{field}_#{option}"
+        )
+      end
+
+    if foreign == [], do: :ok, else: {:error, foreign}
+  end
 
   defp check_vocabulary(opts, key, supported, path) do
     case Keyword.get(opts, key) do
@@ -693,47 +1187,84 @@ defmodule AshA2ui.Dynamic.Parser do
   }
 
   # `icon` is an icon name (text), not a field: it skips the name
-  # conversion other `icon` options take.
-  @action_nested ~w(via icon)
+  # conversion other `icon` options take. `optimistic` is cast separately.
+  @action_nested ~w(via icon optimistic on_failure)
 
-  defp parse_action(entry, path) when is_map(entry) do
+  defp parse_action(entry, path, via_allowlist) when is_map(entry) do
+    optimistic_path = if is_list(path), do: path ++ ["optimistic"], else: "#{path}.optimistic"
+
+    # `on_failure` is a spec-schema word cast here; `optimistic` too.
     with {:ok, opts} <- convert_options(entry, @action_keys, @action_nested, path),
-         {:ok, via} <- via_spec(Map.get(entry, "via"), path) do
+         {:ok, via} <- via_spec(Map.get(entry, "via"), path, via_allowlist),
+         {:ok, optimistic} <- optimistic_opts(Map.get(entry, "optimistic"), optimistic_path) do
       opts = if via, do: opts ++ [{:via, via}], else: opts
       opts = if Map.has_key?(entry, "icon"), do: opts ++ [{:icon, entry["icon"]}], else: opts
+      opts = Keyword.merge(opts, optimistic ++ on_failure_opts(entry))
+
       build_entity(:action, entity_def(:action), opts, [], path)
     end
   end
 
-  defp parse_action(_entry, path),
+  defp parse_action(_entry, path, _via_allowlist),
     do: {:error, [Error.new(path, "each action must be a JSON object")]}
 
-  @via_regex ~r|\A(?<module>[A-Z][A-Za-z0-9_.]*)\.(?<function>[a-zA-Z_][a-zA-Z0-9_?!]*)/(?<arity>\d+)\z|
-  @max_via_module_bytes 255
+  # `on_failure`: "restore", the only story an overlay tells.
+  defp on_failure_opts(entry) do
+    case Map.get(entry, "on_failure") do
+      nil -> []
+      "restore" -> [on_failure: :restore]
+    end
+  end
 
-  @doc false
+  # "optimistic": "remove" or {"set": <field>, "from": <prompt field>} —
+  # the shape the spec schema declares, cast to the DSL's tuple.
+  defp optimistic_opts(nil, _path), do: {:ok, []}
+
+  defp optimistic_opts("remove", _path), do: {:ok, [optimistic: :remove]}
+
+  defp optimistic_opts(%{"set" => field, "from" => prompt}, optimistic_path)
+       when is_binary(field) and is_binary(prompt) do
+    with {:ok, field} <- existing_atom(field, optimistic_path, "field"),
+         {:ok, prompt} <- existing_atom(prompt, optimistic_path, "prompt field") do
+      {:ok, [optimistic: {:set, field, from: prompt}]}
+    end
+  end
+
+  defp optimistic_opts(other, path),
+    do:
+      {:error,
+       [
+         Error.new(
+           path,
+           "expected \"remove\" or {\"set\": <field>, \"from\": <prompt field>}, got: #{inspect(other)}"
+         )
+       ]}
+
+  @via_regex ~r|\A(?<module>[A-Z][A-Za-z0-9_.]*)\.(?<function>[a-zA-Z_][a-zA-Z0-9_?!]*)/(?<arity>\d{1,3})\z|
+
   # The spec shape of a `via` delegation: {"mfa": "Mod.fun/arity", "args":
   # [...]}. The arity is the delegate's full arity — the handler applies
   # `fun` with the dispatch context prepended to `args`, so arity must be
-  # 1 + length(args). The module/function must already exist in the host
-  # runtime (compile-time-safe: validated here, at resolve, never called).
-  # Host TRUST is a separate gate: AshA2ui.Dynamic.resolve/2's
-  # :via_allowlist decides which modules a spec may delegate to.
-  def via_spec(entry, path)
+  # 1 + length(args).
+  #
+  # A delegate runs host code, so the modules a spec may call are host
+  # configuration: the module is looked up by its name among them, and the
+  # function among those the module exports. Neither is made from the spec.
+  defp via_spec(nil, _path, _allowed), do: {:ok, nil}
 
-  def via_spec(nil, _path), do: {:ok, nil}
-
-  def via_spec(entry, path) when is_map(entry) do
+  defp via_spec(entry, path, allowed) when is_map(entry) do
     via_path = "#{path}.via"
 
-    with {:ok, {module, function, arity}} <- via_mfa(Map.get(entry, "mfa"), via_path),
+    with :ok <- known_keys(entry, ~w(mfa args), via_path),
+         {:ok, {module, function, arity}} <- via_mfa(entry["mfa"], via_path),
+         {:ok, module} <- via_module(module, allowed, via_path),
          {:ok, args} <- via_args(entry, arity, via_path),
-         :ok <- via_exists?(module, function, arity, via_path) do
+         {:ok, function} <- via_function(module, function, arity, via_path) do
       {:ok, {module, function, args}}
     end
   end
 
-  def via_spec(_entry, path) do
+  defp via_spec(_entry, path, _allowed) do
     {:error,
      [
        Error.new(
@@ -743,8 +1274,8 @@ defmodule AshA2ui.Dynamic.Parser do
      ]}
   end
 
-  # Splits a validated "Mod.fun/arity" string into the MFA parts (the
-  # promoter reuses this to emit the DSL's tuple literal).
+  # Splits a "Mod.fun/arity" string into its parts, as text (the promoter
+  # reuses this to emit the DSL's tuple literal).
   @doc false
   @spec split_mfa_string(String.t()) :: {:ok, {String.t(), String.t(), non_neg_integer}} | :error
   def split_mfa_string(mfa) when is_binary(mfa) do
@@ -759,44 +1290,34 @@ defmodule AshA2ui.Dynamic.Parser do
 
   def split_mfa_string(_mfa), do: :error
 
-  # Bounded by the regex and byte size before each atom is created; the
-  # existence check below then requires the atoms to already exist.
-  # sobelow_skip ["DOS.StringToAtom"]
-  defp via_mfa(mfa, via_path) when is_binary(mfa) do
-    case split_mfa_string(mfa) do
-      {:ok, {module, function, arity}} ->
-        module_atom =
-          if byte_size(module) <= @max_via_module_bytes,
-            do: String.to_atom("Elixir." <> module),
-            else: nil
-
-        function_atom =
-          if byte_size(function) <= @max_name_bytes,
-            do: String.to_atom(function),
-            else: nil
-
-        if module_atom && function_atom do
-          {:ok, {module_atom, function_atom, arity}}
-        else
-          via_mfa_error(mfa, via_path)
-        end
-
-      :error ->
-        via_mfa_error(mfa, via_path)
+  defp via_mfa(mfa, via_path) do
+    with :error <- split_mfa_string(mfa) do
+      {:error,
+       [
+         Error.new(
+           "#{via_path}.mfa",
+           "via #{inspect(mfa)} is not a valid \"Mod.fun/arity\" string — the delegate is " <>
+             "called with the dispatch context prepended to \"args\""
+         )
+       ]}
     end
   end
 
-  defp via_mfa(mfa, via_path), do: via_mfa_error(mfa, via_path)
+  defp via_module(name, allowed, via_path) do
+    case Enum.find(allowed, &(inspect(&1) == name)) do
+      nil ->
+        {:error,
+         [
+           Error.new(
+             via_path,
+             "module #{name} is not in the resolve's :via_allowlist — " <>
+               "via delegates run host code, so the callable modules are host configuration"
+           )
+         ]}
 
-  defp via_mfa_error(mfa, via_path) do
-    {:error,
-     [
-       Error.new(
-         "#{via_path}.mfa",
-         "via #{inspect(mfa)} is not a valid \"Mod.fun/arity\" string — the delegate is " <>
-           "called with the dispatch context prepended to \"args\""
-       )
-     ]}
+      module ->
+        {:ok, module}
+    end
   end
 
   defp via_args(entry, arity, via_path) do
@@ -830,42 +1351,48 @@ defmodule AshA2ui.Dynamic.Parser do
     end
   end
 
-  defp via_exists?(module, function, arity, via_path) do
-    cond do
-      not Code.ensure_loaded?(module) ->
-        {:error,
-         [
-           Error.new(
-             "#{via_path}.mfa",
-             "module #{inspect(module)} is not loaded — via delegates must already exist " <>
-               "in the host runtime"
-           )
-         ]}
+  defp via_function(module, name, arity, via_path) do
+    if Code.ensure_loaded?(module) do
+      exported =
+        for {function, ^arity} <- module.module_info(:exports),
+            Atom.to_string(function) == name,
+            do: function
 
-      not function_exported?(module, function, arity) ->
-        {:error,
-         [
-           Error.new(
-             "#{via_path}.mfa",
-             "#{inspect(module)}.#{function}/#{arity} is not exported — the handler applies " <>
-               "the delegate with the dispatch context prepended to its args"
-           )
-         ]}
+      case exported do
+        [function] ->
+          {:ok, function}
 
-      true ->
-        :ok
+        [] ->
+          {:error,
+           [
+             Error.new(
+               "#{via_path}.mfa",
+               "#{inspect(module)}.#{name}/#{arity} is not exported — the handler applies " <>
+                 "the delegate with the dispatch context prepended to its args"
+             )
+           ]}
+      end
+    else
+      {:error,
+       [
+         Error.new(
+           "#{via_path}.mfa",
+           "module #{inspect(module)} is not loaded — via delegates must already exist " <>
+             "in the host runtime"
+         )
+       ]}
     end
   end
 
   # --- contexts -------------------------------------------------------------------
 
   @context_keys %{
-    "name" => :name,
+    "name" => {:name, :own_name},
     "label" => :label,
     "option_label" => :option_label,
     "option_value" => :option_value,
     "option_sort" => :option_sort,
-    "option_limit" => :option_limit,
+    "option_limit" => {:option_limit, {:integer, 1..500}},
     "option_search" => :option_search,
     "depends_on" => :depends_on,
     "depends_on_path" => :depends_on_path,
@@ -913,41 +1440,127 @@ defmodule AshA2ui.Dynamic.Parser do
   # to pick the target shape per key. Unknown keys are rejected with the
   # supported vocabulary.
   defp convert_options(entry, key_mapping, nested_keys, path) do
-    entry
-    |> Enum.reject(fn {key, _value} -> to_string(key) in nested_keys end)
-    |> Enum.reduce_while({:ok, []}, fn {key, value}, {:ok, acc} ->
-      case convert_entry_option(key, value, key_mapping, nested_keys, path) do
-        {:ok, converted} -> {:cont, {:ok, acc ++ [converted]}}
-        {:error, errors} -> {:halt, {:error, errors}}
-      end
-    end)
-  end
+    with :ok <- known_keys(entry, Map.keys(key_mapping) ++ nested_keys, path) do
+      {converted, refused} =
+        entry
+        |> Map.drop(nested_keys)
+        |> Enum.map(fn {key, value} -> convert_entry_option(key_mapping[key], value, path) end)
+        |> Enum.split_with(&match?({:ok, _option}, &1))
 
-  defp convert_entry_option(key, value, key_mapping, nested_keys, path) do
-    case Map.fetch(key_mapping, to_string(key)) do
-      {:ok, option} ->
-        with {:ok, converted} <- convert_option(option, value, path) do
-          {:ok, {option, converted}}
-        end
-
-      :error ->
-        {:error,
-         [
-           Error.new(
-             "#{path}.#{key}",
-             "unknown key #{inspect(to_string(key))} — supported keys: " <>
-               Enum.join(Map.keys(key_mapping) ++ nested_keys, ", ")
-           )
-         ]}
+      if refused == [],
+        do: {:ok, Enum.map(converted, &elem(&1, 1))},
+        else: {:error, Enum.flat_map(refused, &elem(&1, 1))}
     end
   end
 
-  # Option-shaped conversions, keyed by the DSL option name. Anything not
-  # special-cased passes through for Spark's schema validation to type-check.
-  defp convert_option(option, value, path),
-    do: convert_shaped(option_shape(option), option, value, path)
+  # Every key that is not one of `keys`, so that one round trip corrects them all.
+  defp known_keys(entry, keys, path) do
+    case entry |> Map.keys() |> Enum.sort() |> Enum.reject(&(&1 in keys)) do
+      [] -> :ok
+      unknown -> {:error, Enum.map(unknown, &unknown_key(&1, keys, path))}
+    end
+  end
 
-  defp convert_shaped(:name, option, value, path), do: convert_name(option, value, path, true)
+  defp unknown_key(key, keys, path) do
+    why =
+      case @host_keys do
+        %{^key => why} -> why
+        _not_the_hosts -> "supported keys: " <> Enum.join(keys, ", ")
+      end
+
+    Error.new("#{path}.#{key}", "unknown key #{inspect(key)} — #{why}")
+  end
+
+  # A mapping names the DSL option, whose shape `option_shape/1` knows, or gives both.
+  defp convert_entry_option({option, shape}, value, path) do
+    with {:ok, converted} <- convert_shaped(shape, option, value, path),
+         do: {:ok, {option, converted}}
+  end
+
+  defp convert_entry_option(option, value, path),
+    do: convert_entry_option({option, option_shape(option)}, value, path)
+
+  # Option-shaped conversions. Anything not special-cased passes through for
+  # Spark's schema validation to type-check.
+  defp convert_shaped({:integer, first..last//_}, option, value, path) do
+    if is_integer(value) and value in first..last,
+      do: {:ok, value},
+      else:
+        {:error,
+         [Error.new("#{path}.#{option}", "must be a whole number from #{first} to #{last}")]}
+  end
+
+  # {"unit": "hours", "count": 24}
+  defp convert_shaped(:window, option, value, path) when is_map(value) do
+    path = "#{path}.#{option}"
+
+    with :ok <- known_keys(value, ~w(unit count), path),
+         {:ok, unit} <- convert_enum(:unit, value["unit"], @window_units, path),
+         {:ok, count} <-
+           convert_shaped({:integer, 1..@max_window_count}, :count, value["count"], path),
+         do: {:ok, {unit, count}}
+  end
+
+  # `true`, or {"calc": "<field>"} for an address under another name.
+  defp convert_shaped(:receipt, _option, true, _path), do: {:ok, true}
+
+  defp convert_shaped(:receipt, option, value, path) when is_map(value) do
+    path = "#{path}.#{option}"
+
+    with :ok <- known_keys(value, ~w(calc), path),
+         {:ok, name} <- convert_name(:calc, value["calc"], path),
+         do: {:ok, {:calc, name}}
+  end
+
+  defp convert_shaped(:address, option, value, path) when is_map(value),
+    do: convert_shaped(:receipt, option, value, path)
+
+  # {"calc": "<field>_mark"}; see own_mark/4.
+  defp convert_shaped(shape, option, value, path)
+       when shape in @own and is_map(value),
+       do: convert_shaped(:receipt, option, value, path)
+
+  defp convert_shaped(shape, option, value, path)
+       when shape in [:window, :receipt, :address | @own] do
+    expected =
+      case shape do
+        :window -> ~s({"unit": "hours", "count": 24})
+        :receipt -> ~s(true, or {"calc": "<field>"})
+        :address -> ~s({"calc": "<field>"}, the field that holds the address)
+        own -> ~s({"calc": "<field>_#{own}"}, the #{own} that the record gives this value)
+      end
+
+    {:error, [Error.new("#{path}.#{option}", "must be #{expected}, got: #{inspect(value)}")]}
+  end
+
+  defp convert_shaped(:site_link, option, value, path) when is_map(value) do
+    path = "#{path}.#{option}"
+
+    with :ok <- known_keys(value, ~w(href label), path),
+         {:ok, href} <- site_address(value["href"], "#{path}.href"),
+         {:ok, label} <- convert_string(:label, value["label"], path),
+         do: {:ok, [href: href, label: label]}
+  end
+
+  defp convert_shaped(:site_link, option, _value, path),
+    do: {:error, [Error.new("#{path}.#{option}", "must have an href and a label, both strings")]}
+
+  # What a spec calls a part of its own.
+  defp convert_shaped(:own_name, option, value, path) do
+    if predicate?(value),
+      do:
+        {:error,
+         [
+           Error.new(
+             "#{path}.#{option}",
+             "#{inspect(value)} is not a valid name here: only a field or an action of the " <>
+               "resource has a name that ends in \"?\""
+           )
+         ]},
+      else: convert_name(option, value, path)
+  end
+
+  defp convert_shaped(:name, option, value, path), do: convert_name(option, value, path)
   defp convert_shaped(:name_list, option, value, path), do: convert_name_list(option, value, path)
   defp convert_shaped(:link, _option, value, path), do: convert_link(value, path)
 
@@ -981,6 +1594,7 @@ defmodule AshA2ui.Dynamic.Parser do
     do: convert_existing_name(option, value, path)
 
   defp convert_shaped(:raw, _option, value, _path), do: {:ok, value}
+  defp convert_shaped(:words, option, value, path), do: words(value, "#{path}.#{option}")
 
   defp convert_shaped(:value_list, option, value, path),
     do: convert_value_list(option, value, path)
@@ -1004,7 +1618,7 @@ defmodule AshA2ui.Dynamic.Parser do
     do: convert_keyword(option, value, path, keyword_value(keyword_shape, option, path))
 
   # The per-value conversion of a keyword-shaped (JSON object) option.
-  defp keyword_value(:name_keyword, option, path), do: &convert_name(option, &1, path, true)
+  defp keyword_value(:name_keyword, option, path), do: &convert_name(option, &1, path)
   defp keyword_value(:raw_keyword, _option, _path), do: &{:ok, &1}
   defp keyword_value(:string_keyword, option, path), do: &convert_string(option, &1, path)
   defp keyword_value(:tone_keyword, _option, path), do: &convert_tone(&1, path)
@@ -1012,7 +1626,6 @@ defmodule AshA2ui.Dynamic.Parser do
   defp option_shape(option)
        when option in [
               :name,
-              :as,
               :read_action,
               :create_action,
               :update_action,
@@ -1074,7 +1687,7 @@ defmodule AshA2ui.Dynamic.Parser do
   defp option_shape(:context_filter), do: :name_keyword
   defp option_shape(option) when option in [:visible_when, :filter], do: :raw_keyword
 
-  defp option_shape(option) when option in [:badge_text, :badge_help, :footer_link],
+  defp option_shape(option) when option in [:badge_text, :badge_help],
     do: :string_keyword
 
   defp option_shape(option) when option in [:icon_labels, :detail_text], do: :string_keyword
@@ -1110,6 +1723,20 @@ defmodule AshA2ui.Dynamic.Parser do
   defp option_shape(:variants), do: :variant_keyword
   defp option_shape(:variant), do: {:enum, @button_variants}
   defp option_shape(:swimlane_tones), do: :value_tone_keyword
+
+  defp option_shape(option)
+       when option in [
+              :label,
+              :section,
+              :heading,
+              :description,
+              :expand_label,
+              :prompt_title,
+              :note,
+              :empty_text
+            ],
+       do: :words
+
   defp option_shape(_option), do: :raw
 
   defp convert_enum(option, value, values, path) do
@@ -1133,8 +1760,7 @@ defmodule AshA2ui.Dynamic.Parser do
   # unknown name cannot be an attribute). The shared calendar rules then
   # check the attribute's type.
   defp convert_existing_name(option, value, path) do
-    with true <-
-           is_binary(value) and byte_size(value) <= @max_name_bytes and value =~ @name_regex,
+    with true <- plain_name?(value) or predicate?(value),
          {:ok, atom} <- existing_atom(value) do
       {:ok, atom}
     else
@@ -1165,36 +1791,81 @@ defmodule AshA2ui.Dynamic.Parser do
     ArgumentError -> :error
   end
 
-  # Bounded by the spec limits; see the moduledoc.
-  # sobelow_skip ["DOS.StringToAtom"]
-  defp convert_name(_option, value, _path)
-       when is_binary(value) and byte_size(value) <= @max_name_bytes do
-    if value =~ @name_regex do
-      {:ok, String.to_atom(value)}
-    else
-      :error
-    end
-  end
+  # Words that are values in Elixir: a part of that name would be a part without one.
+  @reserved ~w(nil true false)
 
-  defp convert_name(_option, _value, _path), do: :error
+  defp convert_name(option, value, path) when value in @reserved,
+    do: {:error, [Error.new("#{path}.#{option}", "#{inspect(value)} is not a valid name")]}
 
-  defp convert_name(option, value, path, wrap_error?) when wrap_error? do
-    case convert_name(option, value, path) do
-      {:ok, name} ->
-        {:ok, name}
+  defp convert_name(option, value, path), do: convert_key(option, value, path)
 
-      :error ->
+  # A key of a JSON object, which may be one of those words ("true": "Yes").
+  defp convert_key(option, value, path) do
+    cond do
+      plain_name?(value) ->
+        name_atom(option, value, path)
+
+      predicate?(value) ->
+        predicate_atom(option, value, path)
+
+      true ->
         {:error,
          [
            Error.new(
              "#{path}.#{option}",
              "#{inspect(value)} is not a valid name: names are strings of letters, " <>
                "digits and underscores, starting with a letter (at most " <>
-               "#{@max_name_bytes} bytes)"
+               "#{@max_name_bytes} bytes), with a \"?\" at the end where the name of a " <>
+               "field or an action has one"
            )
          ]}
     end
   end
+
+  defp plain_name?(value),
+    do: is_binary(value) and byte_size(value) <= @max_name_bytes and value =~ @name_regex
+
+  defp predicate?(value),
+    do: is_binary(value) and byte_size(value) <= @max_name_bytes and value =~ @predicate_regex
+
+  # A field's name is an atom since its resource was compiled, so one that is no atom is no
+  # field. One that is an atom of something else is refused by the shared verifiers.
+  defp predicate_atom(option, value, path) do
+    with :error <- existing_atom(value) do
+      {:error,
+       [
+         Error.new(
+           "#{path}.#{option}",
+           "#{inspect(value)} is not the name of a field or an action of the resource"
+         )
+       ]}
+    end
+  end
+
+  # See the moduledoc. Atoms are never reclaimed and a node that runs out of them stops,
+  # so names nobody has used are taken only while there is ample room.
+  # sobelow_skip ["DOS.StringToAtom"]
+  defp name_atom(option, value, path) do
+    case existing_atom(value) do
+      {:ok, name} ->
+        {:ok, name}
+
+      :error ->
+        if room_for_names?(),
+          do: {:ok, String.to_atom(value)},
+          else:
+            {:error,
+             [
+               Error.new(
+                 "#{path}.#{option}",
+                 "#{inspect(value)} is a new name, and this server takes no more of them"
+               )
+             ]}
+    end
+  end
+
+  defp room_for_names?,
+    do: :erlang.system_info(:atom_count) * 2 < :erlang.system_info(:atom_limit)
 
   defp convert_name_list(option, values, path)
        when is_list(values) and length(values) > @max_list_entries do
@@ -1203,7 +1874,7 @@ defmodule AshA2ui.Dynamic.Parser do
 
   defp convert_name_list(option, values, path) when is_list(values) do
     Enum.reduce_while(values, {:ok, []}, fn value, {:ok, acc} ->
-      case convert_name(option, value, path, true) do
+      case convert_name(option, value, path) do
         {:ok, name} -> {:cont, {:ok, acc ++ [name]}}
         {:error, errors} -> {:halt, {:error, errors}}
       end
@@ -1217,7 +1888,7 @@ defmodule AshA2ui.Dynamic.Parser do
     object
     |> Enum.sort()
     |> Enum.reduce_while({:ok, []}, fn {key, value}, {:ok, acc} ->
-      with {:ok, name} <- convert_name(option, to_string(key), path, true),
+      with {:ok, name} <- convert_key(option, to_string(key), path),
            {:ok, converted} <- convert_value.(value) do
         {:cont, {:ok, acc ++ [{name, converted}]}}
       else
@@ -1310,7 +1981,7 @@ defmodule AshA2ui.Dynamic.Parser do
   end
 
   @max_label_length 60
-  @label_regex ~r/^[\p{L}\p{N} .,:;'"!?()\/&+\-–]+$/u
+  @label_regex ~r/^[\p{L}\p{N} .,:;'"!?()\/&+\-–]+\z/u
 
   # Lane and swimlane headings are plain text: letters, digits, spaces and
   # light punctuation, at most 60 characters. No markup characters, so a
@@ -1356,7 +2027,7 @@ defmodule AshA2ui.Dynamic.Parser do
   # references. The surface key stays a string (the DSL accepts either; it
   # is only ever handed to the LinkResolver as a string); path steps are
   # names like every other field reference.
-  defp convert_link(value, path) when is_binary(value), do: convert_name(:link, value, path, true)
+  defp convert_link(value, path) when is_binary(value), do: convert_name(:link, value, path)
 
   defp convert_link(%{"surface" => surface, "path" => steps} = value, path)
        when is_binary(surface) and map_size(value) == 2 do
@@ -1389,10 +2060,35 @@ defmodule AshA2ui.Dynamic.Parser do
      ]}
   end
 
-  defp convert_string(_option, value, _path) when is_binary(value), do: {:ok, value}
+  # A page of the same site. A browser reads "//", "/\\" and a tab or a line break
+  # between two slashes as the start of another site's address.
+  @site_address ~r/\A(?:[#?]|\/(?![\/\\]))[^\s\\\p{C}]*\z/u
+
+  defp site_address(href, path) do
+    if is_binary(href) and href =~ @site_address,
+      do: {:ok, href},
+      else: {:error, [Error.new(path, "must be an address on this site (/..., #... or ?...)")]}
+  end
+
+  defp convert_string(option, value, path) when is_binary(value),
+    do: words(value, "#{path}.#{option}")
 
   defp convert_string(option, value, path),
     do: {:error, [Error.new("#{path}.#{option}", "#{inspect(value)} must be a string")]}
+
+  # What Markdown reads as a link or a picture. A heading is drawn as Markdown, and the words
+  # of a spec are not a way to send a reader to another site.
+  @markdown_link ~r/\]\(|^\s{0,3}\[[^\]]+\]:|<[a-z][a-z0-9+.\-]*:/im
+
+  @doc false
+  # A spec's text, when it is words only. One that is no text is left to the DSL's schema.
+  def words(value, path) do
+    if is_binary(value) and not words?(value),
+      do: {:error, [Error.new(path, "must be plain words, without a link or a picture")]},
+      else: {:ok, value}
+  end
+
+  defp words?(value), do: is_binary(value) and not (value =~ @markdown_link)
 
   # search_fields entries are names or name paths (["author", "email"]).
   defp convert_search_fields(values, path) when is_list(values) do
@@ -1405,7 +2101,7 @@ defmodule AshA2ui.Dynamic.Parser do
         end
 
       value, {:ok, acc} ->
-        case convert_name(:search_fields, value, path, true) do
+        case convert_name(:search_fields, value, path) do
           {:ok, name} -> {:cont, {:ok, acc ++ [name]}}
           {:error, errors} -> {:halt, {:error, errors}}
         end
@@ -1424,42 +2120,47 @@ defmodule AshA2ui.Dynamic.Parser do
   end
 
   # default_sort entries are {"field": ..., "direction": "asc" | "desc"}.
+  @directions %{"asc" => :asc, "desc" => :desc}
+
   defp convert_default_sort(values, path) when is_list(values) do
     values
-    |> Enum.reduce_while({:ok, []}, fn
-      %{"field" => field} = entry, {:ok, acc} ->
-        direction = Map.get(entry, "direction", "asc")
-
-        with true <-
-               direction in ["asc", "desc"] ||
-                 {:error,
-                  [
-                    Error.new(
-                      "#{path}.default_sort",
-                      ~s(direction #{inspect(direction)} must be "asc" or "desc")
-                    )
-                  ]},
-             {:ok, name} <- convert_name(:default_sort, field, path, true) do
-          {:cont, {:ok, acc ++ [{name, String.to_existing_atom(direction)}]}}
-        else
-          {:error, errors} -> {:halt, {:error, errors}}
-        end
-
-      _entry, {:ok, _acc} ->
-        {:halt,
-         {:error,
-          [
-            Error.new(
-              "#{path}.default_sort",
-              ~s|default_sort entries must be objects like {"field": "inserted_at", | <>
-                ~s|"direction": "desc"}|
-            )
-          ]}}
+    |> Enum.with_index()
+    |> Enum.reduce_while({:ok, []}, fn {entry, index}, {:ok, acc} ->
+      case sort_entry(entry, "#{path}.default_sort", "#{path}.default_sort[#{index}]") do
+        {:ok, sort} -> {:cont, {:ok, acc ++ [sort]}}
+        error -> {:halt, error}
+      end
     end)
   end
 
   defp convert_default_sort(_values, path),
     do: {:error, [Error.new("#{path}.default_sort", "default_sort must be an array")]}
+
+  defp sort_entry(%{"field" => field} = entry, path, entry_path) do
+    direction = Map.get(entry, "direction", "asc")
+
+    with :ok <- known_keys(entry, ~w(field direction), entry_path),
+         {:ok, name} <- convert_name(:field, field, entry_path) do
+      case @directions do
+        %{^direction => direction} ->
+          {:ok, {name, direction}}
+
+        _unknown ->
+          {:error, [Error.new(path, ~s(direction #{inspect(direction)} must be "asc" or "desc"))]}
+      end
+    end
+  end
+
+  defp sort_entry(_entry, path, _entry_path) do
+    {:error,
+     [
+       Error.new(
+         path,
+         ~s|default_sort entries must be objects like {"field": "inserted_at", | <>
+           ~s|"direction": "desc"}|
+       )
+     ]}
+  end
 
   # --- entity building --------------------------------------------------------------
 
@@ -1486,5 +2187,56 @@ defmodule AshA2ui.Dynamic.Parser do
   defp entity_def(name) do
     [section] = AshA2ui.sections()
     Enum.find(section.entities, &(&1.name == name))
+  end
+
+  @doc false
+  # The keys a spec may have, by the entity they are keys of: what the schema, the importer
+  # and the promoter are held to.
+  def vocabulary do
+    %{
+      spec: @top_level_keys,
+      component: component_keys(),
+      primary_action: Map.keys(@primary_action_keys),
+      row_layout: Map.keys(@row_layout_keys),
+      column: Map.keys(@column_keys),
+      group: Map.keys(@group_keys),
+      nested_form: Map.keys(@nested_form_keys),
+      sections:
+        Enum.uniq(
+          ["source", "label" | Map.keys(@section_keys)] ++ Map.keys(@enumerated_section_keys)
+        ),
+      query: ["presets" | Map.keys(@query_keys)],
+      preset: Map.keys(@preset_keys),
+      field: Map.keys(@field_keys),
+      action: Map.keys(@action_keys) ++ @action_nested,
+      context: ["resource" | Map.keys(@context_keys)],
+      layout: ["columns" | Map.keys(@layout_keys)],
+      layout_column: Map.keys(@layout_column_keys),
+      document_pane: Map.keys(@document_pane_keys),
+      page_header: ~w(tags meta actions) ++ Map.keys(@page_header_keys),
+      tag: Map.keys(@header_item_keys),
+      meta: Map.keys(@header_item_keys),
+      header_action: Map.keys(@header_action_keys)
+    }
+  end
+
+  @doc false
+  # The whole numbers a spec may give, by entity and key.
+  def bounds do
+    for {kind, mapping} <- [
+          component: @component_keys,
+          row_layout: @row_layout_keys,
+          group: @group_keys,
+          nested_form: @nested_form_keys,
+          sections: Map.merge(@section_keys, @enumerated_section_keys),
+          query: @query_keys,
+          preset: @preset_keys,
+          field: @field_keys,
+          context: @context_keys,
+          layout_column: @layout_column_keys
+        ],
+        into: %{} do
+      {kind, for({key, {_option, {:integer, range}}} <- mapping, into: %{}, do: {key, range})}
+    end
   end
 end

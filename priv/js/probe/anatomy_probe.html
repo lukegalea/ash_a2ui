@@ -76,8 +76,12 @@
     </script>
     <script type="module">
       import {html, css, nothing} from "lit";
+        import {repeat} from "lit/directives/repeat.js";
       import "@a2ui/lit";
       import {A2uiLitElement, A2uiController} from "@a2ui/lit";
+      import {Context} from "@a2ui/lit";
+      import {ContextProvider} from "@lit/context";
+      import {renderMarkdown} from "@a2ui/markdown-it";
       import {MessageProcessor, Catalog} from "@a2ui/web_core";
       import {createAshFunctionCatalog} from "./catalog/ash_a2ui_protocol.js";
       import {basicCatalog, ChoicePickerApi, ColumnApi} from "@a2ui/web_core/catalogs/basic/v1";
@@ -89,7 +93,7 @@
         ColumnApi,
         A2uiLitElement,
         A2uiController,
-        lit: {html, css, nothing},
+        lit: {html, css, nothing, repeat},
       });
 
       window.__boot = {stage: "imports-done"};
@@ -97,6 +101,10 @@
 
       const params = new URLSearchParams(location.search);
       const caseName = params.get("payload") || "promotion";
+
+      // Headings render as headings, as on a host that passes `markdown` to configureAshA2ui.
+
+      new ContextProvider(document.getElementById("host"), {context: Context.markdown, initialValue: renderMarkdown});
 
       const surfaceEl = document.createElement("a2ui-surface");
       document.getElementById("host").appendChild(surfaceEl);

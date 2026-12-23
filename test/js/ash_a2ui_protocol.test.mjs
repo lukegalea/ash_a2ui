@@ -8,12 +8,15 @@ import {
   createAshFunctionCatalog,
   editedPromptFields,
   feedback,
+  fieldsToTake,
+  keepCellEdits,
   keepPromptEdits,
   LIVE_LINK_ATTRIBUTE,
   liveLinkOf,
   panelStateOf,
   pendingFeedback,
   quietAction,
+  recordLists,
   replaceExistingSurfaces,
   rpcError,
   slowFeedback,
@@ -253,3 +256,52 @@ test("liveLinkOf leaves the link to the browser unless it is a plain click on th
   assert.equal(liveLinkOf({button: 0}, live(), {container}), null);
 });
 
+
+test("fieldsToTake gives the new value to the fields that the person left as they were opened", () => {
+  const opened = {title: "Roof", due_on: "2026-03-02", note: null, person_id: "ann", steps: [{body: "Tiles"}]};
+  const form = {title: "Roof and gutters", due_on: "2026-03-02", note: "", person_id: "ann", steps: [{body: "Tiles"}]};
+  const latest = {title: "Roof, north", due_on: "2026-04-01", note: "Ask first", person_id: "bob", steps: []};
+
+  // Typed over: theirs. A blank left blank is as it was opened.
+  assert.deepEqual(fieldsToTake(opened, form, latest), ["due_on", "note", "person_id", "steps"]);
+  // The field that has the focus waits.
+  assert.deepEqual(fieldsToTake(opened, form, latest, (field) => field === "due_on"), ["note", "person_id", "steps"]);
+  // A field that is already the new value, or that the person cleared, is left alone.
+  assert.deepEqual(fieldsToTake(opened, {...form, due_on: "2026-04-01", person_id: null}, latest), ["note", "steps"]);
+  assert.deepEqual(fieldsToTake(opened, form, undefined), []);
+});
+
+test("recordLists finds the rows of a list in a write, and nothing elsewhere", () => {
+  const rows = [{id: 1}];
+  assert.deepEqual(recordLists("/records", rows), [["/records", rows]]);
+  assert.deepEqual(recordLists("/records/steps", rows), [["/records/steps", rows]]);
+  assert.deepEqual(recordLists("/records", {steps: rows, notes: "x"}), [["/records/steps", rows]]);
+  assert.deepEqual(recordLists("/form/steps", rows), []);
+  assert.deepEqual(recordLists("/records/steps/0", {id: 1}), [[ "/records/steps/0", {id: 1}]]);
+  assert.deepEqual(recordLists("/records/3", {id: 1}), [["/records/3", {id: 1}]]);
+});
+
+test("keepCellEdits puts what was typed into a cell back on its record, wherever the record is now", () => {
+  const sent = [{id: "a", title: "Roof"}, {id: "b", title: "Boiler"}];
+  const current = [{id: "a", title: "Roof and gutters"}, {id: "b", title: "Boiler"}];
+  const rows = [{id: "new", title: "Access"}, {id: "b", title: "Boiler, east"}, {id: "a", title: "Roof, north"}];
+
+  assert.deepEqual(keepCellEdits(rows, sent, current), [
+    {id: "new", title: "Access"},
+    {id: "b", title: "Boiler, east"},
+    {id: "a", title: "Roof and gutters"},
+  ]);
+  // A value that may no longer be read is not put back.
+  const masked = [{id: "a", title: null, _masked: {title: "hidden"}}];
+  assert.deepEqual(keepCellEdits(masked, sent, current), masked);
+  // A record that left the list takes nothing with it.
+  assert.deepEqual(keepCellEdits([{id: "b", title: "Boiler"}], sent, current), [{id: "b", title: "Boiler"}]);
+});
+
+test("keepCellEdits keeps what the server said of a typed value with it", () => {
+  const sent = [{id: "a", title: "Roof"}];
+  const current = [{id: "a", title: "", _error_title: "must be present"}];
+  assert.deepEqual(keepCellEdits([{id: "a", title: "Roof, north"}], sent, current), [
+    {id: "a", title: "", _error_title: "must be present"},
+  ]);
+});

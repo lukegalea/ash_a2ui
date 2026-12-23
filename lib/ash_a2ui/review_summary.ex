@@ -35,6 +35,9 @@ defmodule AshA2ui.ReviewSummary do
   reviewed. They come from the same walk and the same read, so the bar and
   the summary always agree.
 
+  A `placed` review (admin catalog 3.95: a value the application wrote into
+  the document) is never counted, waiting or reviewed.
+
   The record carries the summary at `/detail/<context>/_review_summary_<component>`:
 
       %{
@@ -47,7 +50,7 @@ defmodule AshA2ui.ReviewSummary do
   See `data/4`.
   """
 
-  alias AshA2ui.{ContextRunner, Label, Pairs, QueryRunner, ResolvedView, Review}
+  alias AshA2ui.{ContextRunner, Label, Pairs, QueryRunner, ReaderQuery, ResolvedView, Review}
 
   defstruct [
     :link_label,
@@ -256,8 +259,8 @@ defmodule AshA2ui.ReviewSummary do
     table
     |> QueryRunner.preset_read(nil, opts)
     |> ContextRunner.apply_scope(scope)
-    |> Ash.Query.sort(sort)
-    |> Ash.Query.load(loads)
+    |> ReaderQuery.sort(sort)
+    |> AshA2ui.World.load(loads, AshA2ui.World.for_component(opts, table))
     |> Ash.read()
   end
 

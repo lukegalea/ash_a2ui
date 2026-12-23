@@ -4,7 +4,7 @@ defmodule AshA2ui.Wizard.WizardActionHandlerTest do
   failures returning to the owning step, and the index resets.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

@@ -4,6 +4,8 @@ defmodule AshA2ui.ActorTest do
   actors, load/1's degrade-to-nil contract, and the no-configuration case.
   """
 
+  # Not async: it writes the shared (public ETS) actor roster and reads a
+  # :persistent_term the roster's read action sets.
   use ExUnit.Case, async: false
 
   alias AshA2ui.Test.{ActorRoster, Owner}

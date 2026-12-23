@@ -11,19 +11,26 @@ defmodule AshA2ui.Editable do
   change waits, with every other unsaved change on the surface, until the
   surface's `save_bar` saves them all through the `"save_changes"` client
   action (see the editing-a-record-in-place section of the
-  contexts-and-details topic). `visible` gates editing per record.
+  contexts-and-details topic). `visible` gates editing per record, and
+  `update_action_when` names the records that save through another update
+  action. A `record_choice` (a `:detail` card's, admin catalog 3.96) makes a
+  field's value one record the person picks, its options read as the actor.
   """
 
   defstruct [
     :update_action,
     :visible,
     fields: [],
+    update_action_when: [],
+    record_choices: [],
     __spark_metadata__: nil
   ]
 
   @type t :: %__MODULE__{
           fields: [atom],
           update_action: atom | nil,
-          visible: atom | nil
+          visible: atom | nil,
+          update_action_when: [{atom, atom}],
+          record_choices: [AshA2ui.EditableDocument.RecordChoice.t()]
         }
 end

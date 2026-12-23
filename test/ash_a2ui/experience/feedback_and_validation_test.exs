@@ -6,7 +6,7 @@ defmodule AshA2ui.Experience.FeedbackAndValidationTest do
   events still hit the same authorized actions as before.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

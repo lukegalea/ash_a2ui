@@ -64,7 +64,9 @@ defmodule AshA2ui.Experience do
   multi-table surfaces) — the same sentinel shape, `[]` while records exist —
   and `"_empty_message"` with the humanized "No <resource> records yet."
   text. Every records rewrite refreshes the sentinel, so the empty state
-  toggles with the data.
+  toggles with the data. A `hide_when_empty` table also has
+  `"_rows_visible"` (`"_rows_visible_<table>"`), the opposite: `[]` while
+  the table has no rows. Its root children are templated over it.
 
   ## Task-panel client actions
 
@@ -80,6 +82,7 @@ defmodule AshA2ui.Experience do
 
   alias AshA2ui.L10n
   alias AshA2ui.Label
+  alias AshA2ui.ReadErrors
   alias AshA2ui.ResolvedView
 
   @typedoc "The record task panel modes (`:hidden` for the closed state)."
@@ -97,7 +100,7 @@ defmodule AshA2ui.Experience do
   `notes/2026-09-07-admin-catalog-contract.md`).
   """
   @spec catalog() :: :basic | :admin_v1
-  def catalog, do: Application.get_env(:ash_a2ui, :catalog, :basic)
+  def catalog, do: ScopedEnv.get_env(:ash_a2ui, :catalog, :basic)
 
   @doc """
   Whether the admin catalog is selected — the admin emission is active
@@ -198,10 +201,105 @@ defmodule AshA2ui.Experience do
   `pairs` column), with those items counted by review summaries; 3.11 the
   fieldDisplay `edit` keys (editing a detail card's value in place) and the
   `saveBar` that saves the changes; 3.15 the fieldDisplay and saveBar
-  `preview` (values recalculated from the unsaved changes).
+  `preview` (values recalculated from the unsaved changes); 3.21 the
+  `helpArticle` component (a help article's numbered steps, figures and
+  notes, and an optional `showMe` action); 3.22 the `editableDocument`
+  component (a template's values edited in place, with unsaved rows and a
+  total, submitted through one action); 3.23 the `flowProgress` component
+  (a surface's place in a flow of several pages); 3.24 `editableDocument`'s
+  record choices (a value that is one record the person can read, searched
+  by text); 3.25 its `submitWhilePending` (the submit disabled while values
+  wait for review); 3.27 the file icons in the dataGrid column icon
+  vocabulary; 3.28 a value's and a rows column's declared `help` and
+  `placeholder`; 3.29 the entityPage `topBar` (a flow's progress and
+  back link above the header) and `eyebrow` ("Step N of M" over the
+  title); 3.30 `editableDocument`'s `confirmPending` (a confirmation
+  before a submit while values wait); 3.31 its `leaveGuard` (a question
+  before leaving the page with unsaved edits) and its review aids
+  (`secondaryAction`, `firstPendingLabel`, `stateHelp`); 3.32 the
+  alertBanner `ai` variant (content filled in for the person); 3.33
+  `%{title}` in `editableDocument`'s `label` (the document's title in its
+  header); 3.34 the entityPage `description` under a declared header's
+  title too (a surface's `description`); 3.35 the dataGrid `rowClick`
+  `icon` and `iconPosition` (an icon in a table's primary action button)
+  and `chevron_right` in the column icon vocabulary; 3.36
+  `editableDocument`'s secondary action's words picked by a host page
+  value (`labelPagePath`, `labels`); 3.37 the `stepBar` component (a
+  step's previous link and its ways on, pinned to the bottom) and the
+  dataGrid `selectRow` (one row selected at a time); 3.38 a dataGrid
+  column's `tag` (a status tag after the cell's text); 3.39 the dataGrid
+  `rowLink` (a secondary link in each row) and the `eye` icon; 3.40
+  `editableDocument` as a step of a flow (`nextStep`, and `carried` and
+  `carryKey` on the later page that runs its action); 3.41 the
+  `fileUpload` component (a form field that takes files); 3.42 the
+  alertBanner's `messageLink` (a link inside the alert's message); 3.44
+  a `stepBar` action's `whenSelected` (its variant while a row is
+  selected) and `untilSelected` (hidden while it waits); 3.45 the
+  entityPage's `descriptionPagePath` and `descriptions` (a description
+  picked by a host page value); 3.46 the dataGrid `rowClick` `iconPath`
+  (the primary action button's icon per row); 3.47 recordPanel's
+  `inline` (a form bound to a context's record, part of the page); 3.48 a
+  form's success words from its result (server only); 3.49 inputs the
+  host supplies to a form's or a document's action (server only); 3.50
+  a splitView column's `row` (a layout of two rows); 3.51 the chart's
+  `dots` and `calibration`, its `events`, and the labels for `simulated`
+  and `synthetic` rows; 3.52 the `timeScrubber` component (the timeline of a
+  `:tape`); 3.53 the `receiptDrawer` component (a `:receipt`) and the
+  `receipt` button of a fieldDisplay and a dataGrid column; 3.54 the `logTail`
+  component (a `:log_tail`); 3.55 the `worldPicker` component (which world a
+  surface shows); 3.56 the `treeView` component (a `:tree`); 3.57
+  the `diffView` component (a `:diff`); 3.58 the `graphView` component (a `:graph`);
+  3.59 `tone` on an action's entries (an action that refuses, removes or
+  stops, drawn so without a dialog); 3.60 the tokens of a line under a
+  quiet button's words; 3.61 that line by default; 3.62 the mark of a
+  value (`AshA2ui.Mark`); 3.63 its evidence (`AshA2ui.Evidence`); 3.64 its
+  assurance and its disagreement (`AshA2ui.Gauge`); 3.65 the `matrixGrid`
+  component (a `display :matrix` with any of those in its cells); 3.66 tokens
+  for a mark's words, sign and width, a field's label column and a chosen button;
+  3.67 the `meter` of a value (`AshA2ui.Meter`); 3.68 the sign of a matrix's
+  yes or no (`cell_sign`) and a field's label that is not drawn (`hide_label`);
+  3.69 tokens for the room in a mark, the size of a measure, the headings of a
+  matrix and where a label is beside its value; 3.70 the mark `conflicting`;
+  3.71 the `claims` of a value whose sources disagree (`AshA2ui.Claims`); 3.72
+  how a page uses its window (`page_flow`) and what a column is for (`purpose`,
+  `AshA2ui.Layout`); 3.73 the acts of a page that stay in view
+  (`AshA2ui.PinnedActs`); 3.74 why an act cannot be done now (`AshA2ui.Refusal`);
+  3.75 what an act will do, before it is confirmed (`AshA2ui.Effects`); 3.76
+  the sign of a value, and the words of a host for a mark (`AshA2ui.Sign`);
+  3.77 a quieter button of a row (`AshA2ui.PrimaryAction`), the gauges of a title
+  at the foot of its row and a value that has no mark (`AshA2ui.Mark`); 3.78
+  the keys of acts (`AshA2ui.Keys`) and the arrows in every matrix; 3.79 a
+  table that could not be read (`AshA2ui.ReadErrors`); 3.80 tokens for a button
+  that is an icon alone, for each mark and for the lines and the sizes of a matrix;
+  3.81 the mark of a title beside it (`mark_place`); 3.82 what a record says
+  of a value that it does not have (`empty_text {:calc, name}`); 3.83 a
+  matrix whose first heading is not drawn (`hide_label` on its `row_field`);
+  3.84 a grid whose rows are ticked for its bulk actions (`bulk_selection :grid`);
+  3.85 the `chosenRecord` component, for a detail card that says in one line
+  that there is no record (`no_record_text`); 3.86 a token for how wide a
+  heading of a matrix's column gets before its words wrap; 3.87 a table's
+  column that a row leaves out where its value is empty (`hide_empty`); 3.88
+  a pager's words in the reader's language (`strings`); 3.89 the
+  responsiveness contract: the client-only `/ui/pending` and `/ui/outcomes`
+  paths, a retained inspector column (`preset :retained_inspector`) and a row
+  action's optimistic overlay (`optimistic`); 3.90 the `presetTabs`
+  component, a query's presets drawn as tabs with their counts
+  (`preset_display :tabs`, `preset_counts`); 3.91 the prompt of a button of
+  the page header or of the pinned acts whose action declares `prompt_fields`;
+  3.93 a save bar that stays on the record in a saved state
+  (`show_always`, `message_saved`) and asks before the page is left with
+  its changes (`leave_guard`); 3.94 a document pane open by default on the
+  records whose field says so (`shown_when`); 3.95 the `placed` review
+  state, for a value the application wrote into the document: drawn
+  neutral, linked to its regions, never counted; 3.96 a record picked in
+  place on an editable detail card (`record_choice` inside `editable`);
+  3.97 a table named after the selected preset (`presetLabel` on dataGrid,
+  from a preset's `table_label`); and 3.98 a save bar's message after a save
+  chosen by its record as saved (`saved_message_when`, server-side only: no
+  component or prop changed).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.17.0"
+  def admin_catalog_version, do: "3.98.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders
@@ -313,6 +411,34 @@ defmodule AshA2ui.Experience do
   def surface_title(view), do: resource_label(view)
 
   @doc """
+  `surface_title/1` of a resource or UI module's surface, translated with the
+  translator `opts` give (`:locale`, `:gettext_fn`, `:gettext_backend`,
+  `:metadata_domain`), without resolving the whole view. A page that hosts the
+  surface uses it for its tab's title.
+  """
+  @spec surface_title(module(), keyword()) :: String.t()
+  def surface_title(resource_or_ui_module, opts) do
+    l10n = L10n.new(opts)
+
+    # The declared title, else the declared record label, else the resource's name, as for
+    # a resolved view.
+    case Enum.find_value([:a2ui_title, :a2ui_record_label], &declared(resource_or_ui_module, &1)) do
+      nil ->
+        Label.translate(l10n, Label.resource_name(AshA2ui.Info.resource!(resource_or_ui_module)))
+
+      label ->
+        Label.translate(l10n, label)
+    end
+  end
+
+  defp declared(resource_or_ui_module, fun) do
+    case apply(AshA2ui.Info, fun, [resource_or_ui_module]) do
+      {:ok, value} when is_binary(value) and value != "" -> value
+      _ -> nil
+    end
+  end
+
+  @doc """
   The singular noun for one record, used by the derived task labels.
 
   The view's declared `record_label` when it has one, else the humanized
@@ -366,13 +492,35 @@ defmodule AshA2ui.Experience do
   # The root data-model path of a table's `_empty_visible` sentinel
   # (unsuffixed on single-table surfaces, `_<table>`-suffixed on
   # multi-table surfaces — the same scheme as the component ids).
-  def empty_visible_path(view, table) do
-    if ResolvedView.multi_table?(view) do
-      "/_empty_visible_#{table.name}"
-    else
-      "/_empty_visible"
-    end
+  def empty_visible_path(view, table), do: "/" <> table_key(view, table, "_empty_visible")
+
+  defp table_key(view, table, name) do
+    if ResolvedView.multi_table?(view), do: "#{name}_#{table.name}", else: name
   end
+
+  @doc false
+  # What a table has beside its `rows`, by root key: whether its words for no records are shown, and which.
+  # `:unread` is a read that failed (AshA2ui.ReadErrors), which is not an empty one. The words are data on every
+  # surface; with `read_errors: :show` every refresh writes them, since each can fail or recover.
+  def empty_data(view, table, rows) do
+    unread? = rows == :unread
+    message = if unread?, do: ReadErrors.text(view.l10n), else: empty_message(view, table)
+
+    data =
+      [{"_empty_visible", sentinel(unread? or rows == [])}, {"_empty_message", message}] ++
+        for(
+          %{component: %{hide_when_empty: true}} <- [table],
+          do: {"_rows_visible", sentinel(unread? or rows != [])}
+        ) ++
+        if ReadErrors.shown?(view), do: [{"_read_failed", unread?}], else: []
+
+    Map.new(data, fn {name, value} -> {table_key(view, table, name), value} end)
+  end
+
+  @doc false
+  # The root data-model path of a `hide_when_empty` table's `_rows_visible`
+  # sentinel, on while the table has rows (the `_empty_visible` scheme).
+  def rows_visible_path(view, table), do: "/" <> table_key(view, table, "_rows_visible")
 
   @doc """
   The `/ui/panel` value for the task panel in `mode`:
@@ -384,6 +532,10 @@ defmodule AshA2ui.Experience do
       (`view_visible`), no primary label, no submit — Cancel is the exit.
     * `:edit` — visible, editable form showing, primary label =
       `save_changes_label/0` — the save/cancel pair together.
+
+  A form's declared `submit_label` replaces the create and edit primary
+  labels. A form bound to a context (`AshA2ui.ContextForm`) is titled by
+  its `label` in edit mode.
 
   Only `form_visible`/`view_visible` ever differ from the submit gate: the
   panel content is either the editable form (create/edit) or the derived
@@ -416,21 +568,46 @@ defmodule AshA2ui.Experience do
     primary_label =
       case mode do
         _form_mode when next_step? -> AshA2ui.Wizard.next_label(view.l10n)
-        :create -> create_label(view)
-        :edit -> save_changes_label(view.l10n)
         :view -> ""
+        form_mode -> submit_label(view, form_mode)
       end
 
     %{
       "visible" => sentinel(true),
       "mode" => to_string(mode),
-      "title" => panel_title(mode, view),
+      "title" => form_title(mode, view),
       "primary_label" => primary_label,
       "record_id" => (record_id && to_string(record_id)) || nil,
       "submit_visible" => sentinel(primary_label != "" and not next_step?),
       "form_visible" => sentinel(mode in [:create, :edit]),
       "view_visible" => sentinel(mode == :view)
     }
+  end
+
+  @doc """
+  The words of the form's submit in `mode` (`:create` or `:edit`): the
+  form's declared `submit_label`, else `create_label/1` or
+  `save_changes_label/1`.
+  """
+  @spec submit_label(ResolvedView.t(), :create | :edit) :: String.t()
+  def submit_label(view, :create), do: form_text(view, :submit_label) || create_label(view)
+
+  def submit_label(view, :edit),
+    do: form_text(view, :submit_label) || save_changes_label(view.l10n)
+
+  # A context form's heading is its `label`; any other panel's is the
+  # mode's title.
+  defp form_title(:edit, %ResolvedView{form_context: context} = view) when not is_nil(context),
+    do: form_text(view, :label) || panel_title(:edit, view)
+
+  defp form_title(mode, view), do: panel_title(mode, view)
+
+  # A declared text of the surface's form, translated in the metadata domain.
+  defp form_text(view, key) do
+    case Enum.find(view.components, &(&1.name == :form)) do
+      %{^key => text} when is_binary(text) -> Label.translate(view.l10n, text)
+      _undeclared -> nil
+    end
   end
 
   @doc """

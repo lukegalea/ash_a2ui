@@ -32,14 +32,16 @@ defmodule AshA2ui.Diagram.Source do
   @typedoc """
   The render the callback answers: the diagram's name, the surface id, the
   actor and tenant, and the surface's selected contexts (`%{name => value}`,
-  `nil` when unselected).
+  `nil` when unselected). In a world that is not the live one also `:world`, for
+  a source that is an `AshA2ui.World.Source`; another is not asked there.
   """
   @type context :: %{
-          name: atom,
-          surface_id: String.t(),
-          actor: term,
-          tenant: term,
-          contexts: %{atom => String.t() | nil}
+          required(:name) => atom,
+          required(:surface_id) => String.t(),
+          required(:actor) => term,
+          required(:tenant) => term,
+          required(:contexts) => %{atom => String.t() | nil},
+          optional(:world) => term
         }
 
   @typedoc "The callback's answer (see `AshA2ui.Diagram` for `t:AshA2ui.Diagram.marker/0`)."

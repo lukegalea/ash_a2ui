@@ -45,25 +45,18 @@
  * `--ash-canvas-*` → `--ash-admin-*` / `--a2ui-*` customs with restrained
  * literal defaults (slate neutrals + one indigo family), so the canvas
  * reads as kin to the ash-admin catalog rather than a default Cytoscape
- * demo. The Cytoscape stylesheet itself reads the same tokens at build
- * time via getComputedStyle (canvas painting can't use CSS variables).
+ * demo. The Cytoscape stylesheet reads the same tokens, resolved (canvas
+ * painting can't use CSS variables), and again when the page's theme changes.
+ *
+ * The drawing itself is the package's one graph engine (ash_a2ui_graph_engine.js).
  */
 
 import cytoscape from "cytoscape";
 import {LitElement, html, css, nothing} from "lit";
 
+import {GraphDrawing, interactionStyles, paintColor, watchTheme, wrapLevels} from "./ash_a2ui_graph_engine.js";
+
 const SELECT_EVENT = "ash-canvas:select";
-
-// Fixed layout box: breadthfirst output is viewport-independent and every
-// build of the same revision paints identically (fit rescales into view).
-const LAYOUT_BOX = {x1: 0, y1: 0, x2: 1280, y2: 800};
-
-// Spacing for the level wrapping in `#wrapLevels`. The band gap is larger than
-// the row gap on purpose: rows within one depth should read as one block, and
-// the space between depths is what makes containment legible.
-const LEVEL_COLUMN_GAP = 28;
-const LEVEL_ROW_GAP = 26;
-const LEVEL_BAND_GAP = 48;
 
 // Declutter thresholds: resource labels hide below this zoom when the
 // graph is crowded; relationship names show above this zoom (always on
@@ -84,8 +77,8 @@ export class AshCanvasGraph extends LitElement {
     graph: {attribute: false},
   };
 
-  #cy = null;
-  #resizeObserver = null;
+  #drawing = null;
+  #unwatch = null;
   #builtRevision = null;
   #treeModel = {roots: [], children: new Map(), parent: new Map(), order: []};
   #declutterScheduled = false;
@@ -423,21 +416,20 @@ export class AshCanvasGraph extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    this.#resizeObserver?.disconnect();
-    this.#resizeObserver = null;
-    this.#cy?.destroy();
-    this.#cy = null;
+    this.#unwatch?.();
+    this.#drawing?.destroy();
+    this.#drawing = null;
   }
 
   updated(changedProperties) {
     super.updated(changedProperties);
-    if (changedProperties.has("graph") && this.#cy) this.#buildGraph();
+    if (changedProperties.has("graph") && this.#drawing) this.#buildGraph();
   }
 
   /** The live Cytoscape instance — read-only, exposed for console/debug
    * access on this dev surface (same spirit as window.liveSocket). */
   get cy() {
-    return this.#cy;
+    return this.#drawing?.cy ?? null;
   }
 
   // --- rendering ---------------------------------------------------------------
@@ -460,9 +452,9 @@ export class AshCanvasGraph extends LitElement {
           ${nodes.length > 0
             ? html`
                 <div class="cv-controls">
-                  ${this.#controlButton("Zoom in", ICONS.zoomIn, () => this.#zoomBy(1.25))}
-                  ${this.#controlButton("Zoom out", ICONS.zoomOut, () => this.#zoomBy(0.8))}
-                  ${this.#controlButton("Fit graph to view", ICONS.fit, () => this.#fit())}
+                  ${this.#controlButton("Zoom in", ICONS.zoomIn, () => this.#drawing?.zoomBy(1.25))}
+                  ${this.#controlButton("Zoom out", ICONS.zoomOut, () => this.#drawing?.zoomBy(0.8))}
+                  ${this.#controlButton("Fit graph to view", ICONS.fit, () => this.#drawing?.fit())}
                 </div>
                 <div class="cv-legend" aria-hidden="true">
                   <span><span class="sample kind-app"></span>Application</span>
@@ -541,45 +533,22 @@ export class AshCanvasGraph extends LitElement {
     if (!container) return;
 
     try {
-      this.#cy = cytoscape({
+      this.#drawing = new GraphDrawing(cytoscape, {
         container,
-        autoungrabify: true, // the layout is authoritative; dragging fights the DAG story
-        autounselectify: true, // selection is managed via classes, not cytoscape's own
-        boxSelectionEnabled: false,
-        minZoom: 0.15,
-        maxZoom: 2.5,
-        layout: {name: "null"},
+        frame: this.renderRoot.querySelector(".cv-frame"),
         style: cytoscapeStylesheet(this.#palette()),
-        elements: [],
+        onSelect: (nodeId) => this.#select(nodeId, {confirm: true}),
+        onClear: () => this.#clearSelection(),
+        onZoom: () => this.#scheduleDeclutter(),
       });
+      this.#unwatch = watchTheme(() => this.#drawing?.restyle(cytoscapeStylesheet(this.#palette())));
     } catch (error) {
       // Environments without a 2D canvas context (or a hidden container at
       // init time) still get a fully working outline tree — selection,
       // keyboard model and events never depended on the painter.
       console.warn("ash-canvas-graph: canvas renderer unavailable, tree-only mode.", error);
-      this.#cy = null;
-      return;
+      this.#drawing = null;
     }
-
-    this.#cy.on("tap", "node", (event) => {
-      this.#select(event.target.id(), {confirm: true});
-    });
-    this.#cy.on("tap", (event) => {
-      if (event.target === this.#cy) this.#clearSelection();
-    });
-    this.#cy.on("mouseover", "node", (event) => event.target.addClass("peek"));
-    this.#cy.on("mouseout", "node", (event) => event.target.removeClass("peek"));
-    this.#cy.on("mouseover", "edge", (event) => event.target.addClass("peek"));
-    this.#cy.on("mouseout", "edge", (event) => event.target.removeClass("peek"));
-    this.#cy.on("zoom", () => this.#scheduleDeclutter());
-
-    // Container-driven resizes flow through the ResizeObserver below (the
-    // single fit authority) — cy's own resize event would double-fit.
-    this.#resizeObserver = new ResizeObserver(() => {
-      this.#cy?.resize();
-      this.#fit();
-    });
-    this.#resizeObserver.observe(this.renderRoot.querySelector(".cv-frame"));
   }
 
   #buildGraph() {
@@ -591,11 +560,10 @@ export class AshCanvasGraph extends LitElement {
     this.#treeModel = buildTreeModel(nodes, edges);
     this.requestUpdate();
 
-    const cy = this.#cy;
-    if (!cy) return;
+    if (!this.#drawing) return;
+    this.#drawing.select(null);
 
-    cy.elements().remove();
-    cy.add([
+    const elements = [
       ...nodes.map((node) => ({
         data: {
           id: node.id,
@@ -613,108 +581,25 @@ export class AshCanvasGraph extends LitElement {
           name: edge.name ?? "",
         },
       })),
-    ]);
+    ];
 
-    // Deterministic containment layout: breadthfirst over the contains-DAG
-    // only (relationship edges ride on top of placed endpoints). No
-    // animation, ever — determinism and reduced-motion both demand it.
-    const containmentEdges = cy.edges('edge[kind = "contains"]');
-    const layout = cy
-      .collection(cy.nodes(), containmentEdges)
-      .layout({
-        name: "breadthfirst",
-        roots: cy.nodes().filter((node) =>
-          this.#treeModel.roots.some((root) => root.id === node.id()),
-        ),
-        boundingBox: LAYOUT_BOX,
-        directed: true,
-        padding: 56,
-        spacingFactor: 1.0,
-        animate: false,
-        animationDuration: 0,
-      });
-    layout.run();
-
-    this.#wrapLevels();
-
-    this.#fit();
+    this.#drawing.draw(elements, (cy) => this.#arrange(cy));
     this.#applyDeclutter();
-    this.#applySelectionClasses();
   }
 
-  // breadthfirst puts every node of one depth on a single row, and this graph
-  // is short and very wide: one application, a dozen domains, and ~50 resources
-  // that all sit at depth 2. That row came out 16,478px across, so `fit()` asked
-  // for zoom 0.055, got clamped at `minZoom` 0.15, and drew nodes small and
-  // faint enough that the canvas read as empty — while the outline tree, the
-  // node count and the edge count were all correct. Every check short of looking
-  // at the pixels passed.
-  //
-  // So each depth is wrapped into rows no wider than the layout box, and the
-  // depths are stacked top-down. That keeps what the old y-flip was for —
-  // containment reading application → domains → resources, the orientation the
-  // legend and the outline tree promise — while making the graph roughly as
-  // wide as it is tall, which is the shape a viewport can actually show.
-  #wrapLevels() {
-    const cy = this.#cy;
-    if (!cy || cy.nodes().length === 0) return;
-
-    // breadthfirst anchors roots at the BOTTOM of its bounding box, so ordering
-    // levels by descending y is ordering them root-first.
-    const levels = new Map();
-    cy.nodes().forEach((node) => {
-      const key = Math.round(node.position().y);
-      if (!levels.has(key)) levels.set(key, []);
-      levels.get(key).push(node);
-    });
-    const ordered = [...levels.entries()].sort((a, b) => b[0] - a[0]).map(([, nodes]) => nodes);
-
-    const width = LAYOUT_BOX.x2 - LAYOUT_BOX.x1;
-    let y = LAYOUT_BOX.y1;
-
-    cy.batch(() => {
-      ordered.forEach((level) => {
-        // Preserve the order breadthfirst chose within the level: it puts
-        // siblings next to each other, so wrapping keeps a domain's resources
-        // together instead of scattering them.
-        level.sort((a, b) => a.position().x - b.position().x);
-
-        const columnWidth = Math.max(...level.map((node) => node.width())) + LEVEL_COLUMN_GAP;
-        const rowHeight = Math.max(...level.map((node) => node.height())) + LEVEL_ROW_GAP;
-        const columns = Math.max(1, Math.min(level.length, Math.floor(width / columnWidth)));
-
-        level.forEach((node, index) => {
-          const row = Math.floor(index / columns);
-          const column = index % columns;
-          // Centre each row, including a short final one, so a wrapped level
-          // reads as a block rather than as a ragged left edge.
-          const inThisRow = Math.min(columns, level.length - row * columns);
-          const rowWidth = inThisRow * columnWidth;
-
-          node.position({
-            x: LAYOUT_BOX.x1 + (width - rowWidth) / 2 + column * columnWidth + columnWidth / 2,
-            y: y + row * rowHeight + rowHeight / 2,
-          });
-        });
-
-        y += Math.ceil(level.length / columns) * rowHeight + LEVEL_BAND_GAP;
-      });
-    });
-  }
-
-  #fit() {
-    this.#cy?.fit(undefined, 48);
-    this.#scheduleDeclutter();
-  }
-
-  #zoomBy(factor) {
-    const cy = this.#cy;
-    if (!cy) return;
-    cy.zoom({
-      level: Math.min(Math.max(cy.zoom() * factor, cy.minZoom()), cy.maxZoom()),
-      renderedPosition: {x: cy.width() / 2, y: cy.height() / 2},
-    });
-    this.#scheduleDeclutter();
+  // Containment, top-down: each depth of the outline is a level, in the outline's
+  // order, so siblings stand next to each other. Relationships are drawn over it.
+  #arrange(cy) {
+    const levels = [];
+    const left = new Set(cy.nodes().map((node) => node.id()));
+    const place = (node, depth) => {
+      if (!left.delete(node.id)) return;
+      (levels[depth] ??= []).push(cy.getElementById(node.id));
+      for (const child of this.#treeModel.children.get(node.id) ?? []) place(child, depth + 1);
+    };
+    for (const root of this.#treeModel.roots) place(root, 0);
+    if (left.size > 0) levels.push([...left].map((id) => cy.getElementById(id)));
+    wrapLevels(cy, levels.map((nodes) => ({nodes})));
   }
 
   // --- selection -------------------------------------------------------------
@@ -723,7 +608,7 @@ export class AshCanvasGraph extends LitElement {
     if (!this.#treeModel.order.some((node) => node.id === nodeId)) return;
 
     this.selectedId = nodeId;
-    this.#applySelectionClasses();
+    this.#drawing?.select(this.selectedId);
     this.requestUpdate();
 
     const item = this.renderRoot.querySelector(`[data-id="${cssEscape(nodeId)}"]`);
@@ -735,7 +620,7 @@ export class AshCanvasGraph extends LitElement {
   #clearSelection() {
     if (this.selectedId === null) return;
     this.selectedId = null;
-    this.#applySelectionClasses();
+    this.#drawing?.select(this.selectedId);
     this.requestUpdate();
   }
 
@@ -747,38 +632,6 @@ export class AshCanvasGraph extends LitElement {
         detail: {ref: nodeId},
       }),
     );
-  }
-
-  /**
-   * Focus treatment: the selected node keeps full opacity with an accent
-   * ring; its first-degree neighborhood (adjacent nodes + incident edges)
-   * stays lit while everything else recedes. Cheap to compute, reads as
-   * intentional.
-   */
-  #applySelectionClasses() {
-    const cy = this.#cy;
-    if (!cy) return;
-
-    cy.batch(() => {
-      cy.elements().removeClass("selected near dimmed edge-lit");
-
-      const selectedId = this.selectedId;
-      if (!selectedId) return;
-
-      const selected = cy.getElementById(selectedId);
-      const litEdges = selected.connectedEdges();
-      const nearNodes = litEdges.connectedNodes().not(selected);
-
-      selected.addClass("selected");
-      nearNodes.addClass("near");
-      litEdges.addClass("edge-lit");
-
-      cy.elements()
-        .not(selected)
-        .not(nearNodes)
-        .not(litEdges)
-        .addClass("dimmed");
-    });
   }
 
   // --- decluttering ------------------------------------------------------------
@@ -793,7 +646,7 @@ export class AshCanvasGraph extends LitElement {
   }
 
   #applyDeclutter() {
-    const cy = this.#cy;
+    const cy = this.cy;
     if (!cy) return;
 
     const zoom = cy.zoom();
@@ -849,7 +702,7 @@ export class AshCanvasGraph extends LitElement {
         const next = model.order[nextIndex];
         this.#select(next.id, {confirm: false});
         focusItem(next.id);
-        this.#panToIfNeeded(next.id);
+        this.#drawing?.reveal(next.id);
         return true;
       }
       case "ArrowRight": {
@@ -857,7 +710,7 @@ export class AshCanvasGraph extends LitElement {
         if (!children || children.length === 0) return true;
         this.#select(children[0].id, {confirm: false});
         focusItem(children[0].id);
-        this.#panToIfNeeded(children[0].id);
+        this.#drawing?.reveal(children[0].id);
         return true;
       }
       case "ArrowLeft": {
@@ -865,7 +718,7 @@ export class AshCanvasGraph extends LitElement {
         if (parentId) {
           this.#select(parentId, {confirm: false});
           focusItem(parentId);
-          this.#panToIfNeeded(parentId);
+          this.#drawing?.reveal(parentId);
         }
         return true;
       }
@@ -886,41 +739,24 @@ export class AshCanvasGraph extends LitElement {
     }
   }
 
-  /** Pans the camera only when the target node falls outside the viewport. */
-  #panToIfNeeded(nodeId) {
-    const cy = this.#cy;
-    if (!cy) return;
-    const node = cy.getElementById(nodeId);
-    if (node.empty()) return;
-    const box = node.renderedBoundingBox();
-    if (
-      box.x1 < 0 ||
-      box.y1 < 0 ||
-      box.x2 > cy.width() ||
-      box.y2 > cy.height()
-    ) {
-      cy.center(node);
-    }
-  }
-
   // --- theming ------------------------------------------------------------------
 
   #palette() {
-    const computed = getComputedStyle(this);
-    const token = (name, fallback) => computed.getPropertyValue(name).trim() || fallback;
-    const cascade = (specific, shared, fallback) => token(specific, token(shared, fallback));
+    const token = (name, fallback) => `var(${name}, ${fallback})`;
+    const color = (value) => paintColor(this.renderRoot, value);
+    const cascade = (specific, shared, fallback) => color(token(specific, token(shared, fallback)));
 
     return {
-      fontFamily: computed.fontFamily || "inherit",
+      fontFamily: getComputedStyle(this).fontFamily || "inherit",
       text: cascade("--ash-canvas-text", "--ash-admin-text", "#0f172a"),
       textMuted: cascade("--ash-canvas-text-muted", "--ash-admin-text-muted", "#475569"),
       border: cascade("--ash-canvas-border", "--ash-admin-border", "#e2e8f0"),
       borderStrong: cascade("--ash-canvas-border-strong", "--ash-admin-border-strong", "#cbd5e1"),
       surface: cascade("--ash-canvas-surface", "--ash-admin-surface", "#ffffff"),
       primary: cascade("--ash-canvas-primary", "--ash-admin-primary", "#4f46e5"),
-      primaryDeep: token("--ash-canvas-primary-deep", "#312e81"),
+      primaryDeep: color(token("--ash-canvas-primary-deep", "#312e81")),
       primarySubtle: cascade("--ash-canvas-primary-subtle", "--ash-admin-primary-subtle", "#eef2ff"),
-      relationship: token("--ash-canvas-relationship", "#7c3aed"),
+      relationship: color(token("--ash-canvas-relationship", "#7c3aed")),
       success: cascade("--ash-canvas-success", "--ash-admin-success", "#047857"),
     };
   }
@@ -990,6 +826,7 @@ function cytoscapeStylesheet(palette) {
         "text-valign": "center",
         "text-halign": "center",
         "text-wrap": "wrap",
+        "text-overflow-wrap": "anywhere",
         "font-weight": 500,
         "z-index": 10,
       },
@@ -1016,7 +853,7 @@ function cytoscapeStylesheet(palette) {
         "background-color": palette.primarySubtle,
         "border-color": palette.primary,
         "border-width": 1.5,
-        color: palette.primaryDeep,
+        color: palette.primary,
         "font-size": 12.5,
         "font-weight": 600,
         "text-max-width": 120,
@@ -1074,57 +911,7 @@ function cytoscapeStylesheet(palette) {
     },
 
     // --- interaction states -------------------------------------------------
-    {
-      selector: "node.peek",
-      style: {
-        "border-color": palette.primary,
-        "overlay-color": palette.primary,
-        "overlay-opacity": 0.06,
-        "overlay-padding": 6,
-      },
-    },
-    {
-      selector: "node.selected",
-      style: {
-        "border-color": palette.primary,
-        "border-width": 2.5,
-        "overlay-color": palette.primary,
-        "overlay-opacity": 0.14,
-        "overlay-padding": 8,
-      },
-    },
-    {
-      selector: "node.dimmed",
-      style: {opacity: 0.3, "text-opacity": 0.2},
-    },
-    {
-      selector: "node.label-hidden",
-      style: {"text-opacity": 0},
-    },
-    {
-      selector: "node.label-hidden.peek, node.peek",
-      style: {"text-opacity": 1},
-    },
-    {
-      selector: "edge.peek",
-      style: {
-        opacity: 1,
-        width: 2.25,
-        "text-opacity": 1,
-      },
-    },
-    {
-      selector: "edge.label-shown",
-      style: {"text-opacity": 1},
-    },
-    {
-      selector: "edge.dimmed",
-      style: {opacity: 0.12},
-    },
-    {
-      selector: "edge.edge-lit",
-      style: {opacity: 1, width: 2.25},
-    },
+    ...interactionStyles(palette),
     {
       selector: "edge.edge-lit[kind = 'relationship']",
       style: {"line-color": palette.relationship},

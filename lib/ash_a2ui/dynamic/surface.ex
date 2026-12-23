@@ -26,9 +26,25 @@ defmodule AshA2ui.Dynamic.Surface do
   Everything the client sends remains plain envelope data validated the same
   way declared surfaces validate it (`row_actions` allowlist, query
   allowlists, authorized reads, `authorize?: true` Ash calls).
+
+  `spec` is what the surface was built from. When the spec that was resolved names a recipe
+  (`AshA2ui.Dynamic.Recipe`), it is the one the recipe made, and `recipe` says which:
+  `"<name>@<fingerprint of the request>"`.
+
+  `actions_from` is the surface, or surfaces, whose word the actions have
+  (`AshA2ui.Dynamic.HostActions`). It is the host's, so it is in no serialized spec.
   """
 
-  defstruct [:surface_id, :resource, :title, :spec, :dsl_state, imported?: false]
+  defstruct [
+    :surface_id,
+    :resource,
+    :title,
+    :spec,
+    :dsl_state,
+    :recipe,
+    :actions_from,
+    imported?: false
+  ]
 
   @type t :: %__MODULE__{
           surface_id: String.t(),
@@ -36,6 +52,8 @@ defmodule AshA2ui.Dynamic.Surface do
           title: String.t() | nil,
           spec: map,
           dsl_state: map,
+          recipe: String.t() | nil,
+          actions_from: AshA2ui.Dynamic.HostActions.t() | nil,
           imported?: boolean
         }
 end

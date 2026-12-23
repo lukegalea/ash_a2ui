@@ -5,18 +5,17 @@ defmodule AshA2ui.Board.BoardSwimlanesVerifierTest do
   other than `scope_by`; swimlane values, labels and tones naming its
   values; tones from the `badge_tones` vocabulary; no runtime-name
   collisions; and the `swimlane_*` options only with `swimlanes_by`. Uses
-  the `capture_io(:stderr)` + regex pattern of the board verifier suite.
+  the `AshA2ui.Test.Warnings.capture/1` + regex pattern of the board verifier suite.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   defp compile_ui(body) do
     name = "AshA2ui.Board.BoardSwimlanesVerifierTest.Ui#{System.unique_integer([:positive])}"
 
-    capture_io(:stderr, fn ->
+    Warnings.capture(fn ->
       Code.compile_string("""
       defmodule #{name} do
         @moduledoc false

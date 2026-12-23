@@ -9,7 +9,7 @@ defmodule AshA2ui.Experience.CatalogNegotiationTest do
   cannot render.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -24,8 +24,7 @@ defmodule AshA2ui.Experience.CatalogNegotiationTest do
   @ash "https://github.com/lukegalea/ash_a2ui/catalogs/ash_a2ui/v1"
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
     :ok
   end
 
@@ -50,7 +49,7 @@ defmodule AshA2ui.Experience.CatalogNegotiationTest do
     end
 
     test "the admin catalog is never chosen when the host configured basic" do
-      Application.put_env(:ash_a2ui, :catalog, :basic)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
 
       assert Experience.catalog_for(caps([@admin, @basic, @ash])) == {:ok, :basic}
       assert Experience.catalog_for(caps([@admin, @ash])) == {:error, :no_common_catalog}
@@ -87,7 +86,7 @@ defmodule AshA2ui.Experience.CatalogNegotiationTest do
       assert create["createSurface"]["catalogId"] == @basic
       assert components_by_id(components)["root"]["component"] == "Column"
 
-      Application.put_env(:ash_a2ui, :catalog, :basic)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
       assert built == AshA2ui.Info.build_surface(Task, [])
       Enum.each(built, &assert_valid_agent_message/1)
     end
@@ -100,7 +99,7 @@ defmodule AshA2ui.Experience.CatalogNegotiationTest do
     end
 
     test "admin for one build under a configured basic catalog" do
-      Application.put_env(:ash_a2ui, :catalog, :basic)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
 
       [%{"createSurface" => %{"components" => components, "dataModel" => _data}} = create] =
         AshA2ui.Info.build_surface(Task, catalog: :admin_v1)

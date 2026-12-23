@@ -42,12 +42,15 @@
  * Accent       primary · on-primary · primary-hover · primary-subtle
  * Feedback     success · success-subtle · warning · warning-subtle ·
  *              error · error-subtle · error-strong
- * Destructive  destructive · on-destructive · destructive-hover ·
- *              destructive-subtle
+ * Destructive  destructive (a red button's face) · on-destructive ·
+ *              destructive-hover · destructive-subtle ·
+ *              destructive-text (3.59: red words on a surface; falls back to
+ *              destructive. One red is rarely readable both ways on a dark page)
  * Misc         hover-tint · focus (focus-ring color) ·
  *              shadow-1 · shadow-2 · shadow-3
  * Lines (1.1)  border-width (falls back to --a2ui-border-width, then 1px)
- * Type (1.1)   font-mono (identifier cells)
+ * Type (1.1)   font-mono (identifier cells) ·
+ *              font-label (column headers, field labels, badges)
  * Links (1.1)  link · link-hover
  * Badges (1.1) badge-radius · badge-border · badge-<tone>-background ·
  *              badge-<tone>-text for tone in neutral/info/success/warning/
@@ -56,13 +59,93 @@
  *              grid-radius · grid-shadow · grid-header-background ·
  *              grid-header-text · grid-header-font-size ·
  *              grid-header-font-weight · grid-header-transform ·
- *              grid-header-tracking · grid-row-active (press tint)
+ *              grid-header-tracking · grid-row-active (press tint) ·
+ *              (3.77) row-open-edge-width 0px · row-open-edge-ink (primary),
+ *              the line along the open row of a list
+ * Buttons      Every `.am-btn`, link or button, and a graph's tools.
+ *  (3.59)      button-background · button-hover-background · button-border
+ *              (colour) · button-border-width 1px · button-radius (radius-m) ·
+ *              button-radius-sm (button-radius, then radius-s)
+ *              Raise: button-shadow none · button-press-shadow (the raise) ·
+ *              button-press-transform none · button-disabled-shadow (the raise)
+ *              Filled edges: button-primary-border · button-destructive-border
+ *              Outlined red edge: button-danger-border (destructive-text)
+ *              Quiet: button-quiet-background transparent ·
+ *              button-quiet-border transparent · button-quiet-shadow none ·
+ *              button-quiet-press-shadow (its raise) ·
+ *              button-quiet-press-transform none
+ *              Quiet words (3.60): button-quiet-decoration (underline since
+ *              3.61; none when the quiet background or border is set) ·
+ *              button-quiet-decoration-thickness 1px ·
+ *              button-quiet-underline-offset .2em ·
+ *              button-quiet-hover-decoration-thickness (the one at rest when
+ *              it is set, then 2px)
+ *              Chosen (3.66), a button that stays pressed and is not filled:
+ *              button-chosen-background (primary-subtle) ·
+ *              button-chosen-border (the colour of its words)
+ *              An icon alone (3.80), unless it is filled: button-icon-background ·
+ *              button-icon-border · button-icon-shadow (also while it is pressed) ·
+ *              button-icon-press-transform (each that of the other buttons)
+ * Marks (3.62) mark-ink (text-muted) · mark-ground (surface) ·
+ *              mark-width 1.5px · mark-transform none · mark-tracking normal ·
+ *              mark-glyph-size .875rem · mark-span auto (100%: as wide as its
+ *              place) (3.66). A mark's shape is what it means, and has
+ *              no token. Evidence (3.63): evidence-<state>-ink (mark-ink) ·
+ *              evidence-<state>-ground (mark-ground), for observed (ink),
+ *              inferred, submitted, accepted, established, unverified,
+ *              conflicting and stale. assurance-ink (mark-ink) ·
+ *              disagreement-ink (mark-ink) (3.64) · gauge-transform
+ *              (mark-transform) · gauge-tracking (mark-tracking) (3.66).
+ *              3.69: mark-padding-block (space-2xs) ·
+ *              mark-padding-inline (space-s) · mark-gap (space-2xs), from a
+ *              sign to its word · assurance-width 3rem · disagreement-width 3rem ·
+ *              gauge-height .625rem · gauge-weight (the weight around), of the
+ *              words of a measure and of a meter.
+ *              3.76: mark-no-ink · mark-no-ground (the mark's), where the value
+ *              is a no. 3.80: mark-<mark>-ink (mark-ink) · mark-<mark>-ground
+ *              (mark-ground), for proposed, observed (ink), admitted, authorized,
+ *              unknown, conflicting and stale. Evidence that has its own keeps it.
+ * Fields (3.66) field-label-width minmax(8rem, 33%), the column of a field's
+ *              label. Under 30rem the label is over its value.
+ *              field-label-align (3.69), where a label is beside a value that is
+ *              higher: the line of the two by default, or start, center, end.
+ * Matrix (3.65) matrix-height 40rem, how high one with marks or receipts in its
+ *              cells gets before it scrolls. Its column headings (3.69):
+ *              matrix-header-font (the font around) · matrix-header-font-size
+ *              (the table's) · matrix-header-font-weight (font-weight-medium) ·
+ *              matrix-header-transform · matrix-header-tracking (those around).
+ *              (3.76) matrix-header-align start · matrix-cell-align start, or
+ *              center or end · matrix-row-font-weight (font-weight-medium), the
+ *              headings of its rows. (3.80) matrix-line-width (border-width) ·
+ *              matrix-line-color (border) · matrix-cell-height 0px ·
+ *              matrix-row-width auto, of the headings of its rows ·
+ *              matrix-column-width auto, of every other column. (3.86)
+ *              matrix-header-width 12rem, how wide a heading of a column gets
+ *              before its words wrap.
+ * Page (3.72)  pane-<purpose>-ground transparent · pane-<purpose>-padding 0px ·
+ *              pane-<purpose>-edge 0px (the width of its line) ·
+ *              pane-<purpose>-edge-color (border), for a column whose purpose is
+ *              act, evidence or watch. fit-min-width 48rem · fit-min-height 24rem:
+ *              a page that fits its window scrolls in a smaller one. log-height
+ *              24rem, how high a log gets before it scrolls. A page with a flow
+ *              sets grid-max-height, matrix-height, graph-height and log-height
+ *              to none in itself.
+ * Acts (3.73)  pinned-ground surface · pinned-ink text · pinned-edge
+ *              border-width (the line over the bar) · pinned-edge-color border,
+ *              for the acts pinned to the bottom of a page.
+ *              (3.74) refused-ink text-muted · refused-ground transparent ·
+ *              refused-edge border-strong, for a button whose act is refused
+ *              now. Its words are read, so the ink keeps a contrast of 4.5:1.
+ *              (3.75) effects-edge border-strong · effects-unknown-edge
+ *              warning, the line beside what an act will do, in the dialog
+ *              that asks, and beside "not known" in its place.
  *
  * ## Motion
  *
  * Micro-interactions are color/opacity/shadow transitions of 120–200ms and
  * one indeterminate spinner; a blanket `prefers-reduced-motion` rule in the
- * shared stylesheet collapses all of them (no animated travel anywhere).
+ * shared stylesheet collapses all of them. Nothing travels by default; a
+ * theme's button-press-transform does not either under reduced motion.
  */
 
 /**
@@ -148,6 +231,8 @@ export function createAdminStyles(css) {
       --am-on-destructive: var(--ash-admin-on-destructive, #ffffff);
       --am-destructive-hover: var(--ash-admin-destructive-hover, var(--am-error-strong));
       --am-destructive-subtle: var(--ash-admin-destructive-subtle, var(--am-error-subtle));
+      /* 3.59: red words, apart from the red face of a button. */
+      --am-destructive-text: var(--ash-admin-destructive-text, var(--am-destructive));
 
       /* Interaction chrome */
       --am-hover-tint: var(--ash-admin-hover-tint, var(--a2ui-color-secondary, #f1f5f9));
@@ -179,6 +264,7 @@ export function createAdminStyles(css) {
         Consolas,
         monospace
       );
+      --am-font-label: var(--ash-admin-font-label, inherit);
       --am-link: var(--ash-admin-link, var(--am-primary));
       --am-link-hover: var(--ash-admin-link-hover, var(--am-primary-hover));
       --am-badge-radius: var(--ash-admin-badge-radius, var(--am-radius-pill));
@@ -237,8 +323,14 @@ export function createAdminStyles(css) {
     }
   `;
 
+  // 3.59: a button's face, edge, corner, raise and press are tokens, read here
+  // and not on :host, so that each default is the one its own rule had. The
+  // two private names carry the raise of the button's kind to the states.
   const buttons = css`
     .am-btn {
+      --am-btn-raise: var(--ash-admin-button-shadow, none);
+      --am-btn-press-raise: var(--ash-admin-button-press-shadow, var(--am-btn-raise));
+      --am-btn-press-move: var(--ash-admin-button-press-transform, none);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -247,20 +339,36 @@ export function createAdminStyles(css) {
       font-size: var(--am-font-size-m);
       font-weight: var(--am-font-weight-medium);
       color: var(--am-text);
-      background: var(--am-surface);
-      border: 1px solid var(--am-border-strong);
-      border-radius: var(--am-radius-m);
+      background: var(--am-btn-icon-ground, var(--ash-admin-button-background, var(--am-surface)));
+      border: var(--ash-admin-button-border-width, 1px) solid
+        var(--am-btn-icon-edge, var(--ash-admin-button-border, var(--am-border-strong)));
+      border-radius: var(--ash-admin-button-radius, var(--am-radius-m));
+      box-shadow: var(--am-btn-icon-raise, var(--am-btn-raise));
       padding: var(--am-space-xs) var(--am-space-l);
       min-height: 2.25rem;
       cursor: pointer;
       text-decoration: none;
       white-space: nowrap;
+      transition-property: background-color, border-color, color, opacity,
+        box-shadow, transform;
     }
     .am-btn:hover {
-      background: var(--am-hover-tint);
+      background: var(--ash-admin-button-hover-background, var(--am-hover-tint));
     }
     .am-btn:active {
       border-color: var(--am-text-faint);
+    }
+    .am-btn:active:where(:not([disabled], [aria-disabled="true"])) {
+      box-shadow: var(--am-btn-icon-raise, var(--am-btn-press-raise));
+      transform: var(--am-btn-icon-move, var(--am-btn-press-move));
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .am-btn:active {
+        transform: none !important;
+      }
+    }
+    .am-btn:is([disabled], [aria-disabled="true"]) {
+      box-shadow: var(--am-btn-icon-raise, var(--ash-admin-button-disabled-shadow, var(--am-btn-raise)));
     }
     .am-btn[disabled] {
       opacity: 0.55;
@@ -269,40 +377,138 @@ export function createAdminStyles(css) {
     .am-btn-primary {
       color: var(--am-on-primary);
       background: var(--am-primary);
-      border-color: var(--am-primary);
+      border-color: var(--ash-admin-button-primary-border, var(--am-primary));
     }
     .am-btn-primary:hover:not([disabled]) {
       background: var(--am-primary-hover);
-      border-color: var(--am-primary-hover);
+      border-color: var(--ash-admin-button-primary-border, var(--am-primary-hover));
     }
     .am-btn-destructive {
       color: var(--am-on-destructive);
       background: var(--am-destructive);
-      border-color: var(--am-destructive);
+      border-color: var(--ash-admin-button-destructive-border, var(--am-destructive));
     }
     .am-btn-destructive:hover:not([disabled]) {
       background: var(--am-destructive-hover);
-      border-color: var(--am-destructive-hover);
+      border-color: var(--ash-admin-button-destructive-border, var(--am-destructive-hover));
+    }
+    /* 3.59: the outlined button of a refusal, beside the filled and the quiet
+     * one. */
+    .am-btn-danger:not(.am-btn-quiet) {
+      color: var(--am-destructive-text);
+      border-color: var(--ash-admin-button-danger-border, var(--am-destructive-text));
+    }
+    .am-btn-danger:not(.am-btn-quiet):hover:not([disabled]) {
+      background: var(--am-destructive-subtle);
     }
     .am-btn-quiet {
+      --am-btn-raise: var(--ash-admin-button-quiet-shadow, none);
+      --am-btn-press-raise: var(--ash-admin-button-quiet-press-shadow, var(--am-btn-raise));
+      --am-btn-press-move: var(--ash-admin-button-quiet-press-transform, none);
       color: var(--am-primary);
-      background: transparent;
-      border-color: transparent;
+      background: var(--am-btn-icon-ground, var(--ash-admin-button-quiet-background, transparent));
+      border-color: var(--am-btn-icon-edge, var(--ash-admin-button-quiet-border, transparent));
+      /* 3.61: the line that says these words can be pressed (ADR 0030). */
+      text-decoration-line: var(--ash-admin-button-quiet-decoration, underline);
+      text-decoration-thickness: var(--ash-admin-button-quiet-decoration-thickness, 1px);
+      text-underline-offset: var(--ash-admin-button-quiet-underline-offset, 0.2em);
+    }
+    /* A theme that gives the quiet button an edge or a ground has said it
+     * already, and so has the menu around a menu's items. In the light DOM the
+     * renderer prefixes the selectors of plain and media rules only, so these
+     * name the host themselves. */
+    @container style(--ash-admin-button-quiet-border) and (not style(--ash-admin-button-quiet-border: transparent)) {
+      :host .am-btn-quiet {
+        text-decoration-line: var(--ash-admin-button-quiet-decoration, none);
+      }
+    }
+    @container style(--ash-admin-button-quiet-background) and (not style(--ash-admin-button-quiet-background: transparent)) {
+      :host .am-btn-quiet {
+        text-decoration-line: var(--ash-admin-button-quiet-decoration, none);
+      }
+    }
+    .am-btn-quiet[role="menuitem"] {
+      text-decoration-line: var(--ash-admin-button-quiet-decoration, none);
+    }
+    /* A sign in a button is no word, so the line does not run under it. */
+    .am-glyph {
+      display: inline-block;
     }
     .am-btn-quiet:hover:not([disabled]) {
       background: var(--am-primary-subtle);
+      text-decoration-thickness: var(
+        --ash-admin-button-quiet-hover-decoration-thickness,
+        var(--ash-admin-button-quiet-decoration-thickness, 2px)
+      );
     }
     .am-btn-quiet.am-btn-danger {
-      color: var(--am-destructive);
+      color: var(--am-destructive-text);
     }
     .am-btn-quiet.am-btn-danger:hover:not([disabled]) {
       background: var(--am-destructive-subtle);
+    }
+    /* 3.66: the one of a set that is chosen: a ground, a double edge and bold
+     * words, so that it is not told by colour alone. A filled one keeps its
+     * fill. Forced colours leave out the ground and the second line. */
+    .am-btn[aria-pressed="true"]:not(.am-btn-primary) {
+      --am-btn-chosen-edge: var(--ash-admin-button-chosen-border, currentColor);
+      background: var(--ash-admin-button-chosen-background, var(--am-primary-subtle));
+      border-color: var(--am-btn-chosen-edge);
+      box-shadow: inset 0 0 0 1px var(--am-btn-chosen-edge);
+      font-weight: var(--am-font-weight-semibold);
+      text-decoration-line: none;
+    }
+    @media (forced-colors: active) {
+      .am-btn[aria-pressed="true"]:not(.am-btn-primary) {
+        forced-color-adjust: none;
+        color: HighlightText;
+        background: Highlight;
+        border-color: HighlightText;
+      }
     }
     .am-btn-sm {
       font-size: var(--am-font-size-s);
       min-height: 1.75rem;
       padding: var(--am-space-2xs) var(--am-space-s);
+      border-radius: var(
+        --ash-admin-button-radius-sm,
+        var(--ash-admin-button-radius, var(--am-radius-s))
+      );
+    }
+    /* 3.77: an icon in place of the words. */
+    .am-btn-icon-only {
+      min-width: 1.75rem;
+      padding-inline: var(--am-space-2xs);
+      justify-content: center;
+    }
+    .am-btn-icon-only svg {
+      flex: none;
+    }
+    /* 3.80: what a theme sets for it alone. Without one of these it is drawn as the others are. A filled one keeps
+     * its fill, and its size and its ring of focus have no token. */
+    .am-btn-icon-only:not(.am-btn-primary, .am-btn-destructive) {
+      --am-btn-icon-ground: var(--ash-admin-button-icon-background);
+      --am-btn-icon-edge: var(--ash-admin-button-icon-border);
+      --am-btn-icon-raise: var(--ash-admin-button-icon-shadow);
+      --am-btn-icon-move: var(--ash-admin-button-icon-press-transform);
+    }
+    /* An arrow points on, which is to the left where the words go that way. */
+    .am-btn-icon-only [data-mirrors]:dir(rtl) {
+      transform: scaleX(-1);
+    }
+    /* 3.78: the key of an act, in its button and in the list of them. */
+    kbd {
+      display: inline-block;
+      box-sizing: border-box;
+      min-width: 1.5em;
+      padding: 0 0.35em;
+      border: 1px solid currentColor;
       border-radius: var(--am-radius-s);
+      font-family: var(--am-font-mono, ui-monospace, monospace);
+      font-size: 0.85em;
+      font-weight: var(--am-font-weight-regular);
+      line-height: 1.5;
+      text-align: center;
     }
     .am-spinner {
       width: 1em;
@@ -353,6 +559,7 @@ export function createAdminStyles(css) {
       padding: 0.0625rem var(--am-space-s);
       border: var(--am-border-width) solid var(--am-badge-border);
       border-radius: var(--am-badge-radius);
+      font-family: var(--am-font-label);
       font-size: var(--am-font-size-xs);
       font-weight: var(--am-font-weight-semibold);
       line-height: var(--am-line-height-body);
@@ -404,6 +611,16 @@ export function createAdminStyles(css) {
     }
     .am-cell-icon {
       flex: none;
+      color: var(--am-text-muted);
+    }
+    /* A "+N more" tag that reveals its values, and the list it reveals. */
+    .am-badge[data-a2ui-reveal] {
+      cursor: pointer;
+    }
+    .am-more-list {
+      margin: 0;
+      padding-inline-start: var(--am-space-l);
+      font-size: var(--am-font-size-s);
       color: var(--am-text-muted);
     }
     .am-cell-icon[data-tone="info"] {
@@ -586,11 +803,47 @@ export const CELL_ICONS = {
   info: ["M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "M10 9v5", "M10 6.5v.01"],
   refresh: ["M15.5 3.5v4h-4", "M4.5 16.5v-4h4", "M15.2 7.5A5.75 5.75 0 0 0 4.5 8.5", "M4.8 12.5a5.75 5.75 0 0 0 10.7-1"],
   extend: ["M3 10h10", "M10 6.5l3.5 3.5-3.5 3.5", "M17 4.5v11"],
+  // 3.27: file icons, a page with a folded corner and a mark for its kind.
+  file: ["M11.5 2.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V6.5z", "M11.5 2.5v4h4"],
+  file_pdf: [
+    "M11.5 2.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V6.5z",
+    "M11.5 2.5v4h4",
+    "M7.5 15v-4.5h1.25a1.25 1.25 0 0 1 0 2.5H7.5",
+    "M11.5 15v-4.5a2.25 2.25 0 0 1 0 4.5z",
+  ],
+  file_doc: [
+    "M11.5 2.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V6.5z",
+    "M11.5 2.5v4h4",
+    "M7.5 10h5",
+    "M7.5 12.5h5",
+    "M7.5 15h3",
+  ],
+  file_image: [
+    "M11.5 2.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V6.5z",
+    "M11.5 2.5v4h4",
+    "M8 10a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5z",
+    "M6.5 15.5l2.5-2.5 1.5 1.5 1.5-1.5 1.5 1.5",
+  ],
+  // 3.35: points on to a next step (a table's primary action button).
+  chevron_right: ["M8 5l5 5-5 5"],
+  // 3.39: an eye, for a link that shows a record (a row link's "Preview").
+  eye: ["M1.5 10s3-5.5 8.5-5.5S18.5 10 18.5 10s-3 5.5-8.5 5.5S1.5 10 1.5 10z", "M10 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"],
 };
 
 /** The cell icon for a row's `_icon_<column>` value, or null for none. */
 export function cellIcon(name) {
   return typeof name === "string" && Object.hasOwn(CELL_ICONS, name) ? CELL_ICONS[name] : null;
+}
+
+/** 3.39: a row link's address from the row (`_row_link_href`): the
+ * string, or "" for none. An address with a script scheme (`javascript:`,
+ * `vbscript:`, `data:`) is never followed: "". 3.42: an alert's message
+ * link reads its address through it too. */
+export function rowLinkHref(value) {
+  if (typeof value !== "string") return "";
+  const href = value.trim();
+  const scheme = href.replace(/[\u0000-\u0020]/g, "").toLowerCase();
+  return /^(javascript|vbscript|data):/.test(scheme) ? "" : href;
 }
 
 /** How many values a "+N more" tag counts: the rest after the first, or 0

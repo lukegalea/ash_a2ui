@@ -8,9 +8,13 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
       resource (the View task),
     * `label_from` is a public attribute, calculation or aggregate of the
       table's resource,
-    * `labels` and `variants` are declared only alongside `label_from`,
-      `labels` values are strings and `variants` values are
-      `AshA2ui.PrimaryAction.variants/0`.
+    * `labels`, `variants` and `icons` are declared only alongside
+      `label_from`, `labels` values are strings and `variants` values are
+      `AshA2ui.PrimaryAction.variants/0`,
+    * `icon` is one of `AshA2ui.Column.icons/0`, and `icon_position` is
+      declared only alongside `icon` or `icons`,
+    * `icons` (admin catalog 3.46) is declared only alongside `label_from`,
+      and its values are `AshA2ui.Column.icons/0` or `nil`.
 
   Skipped for the resource checks when no resource can be resolved
   (standalone UI module without a compilable `for_resource`).
@@ -49,7 +53,8 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
 
     with :ok <- verify_table(component, key, module),
          :ok <- verify_row_click(component, form?, key, module),
-         :ok <- verify_mappings(action, key, module) do
+         :ok <- verify_mappings(action, key, module),
+         :ok <- verify_icon(action, key, module) do
       verify_label_from(action, component, target, key, module)
     end
   end
@@ -66,9 +71,14 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
   end
 
   # The primary action IS the row click; a table without one has nothing to
-  # draw.
+  # draw. A `row_opens` table's click is its link navigation (catalog 3.89)
+  # — a click to draw all the same.
   defp verify_row_click(%{select_context: context}, _form?, _key, _module)
        when not is_nil(context),
+       do: :ok
+
+  defp verify_row_click(%{row_opens: field}, _form?, _key, _module)
+       when not is_nil(field),
        do: :ok
 
   defp verify_row_click(%{resource: nil}, true, _key, _module), do: :ok
@@ -78,18 +88,22 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
       module,
       key,
       "table #{inspect(key)} declares a primary_action but has no row click to draw: " <>
-        "declare `select_context`, or a :form component on the surface (the View task " <>
-        "of a table over the surface's own resource)"
+        "declare `select_context`, `row_opens`, or a :form component on the surface " <>
+        "(the View task of a table over the surface's own resource)"
     )
   end
 
-  defp verify_mappings(%{label_from: nil, labels: labels, variants: variants}, key, module)
-       when labels != [] or variants != [] do
+  defp verify_mappings(
+         %{label_from: nil, labels: labels, variants: variants, icons: icons},
+         key,
+         module
+       )
+       when labels != [] or variants != [] or icons != [] do
     error(
       module,
       key,
-      "the primary_action of table #{inspect(key)} declares labels or variants without " <>
-        "label_from: they are picked by the label_from field's value"
+      "the primary_action of table #{inspect(key)} declares labels, variants or icons " <>
+        "without label_from: they are picked by the label_from field's value"
     )
   end
 
@@ -114,8 +128,44 @@ defmodule AshA2ui.Verifiers.VerifyPrimaryAction do
             "#{inspect(PrimaryAction.variants())})"
         )
 
+      not Enum.all?(action.icons, fn {_value, icon} ->
+        is_nil(icon) or icon in AshA2ui.Column.icons()
+      end) ->
+        error(
+          module,
+          key,
+          "the primary_action of table #{inspect(key)} has an unknown icon in icons: " <>
+            "#{inspect(action.icons)} (icons are #{inspect(AshA2ui.Column.icons())}, or nil " <>
+            "for none)"
+        )
+
       true ->
         :ok
+    end
+  end
+
+  defp verify_icon(%{icon: nil, icons: [], icon_position: position}, key, module)
+       when not is_nil(position) do
+    error(
+      module,
+      key,
+      "the primary_action of table #{inspect(key)} declares icon_position without icon " <>
+        "or icons"
+    )
+  end
+
+  defp verify_icon(%{icon: nil}, _key, _module), do: :ok
+
+  defp verify_icon(%{icon: icon}, key, module) do
+    if icon in AshA2ui.Column.icons() do
+      :ok
+    else
+      error(
+        module,
+        key,
+        "the primary_action of table #{inspect(key)} has an unknown icon #{inspect(icon)} " <>
+          "(icons are #{inspect(AshA2ui.Column.icons())})"
+      )
     end
   end
 

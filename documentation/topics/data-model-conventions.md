@@ -22,6 +22,7 @@ custom hooks, and tests can rely on them.
 | `/ui/intent` | The task the surface is in: `"browse"`, `"create"`, `"view"` or `"edit"` | Initial render (`"browse"`); every task-panel action; a successful `submit_form` (back to `"browse"`) |
 | `/ui/panel` | The task panel: `visible`, `mode`, `title`, `primary_label`, `record_id`, the `submit_visible` / `form_visible` / `view_visible` sentinels, and `record` (the read-only display values of a `view_record`) | Same as `/ui/intent`; `wizard_next`/`wizard_back` rewrite `primary_label` and `submit_visible` |
 | `/_empty_visible` / `/_empty_message` | A table's empty-state sentinel (`[]` while records exist) and its text (multi-table: `/_empty_visible_<table>`, `/_empty_message_<table>`) | Initial render; every records rewrite |
+| `/_read_failed` | Only with `read_errors: :show` (`AshA2ui.ReadErrors`): `true` while the table's records could not be read (multi-table: `/_read_failed_<table>`). `/records` is then `[]`, `/_empty_message` says so, and a `totalCount` is `null` | Initial render; every records rewrite |
 | `/query` | The current search/filter/preset/sort/pagination state of a query-enabled table (multi-table surfaces: an object keyed by table component name) | Initial render; after every `query` action; alongside query-aware success refreshes |
 | `/query/<component_name>` | One table's query state on a **multi-table** surface | Same as `/query`, per table |
 | `/_lane_total_<lane>` | A board lane's total as a string (`"3"`, `"5+"`) — only on surfaces with `display :board` tables | Initial render; action refreshes and `query` actions on that lane. A `scope: :records` push leaves it untouched |
@@ -32,7 +33,17 @@ custom hooks, and tests can rely on them.
 | `/context/<name>` | One surface context's selection state (`{"search", "value", "label"}`) — only on surfaces with `context` entities | Initial render; every `context_select`/`context_clear` (the whole `/context` map is rewritten) |
 | `/options/<context>` | A picker context's option list (same `{"label","value"}` shape; shares the `/options` namespace) | Initial render; `context_search`; cascades that re-derive a dependent context's options |
 | `/detail/<context>` | The selected record of a context rendered by `:detail` components (`{}` while unselected) | Initial render; every selection change of that context |
+| `/detail_live/<context>` | The live record of a context, for its `:detail` components that declare `world :live` (`AshA2ui.World`) — only on surfaces with one | Whenever `/detail/<context>` is written |
+| `/world` | The world the surface shows: `{"ref", "label", "live", "refused", "text"}` (`AshA2ui.World`) — only in a world that is not the live one, and on a live surface that declares `action :fork_world` | Initial render; every full refresh, which may find that it can no longer be read |
 | `/report/<name>` | One `:report` component's state: `{"params" => %{<param> => ""}, "rows" => []}` — only on surfaces with `:report` components | Initial render (empty params, no rows); every `report` action rewrites `/report/<name>/rows` |
+| `/tape/<name>` | One `:tape` component's window, moments and what there is to say about them (`AshA2ui.Tape`) — only on surfaces with `:tape` components | Initial render; every context change |
+| `/receipt/<name>` | One `:receipt` component's receipt: `{"status", "address", "subject", "notices", "steps", "cut"}` (`AshA2ui.Receipt`) — only on surfaces with `:receipt` components | Initial render (`"status" => "none"` while nothing is chosen); every change of its context |
+| `/log_tail/<name>` | One `:log_tail` component's lines and what there is to say about them: `{"status", "live", "readout", "notices", "lines"}`, and `"block"` on the basic catalog (`AshA2ui.LogTail`) — only on surfaces with `:log_tail` components | Initial render (`"status" => "none"` while nothing is selected); every change of a context; new lines, which write this path and nothing else |
+| `/graph/<name>` | One `:graph` component's nodes and edges, for the drawing and as an outline: `{"status", "notices", "counts", "nodes", "edges", "matrix", "outline"}` (`AshA2ui.Graph`) — only on surfaces with `:graph` components | Initial render; every context change (the source is given the selection); every full refresh |
+| `/diff/<name>` | One `:diff` component's comparison: `{"status", "notices", "title", "left", "right", "counts", "id", "fingerprint", "opened", "hunks"}` (`AshA2ui.Diff`) — only on surfaces with `:diff` components | Initial render (`"status" => "none"` while nothing is selected); every change of its context; every full refresh |
+| `/tree/<name>` | One `:tree` component's entries, as far as they are open, and what there is to say about them: `{"status", "notices", "open", "nodes"}` (`AshA2ui.Tree`) — only on surfaces with `:tree` components | Initial render; the `tree` action, which opens or closes an entry; every full refresh, with what `:tree_state` says is open |
+| `/ui/panel/latest` | The record of an open edit form as it is now, where it is not what the form was opened with: `{"form", "select"}`, the fields that changed — never the version an action compares. The AshA2ui hook gives them to the fields the person has not touched | A refresh that finds the record changed (`AshA2ui.Refresh`); gone with the panel |
+| `/prompt/gone/<action>` | `{"recordId", "message"}`: the record that the dialog of a row action is open on is gone, or may no longer be acted on, and why. The dialog closes and says so | A refresh that finds it so (`AshA2ui.Refresh`) |
 | `/ui/wizard` | A stepped form's wizard state: `index`, `steps` (`[{"name","label","state"}]`), the `<step>_visible` sentinels and the `nav` sentinels — only on surfaces whose form declares `step`s | Initial render (step 0); `wizard_next`/`wizard_back`; a failed `submit_form` (jumps to the owning step); reset to step 0 by task open/cancel and a successful `submit_form` |
 | `/export/<name>/columns` | The column-selection booleans of a `column_select` export (`%{<column> => true}`, all checked initially) — only on surfaces with column-selectable `export` blocks | Initial render; toggled client-side by the checkboxes (never rewritten by the server) |
 | `/bulk/<table>/result` | The last bulk run's outcome on a table with `bulk_actions`: `{"ok", "failed", "refused", "skipped", "errors"}` (`errors`: `[{"id", "message"}]`) — only on surfaces with bulk actions | Initial render (all zero); every `bulk_invoke` that passes the allowlist and selection checks |
@@ -73,6 +84,13 @@ otherwise. The row also carries the value itself at the reserved
 translated label, a detail line per state). Only fields whose value was
 rewritten appear there; a row without any has no `_values` key.
 
+The record of a `:detail` card at `/detail/<context>` (and the live one at
+`/detail_live/<context>`) and the record panel's at `/ui/panel/record` read
+the same: the label, and the value at `_values/<field>`. A field that the page
+reads and does not show, such as the `tone` or the `icon_field` of a header's
+tag, a link's address or a `visible` flag, keeps its value there. The
+card's own inputs start from `_edit_<field>`, which is the value.
+
 ### `_masked` — fields the reader may not see
 
 When a field policy forbids a field, Ash returns `%Ash.ForbiddenField{}`
@@ -108,14 +126,100 @@ masked word out of data that is written back or taken further:
 - **CSV exports keep an empty cell**, exactly as before: an export is a
   data file, not a surface.
 
+A query does not say what a masked field holds either: filters, ranges,
+search, sorts, presets, facets and picker options take it as empty for that
+reader.
+
 `Ash.NotLoaded` and a `nil` the reader may see are not masked: they stay
 `null` and carry no `_masked` entry.
 
 Because `updateDataModel` replaces the value at `path`, refreshes are
-whole-region: the list is replaced, not diffed. On multi-table surfaces the
+whole-region: the list is replaced, not diffed. A refresh that nobody asked
+for writes only what the server owns (see "A refresh beside a person at work"
+below). On multi-table surfaces the
 region is one table (`/records/<component_name>`), and `action` entities with
 `refreshes` metadata narrow which regions a successful action rewrites — see
 below and [Multi-Section Surfaces](multi-section-surfaces.md).
+
+### `_mark_<field>` — whether a value is a fact
+
+A field with a `mark` (and a `row_layout`'s title with one) adds its mark to the record, in table rows,
+on `/detail/<context>` and in the record panel's `/ui/panel/record`:
+
+```json
+{"score": 72, "_mark_score": {"mark": "proposed", "label": "Proposed"}}
+```
+
+`mark` is one of `proposed`, `observed`, `admitted`, `authorized`, `unknown`, `conflicting` and `stale`, and
+`label` its words in the reader's language. The key is always there for a marked field, and the server has already
+made `unknown` of everything that is not a mark (`AshA2ui.Mark`). A renderer draws a mark it does not
+know as `unknown`.
+
+Where the field declares `evidence`, the state that decided the mark is there too, and `label` is the
+state's words (`AshA2ui.Evidence`). There is no `evidence` key when the state is not known:
+
+```json
+{"_mark_income": {"mark": "conflicting", "label": "Conflicting", "evidence": "conflicting"}}
+```
+
+A field's `sign` is beside it as `_sign_<field>` (`AshA2ui.Sign`). `sign` is `yes`, `no`, `unknown` or `none`, for a
+value that is not there. `own` says that the value itself is the yes or the no. Where a host has words of its own for the
+mark of each (`mark_words`), the mark says which of the two they are:
+
+```json
+{
+  "decided_by": "Ana Whitfield",
+  "_sign_decided_by": {"sign": "no", "label": "No"},
+  "_mark_decided_by": {"mark": "admitted", "label": "Rejected", "sign": "no"}
+}
+```
+
+A field's `assurance` and `disagreement` are beside it in the same places (`AshA2ui.Gauge`). `value` is
+`null` when the number is not known, and `label` says so:
+
+```json
+{
+  "_assurance_income": {"value": 3, "label": "Assurance: 3 of 5"},
+  "_disagreement_income": {"value": null, "label": "Disagreement: not known"}
+}
+```
+
+A field's `meter` is there too (`AshA2ui.Meter`). A renderer writes the numbers in the reader's locale in
+place of `{value}`, `{maximum}` and `{over}`:
+
+```json
+{
+  "_meter_spent": {
+    "state": "over", "value": 6250, "maximum": 5000, "over": 1250, "tone": "danger",
+    "words": "over {maximum} by {over}", "text": "{value}, over {maximum} by {over}",
+    "label": "over 5000 by 1250"
+  }
+}
+```
+
+`state` is `within`, `over`, `unlimited` or `unknown`. An `unknown` one has no numbers.
+
+A field's `claims` are there too (`AshA2ui.Claims`), and while `status` is not `none` the value itself is
+`null`: its sources are in conflict, and the page does not pick one of them:
+
+```json
+{
+  "rent": null,
+  "_mark_rent": {"mark": "conflicting", "label": "Conflicting", "evidence": "conflicting"},
+  "_claims_rent": {
+    "status": "known",
+    "items": [
+      {"value": "1200", "text": "1200", "source": "Rent roll", "at": "2026-11-03T09:00:00Z", "when": "2026-11-03 09:00 UTC"}
+    ],
+    "notices": ["1 claim is withheld. You do not have access to it."],
+    "summary": "2 claims, 1 withheld",
+    "label": "1200 (Rent roll, 2026-11-03 09:00 UTC). 1 claim is withheld. You do not have access to it.",
+    "name": "What the sources say"
+  }
+}
+```
+
+`status` is `none`, `known` or `unknown`. What is withheld is a number in words, and nothing else.
 
 ## Multi-table surfaces: `/records/<name>` and `/query/<name>`
 
@@ -170,6 +274,40 @@ multi-table rules above under its runtime name (`/records/board_open`,
   sentinels; push a full data model when the totals must follow.
 
 Surfaces without boards never carry the key.
+
+## A refresh beside a person at work
+
+A page reads itself again when a record changes (the LiveRenderer's PubSub
+refresh), while a person may be in the middle of something on it. The rule
+(ADR 0053) is:
+
+> A refresh writes what the server owns. What a person holds is written by the
+> answer to what they did, and by nothing else.
+
+What a person holds is `/form`, `/errors`, `/select`, `/prompt`, `/report`,
+`/chart`, `/export`, `/bulk` and `/ui`, the controls of a `/query` (`search`,
+`filters`, `ranges`, `sort`, `preset`, `pageSize`) and the `search` of a
+`/context/<name>`. A refresh is one `updateDataModel` for each other path,
+never one at `/`, so a client keeps all of it without knowing the rule.
+
+The record that is open is read again, as the actor:
+
+| What happened | What the refresh writes |
+|---|---|
+| The record of the View panel changed | `/ui/panel/record` |
+| The record of an edit form changed | `/ui/panel/latest`; `/form` stays the person's |
+| A field may no longer be read | `/form/<field>` (or `/prompt/values/<action>/<field>`) is emptied, also where the person wrote in it |
+| The record is gone, or may no longer be read or changed | The panel closes and empties and `/ui/feedback` says why; `/prompt/gone/<action>` for a row action's dialog |
+
+The AshA2ui hook gives the values at `/ui/panel/latest` to the fields that are
+as they were when the form opened; the one in focus takes its value when the
+person leaves it. A dialog remembers the record it was opened on and sends its
+Confirm for that record, wherever the rows have moved. The focus, its caret and
+what is typed into an editable cell go with their record.
+
+`AshA2ui.Refresh` keeps what the server needs to know for this: the form that
+is open and on which record, the query and context state, the dialogs. A host
+with a transport of its own uses it as its moduledoc shows.
 
 ## `refreshes` — per-action refresh regions
 
@@ -460,6 +598,8 @@ Conventions:
   preset *name* — never predicates.
 - `sort` is `{"field": ..., "dir": "asc" | "desc"}` or `null` when unsorted.
 - `totalCount` is an integer, or `null` when the data layer cannot count.
+- `totalText` is there only on a cell whose board has a `counts_source` that
+  did not give its count ("Not known"). `totalCount` is then `null`.
 - `hasMore` says whether a next page exists.
 - The server writes `/query` on the initial render, after every `query`
   action, and alongside query-aware success refreshes — client edits to
@@ -550,10 +690,17 @@ actions carry two extra keys (server-computed; see
 Rows of tables without conditional actions are unchanged (no underscore
 keys).
 
+## Why an action is refused: `"_refused_<action>"`
+
+A row, and the record at `/detail/<context>`, carry this key for each action with an `AshA2ui.Refusal` that a button of
+theirs runs: a list of words, empty when nothing speaks against the action. The button's `refusal` names the key
+(catalog 3.74). Anything but an empty list, a key that is not there included, means that the action is not run.
+
 ## Per-row selection: `"_selected"`
 
 Rows of a table that declares `bulk_actions` carry `"_selected"`, bound by
-the row's CheckBox (see [Bulk Actions](bulk-actions.md)). The server writes
+the row's CheckBox, or by the checkbox of its grid under `bulk_selection
+:grid` (see [Bulk Actions](bulk-actions.md)). The server writes
 `false` on every row it sends (initial render, refreshes, a successful
 `bulk_invoke`), and `true` or `false` on a `bulk_select` rewrite (on a
 table without a query, "Select page" marks at most the bulk cap). The client

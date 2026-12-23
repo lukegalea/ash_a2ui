@@ -57,7 +57,10 @@
  * The pure helpers (regions, states, hrefs, zoom) are exported for tests.
  */
 
-/** The region states (catalog 3.4). */
+/**
+ * The region states (catalog 3.4; 3.95 adds `placed`, a value the
+ * application wrote into the document, drawn neutral).
+ */
 export const REGION_STATES = Object.freeze([
   "pending",
   "reviewed",
@@ -65,6 +68,7 @@ export const REGION_STATES = Object.freeze([
   "reviewed-selected",
   "linked",
   "empty",
+  "placed",
 ]);
 
 /**
@@ -157,12 +161,14 @@ export function drawnState(region, selectedId, {linked = null, linkedState = () 
 
 /**
  * A state as its selected form: pending is selected, reviewed is
- * reviewed-selected; linked and empty keep their state. A host whose
+ * reviewed-selected, placed is placed-selected (3.95: still neutral, with
+ * the focus border); linked and empty keep their state. A host whose
  * linked regions read as selected returns it from `linkedState`.
  */
 export function selectedState(state) {
   if (state === "reviewed" || state === "reviewed-selected") return "reviewed-selected";
   if (state === "pending" || state === "selected") return "selected";
+  if (state === "placed" || state === "placed-selected") return "placed-selected";
   return state;
 }
 
@@ -279,6 +285,7 @@ const DEFAULT_STRINGS = {
   pending: "Not reviewed",
   reviewed: "Reviewed",
   empty: "Not found in the document",
+  placed: "Placed in the document",
 };
 
 const sameIds = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((id, i) => id === b[i]);
@@ -290,6 +297,8 @@ const STATE_WORD = {
   reviewed: "reviewed",
   "reviewed-selected": "reviewed",
   empty: "empty",
+  placed: "placed",
+  "placed-selected": "placed",
 };
 
 /**
@@ -410,11 +419,13 @@ export function defineDocumentElements({
           }
           .controls {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             gap: var(--am-space-2xs);
           }
           .page-info,
           .zoom {
+            white-space: nowrap;
             font-size: var(--am-font-size-xs);
             color: var(--am-text-muted);
             font-variant-numeric: tabular-nums;
@@ -512,6 +523,8 @@ export function defineDocumentElements({
             border-radius: var(--am-radius-s);
             background: transparent;
             mix-blend-mode: multiply;
+            /* A page is white in every theme, so its marks take the light colours. */
+            color-scheme: light;
             pointer-events: auto;
             cursor: pointer;
           }
@@ -535,6 +548,16 @@ export function defineDocumentElements({
           }
           .region[data-state="empty"] {
             background: var(--ash-admin-region-empty, var(--am-gray-subtle));
+          }
+          /* 3.95: a value the application wrote into the document: neutral,
+             outlined rather than filled, so it never reads as one to review. */
+          .region[data-state="placed"],
+          .region[data-state="placed-selected"] {
+            background: var(--ash-admin-region-placed, transparent);
+            border-color: var(--ash-admin-region-placed-border, var(--am-border-strong));
+          }
+          .region[data-state="placed-selected"] {
+            border-color: var(--am-focus);
           }
           .region:focus-visible {
             outline: 2px solid var(--am-focus);
@@ -1005,7 +1028,7 @@ export function defineDocumentElements({
             <span class="file-name">${fileName}</span>
             ${controls}
           </div>
-          <div class="canvas" data-role="canvas">
+          <div class="canvas" data-role="canvas" tabindex="0">
             ${message ?? html`<div class="pages">${pages}</div>`}
           </div>
         </section>`;
@@ -1112,10 +1135,10 @@ export function defineDocumentElements({
           /* Shown with room for both: the sections beside the document, one part to
              two, the document following the window. */
           @container (min-width: 56rem) {
-            .split[data-shown] {
+            :host .split[data-shown] {
               grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
             }
-            .split[data-shown] .document {
+            :host .split[data-shown] .document {
               position: sticky;
               top: var(--ash-admin-document-pane-top, 0px);
               height: var(
@@ -1147,6 +1170,32 @@ export function defineDocumentElements({
           [REGION_ACTIVATE_EVENT]: (event) => this.onRegionActivate(event),
         };
         for (const [type, listener] of Object.entries(this._listeners)) this.addEventListener(type, listener);
+        this.schedulePrefetch();
+      }
+
+      /** 3.86: the pane's first open must not pay for the PDF module's
+       * fetch: once the element is on the page with a document to show, the
+       * loader is warmed off the critical path — once per element. */
+      schedulePrefetch() {
+        if (this._prefetchScheduled || !this.hasDocument() || typeof loadPdf !== "function") return;
+        this._prefetchScheduled = true;
+
+        const warm = () => {
+          try {
+            Promise.resolve(loadPdf()).catch(() => {
+              // A prefetch that fails is retried by the first real open.
+              this._prefetchScheduled = false;
+            });
+          } catch {
+            this._prefetchScheduled = false;
+          }
+        };
+
+        if (typeof requestIdleCallback === "function") {
+          requestIdleCallback(warm, {timeout: 3000});
+        } else {
+          setTimeout(warm, 1500);
+        }
       }
 
       disconnectedCallback() {

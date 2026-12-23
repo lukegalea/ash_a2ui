@@ -7,5 +7,6 @@ defmodule AshA2ui.Test.ManifestDomain do
 
   resources do
     resource AshA2ui.Test.ManifestTask
+    resource AshA2ui.Test.ManifestNote
   end
 end

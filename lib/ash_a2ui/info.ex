@@ -11,7 +11,12 @@ defmodule AshA2ui.Info do
   use Spark.InfoGenerator, extension: AshA2ui, sections: [:a2ui]
 
   alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.Board.Counts
+  alias AshA2ui.Masked
+  alias AshA2ui.ReaderQuery
+  alias AshA2ui.ReadErrors
   alias AshA2ui.ResolvedView
+  alias AshA2ui.World
   alias Spark.Dsl.Extension
 
   @doc """
@@ -32,6 +37,16 @@ defmodule AshA2ui.Info do
     resource_or_ui_module
     |> Extension.get_entities([:a2ui])
     |> Enum.filter(&is_struct(&1, AshA2ui.Field))
+  end
+
+  @doc """
+  The `argument` entities declared in the `a2ui` section.
+  """
+  @spec arguments(module | Spark.Dsl.t()) :: [AshA2ui.Argument.t()]
+  def arguments(resource_or_ui_module) do
+    resource_or_ui_module
+    |> Extension.get_entities([:a2ui])
+    |> Enum.filter(&is_struct(&1, AshA2ui.Argument))
   end
 
   @doc """
@@ -83,12 +98,44 @@ defmodule AshA2ui.Info do
     |> Enum.find(&is_struct(&1, AshA2ui.PageHeader))
   end
 
+  @doc "The `pinned_acts` entity declared in the `a2ui` section, if any (admin catalog 3.73)."
+  @spec pinned_acts(module | Spark.Dsl.t()) :: AshA2ui.PinnedActs.t() | nil
+  def pinned_acts(resource_or_ui_module) do
+    resource_or_ui_module
+    |> Extension.get_entities([:a2ui])
+    |> Enum.find(&is_struct(&1, AshA2ui.PinnedActs))
+  end
+
+  @doc "The `description` entity declared in the `a2ui` section, if any (admin catalog 3.34)."
+  @spec description(module | Spark.Dsl.t()) :: AshA2ui.Description.t() | nil
+  def description(resource_or_ui_module) do
+    resource_or_ui_module
+    |> Extension.get_entities([:a2ui])
+    |> Enum.find(&is_struct(&1, AshA2ui.Description))
+  end
+
   @doc "The `section_nav` entity declared in the `a2ui` section, if any."
   @spec section_nav(module | Spark.Dsl.t()) :: AshA2ui.SectionNav.t() | nil
   def section_nav(resource_or_ui_module) do
     resource_or_ui_module
     |> Extension.get_entities([:a2ui])
     |> Enum.find(&is_struct(&1, AshA2ui.SectionNav))
+  end
+
+  @doc "The `flow_progress` entity declared in the `a2ui` section, if any (admin catalog 3.23)."
+  @spec flow_progress(module | Spark.Dsl.t()) :: AshA2ui.FlowProgress.t() | nil
+  def flow_progress(resource_or_ui_module) do
+    resource_or_ui_module
+    |> Extension.get_entities([:a2ui])
+    |> Enum.find(&is_struct(&1, AshA2ui.FlowProgress))
+  end
+
+  @doc "The `step_bar` entity declared in the `a2ui` section, if any (admin catalog 3.37)."
+  @spec step_bar(module | Spark.Dsl.t()) :: AshA2ui.StepBar.t() | nil
+  def step_bar(resource_or_ui_module) do
+    resource_or_ui_module
+    |> Extension.get_entities([:a2ui])
+    |> Enum.find(&is_struct(&1, AshA2ui.StepBar))
   end
 
   @doc "The `save_bar` entity declared in the `a2ui` section, if any (admin catalog 3.11)."
@@ -144,6 +191,12 @@ defmodule AshA2ui.Info do
       filtered, `/detail/<context>` records re-fetch, and scoped tables
       keep their context filters (tables with an unmet `require_context`
       load no records).
+    * `:tree_state` — what is open in the surface's `:tree` components, as
+      `%{"<name>" => paths}`, the `open` of their last states (see
+      `AshA2ui.Tree`). Without it only the entries at the top are read.
+    * `:diff_state` — the last states of the surface's `:diff` components, as
+      `%{"<name>" => state}`. With it a comparison that is another than when the
+      reader opened it says so (see `AshA2ui.Diff`).
     * `:as_of` — a `DateTime` to read every table, option list, context
       and detail at (Ash temporal resources' `as_of`; see `AshA2ui.AsOf`).
       Temporal resources return the version valid at that instant; other
@@ -153,6 +206,10 @@ defmodule AshA2ui.Info do
       carries no control that would act on the present, and
       `AshA2ui.ActionHandler` refuses writes under `:as_of` as well. `nil`
       reads now.
+    * `:world` — the world the surface shows, as `AshA2ui.World.open/1`
+      returns it (`nil` is the live one). Every read of the surface goes
+      through the world's provider, the surface says which world it is, and a
+      refused world has no records. See `AshA2ui.World`.
     * `:link_buttons` — basic catalog only: `true` renders each to-one
       reference link (`link :relationship` / `link {surface, id_path}`)
       as a borderless `Button` dispatching the `"open_surface"` action
@@ -180,6 +237,13 @@ defmodule AshA2ui.Info do
       ... page: :back`) to read. A transport passes the same map to
       `build_data_model/2` so refreshes keep it. Omitted, a surface with a
       page header carries an empty `/page`.
+    * `:follow_logs` — `true` from a transport that subscribes to the topics
+      of the surface's `:log_tail` components and sends what
+      `AshA2ui.LogTail.follow/4` returns. Without it a log says that it is
+      not live.
+    * `:read_errors` — `:raise` (default) or `:show`. With `:show` a table whose read
+      fails says that it could not be read, and the rest of the surface is built. See
+      `AshA2ui.ReadErrors`.
     * `:locale` — the locale to translate the library's own strings and
       the host's labels into (`"fr"`). Always explicit: ash_a2ui never reads the ambient Gettext
       locale. Needed with `:gettext_backend`; passed to `:gettext_fn` as a
@@ -202,11 +266,23 @@ defmodule AshA2ui.Info do
       the library's chrome (buttons, pagination, empty states) and feedback
       templates. Ids, paths, enum and option values, action and field names
       and record data never are. Without a translator the output is
-      unchanged. See `AshA2ui.L10n` and the "Localizing ash_a2ui" section
-      of the README.
+      unchanged. See `AshA2ui.L10n` and "Localizing ash_a2ui"
+      (`documentation/topics/localization.md`).
   """
   @spec build_surface(module | Spark.Dsl.t(), keyword) :: [map]
   def build_surface(resource_or_ui_module, opts \\ []) do
+    in_its_world(opts, &do_build_surface(resource_or_ui_module, &1))
+  end
+
+  # A provider that could not say how to read its world refuses the surface:
+  # it is built again for the refused world, which reads nothing.
+  defp in_its_world(opts, build) do
+    build.(opts)
+  rescue
+    refused in World.Refused -> opts |> Keyword.put(:world, refused.world) |> build.()
+  end
+
+  defp do_build_surface(resource_or_ui_module, opts) do
     resolved_view =
       resource_or_ui_module
       |> ResolvedView.resolve(opts)
@@ -226,6 +302,10 @@ defmodule AshA2ui.Info do
   """
   @spec build_data_model(module | Spark.Dsl.t(), keyword) :: map
   def build_data_model(resource_or_ui_module, opts \\ []) do
+    in_its_world(opts, &do_build_data_model(resource_or_ui_module, &1))
+  end
+
+  defp do_build_data_model(resource_or_ui_module, opts) do
     resolved_view =
       resource_or_ui_module
       |> ResolvedView.resolve(opts)
@@ -253,10 +333,18 @@ defmodule AshA2ui.Info do
   @spec context_state_for(module | Spark.Dsl.t(), %{String.t() => String.t()}, keyword) ::
           %{String.t() => map}
   def context_state_for(resource_or_ui_module, ids, opts \\ []) do
+    selected_state(resource_or_ui_module, ids, opts)
+  rescue
+    # Nothing is selected in a world that cannot be read; the surface built
+    # for it says why.
+    World.Refused -> %{}
+  end
+
+  defp selected_state(resource_or_ui_module, ids, opts) do
     view =
       ResolvedView.resolve(
         resource_or_ui_module,
-        Keyword.take(opts, [:actor, :tenant, :domain, :authorize?, :as_of])
+        Keyword.take(opts, [:actor, :tenant, :domain, :authorize?, :as_of, :world])
       )
 
     if view.contexts == %{} do
@@ -296,7 +384,8 @@ defmodule AshA2ui.Info do
   """
   @spec view_only(ResolvedView.t()) :: ResolvedView.t()
   def view_only(%ResolvedView{} = view) do
-    tables = Enum.map(view.tables, &Map.merge(&1, %{row_actions: [], bulk_actions: []}))
+    tables =
+      Enum.map(view.tables, &Map.merge(&1, %{row_actions: [], refusals: [], bulk_actions: []}))
 
     header =
       view.page_header &&
@@ -309,7 +398,8 @@ defmodule AshA2ui.Info do
         bulk_actions: [],
         actions: %{},
         refreshes: %{},
-        page_header: header
+        page_header: header,
+        pinned_acts: AshA2ui.PinnedActs.view_only(view.pinned_acts)
     }
   end
 
@@ -331,9 +421,33 @@ defmodule AshA2ui.Info do
       opts
       |> Keyword.put(:options, load_options!(resolved_view, selected, opts))
       |> put_context_values(resolved_view, selected, fetched)
+      |> put_live_detail_values(resolved_view, selected)
       |> put_diagram_values(resolved_view, selected)
+      |> put_tape_values(resolved_view, selected)
+      |> put_receipt_values(resolved_view, selected)
+      |> put_log_tail_values(resolved_view, selected)
+      |> put_tree_values(resolved_view)
+      |> put_diff_values(resolved_view, selected)
+      |> put_graph_values(resolved_view, selected)
+      |> put_editable_document_values(resolved_view, selected)
+      |> put_context_form_state(resolved_view, selected)
 
     {records, opts}
+  end
+
+  # A form bound to a context opens on the record it selects, read as the
+  # actor through the context's read (`AshA2ui.ContextForm`).
+  defp put_context_form_state(opts, %{form_context: nil}, _selected), do: opts
+
+  defp put_context_form_state(opts, resolved_view, selected) do
+    record =
+      case AshA2ui.ContextForm.fetch(resolved_view, selected, read_opts(resolved_view, opts)) do
+        {:ok, record} -> record
+        {:error, error} -> raise Ash.Error.to_error_class(error)
+        _none -> nil
+      end
+
+    Keyword.put(opts, :context_form_state, AshA2ui.ContextForm.state(resolved_view, record))
   end
 
   # The selected record of every context a `:detail` component (or the page
@@ -398,6 +512,70 @@ defmodule AshA2ui.Info do
     Keyword.put(opts, :diagram_values, AshA2ui.Diagram.load_all(resolved_view, selected, opts))
   end
 
+  # Each tape's source is read once per build: the encoder writes the state
+  # to /tape/<name>.
+  defp put_tape_values(opts, %{tapes: []}, _selected), do: opts
+
+  defp put_tape_values(opts, resolved_view, selected),
+    do: Keyword.put(opts, :tape_values, AshA2ui.Tape.load_all(resolved_view, selected, opts))
+
+  # Each log tail is read once per build: the encoder writes the state to
+  # /log_tail/<name>.
+  defp put_log_tail_values(opts, %{log_tails: []}, _selected), do: opts
+
+  defp put_log_tail_values(opts, resolved_view, selected) do
+    Keyword.put(opts, :log_tail_values, AshA2ui.LogTail.load_all(resolved_view, selected, opts))
+  end
+
+  # Each tree is read once per build, with what `:tree_state` says is open: the
+  # encoder writes the state to /tree/<name>.
+  defp put_tree_values(opts, %{trees: []}), do: opts
+
+  defp put_tree_values(opts, resolved_view),
+    do: Keyword.put(opts, :tree_values, AshA2ui.Tree.load_all(resolved_view, opts))
+
+  # Each selected comparison is made once per build: the encoder writes the state
+  # to /diff/<name>.
+  defp put_diff_values(opts, %{diffs: []}, _selected), do: opts
+
+  defp put_diff_values(opts, resolved_view, selected),
+    do: Keyword.put(opts, :diff_values, AshA2ui.Diff.load_all(resolved_view, selected, opts))
+
+  # Each graph is read once per build: the encoder writes the state to /graph/<name>.
+  defp put_graph_values(opts, %{graphs: []}, _selected), do: opts
+
+  defp put_graph_values(opts, resolved_view, selected),
+    do: Keyword.put(opts, :graph_values, AshA2ui.Graph.load_all(resolved_view, selected, opts))
+
+  # Each selected receipt is read once per build: the encoder writes the
+  # state to /receipt/<name>.
+  defp put_receipt_values(opts, %{receipts: []}, _selected), do: opts
+
+  defp put_receipt_values(opts, resolved_view, selected) do
+    Keyword.put(opts, :receipt_values, AshA2ui.Receipt.load_all(resolved_view, selected, opts))
+  end
+
+  # Each editable document's source is called once per build, as the actor:
+  # the encoder writes its blocks, values and checks to its three paths. Its
+  # record choices' options and starting values are read as the actor too.
+  defp put_editable_document_values(opts, %{editable_documents: []}, _selected), do: opts
+
+  defp put_editable_document_values(opts, resolved_view, selected) do
+    states =
+      Map.new(resolved_view.editable_documents, fn
+        %{carried: %{}} = document ->
+          {document.name, AshA2ui.EditableDocument.state(document, resolved_view, :carried)}
+
+        document ->
+          loaded =
+            AshA2ui.EditableDocument.call_source(document, resolved_view, selected, opts, :render)
+
+          {document.name, AshA2ui.EditableDocument.state(document, resolved_view, loaded, opts)}
+      end)
+
+    Keyword.put(opts, :editable_document_values, states)
+  end
+
   defp put_context_values(opts, %{contexts: contexts}, _selected, _fetched)
        when contexts == %{},
        do: opts
@@ -406,6 +584,18 @@ defmodule AshA2ui.Info do
     opts
     |> Keyword.put(:context_values, AshA2ui.ContextRunner.state(resolved_view, selected))
     |> Keyword.put(:detail_values, load_details(resolved_view, fetched, opts))
+  end
+
+  # The live records of the `world :live` details (see AshA2ui.World).
+  defp put_live_detail_values(opts, resolved_view, selected) do
+    if ResolvedView.live_detail_sources(resolved_view) == [] do
+      opts
+    else
+      case World.Baseline.load(resolved_view, selected, read_opts(resolved_view, opts)) do
+        {:ok, values} -> Keyword.put(opts, :live_detail_values, values)
+        {:error, error} -> raise Ash.Error.to_error_class(error)
+      end
+    end
   end
 
   # Loads the surface's records through normal `Ash.read`s (policies apply).
@@ -420,7 +610,22 @@ defmodule AshA2ui.Info do
   # multi-table surfaces) is handed to the encoder via the `:query_state`
   # option. A table naming a context in `context_record` reads with that
   # context's fetched record (`shared`) in its query context.
+  # A board's `counts_source` is asked once, for every cell, before the cells
+  # are read (see AshA2ui.Board.Counts).
   defp load_records!(resolved_view, selected, shared, opts) do
+    tables =
+      Counts.put_totals(
+        resolved_view,
+        resolved_view.tables,
+        &query_params(resolved_view, &1, opts),
+        selected,
+        opts
+      )
+
+    load_tables!(%{resolved_view | tables: tables}, selected, shared, opts)
+  end
+
+  defp load_tables!(resolved_view, selected, shared, opts) do
     cond do
       ResolvedView.multi_table?(resolved_view) ->
         loaded =
@@ -429,7 +634,8 @@ defmodule AshA2ui.Info do
             &{&1.name, load_table!(resolved_view, &1, selected, shared, opts)}
           )
 
-        records = Map.new(loaded, fn {name, {records, _state}} -> {name, records} end)
+        records = Map.new(loaded, fn {name, {records, _state}} -> {name, shown(records)} end)
+        opts = put_unread(opts, loaded)
 
         states =
           for {name, {_records, state}} <- loaded, not is_nil(state), into: %{}, do: {name, state}
@@ -441,10 +647,25 @@ defmodule AshA2ui.Info do
 
       true ->
         [single] = resolved_view.tables
-        {records, query_state} = load_table!(resolved_view, single, selected, shared, opts)
-        {records, (query_state && Keyword.put(opts, :query_state, query_state)) || opts}
+
+        {records, query_state} =
+          loaded = load_table!(resolved_view, single, selected, shared, opts)
+
+        opts = put_unread(opts, [{single.name, loaded}])
+        {shown(records), (query_state && Keyword.put(opts, :query_state, query_state)) || opts}
     end
   end
+
+  # The tables whose read failed and say so (AshA2ui.ReadErrors), for the encoder.
+  defp put_unread(opts, loaded) do
+    case for {name, {:unread, _state}} <- loaded, do: name do
+      [] -> opts
+      names -> Keyword.put(opts, :unread, names)
+    end
+  end
+
+  defp shown(:unread), do: []
+  defp shown(records), do: records
 
   defp load_table!(resolved_view, table, selected, shared, opts) do
     if is_nil(table.read_action) do
@@ -475,16 +696,18 @@ defmodule AshA2ui.Info do
   defp load_scoped_table!(resolved_view, table, scope, shared, opts) do
     if table.query do
       params = query_params(resolved_view, table, opts)
+      read_opts = resolved_view |> read_opts(opts) |> with_read_context(table, shared)
+      run = fn -> AshA2ui.QueryRunner.run(table, params, read_opts, scope, resolved_view.l10n) end
 
-      case AshA2ui.QueryRunner.run(
-             table,
-             params,
-             resolved_view |> read_opts(opts) |> with_read_context(table, shared),
-             scope,
-             resolved_view.l10n
-           ) do
-        {:ok, records, query_state} -> {records, query_state}
-        {:error, error} -> raise Ash.Error.to_error_class(error)
+      case ReadErrors.read(resolved_view, table, run) do
+        {:ok, records, query_state} ->
+          {records, query_state}
+
+        :unread ->
+          {:unread, AshA2ui.QueryRunner.unread_state(table.query, params, resolved_view.l10n)}
+
+        {:error, error} ->
+          raise Ash.Error.to_error_class(error)
       end
     else
       # The read opts go to `for_read/4`, not only to `read!`: the action's
@@ -492,16 +715,24 @@ defmodule AshA2ui.Info do
       # so a preparation scoping rows to the actor or tenant must see them
       # there.
       read_opts =
-        resolved_view |> table_read_opts(table, opts) |> with_read_context(table, shared)
+        resolved_view
+        |> table_read_opts(table, opts)
+        |> with_read_context(table, shared)
+        |> World.for_component(table)
 
-      records =
-        table.resource
-        |> Ash.Query.for_read(table.read_action, %{}, read_opts)
-        |> AshA2ui.ContextRunner.apply_scope(scope)
-        |> Ash.Query.load(table.loads)
-        |> Ash.read!()
+      read = fn ->
+        {:ok,
+         table.resource
+         |> World.for_read(table.read_action, %{}, read_opts)
+         |> AshA2ui.ContextRunner.apply_scope(scope)
+         |> World.load(table.loads, read_opts)
+         |> Ash.read!()}
+      end
 
-      {records, nil}
+      case ReadErrors.read(resolved_view, table, read) do
+        {:ok, records} -> {records, nil}
+        :unread -> {:unread, nil}
+      end
     end
   end
 
@@ -531,6 +762,9 @@ defmodule AshA2ui.Info do
   # reserved `/options/<name>` paths. Searchable sources load the same
   # initial page; the `"option_search"` action refreshes them.
   #
+  # A source naming a `read_action` (an editable card's record choice,
+  # catalog 3.96) reads through it, as its search and its re-reads do.
+  #
   # Picker contexts load through `AshA2ui.ContextRunner.load_options/5`
   # (dependency-filtered by the carried selections; a dependent context
   # whose parent is unselected loads `[]`).
@@ -541,12 +775,13 @@ defmodule AshA2ui.Info do
       |> Map.new(fn {name, source} ->
         records =
           source.destination
-          |> Ash.Query.for_read(
-            ResourceInfo.primary_action!(source.destination, :read).name,
+          |> World.for_read(
+            Map.get(source, :read_action) ||
+              ResourceInfo.primary_action!(source.destination, :read).name,
             %{},
             option_read_opts(source.destination, opts)
           )
-          |> Ash.Query.sort([{source.option_sort, :asc}])
+          |> ReaderQuery.sort([{source.option_sort, :asc}])
           |> Ash.Query.limit(source.option_limit)
           |> Ash.read!()
 
@@ -588,11 +823,17 @@ defmodule AshA2ui.Info do
         fields = details |> Enum.flat_map(& &1.fields) |> Enum.uniq()
 
         resolved_view
-        |> ResolvedView.record_values(record, fields, opts)
+        |> ResolvedView.record_values(
+          record,
+          fields,
+          [stored: ResolvedView.stored_fields(details)] ++ opts
+        )
         |> Map.merge(ResolvedView.detail_badge_data(resolved_view, record, fields))
         |> Map.merge(ResolvedView.detail_steps_data(resolved_view, record, fields))
         |> Map.merge(ResolvedView.detail_review_data(resolved_view, record, fields, context_name))
         |> Map.merge(ResolvedView.detail_field_action_data(resolved_view, record, fields))
+        |> Map.merge(ResolvedView.receipt_data(resolved_view, record, fields))
+        |> ResolvedView.put_marks(resolved_view, record, fields)
         |> Map.merge(ResolvedView.detail_edit_data(resolved_view, details, record))
         |> Map.merge(
           ResolvedView.detail_document_data(resolved_view, context_name, record, fields)
@@ -614,13 +855,15 @@ defmodule AshA2ui.Info do
   @doc false
   # One `%{"label" => _, "value" => _}` option entry for a destination record
   # of the given option source. Shared with `AshA2ui.ActionHandler` (the
-  # `option_search` refresh emits the same shape).
+  # `option_search` refresh emits the same shape). A label that the reader may
+  # not see is none.
   @spec option_entry(Ash.Resource.record(), map) :: map
   def option_entry(record, source) do
     value = option_string(Map.get(record, source.option_value))
     label = Map.get(record, source.option_label)
+    none? = label in [nil, false] or Masked.masked?(label)
 
-    %{"label" => (label && option_string(label)) || value, "value" => value}
+    %{"label" => if(none?, do: value, else: option_string(label)), "value" => value}
   end
 
   defp option_read_opts(destination, opts) do
@@ -633,7 +876,7 @@ defmodule AshA2ui.Info do
       actor: opts[:actor],
       tenant: opts[:tenant],
       authorize?: Keyword.get(opts, :authorize?, true)
-    ] ++ AshA2ui.AsOf.read_opt(opts)
+    ] ++ AshA2ui.AsOf.read_opt(opts) ++ World.read_opt(opts)
   end
 
   defp option_string(%Date{} = date), do: Date.to_iso8601(date)
@@ -669,6 +912,6 @@ defmodule AshA2ui.Info do
       actor: opts[:actor],
       tenant: opts[:tenant],
       authorize?: Keyword.get(opts, :authorize?, true)
-    ] ++ AshA2ui.AsOf.read_opt(opts)
+    ] ++ AshA2ui.AsOf.read_opt(opts) ++ World.read_opt(opts)
   end
 end

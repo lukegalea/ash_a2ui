@@ -46,6 +46,13 @@ defmodule AshA2ui.Verifiers.VerifyTableDisplays do
        when display in [:rows, :cards],
        do: {:error, :display, "display #{inspect(display)} requires a row_layout"}
 
+  # A row of a table is one line of cells, and a board's card is the basic one.
+  defp validate_rows(%Component{display: display, row_layout: %{gauges: :foot}})
+       when display not in [:rows, :cards],
+       do:
+         {:error, :row_layout,
+          "`gauges :foot` is for a row or a card: it needs `display :rows` or `display :cards`"}
+
   defp validate_rows(_component), do: :ok
 
   # A card header and caption head a table's own card; a board lane has none.

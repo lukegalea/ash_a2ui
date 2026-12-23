@@ -10,6 +10,9 @@ defmodule AshA2ui.Verifiers.VerifyContexts do
     * `option_label` / `option_value` / `option_sort` are public attributes
       of the context's resource; a resource with a composite primary key
       needs an explicit `option_value`,
+    * `record_name` is a public attribute, calculation or aggregate of the
+      context's resource, not a UUID, and on a context that a card with
+      `no_record_text` shows, which is what says it,
     * `option_search` entries are public string-typed attributes (matched
       with a case-insensitive contains by the `"context_search"` action),
     * `depends_on` names a **previously declared** context (dependencies
@@ -31,9 +34,13 @@ defmodule AshA2ui.Verifiers.VerifyContexts do
     * a component's `section_note` comes with a `section` and one context
       (`AshA2ui.Component.note_context/1`) whose resource has it as a
       public attribute, calculation or aggregate,
+    * a `:form` that names a `context` edits that context's record: the
+      context is declared over the surface's resource, the form declares an
+      `update_action` and no `create_action` or `step`s,
     * context options stay on the components they belong to:
       `context_filter` / `require_context` / `context_record` /
-      `select_context` are table-only, `context` is detail-only.
+      `select_context` are table-only, `context` is for `:detail`,
+      `:form`, `:receipt`, `:log_tail`, `:tree`, `:diff` and `:graph` components.
 
   Raises `Spark.Error.DslError` (surfaced by Spark as a compile-time
   diagnostic) on failure.
@@ -58,6 +65,7 @@ defmodule AshA2ui.Verifiers.VerifyContexts do
     with :ok <- verify_unique_names(contexts, module),
          :ok <- verify_options_namespace(contexts, dsl_state, module),
          :ok <- verify_contexts(contexts, module),
+         :ok <- verify_record_names(contexts, components, module),
          :ok <- verify_tables(components, contexts, dsl_state, module),
          :ok <- verify_details(components, names, contexts, dsl_state, module) do
       verify_notes(components, contexts, module)
@@ -175,6 +183,44 @@ defmodule AshA2ui.Verifiers.VerifyContexts do
           )}}
       end
     end)
+  end
+
+  defp verify_record_names(contexts, components, module) do
+    said = for %{no_record_text: text, context: name} when text != nil <- components, do: name
+
+    Enum.find_value(contexts, :ok, fn context ->
+      problem = record_name_problem(context, context.name in said)
+
+      if problem do
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :context, context.name, :record_name],
+           message:
+             "record_name #{inspect(context.record_name)} on context " <>
+               "#{inspect(context.name)} " <> problem
+         )}
+      end
+    end)
+  end
+
+  defp record_name_problem(%{record_name: nil}, _said?), do: nil
+
+  defp record_name_problem(%{resource: resource, record_name: name}, said?) do
+    cond do
+      not match?(%{public?: true}, ResourceInfo.field(resource, name)) or
+          ResourceInfo.relationship(resource, name) != nil ->
+        "is not a public attribute, calculation or aggregate of #{inspect(resource)}"
+
+      Map.get(ResourceInfo.field(resource, name), :type) in [Ash.Type.UUID, Ash.Type.UUIDv7] ->
+        "is an id, which says nothing to a person: name a field that they know the record by"
+
+      not said? ->
+        "is never said: it is for a :detail component of that context with no_record_text"
+
+      true ->
+        nil
+    end
   end
 
   defp verify_option_value_pk(%{option_value: nil} = context, module) do
@@ -308,7 +354,33 @@ defmodule AshA2ui.Verifiers.VerifyContexts do
     end
   end
 
-  defp verify_component_context_options(%{name: :detail}, _by_name, _target, _module), do: :ok
+  # VerifyReceipts and VerifyLogTails read the options of their own.
+  defp verify_component_context_options(%{name: name}, _by_name, _target, _module)
+       when name in [:detail, :receipt, :log_tail, :tree, :diff, :graph],
+       do: :ok
+
+  defp verify_component_context_options(
+         %{name: :form, context: name} = form,
+         by_name,
+         target,
+         module
+       )
+       when not is_nil(name) do
+    problem = context_form_problem(form, Map.get(by_name, name), target)
+
+    case problem do
+      nil ->
+        verify_component_context_options(%{form | context: nil}, by_name, target, module)
+
+      {option, message} ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :component, :form, option],
+           message: message
+         )}
+    end
+  end
 
   defp verify_component_context_options(component, _by_name, _target, module) do
     case Enum.find(
@@ -327,10 +399,33 @@ defmodule AshA2ui.Verifiers.VerifyContexts do
              "#{option} is not supported on #{inspect(component.name)} components: " <>
                "context_filter/require_context/context_record/select_context are " <>
                "table-only, " <>
-               "context is detail-only"
+               "context is for :detail, :form, :receipt, :log_tail, :tree, :diff and :graph components"
          )}
     end
   end
+
+  # What is wrong with a form bound to a context, as `{option, message}`,
+  # or nil.
+  defp context_form_problem(form, nil, _target),
+    do: {:context, "#{inspect(form.context)} is not a declared context"}
+
+  defp context_form_problem(form, context, target)
+       when not is_nil(target) and context.resource != target do
+    {:context,
+     "context #{inspect(form.context)} is over #{inspect(context.resource)}, but the form " <>
+       "edits #{inspect(target)}: a form's context must be over the surface's resource"}
+  end
+
+  defp context_form_problem(%{update_action: nil}, _context, _target),
+    do: {:update_action, "a form bound to a context must declare the update_action it runs"}
+
+  defp context_form_problem(%{create_action: create}, _context, _target) when not is_nil(create),
+    do: {:create_action, "a form bound to a context edits its record and creates none"}
+
+  defp context_form_problem(%{steps: [_ | _]}, _context, _target),
+    do: {:step, "a form bound to a context does not take steps"}
+
+  defp context_form_problem(_form, _context, _target), do: nil
 
   defp verify_context_filter(component, key, by_name, target, module) do
     Enum.reduce_while(component.context_filter, :ok, fn {attribute, context_name}, :ok ->

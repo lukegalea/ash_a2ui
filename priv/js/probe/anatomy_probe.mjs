@@ -23,8 +23,11 @@ import {cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {dirname, join, resolve} from "node:path";
 import {spawn} from "node:child_process";
+import {copyPage} from "./import_map.mjs";
 
 const probeDir = dirname(fileURLToPath(import.meta.url));
+// Screenshots for the record land in screenshots/, or in $PROBE_SCREENSHOTS when it is set.
+const shotDir = process.env.PROBE_SCREENSHOTS ?? join(probeDir, "screenshots");
 const repoPrivJs = resolve(probeDir, "..");
 
 const args = process.argv.slice(2);
@@ -62,7 +65,7 @@ async function serve() {
   symlinkSync(repoPrivJs, join(root, "catalog"), "dir");
   mkdirSync(join(root, "fixtures"), {recursive: true});
   cpSync(join(probeDir, "fixtures"), join(root, "fixtures"), {recursive: true});
-  cpSync(join(probeDir, "anatomy_probe.html"), join(root, "anatomy_probe.html"));
+  copyPage(probeDir, root, "anatomy_probe.html", nodeModules);
 
   const server = spawn("python3", ["-m", "http.server", String(port), "--directory", root], {
     stdio: "ignore",
@@ -554,7 +557,7 @@ async function main() {
     expect(page.__errors.length, 0, page.__errors.join(" | "));
   });
 
-  await page.screenshot({path: join(probeDir, "screenshots", "anatomy-promotion.png"), fullPage: true});
+  await page.screenshot({path: join(shotDir, "anatomy-promotion.png"), fullPage: true});
   await browser.close();
   stop();
 

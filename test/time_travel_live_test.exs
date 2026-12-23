@@ -119,5 +119,64 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                  render_patch(view, "/live-renderer/time-travel")
       end
     end
+
+    describe "a :tape on the surface" do
+      alias AshA2ui.Test.Messages
+
+      defp move(path, context) do
+        conn = Plug.Test.init_test_session(build_conn(), %{})
+        {:ok, view, _html} = live(conn, path)
+        assert_push_event(view, "a2ui:messages", %{messages: _messages}, 1_000)
+
+        context = Map.put(context, "component", "history")
+        {view, render_hook(view, "a2ui:message", Messages.call("tape", "tape_plans", context))}
+      end
+
+      # The tape's reply rides the work scheduler (ADR 0058): the navigation
+      # lands after the render_hook has returned, so the tests wait for it.
+      defp await_replace(view, path) do
+        assert_redirect(view, path)
+      end
+
+      test "a move goes to the address, which rebuilds the page at that moment" do
+        {view, _moved} =
+          move("/live-renderer/tape?x=1", %{"at" => "2026-03-01T00:00:00.000123Z"})
+
+        path = "/live-renderer/tape?as_of=2026-03-01T00%3A00%3A00.000123Z&x=1"
+        # In place of the patch's entry: Back leaves the moment in one step.
+        await_replace(view, path)
+
+        conn = Plug.Test.init_test_session(build_conn(), %{})
+        {:ok, view, _html} = live(conn, path)
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        assert %{"tape" => %{"history" => tape}} = Surface.data_model(messages)
+        assert tape["asOf"] == "2026-03-01T00:00:00.000123Z"
+      end
+
+      test "now takes the moment out of the address" do
+        {view, _moved} = move("/live-renderer/tape?as_of=2026-03-01&x=1", %{"now" => true})
+        assert_redirect(view, "/live-renderer/tape?x=1")
+      end
+
+      test "a moment that cannot be read moves nothing" do
+        {view, moved} = move("/live-renderer/tape?as_of=2026-03-01", %{"at" => "soon"})
+        assert is_binary(moved)
+        assert_push_event(view, "a2ui:messages", %{messages: messages}, 1_000)
+        assert %{"error" => %{"message" => "Choose a date" <> _}} = Messages.response(messages)
+      end
+
+      test "a tape of a second surface moves the page too" do
+        conn = Plug.Test.init_test_session(build_conn(), %{})
+        {:ok, view, _html} = live(conn, "/live-renderer/tape-beside")
+        assert_push_event(view, "a2ui:messages", %{messages: _messages}, 1_000)
+        assert_push_event(view, "a2ui:messages", %{messages: _messages}, 1_000)
+
+        context = %{"component" => "history", "at" => "2026-03-01"}
+        call = Messages.call("tape", "tape_plans", context)
+
+        render_hook(view, "a2ui:message", call)
+        assert_redirect(view, "/live-renderer/tape-beside?as_of=2026-03-01T00%3A00%3A00Z")
+      end
+    end
   end
 end

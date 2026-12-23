@@ -1,0 +1,289 @@
+{
+  "component": {
+    "check": {
+      "@path": "/ui/document_check/agreement"
+    },
+    "checkAction": {
+      "action": "document_check",
+      "context": {
+        "document": "agreement",
+        "draft": {
+          "@path": "/ui/document/agreement"
+        }
+      }
+    },
+    "component": "editableDocument",
+    "confirmLabel": "Mark as reviewed",
+    "document": {
+      "@path": "/document/agreement"
+    },
+    "draft": {
+      "@path": "/ui/document/agreement"
+    },
+    "hint": "Click any highlighted or underlined value to edit it.",
+    "id": "editable_document_agreement",
+    "label": "Service agreement",
+    "pendingStatus": "%{count} pending review",
+    "pendingStatusOne": "1 pending review",
+    "removeRowLabel": "Remove row",
+    "submitAction": {
+      "action": "document_submit",
+      "context": {
+        "document": "agreement",
+        "draft": {
+          "@path": "/ui/document/agreement"
+        }
+      }
+    },
+    "submitLabel": "Generate"
+  },
+  "dataModel": {
+    "document": {
+      "agreement": {
+        "blocks": [
+          {
+            "kind": "title",
+            "runs": [
+              {
+                "text": "Service agreement"
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "runs": [
+              {
+                "text": "This agreement is made on "
+              },
+              {
+                "field": "starts_on"
+              },
+              {
+                "text": " with "
+              },
+              {
+                "field": "client"
+              },
+              {
+                "text": " until "
+              },
+              {
+                "field": "ends_on"
+              },
+              {
+                "text": "."
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "runs": [
+              {
+                "text": "It renews by "
+              },
+              {
+                "field": "renewal"
+              },
+              {
+                "text": " with "
+              },
+              {
+                "field": "notice_days"
+              },
+              {
+                "text": " days' notice, at "
+              },
+              {
+                "field": "sites"
+              },
+              {
+                "text": ", for a fee of "
+              },
+              {
+                "field": "fee"
+              },
+              {
+                "text": ". {not_a_field} stays text."
+              }
+            ]
+          },
+          {
+            "kind": "page_break"
+          },
+          {
+            "kind": "heading",
+            "runs": [
+              {
+                "text": "Schedule A"
+              }
+            ]
+          },
+          {
+            "field": "lines",
+            "kind": "rows"
+          }
+        ],
+        "error": "",
+        "fields": {
+          "client": {
+            "kind": "text",
+            "label": "Client",
+            "options": [],
+            "source": "From the quote request"
+          },
+          "ends_on": {
+            "kind": "date",
+            "label": "Ends on",
+            "options": [],
+            "source": ""
+          },
+          "fee": {
+            "kind": "money",
+            "label": "Fee",
+            "options": [],
+            "source": ""
+          },
+          "notice_days": {
+            "kind": "number",
+            "label": "Notice period",
+            "options": [],
+            "source": ""
+          },
+          "renewal": {
+            "kind": "choice",
+            "label": "Renewal",
+            "options": [
+              "Renew",
+              "Extend",
+              "End"
+            ],
+            "source": "From the quote request"
+          },
+          "sites": {
+            "kind": "list",
+            "label": "Sites",
+            "options": [],
+            "source": ""
+          },
+          "starts_on": {
+            "kind": "date",
+            "label": "Start date",
+            "options": [],
+            "source": "From the quote request"
+          }
+        },
+        "rows": {
+          "lines": {
+            "addLabel": "Add line",
+            "addable": true,
+            "columns": [
+              {
+                "field": "site",
+                "kind": "text",
+                "label": "Site"
+              },
+              {
+                "field": "service",
+                "kind": "text",
+                "label": "Service"
+              },
+              {
+                "field": "price",
+                "kind": "number",
+                "label": "Price"
+              }
+            ],
+            "label": "Lines",
+            "source": "From the quote",
+            "total": "price",
+            "totalLabel": "Total contract value",
+            "totalNote": ""
+          }
+        }
+      }
+    },
+    "ui": {
+      "document": {
+        "agreement": {
+          "rows": {
+            "lines": [
+              {
+                "cells": {
+                  "price": {
+                    "state": "filled",
+                    "text": "5,000"
+                  },
+                  "service": {
+                    "state": "filled",
+                    "text": "Snow removal"
+                  },
+                  "site": {
+                    "state": "filled",
+                    "text": "Riverside"
+                  }
+                },
+                "key": "r0"
+              },
+              {
+                "cells": {
+                  "price": {
+                    "state": "filled",
+                    "text": "850.50"
+                  },
+                  "service": {
+                    "state": "filled",
+                    "text": "Salt"
+                  },
+                  "site": {
+                    "state": "filled",
+                    "text": "Plaza"
+                  }
+                },
+                "key": "r1"
+              }
+            ]
+          },
+          "values": {
+            "client": {
+              "state": "filled",
+              "text": "Northern Services"
+            },
+            "ends_on": {
+              "state": "typed",
+              "text": "Apr 15, 2027"
+            },
+            "fee": {
+              "state": "empty",
+              "text": ""
+            },
+            "notice_days": {
+              "state": "empty",
+              "text": ""
+            },
+            "renewal": {
+              "state": "missing",
+              "text": ""
+            },
+            "sites": {
+              "state": "empty",
+              "text": ""
+            },
+            "starts_on": {
+              "state": "filled",
+              "text": "Nov 15, 2026"
+            }
+          }
+        }
+      },
+      "document_check": {
+        "agreement": {
+          "errors": {},
+          "rowErrors": {},
+          "totals": {
+            "lines": "5,850.50"
+          }
+        }
+      }
+    }
+  }
+}

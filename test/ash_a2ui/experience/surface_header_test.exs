@@ -9,13 +9,12 @@ defmodule AshA2ui.Experience.SurfaceHeaderTest do
   Without the option both outputs are exactly as before.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Test.Experience.EstateUser
   alias AshA2ui.Test.SchemaHelper
 
   setup do
-    on_exit(fn -> Application.put_env(:ash_a2ui, :catalog, :basic) end)
     :ok
   end
 
@@ -70,7 +69,7 @@ defmodule AshA2ui.Experience.SurfaceHeaderTest do
 
   describe "admin catalog" do
     setup do
-      Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
       :ok
     end
 

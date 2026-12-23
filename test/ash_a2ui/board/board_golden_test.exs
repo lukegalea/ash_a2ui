@@ -10,7 +10,7 @@ defmodule AshA2ui.Board.BoardGoldenTest do
   `RECORD_BOARD_GOLDEN=1 mix test test/ash_a2ui/board/board_golden_test.exs`.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Test.BoardTask
@@ -19,7 +19,6 @@ defmodule AshA2ui.Board.BoardGoldenTest do
   @golden_dir Path.expand("golden", __DIR__)
 
   setup do
-    on_exit(fn -> Application.delete_env(:ash_a2ui, :catalog) end)
     :ok
   end
 
@@ -84,14 +83,14 @@ defmodule AshA2ui.Board.BoardGoldenTest do
       normalize(AshA2ui.Info.build_surface(AshA2ui.Test.BoardTaskUI, authorize?: false), subs)
     )
 
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     assert_golden(
       "board_task_admin_ui",
       normalize(AshA2ui.Info.build_surface(AshA2ui.Test.BoardTaskUI, authorize?: false), subs)
     )
 
-    Application.delete_env(:ash_a2ui, :catalog)
+    ScopedEnv.Test.delete_env(:ash_a2ui, :catalog)
 
     [{alpha, _tag} | _rest] = seeded
 

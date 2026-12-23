@@ -23,8 +23,7 @@ defmodule AshA2ui.L10n.PseudoLocaleTest do
   initial build shows exactly the collected set.
   """
 
-  # async: false — the scenarios flip the global :ash_a2ui :catalog env.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.Gettext.Metadata
   alias AshA2ui.Info
@@ -38,7 +37,7 @@ defmodule AshA2ui.L10n.PseudoLocaleTest do
     {"domain pseudo-locale", AshA2ui.Test.DomainPseudoLocale}
   ]
   @display_keys ~w(text label title message body placeholder description moreNoun confirmLabel
-                   confirmTitle confirmBody
+                   confirmTitle confirmBody confirmCancelLabel cancelLabel actionsLabel moreActionsLabel
                    primary_label _range_text _empty_message _primary_label hint)
   # Row keys whose value is a label chosen by the record's value: an
   # enumerated value's label, a badge, an icon label, a detail line.
@@ -46,7 +45,6 @@ defmodule AshA2ui.L10n.PseudoLocaleTest do
   @choice_cells ~w(status priority severity stage status_text)
 
   setup do
-    on_exit(fn -> Application.delete_env(:ash_a2ui, :catalog) end)
     :ok
   end
 
@@ -91,7 +89,9 @@ defmodule AshA2ui.L10n.PseudoLocaleTest do
   defp display_key?(keys) do
     key = List.last(keys)
 
+    # A component's `strings` are its words (a pager's "Next").
     Enum.take(keys, -3) in [["ui", "feedback_text", "pending"], ["ui", "feedback_text", "slow"]] or
+      Enum.at(keys, -2) == "strings" or
       key in @display_keys or key in @choice_cells or
       String.starts_with?(key, @row_label_prefixes)
   end

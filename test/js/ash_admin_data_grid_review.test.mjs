@@ -35,9 +35,19 @@ const pending = {
 
 const reviewed = {state: "reviewed", stateLabel: "Reviewed", page: 2, pageLabel: "p. 2"};
 
+// 3.95: a value the application wrote into the document.
+const placed = {
+  state: "placed",
+  stateLabel: "Placed in the document",
+  page: 2,
+  pageLabel: "p. 2",
+  href: "#document=lines.2.price",
+};
+
 const rows = [
   {id: "r1", service: "Snow removal", price: "$1,200", period: "Jan – Mar", _review_price: pending, _review_period: reviewed},
   {id: "r2", service: "Landscaping", price: "$800", period: "Apr – Oct", _review_price: null, _review_period: null},
+  {id: "r3", service: "Paving", price: "$2,000", period: "May", _review_price: placed, _review_period: null},
 ];
 
 async function mountGrid() {
@@ -156,4 +166,20 @@ test("regionAddresses: a row's reviews' hrefs, in column order, each once", asyn
   assert.equal(regionAddresses(reviewed), "");
   assert.equal(regionAddresses(null), "");
   assert.deepEqual(rowReviews(row, null), []);
+});
+
+test("3.95: a placed value's cell draws a neutral state and its page tag, and its row its region", async () => {
+  const grid = await mountGrid();
+  const row = tableRow(grid, "r3");
+  const price = row.querySelectorAll("td")[0];
+
+  assert.equal(price.querySelector(".am-cell-value").dataset.review, "placed");
+  const badge = price.querySelector(".am-cell-review .am-badge");
+  assert.equal(badge.dataset.tone, "neutral");
+  assert.equal(badge.textContent.trim(), "Placed in the document");
+  const page = price.querySelector("a.am-cell-review-page");
+  assert.equal(page.getAttribute("href"), "#document=lines.2.price");
+  assert.equal(page.textContent.trim(), "p. 2");
+  // the row still links to the region it cites
+  assert.equal(row.getAttribute("data-a2ui-region"), "#document=lines.2.price");
 });

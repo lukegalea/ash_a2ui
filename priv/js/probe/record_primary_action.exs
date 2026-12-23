@@ -6,17 +6,19 @@
 # button per row, labelled and styled by the `next_step` calculation.
 # Driven by priv/js/probe/primary_action_probe.mjs.
 
+Code.require_file("recording.exs", __DIR__)
+alias AshA2ui.Probe.Recording
+
 alias AshA2ui.Test.Submission
 
 Application.put_env(:ash_a2ui, :catalog, :admin_v1)
 
 for {title, state} <- [{"Draft one", :draft}, {"Sent one", :submitted}, {"Done one", :approved}] do
-  Ash.create!(Submission, %{title: title, state: state}, authorize?: false)
+  Recording.create!(Submission, %{title: title, state: state})
 end
 
-File.write!(
-  "priv/js/probe/fixtures/primary_action_admin_payload.json",
-  Jason.encode!(%{messages: AshA2ui.Info.build_surface(Submission, authorize?: false)})
-)
+Recording.write!("primary_action_admin_payload", %{
+  messages: AshA2ui.Info.build_surface(Submission, authorize?: false)
+})
 
 IO.puts("recorded")

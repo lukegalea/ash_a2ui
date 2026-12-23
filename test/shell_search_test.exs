@@ -2,7 +2,7 @@ defmodule AshA2ui.Shell.SearchTest do
   use ExUnit.Case, async: true
 
   alias AshA2ui.Shell.{Host, Search}
-  alias AshA2ui.Test.Search.{Licence, Outage, Run}
+  alias AshA2ui.Test.Search.{Contract, Licence, Outage, Run}
 
   setup do
     holder = %{id: Ash.UUID.generate(), admin?: false}
@@ -132,7 +132,50 @@ defmodule AshA2ui.Shell.SearchTest do
              Search.find("LIC-1042", [entry], actor: holder, tenant: "north")
   end
 
-  test "searchable/1 is an optional host callback" do
-    assert {:searchable, 1} in Host.behaviour_info(:optional_callbacks)
+  describe "a label" do
+    setup do
+      organization = "org-#{System.unique_integer([:positive])}"
+
+      contract =
+        Ash.create!(
+          Contract,
+          %{organization: organization, tender: "T-7", title: "Laundry", supplier: "Acme Linen"},
+          tenant: organization,
+          authorize?: false
+        )
+
+      find = fn entry, actor ->
+        contracts = Map.merge(entry(:contracts, Contract, [:tender]), entry)
+        Search.find("T-7", [contracts], actor: actor, tenant: organization)
+      end
+
+      %{contract: contract, find: find, reader: %{organization: organization, admin?: false}}
+    end
+
+    test "is read with the record: an attribute or a calculation", ctx do
+      admin = %{ctx.reader | admin?: true}
+
+      assert %{hits: [%{label: "Laundry"}]} = ctx.find.(%{label: :title}, ctx.reader)
+
+      assert %{hits: [%{label: "Laundry, Acme Linen"}]} =
+               ctx.find.(%{label: :with_supplier}, admin)
+
+      assert %{hits: [%{label: nil}], failed: []} = ctx.find.(%{}, ctx.reader)
+    end
+
+    test "that the actor may not see is none, and the record is still found", ctx do
+      assert %{hits: [hit], failed: []} = ctx.find.(%{label: :with_supplier}, ctx.reader)
+      assert {hit.id, hit.label} == {ctx.contract.id, nil}
+    end
+
+    test "that the resource does not have is a surface that could not be searched", ctx do
+      assert %{hits: [], failed: [%{key: :contracts}]} = ctx.find.(%{label: :name}, ctx.reader)
+    end
+  end
+
+  test "searchable/1 and search_opts/1 are optional host callbacks" do
+    optional = Host.behaviour_info(:optional_callbacks)
+    assert {:searchable, 1} in optional
+    assert {:search_opts, 1} in optional
   end
 end

@@ -5,16 +5,19 @@
 # (run against a fresh test build — the fixtures live in private ETS, so
 # every record and reply is made in this one process).
 
+Code.require_file("recording.exs", __DIR__)
+alias AshA2ui.Probe.Recording
+
 alias AshA2ui.ActionHandler
 alias AshA2ui.Test.Adoption.{Clerk, Job, JobBoardUI, JobsUI, PromptBoardUI}
 
 actor = %{id: "u-red", team: "red"}
 
-Ash.create!(Clerk, %{name: "Rhea", team: "red"}, authorize?: false)
-Ash.create!(Clerk, %{name: "Ravi", team: "red"}, authorize?: false)
+Recording.create!(Clerk, %{name: "Rhea", team: "red"})
+Recording.create!(Clerk, %{name: "Ravi", team: "red"})
 
-open = Ash.create!(Job, %{title: "Open job", team: "red"}, authorize?: false)
-_claimed = Ash.create!(Job, %{title: "Claimed job", team: "red", status: :claimed}, authorize?: false)
+open = Recording.create!(Job, %{title: "Open job", team: "red"})
+_claimed = Recording.create!(Job, %{title: "Claimed job", team: "red", status: :claimed})
 
 # Board cards with long, unbroken-ish titles: lanes must not size to them.
 for {title, status} <- [
@@ -23,11 +26,10 @@ for {title, status} <- [
       {"Re-key the parking garage access readers after the tenant turnover", :claimed},
       {"Annual backflow preventer certification with the municipal water authority", :done}
     ] do
-  Ash.create!(Job, %{title: title, team: "red", status: status}, authorize?: false)
+  Recording.create!(Job, %{title: title, team: "red", status: status})
 end
 
-out = "priv/js/probe/fixtures"
-write = fn name, messages -> File.write!(Path.join(out, name), Jason.encode!(%{messages: messages})) end
+write = fn name, messages -> Recording.write!(name, %{messages: messages}) end
 
 envelope = fn surface, name, context ->
   %{
@@ -58,26 +60,26 @@ end
 refresh = fn ui -> [AshA2ui.Info.build_data_model(ui, actor: actor)] end
 
 # A row that no longer exists: a non-field error (no /errors/<field>).
-missing_id = Ash.UUID.generate()
+missing_id = Recording.next_id()
 
 # --- admin catalog: prompts, per-row visibility, the View panel ---------------
 Application.put_env(:ash_a2ui, :catalog, :admin_v1)
 
-write.("adoption_admin_payload.json", AshA2ui.Info.build_surface(JobsUI, actor: actor))
-write.("adoption_admin_refresh_payload.json", refresh.(JobsUI))
+write.("adoption_admin_payload", AshA2ui.Info.build_surface(JobsUI, actor: actor))
+write.("adoption_admin_refresh_payload", refresh.(JobsUI))
 
 write.(
-  "adoption_admin_view_payload.json",
+  "adoption_admin_view_payload",
   reply.(JobsUI, "adoption_jobs", "view_record", %{"recordId" => open.id, "component" => "table"})
 )
 
 write.(
-  "adoption_admin_cancel_payload.json",
+  "adoption_admin_cancel_payload",
   reply.(JobsUI, "adoption_jobs", "cancel_record_task", %{"component" => "table"})
 )
 
 write.(
-  "adoption_admin_annotate_ok_payload.json",
+  "adoption_admin_annotate_ok_payload",
   reply.(JobsUI, "adoption_jobs", "invoke", %{
     "action" => "annotate",
     "recordId" => open.id,
@@ -87,7 +89,7 @@ write.(
 )
 
 write.(
-  "adoption_admin_annotate_error_payload.json",
+  "adoption_admin_annotate_error_payload",
   reply.(JobsUI, "adoption_jobs", "invoke", %{
     "action" => "annotate",
     "recordId" => open.id,
@@ -95,7 +97,6 @@ write.(
     "values" => %{"note" => ""}
   })
 )
-
 
 # A board's prompt row actions (clinic-demo's Complete / Delegate): the
 # dialog closes on a successful confirm and stays open on an error.
@@ -108,26 +109,44 @@ board_annotate = fn values, record_id ->
   })
 end
 
-write.("adoption_prompt_board_admin_payload.json", AshA2ui.Info.build_surface(PromptBoardUI, actor: actor))
-write.("adoption_prompt_board_admin_ok_payload.json", board_annotate.(%{"note" => "Called the owner"}, open.id))
-write.("adoption_prompt_board_admin_error_payload.json", board_annotate.(%{"note" => ""}, open.id))
-write.("adoption_prompt_board_admin_missing_payload.json", board_annotate.(%{"note" => "x"}, missing_id))
-write.("adoption_prompt_board_admin_refresh_payload.json", refresh.(PromptBoardUI))
+write.(
+  "adoption_prompt_board_admin_payload",
+  AshA2ui.Info.build_surface(PromptBoardUI, actor: actor)
+)
+
+write.(
+  "adoption_prompt_board_admin_ok_payload",
+  board_annotate.(%{"note" => "Called the owner"}, open.id)
+)
+
+write.("adoption_prompt_board_admin_error_payload", board_annotate.(%{"note" => ""}, open.id))
+
+write.(
+  "adoption_prompt_board_admin_missing_payload",
+  board_annotate.(%{"note" => "x"}, missing_id)
+)
+
+write.("adoption_prompt_board_admin_refresh_payload", refresh.(PromptBoardUI))
 
 # --- basic catalog: the board, prompt widgets --------------------------------
 Application.put_env(:ash_a2ui, :catalog, :basic)
 
-write.("adoption_board_payload.json", AshA2ui.Info.build_surface(JobBoardUI, actor: actor))
-write.("adoption_basic_payload.json", AshA2ui.Info.build_surface(JobsUI, actor: actor))
+write.("adoption_board_payload", AshA2ui.Info.build_surface(JobBoardUI, actor: actor))
+write.("adoption_basic_payload", AshA2ui.Info.build_surface(JobsUI, actor: actor))
 
-write.("adoption_prompt_board_payload.json", AshA2ui.Info.build_surface(PromptBoardUI, actor: actor))
-write.("adoption_prompt_board_ok_payload.json", board_annotate.(%{"note" => "Called the owner"}, open.id))
-write.("adoption_prompt_board_error_payload.json", board_annotate.(%{"note" => ""}, open.id))
-write.("adoption_prompt_board_missing_payload.json", board_annotate.(%{"note" => "x"}, missing_id))
-write.("adoption_prompt_board_refresh_payload.json", refresh.(PromptBoardUI))
+write.("adoption_prompt_board_payload", AshA2ui.Info.build_surface(PromptBoardUI, actor: actor))
 
 write.(
-  "adoption_basic_annotate_ok_payload.json",
+  "adoption_prompt_board_ok_payload",
+  board_annotate.(%{"note" => "Called the owner"}, open.id)
+)
+
+write.("adoption_prompt_board_error_payload", board_annotate.(%{"note" => ""}, open.id))
+write.("adoption_prompt_board_missing_payload", board_annotate.(%{"note" => "x"}, missing_id))
+write.("adoption_prompt_board_refresh_payload", refresh.(PromptBoardUI))
+
+write.(
+  "adoption_basic_annotate_ok_payload",
   reply.(JobsUI, "adoption_jobs", "invoke", %{
     "action" => "annotate",
     "recordId" => open.id,
@@ -136,6 +155,6 @@ write.(
   })
 )
 
-write.("adoption_basic_annotate_refresh_payload.json", refresh.(JobsUI))
+write.("adoption_basic_annotate_refresh_payload", refresh.(JobsUI))
 
 IO.puts("recorded")

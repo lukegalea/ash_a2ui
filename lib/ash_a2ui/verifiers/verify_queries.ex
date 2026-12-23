@@ -21,6 +21,13 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
       public expression calculations with castable values, and `read_action`
       must name a `:read` action of the resource,
     * `default_preset` must name a declared preset,
+    * a preset `table_label` is not blank, and a query whose presets declare
+      one is the query of one table, and not of a calendar, matrix, board or
+      sectioned table (whose names the preset does not reach),
+    * `preset_counts` and `preset_display :tabs` need presets, and tabs need
+      the picker they are drawn in place of (not `preset_picker false`),
+    * `card` entities must have unique names, and each must set at least one
+      filter, every one a filter of the query (`filters` or `path_filters`),
     * `hidden_filters` must name entries of `filters` (or `path_filters`),
     * `path_filters` entries must be a relationship path to a public
       attribute, or a single public attribute, aggregate or expression
@@ -65,7 +72,8 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
         with :ok <- verify_unique_names(queries, module),
              :ok <-
                verify_queries(queries, query_targets(dsl_state, target), source_fields, module),
-             :ok <- verify_references(dsl_state, queries, module) do
+             :ok <- verify_references(dsl_state, queries, module),
+             :ok <- verify_table_label_placement(dsl_state, queries, module) do
           verify_column_sorts(dsl_state, queries, module)
         end
     end
@@ -140,7 +148,8 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
          :ok <- verify_filter_groups(query, ctx),
          :ok <- verify_page_size_options(query, ctx.module),
          :ok <- verify_empty_states(query, ctx.module),
-         :ok <- verify_presets(query, ctx) do
+         :ok <- verify_presets(query, ctx),
+         :ok <- verify_cards(query, ctx.module) do
       verify_page_sizes(query, ctx.module)
     end
   end
@@ -786,8 +795,31 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
 
   defp verify_presets(query, ctx) do
     with :ok <- verify_unique_preset_names(query, ctx.module),
-         :ok <- verify_preset_definitions(query, ctx) do
-      verify_default_preset(query, ctx.module)
+         :ok <- verify_preset_definitions(query, ctx),
+         :ok <- verify_default_preset(query, ctx.module),
+         :ok <- verify_table_labels(query, ctx.module) do
+      verify_preset_display(query, ctx.module)
+    end
+  end
+
+  # A preset's table_label names the table while it is selected; a preset
+  # without one keeps the table's own name. A name has words.
+  defp verify_table_labels(query, module) do
+    case Enum.find(
+           query.presets,
+           &(is_binary(&1.table_label) and String.trim(&1.table_label) == "")
+         ) do
+      nil ->
+        :ok
+
+      preset ->
+        {:error,
+         preset_error(
+           query,
+           preset.name,
+           module,
+           "table_label is blank: name the table, or leave table_label out to keep its own name"
+         )}
     end
   end
 
@@ -951,6 +983,92 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
     end
   end
 
+  # Counts and tabs are of presets, and tabs are a way to draw the picker.
+  defp verify_preset_display(query, module) do
+    cond do
+      query.presets == [] and query.preset_counts ->
+        preset_display_error(query, module, :preset_counts, "preset_counts needs presets")
+
+      query.presets == [] and query.preset_display == :tabs ->
+        preset_display_error(query, module, :preset_display, "preset_display :tabs needs presets")
+
+      query.preset_display == :tabs and query.preset_picker == false ->
+        preset_display_error(
+          query,
+          module,
+          :preset_display,
+          "preset_display :tabs draws the preset picker, which preset_picker false leaves out " <>
+            "— keep one of them"
+        )
+
+      true ->
+        :ok
+    end
+  end
+
+  defp preset_display_error(query, module, option, detail) do
+    {:error,
+     DslError.exception(
+       module: module,
+       path: [:a2ui, :query, query.name, option],
+       message: "query #{inspect(query.name)} #{detail}"
+     )}
+  end
+
+  # --- cards ------------------------------------------------------------------
+
+  defp verify_cards(query, module) do
+    names = AshA2ui.Query.filter_names(query)
+
+    duplicate =
+      query.cards
+      |> Enum.frequencies_by(& &1.name)
+      |> Enum.find(fn {_name, count} -> count > 1 end)
+
+    case duplicate do
+      {name, _count} ->
+        {:error,
+         card_error(query, name, module, "duplicate card name: card names must be unique")}
+
+      nil ->
+        Enum.reduce_while(query.cards, :ok, &verify_card_step(query, &1, names, module, &2))
+    end
+  end
+
+  defp verify_card_step(query, card, names, module, :ok) do
+    case verify_card(query, card, names, module) do
+      :ok -> {:cont, :ok}
+      {:error, error} -> {:halt, {:error, error}}
+    end
+  end
+
+  defp verify_card(query, %{filters: []} = card, _names, module),
+    do: {:error, card_error(query, card.name, module, "a card must set at least one filter")}
+
+  defp verify_card(query, card, names, module) do
+    case Enum.find(Keyword.keys(card.filters), &(&1 not in names)) do
+      nil ->
+        :ok
+
+      key ->
+        {:error,
+         card_error(
+           query,
+           card.name,
+           module,
+           "#{inspect(key)} is not a filter of the query (its filters are #{inspect(names)})"
+         )}
+    end
+  end
+
+  defp card_error(query, card_name, module, message) do
+    DslError.exception(
+      module: module,
+      path: [:a2ui, :query, query.name, :card, card_name],
+      message: "card #{inspect(card_name)} of query #{inspect(query.name)}: #{message}"
+    )
+  end
+
   defp preset_error(query, preset_name, module, message) do
     DslError.exception(
       module: module,
@@ -970,6 +1088,74 @@ defmodule AshA2ui.Verifiers.VerifyQueries do
   end
 
   defp verify_page_sizes(_query, _module), do: :ok
+
+  # A preset's table_label names one table, drawn as a dataGrid. A query of
+  # two tables would give both the same name; a calendar, matrix, board or
+  # sectioned table is named elsewhere (its calendarView, matrixGrid, lanes
+  # or sections), which the preset would not reach.
+  @unnamed_displays [:calendar, :matrix, :board]
+
+  defp verify_table_label_placement(dsl_state, queries, module) do
+    named =
+      for query <- queries, AshA2ui.Query.table_labels?(query), into: MapSet.new(), do: query.name
+
+    tables =
+      dsl_state
+      |> Verifier.get_entities([:a2ui])
+      |> Enum.filter(
+        &(is_struct(&1, AshA2ui.Component) and &1.name == :table and
+            MapSet.member?(named, &1.query))
+      )
+
+    with :ok <- verify_one_named_table(tables, module) do
+      verify_named_table_kinds(tables, module)
+    end
+  end
+
+  defp verify_one_named_table(tables, module) do
+    tables
+    |> Enum.group_by(& &1.query)
+    |> Enum.find(fn {_query, of_query} -> length(of_query) > 1 end)
+    |> case do
+      nil ->
+        :ok
+
+      {query, [_first, second | _rest] = of_query} ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :component, AshA2ui.Component.key(second), :query],
+           message:
+             "query #{inspect(query)} has presets with a table_label, which names one table, " <>
+               "but it is the query of #{length(of_query)} tables " <>
+               "(#{inspect(Enum.map(of_query, &AshA2ui.Component.key/1))}): " <>
+               "give each table its own query"
+         )}
+    end
+  end
+
+  defp verify_named_table_kinds(tables, module) do
+    Enum.find_value(tables, :ok, fn table ->
+      kind =
+        cond do
+          table.display in @unnamed_displays -> "a display #{inspect(table.display)} table"
+          table.sections != nil -> "a sectioned table"
+          true -> nil
+        end
+
+      if kind do
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :component, AshA2ui.Component.key(table), :query],
+           message:
+             "query #{inspect(table.query)} has presets with a table_label, but it is the query " <>
+               "of #{kind} (#{inspect(AshA2ui.Component.key(table))}), which is named elsewhere " <>
+               "and would not follow the preset: leave table_label out of its presets"
+         )}
+      end
+    end)
+  end
 
   defp verify_references(dsl_state, queries, module) do
     declared = MapSet.new(queries, & &1.name)

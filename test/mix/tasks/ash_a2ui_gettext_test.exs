@@ -19,6 +19,12 @@ defmodule Mix.Tasks.AshA2ui.GettextTest do
              "#{@shipped} is stale. Run `mix ash_a2ui.gettext.extract` and commit it."
     end
 
+    test "marks no string in a template, which is not read" do
+      for file <- Path.wildcard("lib/**/*.ex"),
+          [template] <- Regex.scan(~r/~H""".*?"""/s, File.read!(file)),
+          do: refute(template =~ ~r/\bmsg(_plural)?\(/, "#{file} has a msg in a template")
+    end
+
     test "carries every marked string once, with file references" do
       messages = Extract.extract_messages()
 

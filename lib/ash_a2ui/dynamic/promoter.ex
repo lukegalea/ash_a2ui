@@ -17,6 +17,9 @@ defmodule AshA2ui.Dynamic.Promoter do
 
   alias AshA2ui.Dynamic.Parser
   alias AshA2ui.Dynamic.Serializer
+  alias AshA2ui.Dynamic.Sources
+
+  @plain_name ~r/\A[a-zA-Z_][a-zA-Z0-9_]*\??\z/
 
   # Spec keys per entity, in emitted order, shaped like the parser's
   # conversions (see AshA2ui.Dynamic.Parser.option_shape/1): the promoter is
@@ -47,7 +50,45 @@ defmodule AshA2ui.Dynamic.Promoter do
     granularities: :name_list,
     row_field: :name,
     column_field: :name,
-    cell_field: :name
+    cell_field: :name,
+    cell_mark: :receipt,
+    cell_evidence: :receipt,
+    cell_assurance: :receipt,
+    cell_disagreement: :receipt,
+    cell_receipt: :receipt,
+    cell_sign: :name,
+    type: :name,
+    x: :name,
+    y: :name_list,
+    band: :band,
+    rules: :name_list,
+    events: :name,
+    param_placeholders: :string_keyword,
+    window: :window,
+    live_end: :raw,
+    limit: :raw,
+    follow: :raw
+  ]
+
+  @layout_column_options [
+    label: :raw,
+    row: :raw,
+    weight: :raw,
+    min: :raw,
+    expanded: :raw,
+    collapse: :raw,
+    components: :name_list,
+    contexts: :name_list,
+    preset: :preset
+  ]
+
+  @document_pane_options [
+    context: :name,
+    source: :name,
+    regions: :name,
+    shown_when: :name,
+    label: :raw,
+    description: :raw
   ]
 
   @row_layout_options [
@@ -64,6 +105,11 @@ defmodule AshA2ui.Dynamic.Promoter do
     group_by: :name,
     group_subtitle: :name,
     group_icon: :raw,
+    receipt: :receipt,
+    mark: :receipt,
+    evidence: :receipt,
+    assurance: :receipt,
+    disagreement: :receipt,
     columns: :raw
   ]
 
@@ -153,9 +199,15 @@ defmodule AshA2ui.Dynamic.Promoter do
     pairs: :raw,
     steps: :raw,
     review: :name,
+    receipt: :receipt,
+    mark: :receipt,
+    evidence: :receipt,
+    assurance: :receipt,
+    disagreement: :receipt,
     field_action: :name,
     field_action_visible: :name,
     note: :raw,
+    hide_label: :raw,
     empty_text: :raw,
     badge_text: :string_keyword,
     badge_tones: :name_keyword,
@@ -169,7 +221,9 @@ defmodule AshA2ui.Dynamic.Promoter do
     prompt_fields: :name_list,
     prompt_title: :raw,
     visible_when: :raw_keyword,
-    via: :via
+    via: :via,
+    optimistic: :optimistic,
+    on_failure: :on_failure
   ]
 
   @context_options [
@@ -185,6 +239,46 @@ defmodule AshA2ui.Dynamic.Promoter do
     picker: :raw
   ]
 
+  @page_header_options [context: :name, title: :name, eyebrow: :raw]
+
+  @header_item_options [
+    tone: :name,
+    icon: :raw,
+    icon_field: :name,
+    help: :raw,
+    help_field: :name,
+    help_label: :raw
+  ]
+
+  @header_action_options [run: :name, label: :raw, visible: :name, variant: :name, title: :raw]
+
+  @doc false
+  # The keys that are written out, by the entity they are keys of.
+  def vocabulary do
+    names = fn options -> Enum.map(options, fn {option, _shape} -> to_string(option) end) end
+
+    %{
+      component: names.(@component_options),
+      primary_action: names.(@primary_action_options),
+      row_layout: names.(@row_layout_options),
+      column: names.(@column_options),
+      group: names.(@group_options),
+      nested_form: names.(@nested_form_options),
+      sections: names.(@section_options),
+      query: names.(@query_options),
+      preset: names.(@preset_options),
+      field: names.(@field_options),
+      action: names.(@action_options),
+      context: names.(@context_options),
+      layout_column: names.(@layout_column_options),
+      document_pane: names.(@document_pane_options),
+      page_header: names.(@page_header_options),
+      tag: names.(@header_item_options),
+      meta: names.(@header_item_options),
+      header_action: names.(@header_action_options)
+    }
+  end
+
   @doc """
   Generates the module source for a **pre-validated** spec (callers resolve
   first; see `AshA2ui.Dynamic.to_dsl_source/2`). Returns the formatted
@@ -192,30 +286,35 @@ defmodule AshA2ui.Dynamic.Promoter do
   """
   @spec generate(map, module, module, %{String.t() => module}, keyword) :: String.t()
   def generate(spec, module, resource, allowlist, opts) do
+    sources = Sources.new!(opts[:sources] || %{})
     surface_id = Keyword.get_lazy(opts, :surface_id, fn -> default_surface_id(module) end)
 
     body =
       [
         "for_resource #{inspect(resource)}",
-        ~s(surface_id "#{surface_id}"),
+        "surface_id #{literal(surface_id)}",
         Enum.map(Map.get(spec, "contexts", []), &context_block(&1, allowlist)),
         Enum.map(Map.get(spec, "queries", []), &query_block/1),
-        Enum.map(Map.get(spec, "components", []), &component_block(&1, allowlist)),
-        Enum.map(Map.get(spec, "fields", []), &field_block/1),
-        Enum.map(Map.get(spec, "actions", []), &action_block/1)
+        Enum.map(Map.get(spec, "components", []), &component_block(&1, allowlist, sources)),
+        spec |> Map.get("fields", []) |> field_blocks(opts[:said]),
+        action_blocks(spec, opts[:said]),
+        spec |> Map.get("layout") |> layout_block(),
+        spec |> Map.get("document_pane") |> document_pane_block(),
+        spec |> Map.get("page_header") |> page_header_block()
       ]
       |> List.flatten()
       |> Enum.filter(& &1)
 
     source = """
     defmodule #{inspect(module)} do
-      @moduledoc #{inspect(moduledoc(spec))}
+      @moduledoc #{literal(moduledoc(spec))}
 
       # Generated by AshA2ui.Dynamic.to_dsl_source/2 from a validated
       # agent-composed surface spec. Provenance:
       #   spec fingerprint: #{Serializer.fingerprint(spec)}
       #   spec format:      #{Serializer.spec_format()}
       #   resource:         #{inspect(resource)}
+      #{if opts[:recipe], do: "# recipe: #{opts[:recipe]}"}
       use AshA2ui.Standalone
 
       a2ui do
@@ -244,7 +343,7 @@ defmodule AshA2ui.Dynamic.Promoter do
 
   # --- entity blocks ----------------------------------------------------------------
 
-  defp component_block(entry, allowlist) do
+  defp component_block(entry, allowlist, sources) do
     args =
       case Map.get(entry, "name") do
         nil -> ":#{Map.fetch!(entry, "kind")}"
@@ -265,7 +364,8 @@ defmodule AshA2ui.Dynamic.Promoter do
 
     block(
       "component #{args}",
-      related_resource_line(entry, allowlist) ++ option_lines(entry, @component_options) ++ nested
+      related_resource_line(entry, allowlist) ++
+        source_lines(entry, sources) ++ option_lines(entry, @component_options) ++ nested
     )
   end
 
@@ -276,6 +376,65 @@ defmodule AshA2ui.Dynamic.Promoter do
       {:ok, name} -> ["resource #{inspect(Map.fetch!(allowlist, name))}"]
       :error -> []
     end
+  end
+
+  # What the host's name for the source stands for: the module, or the action with what the
+  # host says of its rows.
+  defp source_lines(entry, sources) do
+    case sources[entry["source"]] do
+      nil ->
+        []
+
+      %{module: module} ->
+        ["source #{inspect(module)}"]
+
+      grant ->
+        params = entry["params"] || Sources.params(grant)
+        chart? = entry["kind"] == "chart"
+
+        ["action #{inspect(grant.action.name)}", "params #{render(:name_list, params)}"] ++
+          if(chart? and grant.simulated, do: ["simulated true"], else: []) ++
+          if(chart? and grant.synthetic != nil, do: ["synthetic #{grant.synthetic}"], else: [])
+    end
+  end
+
+  defp layout_block(nil), do: nil
+
+  defp layout_block(entry) do
+    columns =
+      for column <- entry["columns"],
+          do:
+            block(
+              "column :#{Map.fetch!(column, "name")}",
+              option_lines(column, @layout_column_options)
+            )
+
+    block("layout :#{Map.fetch!(entry, "name")}", columns)
+  end
+
+  defp document_pane_block(nil), do: nil
+
+  defp document_pane_block(entry) do
+    block(
+      "document_pane :#{Map.fetch!(entry, "name")}",
+      option_lines(entry, @document_pane_options)
+    )
+  end
+
+  defp page_header_block(nil), do: nil
+
+  defp page_header_block(entry) do
+    parts =
+      for {list, word, key, options} <- [
+            {"tags", "tag", "field", @header_item_options},
+            {"meta", "meta", "field", @header_item_options},
+            {"actions", "header_action", "name", @header_action_options}
+          ],
+          part <- entry[list] || [],
+          do:
+            block("#{word} #{render(:name, Map.fetch!(part, key))}", option_lines(part, options))
+
+    block("page_header", option_lines(entry, @page_header_options) ++ parts)
   end
 
   defp row_layout_block(nil), do: nil
@@ -333,8 +492,43 @@ defmodule AshA2ui.Dynamic.Promoter do
     block(~s(preset :#{Map.fetch!(entry, "name")}), option_lines(entry, @preset_options))
   end
 
+  # Without those that the declared surface has words for, which are written with its own.
+  defp field_blocks(entries, said) do
+    words = for %AshA2ui.Field{name: name} <- said || [], do: to_string(name)
+    for entry <- entries, entry["name"] not in words, do: field_block(entry)
+  end
+
   defp field_block(entry) do
     block("field :#{Map.fetch!(entry, "name")}", option_lines(entry, @field_options))
+  end
+
+  # What the spec says of its actions, or the declared surface that has the word on them
+  # (`AshA2ui.Dynamic.HostActions`), as that surface says it.
+  defp action_blocks(spec, nil), do: Enum.map(Map.get(spec, "actions", []), &action_block/1)
+  defp action_blocks(_spec, said), do: Enum.map(said, &declared_block/1)
+
+  defp declared_block(%target{} = entity) do
+    [section] = AshA2ui.sections()
+    entity_block(entity, Enum.find(section.entities, &(&1.target == target)))
+  end
+
+  # An entity as its DSL: every option that is not at its default.
+  defp entity_block(entity, definition) do
+    args = Enum.map_join(definition.args, ", ", &literal(Map.fetch!(entity, &1)))
+
+    options =
+      for {option, schema} <- definition.schema,
+          option not in definition.args,
+          value = Map.fetch!(entity, option),
+          value != nil and value != Keyword.get(schema, :default),
+          do: "#{option} #{literal(value)}"
+
+    nested =
+      for {list, [nested]} <- definition.entities,
+          part <- List.wrap(Map.fetch!(entity, list)),
+          do: entity_block(part, nested)
+
+    block("#{definition.name} #{args}", options ++ nested)
   end
 
   defp action_block(entry) do
@@ -350,6 +544,8 @@ defmodule AshA2ui.Dynamic.Promoter do
     )
   end
 
+  # An entity that takes no argument is a variable to the compiler without its block.
+  defp block("primary_action", []), do: "primary_action do\nend"
   defp block(header, []), do: header
 
   defp block(header, lines) do
@@ -359,16 +555,22 @@ defmodule AshA2ui.Dynamic.Promoter do
   defp option_lines(entry, options) do
     for {option, shape} <- options,
         {:ok, value} <- [Map.fetch(entry, to_string(option))] do
-      "#{option} #{render(shape, value)}"
+      "#{dsl_option(option)} #{render(shape, value)}"
     end
   end
 
+  defp dsl_option(:live_end), do: :live_end?
+  defp dsl_option(option), do: option
+
   # --- value rendering (the parser's shape conversions, inverted) --------------------
 
-  defp render(:name, value), do: ":#{value}"
+  # An atom, quoted when its text is not a plain name: a spec's text is never source.
+  defp render(:name, value) do
+    if to_string(value) =~ @plain_name, do: ":#{value}", else: ":#{inspect(to_string(value))}"
+  end
 
   defp render(:name_list, values) do
-    "[#{Enum.map_join(values, ", ", &":#{&1}")}]"
+    "[#{Enum.map_join(values, ", ", &render(:name, &1))}]"
   end
 
   # Keyword-shaped JSON objects are emitted sorted by key — exactly the
@@ -382,7 +584,7 @@ defmodule AshA2ui.Dynamic.Promoter do
     entries =
       Enum.map_join(values, ", ", fn
         path when is_list(path) -> render(:name_list, path)
-        name -> ":#{name}"
+        name -> render(:name, name)
       end)
 
     "[#{entries}]"
@@ -390,11 +592,32 @@ defmodule AshA2ui.Dynamic.Promoter do
 
   defp render(:default_sort, entries) do
     Enum.map_join(entries, ", ", fn entry ->
-      "#{Map.fetch!(entry, "field")}: :#{Map.get(entry, "direction", "asc")}"
+      "#{Map.fetch!(entry, "field")}: #{render(:name, Map.get(entry, "direction", "asc"))}"
     end)
   end
 
-  defp render(:raw, value), do: inspect(value)
+  defp render(:raw, value), do: literal(value)
+
+  # A chart's shaded range: two numbers, or two row keys.
+  defp render(:band, [low, _high] = band) when is_number(low), do: literal(band)
+  defp render(:band, band), do: render(:name_list, band)
+
+  defp render(:window, %{"unit" => unit, "count" => count}), do: "{:#{unit}, #{count}}"
+
+  # Catalog 3.86: `optimistic`/`on_failure` read back as the DSL's atoms —
+  # identifier-shaped spec words, written as atom literals, never created
+  # beyond the two the schema declares.
+  defp render(:preset, name), do: ":" <> name
+
+  defp render(:optimistic, "remove"), do: ":remove"
+
+  defp render(:optimistic, %{"set" => field, "from" => prompt}),
+    do: "{:set, :#{field}, from: :#{prompt}}"
+
+  defp render(:on_failure, "restore"), do: ":restore"
+
+  defp render(:receipt, true), do: "true"
+  defp render(:receipt, %{"calc" => name}), do: "{:calc, :#{name}}"
 
   # Enumerated values: identifier-shaped ones as atom literals (how the DSL
   # declares them), anything else as a string; no atom is created here.
@@ -407,23 +630,28 @@ defmodule AshA2ui.Dynamic.Promoter do
   defp render(:link, name) when is_binary(name), do: render(:name, name)
 
   defp render(:link, %{"surface" => surface, "path" => path}),
-    do: "{#{inspect(surface)}, #{render(:name_list, path)}}"
+    do: "{#{literal(surface)}, #{render(:name_list, path)}}"
 
   # The spec's {"mfa": "Mod.fun/arity", "args": [...]} back to the DSL's
-  # tuple literal — the delegate exists (the parser validated it during the
-  # resolve that preceded promotion), so rendering the function name as an
-  # atom literal is safe.
-  # sobelow_skip ["DOS.StringToAtom"]
-  defp render(:via, %{"mfa" => mfa, "args" => args}) do
+  # tuple literal. The resolve that preceded promotion found the module and the
+  # function among the host's, so their text is theirs.
+  defp render(:via, %{"mfa" => mfa} = via) do
     {:ok, {module, function, _arity}} = Parser.split_mfa_string(mfa)
 
-    "{#{inspect(String.to_atom("Elixir." <> module))}, :#{function}, #{inspect(args)}}"
+    "{#{module}, :#{function}, #{literal(Map.get(via, "args", []))}}"
   end
+
+  # Text of a spec, as the literal that reads back as it: quotes, interpolation and line
+  # breaks are escaped, and a long value is not cut short.
+  defp literal(value), do: inspect(value, limit: :infinity, printable_limit: :infinity)
 
   defp keyword(object, render_value) do
     object
     |> Enum.sort()
-    |> Enum.map_join(", ", fn {key, value} -> "#{key}: #{render_value.(value)}" end)
+    |> Enum.map_join(", ", fn {key, value} ->
+      key = if key =~ @plain_name, do: key, else: inspect(key)
+      "#{key}: #{render_value.(value)}"
+    end)
   end
 
   # --- formatter configuration -------------------------------------------------------
@@ -467,6 +695,6 @@ defmodule AshA2ui.Dynamic.Promoter do
   defp schema_locals(schema), do: Enum.map(Keyword.keys(schema), &{&1, 1})
 
   defp value_literal(value) do
-    if value =~ ~r/^[a-z_][a-zA-Z0-9_]*[?!]?$/, do: ":#{value}", else: inspect(value)
+    if value =~ ~r/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/, do: ":#{value}", else: literal(value)
   end
 end

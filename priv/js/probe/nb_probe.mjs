@@ -1,28 +1,56 @@
 /**
- * NB component probe — the real gate for Lane D (CI is Elixir-only by
- * design; this file is the evidence trail).
- *
- *   (cd priv/js && python3 -m http.server 4173 &)
- *   CHROME=/usr/bin/google-chrome \
- *   PLAYWRIGHT_NODE_MODULES=/path/to/node_modules \
- *   node priv/js/probe/nb_probe.mjs [url]
- *
- * Asserts — never assumes — the aria wiring and keyboard behavior of every
+ * NB component probe: the aria wiring and keyboard behavior of every
  * component on nb_demo.html, plus the motion guard under emulated
- * prefers-reduced-motion. Screenshots land next to this file under
- * screenshots/ for the record. Exit code is the verdict.
+ * prefers-reduced-motion. Asserts, never assumes. Exit code is the verdict.
+ *
+ *   node priv/js/probe/nb_probe.mjs [url] [--port N]
+ *
+ * Without a url it serves priv/js itself on --port (default 4173) and opens
+ * nb_demo.html there; scripts/probes.sh runs it that way. Chrome comes from
+ * $CHROME, Playwright from $PLAYWRIGHT_NODE_MODULES. With $PROBE_SCREENSHOTS set,
+ * a full-page screenshot lands in that folder.
  */
 
-import {mkdirSync} from "node:fs";
+import {createServer} from "node:http";
+import {mkdirSync, readFile} from "node:fs";
 import {fileURLToPath} from "node:url";
-import {dirname, join} from "node:path";
+import {dirname, extname, join, normalize, resolve} from "node:path";
 
-const url = process.argv[2] || "http://127.0.0.1:4173/nb_demo.html";
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const index = args.indexOf(`--${name}`);
+  return index !== -1 ? args[index + 1] : fallback;
+};
+const given = args.find((arg, index) => /^https?:/.test(arg) && !args[index - 1]?.startsWith("--"));
+const port = Number(option("port", "4173"));
+const jsRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+const types = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css"};
+
+/** Serves priv/js read-only on 127.0.0.1:`port`. */
+function serve() {
+  const server = createServer((request, response) => {
+    const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname)).replace(/^\/+/, "");
+    const file = join(jsRoot, path);
+    if (!file.startsWith(jsRoot)) {
+      response.writeHead(403).end();
+      return;
+    }
+    readFile(file, (error, body) => {
+      if (error) response.writeHead(404).end();
+      else response.writeHead(200, {"content-type": types[extname(file)] ?? "application/octet-stream"}).end(body);
+    });
+  });
+  return new Promise((done) => server.listen(port, "127.0.0.1", () => done(server)));
+}
+
+const server = given ? null : await serve();
+const url = given ?? `http://127.0.0.1:${port}/nb_demo.html`;
 const playwrightModule = `${process.env.PLAYWRIGHT_NODE_MODULES ?? `${process.cwd()}/node_modules`}/playwright/index.mjs`;
 const {chromium} = await import(playwrightModule);
 
-const shotDir = join(dirname(fileURLToPath(import.meta.url)), "screenshots");
-mkdirSync(shotDir, {recursive: true});
+const shotDir = process.env.PROBE_SCREENSHOTS;
+if (shotDir) mkdirSync(shotDir, {recursive: true});
 
 const executablePath = process.env.CHROME || "/usr/bin/google-chrome";
 const failures = [];
@@ -386,7 +414,7 @@ async function main() {
     await page.keyboard.press("Escape");
   });
 
-  await page.screenshot({path: join(shotDir, "nb-demo.png"), fullPage: true});
+  if (shotDir) await page.screenshot({path: join(shotDir, "nb-demo.png"), fullPage: true});
 
   /* --------------------------------------------------- motion + reduced motion */
   await check("motion: utilities animate; reduced motion collapses them", async () => {
@@ -418,6 +446,7 @@ async function main() {
   });
 
   await browser.close();
+  server?.close();
 
   console.log(results.join("\n"));
   if (failures.length) {
@@ -450,5 +479,6 @@ async function expectLogged(page, type, pattern) {
 
 main().catch((error) => {
   console.error(error);
+  server?.close();
   process.exit(1);
 });

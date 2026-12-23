@@ -7,9 +7,9 @@ defmodule AshA2ui.Dynamic do
 
   A spec is *not* raw A2UI. It is a declarative mirror of the DSL vocabulary
   (components, fields, queries, presets, groups, row layouts, nested forms,
-  actions, contexts, related tables, reference links, calendar tables) that
-  references
-  resources, attributes and actions **by name**; the server resolves,
+  actions, contexts, related tables, reference links, calendar tables,
+  layouts, and the components that read a source) that references
+  resources, attributes, actions and sources **by name**; the server resolves,
   validates, and encodes everything. The spec composer never controls the
   wire payload, only the same knobs a DSL author has.
 
@@ -17,6 +17,9 @@ defmodule AshA2ui.Dynamic do
 
       spec (JSON map)
         │  AshA2ui.Dynamic.resolve(spec, allowlist: [...])
+        ├─ bounds on its depth, its values and its bytes
+        ├─ a spec that names a recipe is replaced by the one the recipe makes
+        │    (the same bounds hold for it)
         ├─ resource looked up in the host-configured allowlist
         ├─ entities built through Spark's own entity schemas
         │    (AshA2ui.Dynamic.Parser — same option types/defaults as the DSL)
@@ -54,6 +57,48 @@ defmodule AshA2ui.Dynamic do
   `extension_resources/1` collects every resource of an OTP app's Ash
   domains that carries the `AshA2ui` extension — a convenient default
   allowlist ("what already has a declared surface may also be composed").
+
+  ## Sources
+
+  A chart, report, tree, graph, diff, log tail, tape or receipt reads something
+  of the host. The host offers it under a name (`:sources`), and a spec gives
+  the name, which is compared as text:
+
+      sources = %{
+        "lineage" => MyApp.Jobs.GraphSource,
+        "cash" => {MyApp.Account, :balance_by_week, fields: [:week, :balance]},
+        "forecast" =>
+          {MyApp.Account, :projected_balance, fields: [:week, :balance], simulated: true}
+      }
+
+  A module serves the kinds whose `Source` behaviour it implements. `{resource,
+  action, opts}` serves charts and reports on a surface over that resource:
+
+    * `:fields` (required) — the keys of the action's rows that a spec may show.
+      The action's public arguments are those a spec may ask the reader for.
+    * `:simulated`, `:synthetic` — what the rows are, as on a declared chart, which
+      carries the label. Such rows are offered to charts only. A spec has no key
+      for either, nor for `action` or `world`.
+
+  A source that is offered wrongly raises: it is the host's mistake.
+
+  ## The word on an action
+
+  That an action asks first, is drawn in red, shows what it will do, scopes the options
+  of its prompt or runs code of the host is the host's statement, so a spec has no key
+  for `confirm`, `tone`, `effects` or `prompt_options`. With `actions_from:` the host names
+  the declared surface that says it (`AshA2ui.Dynamic.HostActions`):
+
+      AshA2ui.Dynamic.resolve(spec, allowlist: allowlist, actions_from: MyApp.CustomerUI)
+
+  ## Recipes
+
+  A host can offer arrangements under a name (`AshA2ui.Dynamic.Recipe`):
+
+      config :ash_a2ui, :recipes, [AshA2ui.Dynamic.Recipes.Review]
+
+  A spec then names one and says what goes in it (`{"recipe": "review", "bindings": {...}}`).
+  `resolve/2` has the recipe write the spec, and resolves that one. The surface holds it.
 
   ## Serving surfaces safely (the host contract)
 
@@ -93,16 +138,28 @@ defmodule AshA2ui.Dynamic do
       end
   """
 
+  alias AshA2ui.Dynamic.Bounds
   alias AshA2ui.Dynamic.Diff
   alias AshA2ui.Dynamic.Error
+  alias AshA2ui.Dynamic.HostActions
   alias AshA2ui.Dynamic.Parser
   alias AshA2ui.Dynamic.Promoter
+  alias AshA2ui.Dynamic.Recipes
   alias AshA2ui.Dynamic.Serializer
+  alias AshA2ui.Dynamic.Sources
   alias AshA2ui.Dynamic.Surface
   alias AshA2ui.Transformers.InferFields
   alias Spark.Dsl.Extension
 
-  @resolve_opts [:allowlist, :surface_id, :via_allowlist, :imported?]
+  @resolve_opts [
+    :allowlist,
+    :surface_id,
+    :sources,
+    :via_allowlist,
+    :actions_from,
+    :crumbs,
+    :imported?
+  ]
 
   # The cell cap of a composed board; see max_composed_cells/0.
   @max_composed_cells 12
@@ -123,9 +180,26 @@ defmodule AshA2ui.Dynamic do
       unless the host passes this). Via delegates run host code, so — unlike
       declared surfaces, where the delegate is reviewed source — the set of
       callable modules is host configuration, with the same discipline as
-      `:allowlist`. The parser still independently validates that each
-      delegate's module is loaded and exports the function at the applied
-      arity.
+      `:allowlist`. A spec's module is looked up among them by name, and its
+      function among those the module exports at the applied arity.
+    * `:sources` — what the `"source"` of a chart, report, tree, graph,
+      diff, log tail, tape or receipt may name (default: none, so a spec with
+      one of them is refused). See "Sources" in the module documentation.
+    * `:actions_from` — the declared surface that has the word on the actions a
+      spec offers: a module with an `a2ui` section, or several. What its
+      `action` entities say (`confirm`, `tone`, `effects`, `prompt_options`,
+      `via`, the label and the rest) holds here as it does there, and an
+      action that it does not offer is refused. See
+      `AshA2ui.Dynamic.HostActions`. Without it (the default) an action has
+      what its spec says, which has no word for these, and a `page_header`
+      has no buttons: one with `actions` is refused.
+    * `:crumbs` — the breadcrumb of the spec's `page_header`, which are the host's
+      addresses and so never the spec's: a list of maps (or keyword lists) with a
+      `:label` and any of `:href`, `:page` and `:live`, as the DSL's `crumb` takes them.
+      The label is the host's word, translated in the metadata domain as a declared
+      surface's is. A spec without a `page_header` takes none. They are not part of the
+      spec: `to_dsl_source/2` leaves them out, and a promoted surface declares its own.
+      A crumb of another shape raises an `ArgumentError`.
     * `:imported?` — `true` for a spec produced by
       `AshA2ui.Dynamic.Importer.import/1`. Its labels are the declared
       surface's own, which the host's catalog translates, so none is shown
@@ -138,13 +212,32 @@ defmodule AshA2ui.Dynamic do
   def resolve(spec, opts) do
     Keyword.validate!(opts, @resolve_opts)
     allowlist = Keyword.fetch!(opts, :allowlist)
-    via_allowlist = Keyword.get(opts, :via_allowlist, [])
 
+    with {:ok, spec, recipe} <- expand(spec) do
+      case resolve_expanded(spec, allowlist, opts) do
+        {:ok, surface} -> {:ok, %{surface | recipe: recipe}}
+        {:error, errors} -> {:error, Recipes.within(errors, recipe)}
+      end
+    end
+  end
+
+  defp expand(spec) do
+    with :ok <- Bounds.check(spec), do: Recipes.expand(spec)
+  end
+
+  defp resolve_expanded(spec, allowlist, opts) do
     with {:ok, resource} <- spec_resource(spec, allowlist),
          {:ok, title} <- spec_title(spec),
-         {:ok, entities} <- Parser.parse(Map.drop(spec, ["resource", "title"]), allowlist),
-         :ok <- validate_via_allowlist(entities, via_allowlist),
+         {:ok, entities} <-
+           Parser.parse(Map.drop(spec, ["resource", "title"]), allowlist,
+             resource: resource,
+             sources: opts[:sources],
+             via_allowlist: opts[:via_allowlist]
+           ),
          :ok <- require_component(entities),
+         :ok <- header_actions_need_host(entities, opts[:actions_from]),
+         {:ok, entities} <- HostActions.apply(entities, resource, opts[:actions_from]),
+         entities = with_crumbs(entities, opts[:crumbs]),
          surface_id =
            Keyword.get_lazy(opts, :surface_id, fn -> generate_surface_id(resource) end),
          {:ok, dsl_state} <-
@@ -158,6 +251,7 @@ defmodule AshA2ui.Dynamic do
          title: title,
          spec: spec,
          dsl_state: dsl_state,
+         actions_from: opts[:actions_from],
          imported?: Keyword.get(opts, :imported?, false)
        }}
     end
@@ -179,16 +273,19 @@ defmodule AshA2ui.Dynamic do
   """
   @spec build_surface(Surface.t(), keyword) :: [map]
   def build_surface(%Surface{} = surface, opts \\ []) do
-    AshA2ui.Info.build_surface(surface.dsl_state, verbatim(surface, opts))
+    AshA2ui.Info.build_surface(surface.dsl_state, surface_opts(surface, opts))
   end
 
   @doc """
   Builds a data-only refresh (`updateDataModel`) through
   `AshA2ui.Info.build_data_model/2`. Same options as `build_surface/2`.
+
+  Pushed as it is, it starts the surface again and closes what a person has
+  open. `AshA2ui.Refresh.messages/4` makes of it a refresh that does not.
   """
   @spec build_data_model(Surface.t(), keyword) :: map
   def build_data_model(%Surface{} = surface, opts \\ []) do
-    AshA2ui.Info.build_data_model(surface.dsl_state, verbatim(surface, opts))
+    AshA2ui.Info.build_data_model(surface.dsl_state, surface_opts(surface, opts))
   end
 
   @doc """
@@ -202,20 +299,37 @@ defmodule AshA2ui.Dynamic do
   """
   @spec handle_action(Surface.t(), map, keyword) :: {:ok, [map]} | {:error, [map]}
   def handle_action(%Surface{} = surface, action_message, opts \\ []) do
-    AshA2ui.ActionHandler.handle(surface.dsl_state, action_message, verbatim(surface, opts))
+    AshA2ui.ActionHandler.handle(surface.dsl_state, action_message, surface_opts(surface, opts))
   end
 
+  @doc false
   # The text the spec's author wrote is not in any catalog: the translators
   # return it as written, and still translate every other label and string.
   # A spec imported from a declared surface carries the host's own labels,
   # which its catalog holds: nothing in it is verbatim.
-  defp verbatim(%Surface{imported?: true}, opts), do: opts
+  def surface_opts(%Surface{imported?: true}, opts), do: opts
 
-  defp verbatim(%Surface{spec: spec}, opts),
+  def surface_opts(%Surface{spec: spec}, opts),
     do: Keyword.put(opts, :verbatim, MapSet.new(authored_text(spec)))
 
+  # The options whose value is words for a reader, and the maps that hold such words.
+  @texts [
+    "title",
+    "label",
+    "prompt_title",
+    "section",
+    "heading",
+    "eyebrow",
+    "help",
+    "help_label",
+    "description",
+    "expand_label",
+    "note",
+    "empty_text"
+  ]
   @text_maps [
     "labels",
+    "param_placeholders",
     "icon_labels",
     "swimlane_labels",
     "detail_text",
@@ -225,7 +339,7 @@ defmodule AshA2ui.Dynamic do
 
   defp authored_text(%{} = node) do
     Enum.flat_map(node, fn
-      {key, value} when key in ["title", "label", "prompt_title"] and is_binary(value) -> [value]
+      {key, value} when key in @texts and is_binary(value) -> [value]
       {key, %{} = map} when key in @text_maps -> map |> Map.values() |> Enum.filter(&is_binary/1)
       {_key, value} -> authored_text(value)
     end)
@@ -281,7 +395,8 @@ defmodule AshA2ui.Dynamic do
   @doc """
   The human-reviewable change summary between two specs — what a ratifying
   human reads. Accepts spec maps, serialized specs, and `%Surface{}` structs
-  interchangeably.
+  interchangeably. A spec that names a recipe is compared as what the recipe
+  makes of it, and raises an `ArgumentError` when it makes nothing.
 
   The diff is computed at the spec vocabulary level (components, queries and
   their presets, fields, actions, contexts, matched by name; option changes
@@ -291,7 +406,14 @@ defmodule AshA2ui.Dynamic do
   """
   @spec diff(map | String.t() | Surface.t(), map | String.t() | Surface.t()) :: Diff.t()
   def diff(old, new) do
-    Diff.compute(to_spec!(old), to_spec!(new))
+    Diff.compute(expanded!(old), expanded!(new))
+  end
+
+  defp expanded!(given) do
+    case given |> to_spec!() |> expand() do
+      {:ok, spec, _recipe} -> spec
+      {:error, errors} -> raise ArgumentError, Enum.join(Error.messages(errors), "; ")
+    end
   end
 
   @doc """
@@ -302,7 +424,9 @@ defmodule AshA2ui.Dynamic do
 
   The spec is validated through `resolve/2` first; promotion of an invalid
   (or drifted) spec returns its errors. Resolving the generated module
-  produces a surface equivalent to resolving the spec directly.
+  produces a surface equivalent to resolving the spec directly. Of a spec that
+  names a recipe, the source is the whole declaration, under the comment
+  `# recipe: <name>@<fingerprint of the request>`.
 
   ## Options
 
@@ -312,32 +436,53 @@ defmodule AshA2ui.Dynamic do
     * `:surface_id` — the surface id declared in the generated block.
       Defaults to the underscored last segment of `:module` (a promoted
       surface should have a stable id, not a per-resolve `dyn_` one).
-    * `:via_allowlist` — as `resolve/2`; required for specs whose actions
-      declare `via`, since promotion re-resolves the spec first.
+    * `:via_allowlist`, `:sources` — as `resolve/2`; required for specs whose
+      actions declare `via`, or whose components have a source, since promotion
+      re-resolves the spec first.
+    * `:actions_from` — as `resolve/2`; the generated `action` blocks say what
+      that surface says. Of a `%Surface{}` that was resolved with one, it is
+      that one.
   """
   @spec to_dsl_source(map | Surface.t(), keyword) :: {:ok, String.t()} | {:error, [Error.t()]}
   def to_dsl_source(spec_or_surface, opts) do
-    Keyword.validate!(opts, [:module, :allowlist, :surface_id, :via_allowlist])
+    Keyword.validate!(opts, [
+      :module,
+      :allowlist,
+      :surface_id,
+      :sources,
+      :via_allowlist,
+      :actions_from
+    ])
+
     module = Keyword.fetch!(opts, :module)
     allowlist = Keyword.fetch!(opts, :allowlist)
     spec = to_spec!(spec_or_surface)
 
     resolve_opts =
       opts
-      |> Keyword.take([:allowlist, :via_allowlist])
+      |> Keyword.take([:allowlist, :sources, :via_allowlist])
       |> Keyword.put(:surface_id, "promotion_check")
+      |> Keyword.put(:actions_from, opts[:actions_from] || actions_from(spec_or_surface))
 
     with {:ok, surface} <- resolve(spec, resolve_opts) do
       {:ok,
        Promoter.generate(
-         spec,
+         surface.spec,
          module,
          surface.resource,
          allowlist,
-         Keyword.take(opts, [:surface_id])
+         [recipe: recipe_of(spec_or_surface) || surface.recipe, said: HostActions.said(surface)] ++
+           Keyword.take(opts, [:surface_id, :sources])
        )}
     end
   end
+
+  # A surface holds the spec that its recipe made, which names none.
+  defp recipe_of(%Surface{recipe: recipe}), do: recipe
+  defp recipe_of(_spec), do: nil
+
+  defp actions_from(%Surface{actions_from: from}), do: from
+  defp actions_from(_spec), do: nil
 
   defp to_spec!(%Surface{spec: spec}), do: spec
   defp to_spec!(spec) when is_map(spec), do: spec
@@ -377,7 +522,7 @@ defmodule AshA2ui.Dynamic do
 
   def allowlist(named) when is_map(named) do
     Enum.each(named, fn {name, resource} ->
-      unless is_binary(name) and name =~ ~r/^[a-zA-Z][a-zA-Z0-9_]*$/ do
+      unless is_binary(name) and name =~ ~r/\A[a-zA-Z][a-zA-Z0-9_]*\z/ do
         raise ArgumentError, "allowlist name #{inspect(name)} must match ^[a-zA-Z]\\w*$"
       end
 
@@ -484,6 +629,15 @@ defmodule AshA2ui.Dynamic do
   ready to use as an LLM tool parameter schema. `allowlist` constrains the
   `resource` (and context `resource`) enums to the host's allowlisted names.
 
+  With `sources:`, as `resolve/2` takes it, the schema also has the components
+  that read a source, and says what each one offers. Without it they are left
+  out, since a spec with one would be refused.
+
+  When the host offers recipes (`AshA2ui.Dynamic.Recipe`), the schema has `recipe` and
+  `bindings`, with what each recipe is for. `resource` and `components` are then not required
+  by the schema, because a spec that names a recipe has neither. `resolve/2` requires them
+  of every other spec.
+
   With `locale:` (e.g. `"fr"`), the schema description also tells the agent
   to write the spec's text in that language. The agent's text is shown as
   written, in every locale: `build_surface/2`, `build_data_model/2` and
@@ -494,7 +648,40 @@ defmodule AshA2ui.Dynamic do
   """
   @spec spec_schema(%{String.t() => module}) :: map
   def spec_schema(allowlist, opts \\ []) do
-    allowlist |> base_spec_schema() |> localize_schema(Keyword.get(opts, :locale))
+    sources = Sources.new!(opts[:sources] || %{})
+
+    allowlist
+    |> base_spec_schema(sources)
+    |> put_recipes(Recipes.all())
+    |> localize_schema(Keyword.get(opts, :locale))
+  end
+
+  defp put_recipes(schema, recipes) when recipes == %{}, do: schema
+
+  defp put_recipes(schema, recipes) do
+    recipes = recipes |> Map.values() |> Enum.sort_by(& &1.name)
+
+    offered = %{
+      "recipe" => %{
+        "type" => "string",
+        "enum" => Enum.map(recipes, & &1.name),
+        "description" =>
+          "An arrangement to use instead of writing the surface: give it with `bindings` and " <>
+            "nothing else. " <> Enum.map_join(recipes, " ", &"#{&1.name}: #{&1.description}")
+      },
+      "bindings" => %{
+        "type" => "object",
+        "description" => "What the recipe is made with, as it describes."
+      }
+    }
+
+    schema
+    |> Map.delete("required")
+    |> Map.update!("properties", &Map.merge(&1, offered))
+    |> Map.update!(
+      "description",
+      &(&1 <> " Give `resource` and `components`, or else `recipe` and `bindings`.")
+    )
   end
 
   defp localize_schema(schema, nil), do: schema
@@ -518,9 +705,12 @@ defmodule AshA2ui.Dynamic do
       "values exactly as listed."
   end
 
-  defp base_spec_schema(allowlist) do
+  # What a spec calls a part of its own. A name it takes from the resource may end in "?".
+  @own_name %{"type" => "string", "pattern" => "^[a-zA-Z][a-zA-Z0-9_]*$", "maxLength" => 64}
+
+  defp base_spec_schema(allowlist, sources) do
     resource_names = allowlist |> Map.keys() |> Enum.sort()
-    name = %{"type" => "string", "pattern" => "^[a-zA-Z][a-zA-Z0-9_]*$", "maxLength" => 64}
+    name = %{"type" => "string", "pattern" => "^[a-zA-Z][a-zA-Z0-9_]*\\??$", "maxLength" => 64}
     name_list = %{"type" => "array", "items" => name, "maxItems" => 64}
 
     %{
@@ -528,7 +718,9 @@ defmodule AshA2ui.Dynamic do
       "description" =>
         "A declarative A2UI surface spec: components over ONE resource, referencing " <>
           "its attributes and actions by name. The server validates every reference " <>
-          "and builds the actual UI payload.",
+          "and builds the actual UI payload. A key that is not listed is refused, and a " <>
+          "spec has at most #{Bounds.max_values()} values, #{Bounds.max_bytes()} bytes of " <>
+          "text and #{Bounds.max_depth()} levels.",
       "properties" => %{
         "resource" => %{
           "type" => "string",
@@ -544,7 +736,7 @@ defmodule AshA2ui.Dynamic do
           "type" => "array",
           "minItems" => 1,
           "maxItems" => 64,
-          "items" => component_schema(name, name_list, resource_names),
+          "items" => component_schema(name, name_list, resource_names, sources),
           "description" =>
             "The surface's components: usually one table (plus optionally one form). " <>
               "Multiple tables/details need distinguishing names."
@@ -578,25 +770,375 @@ defmodule AshA2ui.Dynamic do
           "description" =>
             "Named record selections (\"pick a user\") that scope tables " <>
               "(context_filter) and detail components. Advanced; omit unless needed."
-        }
+        },
+        "layout" => layout_schema(name_list),
+        "document_pane" => document_pane_schema(name),
+        "page_header" => page_header_schema(name)
       },
       "required" => ["resource", "components"],
       "additionalProperties" => false
     }
   end
 
-  defp component_schema(name, name_list, resource_names) do
+  defp layout_schema(name_list) do
+    %{
+      "type" => "object",
+      "description" =>
+        "Places the surface's components side by side: one or two rows of two or three " <>
+          "columns (with two rows, a row may be one column). Not together with a " <>
+          "document_pane.",
+      "properties" => %{
+        "name" => @own_name,
+        "columns" => %{
+          "type" => "array",
+          "minItems" => 2,
+          "maxItems" => 6,
+          "items" => %{
+            "type" => "object",
+            "properties" => %{
+              "name" => @own_name,
+              "label" => text("The column's tab on a narrow screen (default: its name)."),
+              "row" => %{"type" => "integer", "minimum" => 1, "maximum" => 2},
+              "weight" => %{
+                "type" => "integer",
+                "minimum" => 1,
+                "maximum" => 12,
+                "description" => "The column's share of its row's width."
+              },
+              "min" => %{
+                "type" => "integer",
+                "minimum" => 0,
+                "maximum" => 2000,
+                "description" => "The column's least width, in px."
+              },
+              "expanded" => %{
+                "type" => "boolean",
+                "description" => "true on exactly one column: the one shown wide by default."
+              },
+              "collapse" => %{
+                "type" => "boolean",
+                "description" => "true on a column that hides first when there is no room."
+              },
+              "components" =>
+                Map.put(
+                  name_list,
+                  "description",
+                  "Names of the components in this column, or the kind of an unnamed one. " <>
+                    "Any but a form; each in at most one column."
+                ),
+              "contexts" =>
+                Map.put(name_list, "description", "Contexts whose picker is in this column."),
+              "preset" => %{
+                "type" => "string",
+                "enum" => ["retained_inspector"],
+                "description" =>
+                  "What the column keeps (3.86): retained_inspector keeps its children " <>
+                    "mounted and its box reserved while the record it will show is read. " <>
+                    "It names exactly one context (\"context\") and cannot collapse."
+              },
+              "context" => %{
+                "type" => "string",
+                "description" => "The context a preset column shows."
+              }
+            },
+            "required" => ["name"],
+            "additionalProperties" => false
+          }
+        }
+      },
+      "required" => ["name", "columns"],
+      "additionalProperties" => false
+    }
+  end
+
+  defp page_header_schema(name) do
+    item = %{
+      "type" => "object",
+      "properties" => %{
+        "field" => Map.put(name, "description", "The field whose value is the text."),
+        "tone" =>
+          Map.put(name, "description", "A field that holds the tone (info, success, warning...)."),
+        "icon" => text("Icon name drawn before the text.", 64),
+        "icon_field" => Map.put(name, "description", "A field that holds the icon's name."),
+        "help" => text("A tooltip."),
+        "help_field" => Map.put(name, "description", "A field that holds the tooltip."),
+        "help_label" => text("The accessible name of the tooltip's own mark.")
+      },
+      "required" => ["field"],
+      "additionalProperties" => false
+    }
+
+    list = &%{"type" => "array", "maxItems" => 64, "items" => &1, "description" => &2}
+
+    %{
+      "type" => "object",
+      "description" =>
+        "The heading of a page about one record, read from the record chosen in a context. " <>
+          "It replaces the plain heading with the surface's title.",
+      "properties" => %{
+        "context" => Map.put(name, "description", "The context whose record the page is of."),
+        "title" => Map.put(name, "description", "The field that holds the record's name."),
+        "eyebrow" => text("A small word over the title: what kind of record it is."),
+        "tags" => list.(item, "What state the record is in, under the title."),
+        "meta" => list.(item, "Lines of text after the tags."),
+        "actions" =>
+          list.(
+            %{
+              "type" => "object",
+              "properties" => %{
+                "name" => @own_name,
+                "run" =>
+                  Map.put(
+                    name,
+                    "description",
+                    "An update action, or a generic action that takes the record's id as " <>
+                      "record_id, run with no input."
+                  ),
+                "label" => text("The button's words (default: the action's)."),
+                "visible" =>
+                  Map.put(name, "description", "A boolean field: the button is there while true."),
+                "variant" => %{"type" => "string", "enum" => ~w(primary secondary quiet)},
+                "title" => text("A tooltip on the button.")
+              },
+              "required" => ["name", "run"],
+              "additionalProperties" => false
+            },
+            "Buttons that act on the record."
+          )
+      },
+      "required" => ["context", "title"],
+      "additionalProperties" => false
+    }
+  end
+
+  defp document_pane_schema(name) do
+    %{
+      "type" => "object",
+      "description" =>
+        "Shows the document of a context's record beside the detail that renders it.",
+      "properties" => %{
+        "name" => @own_name,
+        "context" => Map.put(name, "description", "The context whose record has the document."),
+        "source" =>
+          Map.put(
+            name,
+            "description",
+            "The public field of that record that holds the document: a map with a url."
+          ),
+        "regions" =>
+          Map.put(name, "description", "The public field that holds places on its pages."),
+        "shown_when" =>
+          Map.put(
+            name,
+            "description",
+            "A public true/false field of that record: the document is shown at first " <>
+              "where it is true."
+          ),
+        "label" => text("The words on the switch that shows the document."),
+        "description" => text("Words beside the switch.")
+      },
+      "required" => ["name", "context", "source"],
+      "additionalProperties" => false
+    }
+  end
+
+  defp text(description, max_length \\ 120),
+    do: %{"type" => "string", "maxLength" => max_length, "description" => description}
+
+  defp text_map(description) do
+    %{
+      "type" => "object",
+      "additionalProperties" => %{"type" => "string"},
+      "description" => description
+    }
+  end
+
+  defp badge_text_schema,
+    do: text_map(~s(Display text per badge value, e.g. {"true": "Active"}.))
+
+  defp badge_help_schema do
+    text_map(~s(A one-line tooltip per badge value, e.g. {"active": "Currently in force"}.))
+  end
+
+  defp badge_tones_schema do
+    %{
+      "type" => "object",
+      "additionalProperties" => %{
+        "type" => "string",
+        "enum" => Enum.map(AshA2ui.RowLayout.tones(), &Atom.to_string/1)
+      },
+      "description" => "Semantic tone per badge value, e.g. {\"true\": \"success\"}."
+    }
+  end
+
+  defp mark_schema(name, description) do
+    %{
+      "type" => "object",
+      "properties" => %{"calc" => name},
+      "required" => ["calc"],
+      "additionalProperties" => false,
+      "description" => description
+    }
+  end
+
+  defp receipt_schema(name, description) do
+    %{
+      "anyOf" => [
+        %{"type" => "boolean", "enum" => [true]},
+        %{
+          "type" => "object",
+          "properties" => %{"calc" => name},
+          "required" => ["calc"],
+          "additionalProperties" => false
+        }
+      ],
+      "description" => description
+    }
+  end
+
+  # What a component with a source takes besides the rest, when the host has sources.
+  defp source_properties(_name, sources) when sources == %{}, do: %{}
+
+  defp source_properties(name, sources) do
+    row_names = %{"type" => "array", "maxItems" => 64, "items" => name}
+
+    %{
+      "source" => %{
+        "type" => "string",
+        "enum" => sources |> Map.keys() |> Enum.sort(),
+        "description" =>
+          "What a #{Enum.join(Sources.kinds(), ", ")} reads (required on them). " <>
+            Sources.describe(sources)
+      },
+      "type" => %{
+        "type" => "string",
+        "enum" => Enum.map(AshA2ui.Chart.types(), &Atom.to_string/1),
+        "description" => "Charts (required): how the rows are drawn."
+      },
+      "x" => Map.put(name, "description", "Charts (required): the row key of the x axis."),
+      "y" =>
+        Map.put(row_names, "description", "Charts (required): a series per row key, in order."),
+      "band" => %{
+        "type" => "array",
+        "minItems" => 2,
+        "maxItems" => 2,
+        "items" => %{"anyOf" => [%{"type" => "number"}, name]},
+        "description" => "Line charts: a shaded range, two numbers or two row keys."
+      },
+      "rules" =>
+        Map.put(
+          row_names,
+          "description",
+          "Calibration charts: row keys that hold a threshold on the x axis."
+        ),
+      "events" =>
+        Map.put(
+          name,
+          "description",
+          "Line and dots charts: the row key that holds what happened along the x axis."
+        ),
+      "params" =>
+        Map.put(
+          row_names,
+          "description",
+          "Charts and reports: the source's parameters the reader fills in (default: all)."
+        ),
+      "param_placeholders" => text_map("Reports: a placeholder per parameter."),
+      "window" => %{
+        "type" => "object",
+        "properties" => %{
+          "unit" => %{
+            "type" => "string",
+            "enum" => Enum.map(AshA2ui.Tape.units(), &Atom.to_string/1)
+          },
+          "count" => %{
+            "type" => "integer",
+            "minimum" => 1,
+            "maximum" => Parser.max_window_count()
+          }
+        },
+        "required" => ["unit", "count"],
+        "additionalProperties" => false,
+        "description" =>
+          ~s(Tapes: how far back it goes, e.g. {"unit": "hours", "count": 24} ) <>
+            "(default: what the source says)."
+      },
+      "live_end" => %{
+        "type" => "boolean",
+        "description" => "Tapes: whether the end of the window is the present."
+      },
+      "limit" => %{
+        "type" => "integer",
+        "minimum" => 1,
+        "maximum" => AshA2ui.LogTail.max_limit(),
+        "description" => "Log tails: how many lines are kept, the newest ones."
+      },
+      "follow" => %{
+        "type" => "boolean",
+        "description" => "Log tails: whether new lines are shown as they arrive."
+      }
+    }
+  end
+
+  defp component_schema(name, name_list, resource_names, sources) do
+    kinds =
+      ~w(table form detail) ++
+        for(kind <- Sources.kinds(), Sources.names(sources, kind) != [], do: to_string(kind))
+
     %{
       "type" => "object",
       "properties" => %{
         "kind" => %{
           "type" => "string",
-          "enum" => ["table", "form", "detail"],
+          "enum" => kinds,
           "description" =>
             "table renders records of a read action; form renders a create/update form; " <>
-              "detail renders a context's selected record."
+              "detail renders a context's selected record." <>
+              if(sources == %{},
+                do: "",
+                else:
+                  " The others read a source: chart and report show the rows of one, tree " <>
+                    "what is inside what, graph what is connected, diff two sides of one " <>
+                    "thing, log_tail lines as they arrive, tape moments in a window, " <>
+                    "receipt where a value came from."
+              )
         },
-        "name" => Map.put(name, "description", "Distinguishing name (multi-table/detail only)."),
+        "name" => Map.put(name, "description", "Distinguishing name (every kind but a form)."),
+        "label" => text("Heading of the component's section (default: its name)."),
+        "section" =>
+          text("Heading that consecutive components naming the same one are shown under."),
+        "section_note" =>
+          Map.put(
+            name,
+            "description",
+            "Field of the context's record shown under the section's heading."
+          ),
+        "heading" => text("Tables: the header of the table's own card."),
+        "description" => text("Tables: a line under the card's header.", 500),
+        "footer_note" =>
+          Map.put(
+            name,
+            "description",
+            "Tables: field of the context's record shown under the rows."
+          ),
+        "footer_link" => %{
+          "type" => "object",
+          "description" => "Tables: a link under the rows, to a page of this site.",
+          "properties" => %{
+            "href" =>
+              text("An address on this site: it starts with /, # or ?, and has no host.", 2000),
+            "label" => text("The link's words.")
+          },
+          "required" => ["href", "label"],
+          "additionalProperties" => false
+        },
+        "hide_empty" =>
+          Map.put(
+            name_list,
+            "description",
+            "Details and tables: fields left out while the record has no value for them. " <>
+              "Not a table row layout's title."
+          ),
         "fields" =>
           Map.put(
             name_list,
@@ -649,11 +1191,18 @@ defmodule AshA2ui.Dynamic do
           Map.put(
             name,
             "description",
-            "The context a detail component renders (required on detail)."
+            "The context a detail component renders (required on detail), or whose record " <>
+              "a form edits." <>
+              if(sources == %{},
+                do: "",
+                else:
+                  " On a tree or a graph, the context an entry is selected in; on a diff, a " <>
+                    "log_tail or a receipt, the one that selects what is shown."
+              )
           ),
         "display" => %{
           "type" => "string",
-          "enum" => ["list", "board", "calendar", "timeline", "matrix"],
+          "enum" => ~w(list rows cards compact board calendar timeline matrix),
           "description" =>
             "Tables only: \"calendar\" shows the records on a month, week or day " <>
               "grid placed by date_field; it needs date_field and a query (the query " <>
@@ -663,7 +1212,9 @@ defmodule AshA2ui.Dynamic do
               "records oldest first by date_field, each led by its date; it needs " <>
               "date_field. \"matrix\" shows a grid with a row per row_field value, " <>
               "a column per column_field value and cell_field in each cell; it needs " <>
-              "all three. Default \"list\"."
+              ~s(all three. "rows" and "cards" draw each record with its row_layout, ) <>
+              "which they need; \"compact\" is a dense list, for a narrow layout column. " <>
+              "Default \"list\"."
         },
         "date_field" =>
           Map.put(
@@ -673,7 +1224,11 @@ defmodule AshA2ui.Dynamic do
               "each record."
           ),
         "row_field" =>
-          Map.put(name, "description", "Matrix tables: the attribute whose values are the rows."),
+          Map.put(
+            name,
+            "description",
+            "Matrix tables: the attribute whose values are the rows."
+          ),
         "column_field" =>
           Map.put(
             name,
@@ -682,6 +1237,43 @@ defmodule AshA2ui.Dynamic do
           ),
         "cell_field" =>
           Map.put(name, "description", "Matrix tables: the attribute shown in each cell."),
+        "cell_mark" =>
+          mark_schema(
+            name,
+            "Matrix tables: the mark of each cell, whether it is a fact, a suggestion or not " <>
+              "known. Its calc is <cell_field>_mark."
+          ),
+        "cell_evidence" =>
+          mark_schema(
+            name,
+            "Matrix tables: what the evidence for each cell comes to, which decides its mark. " <>
+              "Declare it in place of cell_mark; its calc is <cell_field>_evidence."
+          ),
+        "cell_assurance" =>
+          mark_schema(
+            name,
+            "Matrix tables: how many of five steps each cell has passed. Its calc is " <>
+              "<cell_field>_assurance."
+          ),
+        "cell_disagreement" =>
+          mark_schema(
+            name,
+            "Matrix tables: how far the sources of each cell disagree. Its calc is " <>
+              "<cell_field>_disagreement."
+          ),
+        "cell_receipt" =>
+          mark_schema(
+            name,
+            "Matrix tables: a button in each cell that opens its receipt, for a surface with " <>
+              "a receipt component. Its calc is the field that holds the address."
+          ),
+        "cell_sign" => %{
+          "type" => "string",
+          "enum" => ["yes_no"],
+          "description" =>
+            "Matrix tables: draws each cell as a tick or a cross. Declare it where cell_field " <>
+              "is a boolean. It goes with a cell_mark or a cell_evidence, or without."
+        },
         "end_date_field" =>
           Map.put(
             name,
@@ -711,7 +1303,11 @@ defmodule AshA2ui.Dynamic do
               "picked by a field's value.",
           "properties" => %{
             "label_from" =>
-              Map.put(name, "description", "Field whose value picks the row's label and variant."),
+              Map.put(
+                name,
+                "description",
+                "Field whose value picks the row's label and variant."
+              ),
             "labels" => %{
               "type" => "object",
               "additionalProperties" => %{"type" => "string", "maxLength" => 60},
@@ -744,25 +1340,55 @@ defmodule AshA2ui.Dynamic do
           "properties" => %{
             "title" => Map.put(name, "description", "Field rendered as the card heading."),
             "badge" => Map.put(name, "description", "Field rendered as a status badge."),
-            "badge_text" => %{
-              "type" => "object",
-              "additionalProperties" => %{"type" => "string"},
-              "description" => "Display text per badge value, e.g. {\"true\": \"Active\"}."
-            },
-            "badge_tones" => %{
-              "type" => "object",
-              "additionalProperties" => %{
-                "type" => "string",
-                "enum" => Enum.map(AshA2ui.RowLayout.tones(), &Atom.to_string/1)
-              },
-              "description" => "Semantic tone per badge value, e.g. {\"true\": \"success\"}."
-            },
-            "badge_help" => %{
-              "type" => "object",
-              "additionalProperties" => %{"type" => "string"},
-              "description" =>
-                "A one-line tooltip per badge value, e.g. {\"active\": \"Currently in force\"}."
-            },
+            "badge_text" => badge_text_schema(),
+            "badge_tones" => badge_tones_schema(),
+            "badge_help" => badge_help_schema(),
+            "trailing" =>
+              Map.put(name_list, "description", "Fields at the end of the row, right-aligned."),
+            "expand" =>
+              Map.put(name_list, "description", "Fields shown only when the row is opened."),
+            "expand_label" => text("The words on what opens the expand fields."),
+            "leading" =>
+              Map.put(name, "description", "Field drawn before the title as a short code."),
+            "group_by" =>
+              Map.put(
+                name,
+                "description",
+                "Field whose value heads a group of consecutive rows; sort by it."
+              ),
+            "group_subtitle" =>
+              Map.put(name, "description", "Field drawn under the group's header."),
+            "group_icon" => text("Icon name for the group headers.", 64),
+            "receipt" =>
+              receipt_schema(
+                name,
+                "A button that opens the receipt of the record, for a surface with a " <>
+                  "receipt component. true reads the address from <title>_receipt."
+              ),
+            "mark" =>
+              mark_schema(
+                name,
+                "The mark of the record's title, whether it is a fact, a suggestion or not " <>
+                  "known. Its calc is <title>_mark."
+              ),
+            "evidence" =>
+              mark_schema(
+                name,
+                "What the evidence for the record's title comes to, which decides its mark. " <>
+                  "Declare it in place of mark; its calc is <title>_evidence."
+              ),
+            "assurance" =>
+              mark_schema(
+                name,
+                "How many of five steps the record's title has passed. Its calc is " <>
+                  "<title>_assurance."
+              ),
+            "disagreement" =>
+              mark_schema(
+                name,
+                "How far the sources of the record's title disagree. Its calc is " <>
+                  "<title>_disagreement."
+              ),
             "meta" =>
               Map.put(
                 name_list,
@@ -788,7 +1414,11 @@ defmodule AshA2ui.Dynamic do
               "subtitle" =>
                 Map.put(name, "description", "Field drawn as a second line under the value."),
               "icon" =>
-                Map.put(name, "description", "Field whose value picks an icon before the value."),
+                Map.put(
+                  name,
+                  "description",
+                  "Field whose value picks an icon before the value."
+                ),
               "icon_names" => %{
                 "type" => "object",
                 "additionalProperties" => %{
@@ -862,7 +1492,7 @@ defmodule AshA2ui.Dynamic do
           "items" => %{
             "type" => "object",
             "properties" => %{
-              "name" => name,
+              "name" => @own_name,
               "label" => %{"type" => "string"},
               "columns" => %{"type" => "integer", "minimum" => 1, "maximum" => 6},
               "fields" => name_list
@@ -1014,13 +1644,14 @@ defmodule AshA2ui.Dynamic do
       "required" => ["kind"],
       "additionalProperties" => false
     }
+    |> Map.update!("properties", &Map.merge(&1, source_properties(name, sources)))
   end
 
   defp query_schema(name, name_list) do
     %{
       "type" => "object",
       "properties" => %{
-        "name" => name,
+        "name" => @own_name,
         "search_fields" => %{
           "type" => "array",
           "maxItems" => 64,
@@ -1065,7 +1696,7 @@ defmodule AshA2ui.Dynamic do
           "items" => %{
             "type" => "object",
             "properties" => %{
-              "name" => name,
+              "name" => @own_name,
               "filter" => %{
                 "type" => "object",
                 "description" =>
@@ -1179,7 +1810,81 @@ defmodule AshA2ui.Dynamic do
             name,
             "description",
             "Destination attribute labelling each link (relationship links only)."
-          )
+          ),
+        "link_url" =>
+          Map.put(
+            name,
+            "description",
+            "Public field of the same resource that holds this cell's address."
+          ),
+        "download" => %{
+          "type" => "boolean",
+          "description" => "With link_url: the link downloads its address."
+        },
+        "pairs" => %{
+          "type" => "boolean",
+          "description" => "The value is a list of {term, value} maps, drawn as labeled rows."
+        },
+        "steps" => %{
+          "type" => "boolean",
+          "description" => "Details: the value is a list of {label, state} steps, drawn as them."
+        },
+        "review" =>
+          Map.put(
+            name,
+            "description",
+            "Public field that says how this value was filled in: a map with a state."
+          ),
+        "receipt" =>
+          receipt_schema(
+            name,
+            "A button that opens the receipt of this value, for a surface with a receipt " <>
+              "component. true reads the address from <field>_receipt."
+          ),
+        "mark" =>
+          mark_schema(
+            name,
+            "The mark of this value, whether it is a fact, a suggestion or not known. Declare " <>
+              "it on every field whose resource has a public <field>_mark; its calc is that one."
+          ),
+        "evidence" =>
+          mark_schema(
+            name,
+            "What the evidence for this value comes to, which decides its mark. Declare it in " <>
+              "place of mark on every field whose resource has a public <field>_evidence; its " <>
+              "calc is that one."
+          ),
+        "assurance" =>
+          mark_schema(
+            name,
+            "How many of five steps this value has passed. Declare it on every field whose " <>
+              "resource has a public <field>_assurance; its calc is that one."
+          ),
+        "disagreement" =>
+          mark_schema(
+            name,
+            "How far the sources of this value disagree. Declare it on every field whose " <>
+              "resource has a public <field>_disagreement; its calc is that one."
+          ),
+        "field_action" =>
+          Map.put(name, "description", "Update action offered as a button beside the field."),
+        "field_action_visible" =>
+          Map.put(
+            name,
+            "description",
+            "Public field that says, per record, whether field_action is offered."
+          ),
+        "note" => text("Details: a few words beside the label, how the value came to be."),
+        "hide_label" => %{
+          "type" => "boolean",
+          "description" =>
+            "Details: true draws the value without its label, which a screen reader still gets. " <>
+              "For a value that says what it is."
+        },
+        "empty_text" => text("What is shown when the record has no value."),
+        "badge_text" => badge_text_schema(),
+        "badge_tones" => badge_tones_schema(),
+        "badge_help" => badge_help_schema()
       },
       "required" => ["name"],
       "additionalProperties" => false
@@ -1198,6 +1903,7 @@ defmodule AshA2ui.Dynamic do
             "Button text for the action (row, bulk and prompt buttons); defaults to the " <>
               "humanized action name."
         },
+        "icon" => text("Icon name drawn on the button.", 64),
         "refreshes" =>
           Map.put(
             name_list,
@@ -1211,6 +1917,33 @@ defmodule AshA2ui.Dynamic do
             "Action arguments/accepts collected in a modal prompt before invoking (row actions only)."
           ),
         "prompt_title" => %{"type" => "string", "maxLength" => 120},
+        "optimistic" => %{
+          "description" =>
+            "What the browser shows the moment the row action dispatches (3.86), before the " <>
+              ~s|server answers: "remove" takes the row out of its list; {"set": <field>, | <>
+              "\"from\": <prompt field>} moves it to the lane whose section value is the typed " <>
+              "prompt field's value. The answer replaces the overlay; a failure restores the " <>
+              "row and shows why beside it (\"on_failure\").",
+          oneOf: [
+            %{"type" => "string", "enum" => ["remove"]},
+            %{
+              "type" => "object",
+              "properties" => %{
+                "set" => %{"type" => "string", "maxLength" => 120},
+                "from" => %{"type" => "string", "maxLength" => 120}
+              },
+              "required" => ["set", "from"],
+              "additionalProperties" => false
+            }
+          ]
+        },
+        "on_failure" => %{
+          "type" => "string",
+          "enum" => ["restore"],
+          "description" =>
+            "Required with \"optimistic\": restore drops the overlay when the call fails — " <>
+              "the row returns — and the error is shown next to the row."
+        },
         "visible_when" => %{
           "type" => "object",
           "description" =>
@@ -1253,7 +1986,7 @@ defmodule AshA2ui.Dynamic do
     %{
       "type" => "object",
       "properties" => %{
-        "name" => name,
+        "name" => @own_name,
         "resource" => %{"type" => "string", "enum" => resource_names},
         "label" => %{"type" => "string", "maxLength" => 120},
         "option_label" => name,
@@ -1302,7 +2035,7 @@ defmodule AshA2ui.Dynamic do
   defp spec_title(spec) do
     case Map.get(spec, "title") do
       nil -> {:ok, nil}
-      title when is_binary(title) -> {:ok, title}
+      title when is_binary(title) -> Parser.words(title, "title")
       _other -> {:error, [Error.new("title", "title must be a string")]}
     end
   end
@@ -1315,35 +2048,56 @@ defmodule AshA2ui.Dynamic do
     end
   end
 
-  # The RCE guard for spec-carried `via` delegations: a via MFA runs host
-  # code at action time, so the callable modules are host configuration —
-  # the same trust boundary as the resource allowlist. (The parser has
-  # already validated the delegate exists; this decides whether the host
-  # permits calling it.)
-  defp validate_via_allowlist(entities, via_allowlist) do
-    entities
-    |> Enum.filter(&is_struct(&1, AshA2ui.Action))
-    |> Enum.with_index()
-    |> Enum.flat_map(fn
-      {%AshA2ui.Action{via: nil}, _index} ->
-        []
+  # A button of the page header is a way to run an action that a host's check of a
+  # spec's row actions does not see, and it cannot ask first. So it is only offered
+  # where the host has named the surface that has the word on it.
+  defp header_actions_need_host(entities, nil) do
+    case Enum.find(entities, &match?(%AshA2ui.PageHeader{actions: [_ | _]}, &1)) do
+      nil ->
+        :ok
 
-      {%AshA2ui.Action{via: {module, _function, _args}}, index} ->
-        if module in via_allowlist do
-          []
-        else
-          [
-            Error.new(
-              "actions[#{index}].via",
-              "module #{inspect(module)} is not in the resolve's :via_allowlist — " <>
-                "via delegates run host code, so the callable modules are host configuration"
-            )
-          ]
-        end
+      _header ->
+        {:error,
+         [
+           Error.new(
+             "page_header.actions",
+             "the buttons of a page header are offered only where the host names the " <>
+               "surface that has the word on its actions (`actions_from:`)"
+           )
+         ]}
+    end
+  end
+
+  defp header_actions_need_host(_entities, _from), do: :ok
+
+  # The host's breadcrumb for the spec's page header (`:crumbs` of resolve/2).
+  defp with_crumbs(entities, nil), do: entities
+
+  defp with_crumbs(entities, crumbs) when is_list(crumbs) do
+    crumbs = Enum.map(crumbs, &crumb!/1)
+
+    Enum.map(entities, fn
+      %AshA2ui.PageHeader{} = header -> %{header | crumbs: crumbs}
+      entity -> entity
     end)
-    |> case do
-      [] -> :ok
-      errors -> {:error, errors}
+  end
+
+  defp with_crumbs(_entities, crumbs),
+    do: raise(ArgumentError, "`:crumbs` must be a list, got: #{inspect(crumbs)}")
+
+  defp crumb!(crumb) do
+    with true <- is_list(crumb) or is_map(crumb),
+         [] <- Enum.map(crumb, &elem(&1, 0)) -- [:label, :href, :page, :live],
+         %{label: label, href: href, page: page, live: live}
+         when is_binary(label) and label != "" and (is_nil(href) or is_binary(href)) and
+                is_atom(page) and live in [nil, :navigate, :patch] <-
+           Map.merge(%{label: nil, href: nil, page: nil, live: nil}, Map.new(crumb)) do
+      %AshA2ui.PageHeader.Crumb{label: label, href: href, page: page, live: live}
+    else
+      _other ->
+        raise ArgumentError,
+              "a crumb takes a :label (a string) and any of :href (a string), :page (an atom) " <>
+                "and :live (:navigate or :patch), got: #{inspect(crumb)}"
     end
   end
 

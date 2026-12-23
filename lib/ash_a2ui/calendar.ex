@@ -115,11 +115,10 @@ defmodule AshA2ui.Calendar do
   text, in the calendar time zone).
   """
 
-  import Ash.Expr
-
   require Ash.Query
 
   alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.ReaderQuery
   alias Spark.Dsl.Verifier
 
   @marks_limit 1_000
@@ -381,7 +380,7 @@ defmodule AshA2ui.Calendar do
   """
   @spec time_zone() :: String.t()
   def time_zone do
-    case Application.get_env(:ash_a2ui, :calendar_time_zone, "Etc/UTC") do
+    case ScopedEnv.get_env(:ash_a2ui, :calendar_time_zone, "Etc/UTC") do
       zone when is_binary(zone) ->
         zone
 
@@ -711,7 +710,10 @@ defmodule AshA2ui.Calendar do
     from_bound = bound(config.start_kind, from, :from, zone)
     to_bound = bound(config.start_kind, to, :to, zone)
 
-    Ash.Query.filter(query, ^ref(start) >= ^from_bound and ^ref(start) <= ^to_bound)
+    Ash.Query.filter(
+      query,
+      ^ReaderQuery.ref(start) >= ^from_bound and ^ReaderQuery.ref(start) <= ^to_bound
+    )
   end
 
   def filter(query, config, {from, to}) do
@@ -730,12 +732,14 @@ defmodule AshA2ui.Calendar do
     if config.end_kind == :date do
       Ash.Query.filter(
         query,
-        ^ref(start) <= ^start_to and (^ref(finish) >= ^end_from or ^ref(start) >= ^start_from)
+        ^ReaderQuery.ref(start) <= ^start_to and
+          (^ReaderQuery.ref(finish) >= ^end_from or ^ReaderQuery.ref(start) >= ^start_from)
       )
     else
       Ash.Query.filter(
         query,
-        ^ref(start) <= ^start_to and (^ref(finish) > ^end_from or ^ref(start) >= ^start_from)
+        ^ReaderQuery.ref(start) <= ^start_to and
+          (^ReaderQuery.ref(finish) > ^end_from or ^ReaderQuery.ref(start) >= ^start_from)
       )
     end
   end

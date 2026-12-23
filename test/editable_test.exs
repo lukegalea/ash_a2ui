@@ -283,14 +283,13 @@ defmodule AshA2ui.EditableVerifierTest do
   Compile-time failure tests for `AshA2ui.Verifiers.VerifyEditable`.
   """
 
-  # Not async: capture_io(:stderr) captures a global device.
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   test "editable on a component that is neither a table nor a detail does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule FormEditable do
           @moduledoc false
           use AshA2ui.Standalone
@@ -314,7 +313,7 @@ defmodule AshA2ui.EditableVerifierTest do
 
   test "editable combined with row_layout does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule EditableCardRows do
           @moduledoc false
           use AshA2ui.Standalone
@@ -342,7 +341,7 @@ defmodule AshA2ui.EditableVerifierTest do
 
   test "editable fields outside the table's fields do not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule EditableUnknownField do
           @moduledoc false
           use AshA2ui.Standalone
@@ -366,7 +365,7 @@ defmodule AshA2ui.EditableVerifierTest do
 
   test "editable fields not accepted by the update action do not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule EditableUnacceptedField do
           @moduledoc false
           use AshA2ui.Standalone
@@ -391,7 +390,7 @@ defmodule AshA2ui.EditableVerifierTest do
 
   test "an unknown editable update_action does not compile cleanly" do
     result =
-      capture_io(:stderr, fn ->
+      Warnings.capture(fn ->
         defmodule EditableUnknownAction do
           @moduledoc false
           use AshA2ui.Standalone

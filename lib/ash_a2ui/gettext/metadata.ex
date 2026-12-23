@@ -16,6 +16,7 @@ defmodule AshA2ui.Gettext.Metadata do
   `ash_a2ui.pot` and are not collected.
 
   Labels that only a record selects (an enum's choice labels, the `icon_labels`,
+  `tag_labels`,
   `detail_text`, `badge_text`, `badge_help` and primary action `labels` of a
   row, a column's `caption_text`, a query's empty states) are collected from their declarations, every value once.
   A canvas registry (`AshA2ui.Canvas.Registry`) is collected by building its
@@ -25,6 +26,7 @@ defmodule AshA2ui.Gettext.Metadata do
   records are record data, not metadata.
   """
 
+  alias AshA2ui.Experience
   alias AshA2ui.L10n
   alias AshA2ui.Label
   alias AshA2ui.ResolvedView
@@ -92,6 +94,12 @@ defmodule AshA2ui.Gettext.Metadata do
       Enum.each(view.reports, &collect_report(&1, view.l10n))
       Enum.each(view.details, &collect_detail(&1, view))
       Enum.each(view.document_panes, &collect_document_pane(&1, view.l10n))
+      Enum.each(view.editable_documents, &collect_editable_document(&1, view))
+      collect_mark_words(view)
+      collect_value_words(view)
+      collect_form(view)
+      collect_flow_progress(view.flow_progress, view.l10n)
+      collect_step_bar(view.step_bar, view.l10n)
     end
 
     drain([]) |> Enum.reverse() |> Enum.uniq()
@@ -103,6 +111,40 @@ defmodule AshA2ui.Gettext.Metadata do
     for %{kind: :resource, id: id} <-
           registry |> AshA2ui.Canvas.build_graph(opts) |> Map.fetch!(:nodes) |> Map.values() do
       AshA2ui.Canvas.resolve(id, [registry: registry] ++ opts)
+    end
+  end
+
+  # What a surface calls a mark is written with the record that has it.
+  defp collect_mark_words(view) do
+    for {_name, %{mark_words: [_ | _] = words}} <- Enum.sort(view.fields),
+        {_mark, said} <- words,
+        word <- if(is_list(said), do: Keyword.values(said), else: [said]),
+        do: Label.translate(view.l10n, word)
+  end
+
+  # So are the names of the steps of an assurance, and the words of a matrix's signs.
+  defp collect_value_words(view) do
+    for {_name, %{assurance_steps: names}} <- Enum.sort(view.fields),
+        name <- names,
+        do: Label.translate(view.l10n, name)
+
+    for %{matrix: %{sign_words: [_ | _]} = config} <- view.tables,
+        do: AshA2ui.Matrix.sign_words(config, view.l10n)
+  end
+
+  # A form's submit words and a context form's heading are written to the
+  # task panel when it opens, never by a render without records; its
+  # success words show only once its action's result picks one.
+  defp collect_form(view) do
+    case Enum.find(view.components, &(&1.name == :form)) do
+      nil ->
+        :ok
+
+      form ->
+        if view.form_context, do: Experience.panel_state(:edit, view, nil)
+        if form.submit_label, do: Label.translate(view.l10n, form.submit_label)
+        for {_value, text} <- form.success_messages, do: Label.translate(view.l10n, text)
+        :ok
     end
   end
 
@@ -162,6 +204,89 @@ defmodule AshA2ui.Gettext.Metadata do
     AshA2ui.DocumentPane.description(pane, l10n)
   end
 
+  # An editable document's words: only the admin catalog draws it, and its
+  # field and column labels are written to the data model with a render, so
+  # the basic encoder run above never translates them. Where a value came
+  # from (the source's `filled`) is the host's data, not a declaration.
+  # 3.40: a carried document's words are its `from`'s, collected there;
+  # only its own secondary action is this surface's.
+  defp collect_editable_document(%{carried: %{}} = document, view) do
+    action = document.secondary_action
+    if action, do: Label.translate(view.l10n, action.label)
+  end
+
+  defp collect_editable_document(document, view) do
+    l10n = view.l10n
+    AshA2ui.EditableDocument.label(document, l10n)
+
+    declared =
+      [document.hint, document.submit_label, document.success_message] ++
+        [document.pending_status, document.pending_status_one] ++
+        confirm_texts(document.confirm_pending) ++
+        submit_state_texts(document) ++
+        leave_texts(document.leave_guard) ++
+        [document.first_pending_label, document.filled_help, document.missing_help] ++
+        secondary_texts(document.secondary_action) ++
+        [document.next_step && document.next_step.label] ++
+        Enum.flat_map(document.rows, &[&1.total_label || "Total", &1.total_note, &1.add_label])
+
+    for text <- declared, is_binary(text), do: Label.translate(l10n, text)
+
+    # An `argument` entity's texts were translated when the view resolved.
+    for field <- document.fields, do: AshA2ui.EditableDocument.value_label(view, field)
+
+    for rows <- document.rows,
+        column <- rows.columns,
+        do: AshA2ui.EditableDocument.column_label(view, rows, column)
+
+    for rows <- document.rows, do: Label.resolve(l10n, rows.label, rows.name)
+  end
+
+  defp submit_state_texts(document) do
+    working = document.submit_working || %{title: nil, body: nil}
+    failed = document.submit_failed || %{title: nil, body: nil, retry_label: nil, back_label: nil}
+
+    [working.title, working.body, failed.title, failed.body, failed.retry_label] ++
+      [failed.back_label, document.validation_message]
+  end
+
+  defp secondary_texts(nil), do: []
+  defp secondary_texts(action), do: [action.label | Keyword.values(action.labels)]
+
+  defp leave_texts(nil), do: []
+
+  defp leave_texts(guard),
+    do: [guard.title, guard.body, guard.keep_label, guard.discard_label]
+
+  defp confirm_texts(nil), do: []
+
+  defp confirm_texts(confirm),
+    do: [
+      confirm.title,
+      confirm.title_one,
+      confirm.body,
+      confirm.body_one,
+      confirm.confirm_label,
+      confirm.cancel_label
+    ]
+
+  # A flow's words: only the admin catalog draws its flowProgress, and its
+  # steps are written to the data model, so the basic encoder run above
+  # never translates the list's accessible name.
+  defp collect_flow_progress(nil, _l10n), do: :ok
+
+  defp collect_flow_progress(flow, l10n) do
+    AshA2ui.FlowProgress.component(flow, l10n)
+    AshA2ui.FlowProgress.value(flow, %{}, l10n)
+    AshA2ui.FlowProgress.top_bar(flow, l10n)
+  end
+
+  # A step bar's words (3.37): only the admin catalog draws it.
+  defp collect_step_bar(nil, _l10n), do: :ok
+
+  defp collect_step_bar(bar, l10n),
+    do: AshA2ui.StepBar.component(bar, l10n, fn _action -> %{} end)
+
   # A detail card's badge fields: their texts and help show only once a record
   # selects them, like a row layout's badge.
   defp collect_detail(detail, view) do
@@ -172,8 +297,11 @@ defmodule AshA2ui.Gettext.Metadata do
         text <- AshA2ui.ReviewSummary.texts(summary),
         do: Label.translate(view.l10n, text)
 
-    # Only the admin catalog shows the placeholder, so the basic encoder run
-    # above never translates it.
+    # Only the admin catalog shows the words for no record and the placeholder,
+    # so the basic encoder run above never translates them.
+    with text when is_binary(text) <- detail.component.no_record_text,
+         do: Label.translate(view.l10n, text)
+
     for name <- detail.fields,
         %{empty_text: text} when is_binary(text) <- [view.fields[name]],
         do: Label.translate(view.l10n, text)
@@ -210,8 +338,19 @@ defmodule AshA2ui.Gettext.Metadata do
           not Keyword.has_key?(column.icon_labels, value),
           do: Label.humanize(value)
 
+    # A tag's words: its declared labels, and the humanized values it
+    # colours without naming.
+    tag_labels = Map.get(column, :tag_labels, [])
+
+    unlabeled_tags =
+      for {value, _tone} <- Map.get(column, :tag_tones, []),
+          not Keyword.has_key?(tag_labels, value),
+          do: Label.humanize(value)
+
     Enum.reject(help, &is_nil/1) ++
-      Keyword.values(column.icon_labels) ++ Keyword.values(column.detail_text) ++ unlabeled
+      Keyword.values(column.icon_labels) ++
+      Keyword.values(column.detail_text) ++
+      unlabeled ++ Keyword.values(tag_labels) ++ unlabeled_tags
   end
 
   defp layout_texts(nil, _resource), do: []
@@ -258,8 +397,10 @@ defmodule AshA2ui.Gettext.Metadata do
           text != "",
           do: text
 
+    table_labels = for preset <- query.presets, preset.table_label, do: preset.table_label
+
     Enum.reject([query.search_placeholder, clear_action(query)], &is_nil/1) ++
-      Keyword.values(query.filter_hints) ++ state_texts
+      Keyword.values(query.filter_hints) ++ state_texts ++ table_labels
   end
 
   defp clear_action(%{no_results_state: nil}), do: nil

@@ -48,6 +48,7 @@ import {cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {dirname, join, resolve} from "node:path";
 import {spawn} from "node:child_process";
+import {copyPage} from "./import_map.mjs";
 
 const probeDir = dirname(fileURLToPath(import.meta.url));
 const repoPrivJs = resolve(probeDir, "..");
@@ -88,7 +89,7 @@ async function serve() {
   symlinkSync(repoPrivJs, join(root, "catalog"), "dir");
   mkdirSync(join(root, "fixtures"), {recursive: true});
   cpSync(join(probeDir, "fixtures"), join(root, "fixtures"), {recursive: true});
-  cpSync(join(probeDir, "picker_probe.html"), join(root, "picker_probe.html"));
+  copyPage(probeDir, root, "picker_probe.html", nodeModules);
 
   const server = spawn("python3", ["-m", "http.server", String(port), "--directory", root], {
     stdio: "ignore",
@@ -135,10 +136,8 @@ async function pickerColumn(page, id) {
       ? {
           found: true,
           picker: !!column.picker,
-          comboboxInput: !!column.shadowRoot?.querySelector(".combobox-input"),
-          shadowTags: column.shadowRoot
-            ? [...column.shadowRoot.querySelectorAll("*")].map((el) => el.tagName.toLowerCase())
-            : [],
+          comboboxInput: !!(column.shadowRoot ?? column).querySelector(".combobox-input"),
+          shadowTags: [...(column.shadowRoot ?? column).querySelectorAll("*")].map((el) => el.tagName.toLowerCase()),
         }
       : {found: false};
   }, id);
@@ -399,7 +398,7 @@ async function main() {
       walk(document);
       return {
         choicepicker: !!picker,
-        nativeSelect: picker ? !!picker.shadowRoot.querySelector("select") : false,
+        nativeSelect: picker ? !!(picker.shadowRoot ?? picker).querySelector("select") : false,
         combobox,
         pickerColumnUpgraded: (() => {
           const columns = [];
@@ -421,18 +420,19 @@ async function main() {
   await check("regression: the native select sets /form/author_id on change", async () => {
     // Fill the static options the way an updateComponents message would.
     await page.evaluate(async () => {
+      // The components come inline in createSurface; the select is sent again with options.
       const boot = await (await fetch("./fixtures/post_payload.json")).json();
       for (const message of boot.messages) {
-        if (!message.updateComponents) continue;
-        for (const component of message.updateComponents.components) {
-          if (component.id === "form_input_author_id") {
-            component.options = [
-              {label: "Ada Lovelace", value: "11111111-1111-1111-1111-111111111111"},
-              {label: "Grace Hopper", value: "22222222-2222-2222-2222-222222222222"},
-            ];
-          }
-        }
-        window.__feed([message]);
+        const holder = message.createSurface ?? message.updateComponents;
+        const component = holder?.components?.find((candidate) => candidate.id === "form_input_author_id");
+        if (!component) continue;
+        component.options = [
+          {label: "Ada Lovelace", value: "11111111-1111-1111-1111-111111111111"},
+          {label: "Grace Hopper", value: "22222222-2222-2222-2222-222222222222"},
+        ];
+        window.__feed([
+          {version: message.version, updateComponents: {surfaceId: window.__surfaceId, components: [component]}},
+        ]);
         break;
       }
     });

@@ -54,7 +54,9 @@ export const AshA2uiShell = {
   updated() {
     if (this.isOpen()) {
       const input = this.input()
-      if (input && document.activeElement !== input) input.focus()
+      // A button of the shell keeps the focus that the person gave it.
+      const held = document.activeElement
+      if (input && held !== input && !(held && held.matches("button") && this.el.contains(held))) input.focus()
       if (input && this.pending !== null) this.flushPending(input)
       const active = this.el.querySelector('[data-shell-item][aria-selected="true"]')
       if (active && active.scrollIntoView) active.scrollIntoView({block: "nearest"})

@@ -5,7 +5,7 @@ defmodule AshA2ui.Board.BoardActionHandlerTest do
   every lane), and a lane's own scope cannot be widened by a client query.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 

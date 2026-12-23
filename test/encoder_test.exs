@@ -15,7 +15,7 @@ defmodule AshA2ui.EncoderTest do
       snake_case).
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
   import AshA2ui.Test.Surface
@@ -513,8 +513,8 @@ defmodule AshA2ui.EncoderTest do
       assert_valid_agent_message(message)
 
       assert [row] = data_model(message)["records"]
-      assert row["name"] == "unsupported type: UnsupportedValue"
-      assert row["count"] == "unsupported type: tuple"
+      assert row["name"] == "Not shown"
+      assert row["count"] == "Not shown"
     end
 
     test "structs WITH a Jason implementation keep it (no placeholder)" do

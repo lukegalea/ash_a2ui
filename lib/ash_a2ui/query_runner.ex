@@ -22,8 +22,12 @@ defmodule AshA2ui.QueryRunner do
         "ranges" => %{"inserted_at" => %{"from" => "", "to" => ""}},
                                                             # only when the query declares range_filters
         "preset" => "pending",                              # only when the query declares presets
+        "tableLabel" => "Pending orders",                   # only when its presets declare table_label
         "autoApply" => %{"debounceMs" => 300},              # only on apply_on_change queries
         "facets" => %{"status" => %{"open" => 3}},          # only with facet_counts
+        "presetCounts" => %{"open" => 12, "closed" => 40},  # only with preset_counts
+        "presetLabels" => %{"open" => "Open (12)", "closed" => "Closed (40)"},
+                                                            # only with preset_counts
         "options" => %{"supplier" => [%{"label" => _, "value" => _}]},
                                                             # only with path_filters
         "sort" => %{"field" => "name", "dir" => "asc"},     # or nil when unsorted
@@ -76,9 +80,31 @@ defmodule AshA2ui.QueryRunner do
   faceted filter is one `Ash.aggregate/3` call. A field of the resource
   (a filter, or a path filter naming one field) is one `list` aggregate of
   its values, tallied per option, so its expression is written into the
-  statement once however many options it has; a to-many path filter is one
-  filtered `count` per option. A failing count leaves the filter's facets
-  empty rather than failing the read.
+  statement once however many options it has; a path through a
+  relationship is one read of each record's related values. A failing count
+  leaves the filter's facets empty rather than failing the read.
+
+  ## Preset counts
+
+  With `preset_counts`, `"presetCounts"` holds per preset the count of
+  records under that preset (its `filter`, or its `read_action`) in place
+  of the selected one, with search, ranges, every filter, the scope and the
+  calendar window applied. A preset with a `calendar_anchor` that is not the
+  selected one is counted in the window choosing it would show. Each preset
+  is one `Ash.count/2`, as the actor, except the selected one, whose count
+  is the read's `totalCount`.
+  A count that fails, or a data layer that cannot count, leaves its preset
+  out rather than failing the read. `"presetLabels"` holds each preset's
+  label with its count after it, or the plain label where there is no count
+  (`"Open (12)"`, `"Mine"`): what a picker that cannot leave out a missing
+  count binds (the basic catalog's).
+
+  ## Fields the reader may not see
+
+  A field a field policy hides from the reader is `nil` to everything above:
+  a condition on it finds nothing, a sort on it gives no order, and its
+  values are neither options nor counted. A related record the reader may
+  not read is not there (`AshA2ui.ReaderQuery`).
 
   ## Calendar windows
 
@@ -106,8 +132,10 @@ defmodule AshA2ui.QueryRunner do
 
   alias Ash.Query.Aggregate
   alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.ReaderQuery
   alias AshA2ui.ResolvedView
   alias AshA2ui.Verifiers.VerifyQueries
+  alias AshA2ui.World
 
   @typedoc """
   Validated query parameters, safe to execute. Each `ranges` entry is a
@@ -143,6 +171,10 @@ defmodule AshA2ui.QueryRunner do
   never passed through. Page is clamped to >= 1 and page size to
   `1..max_page_size`. Unknown keys inside `"query"` (such as the echoed
   `totalCount`/`hasMore`) are ignored.
+
+  The `"sort"` of the state is an echo too: the query's own `default_sort`
+  (its first field, in its direction) is read as no request (`sort: nil`),
+  so the default need not be `sortable`.
   """
   @spec parse(ResolvedView.t(), map) :: {:ok, params} | {:error, String.t()}
   def parse(%{query: nil}, _context) do
@@ -258,10 +290,36 @@ defmodule AshA2ui.QueryRunner do
     |> put_window_state(params)
     |> put_auto_apply_state(query)
     |> put_controls_hidden(query, params)
+    |> put_table_label(query, params, l10n)
     |> put_facets_state(query)
+    |> put_preset_counts_state(query, l10n)
     |> put_options_state(query)
     |> put_empty_state(query, params, l10n)
     |> put_applied_page_size(query, params)
+  end
+
+  @doc false
+  # The state of a read that failed (AshA2ui.ReadErrors): what was asked for, and nothing counted. Where the query
+  # has words for no records it says that the records could not be read.
+  @spec unread_state(AshA2ui.Query.t(), params, AshA2ui.L10n.t()) :: map
+  def unread_state(query, params, l10n) do
+    state =
+      query
+      |> state(params, nil, false, l10n)
+      |> Map.put("totalText", AshA2ui.Board.unknown_total(l10n))
+
+    if is_map_key(state, "emptyState") do
+      said = %{
+        "title" => "",
+        "message" => AshA2ui.ReadErrors.text(l10n),
+        "icon" => "",
+        "clear" => false
+      }
+
+      %{state | "emptyState" => said}
+    else
+      state
+    end
   end
 
   # "controlsHidden" exists only on queries with a `hide_controls` preset:
@@ -270,6 +328,23 @@ defmodule AshA2ui.QueryRunner do
     if Enum.any?(query.presets, &Map.get(&1, :hide_controls, false)) do
       preset = preset_entity(query, params.preset)
       Map.put(state, "controlsHidden", !!(preset && Map.get(preset, :hide_controls, false)))
+    else
+      state
+    end
+  end
+
+  # "tableLabel" exists only on queries whose presets name the table: the
+  # selected preset's `table_label`, translated. The table's accessible name
+  # (and the basic heading) bind to it, so the name follows the preset.
+  defp put_table_label(state, query, params, l10n) do
+    if AshA2ui.Query.table_labels?(query) do
+      label =
+        case preset_entity(query, params.preset) do
+          %{table_label: text} when is_binary(text) -> AshA2ui.Label.translate(l10n, text)
+          _none -> ""
+        end
+
+      Map.put(state, "tableLabel", label)
     else
       state
     end
@@ -347,6 +422,20 @@ defmodule AshA2ui.QueryRunner do
       [] -> state
       names -> Map.put(state, "facets", Map.new(names, &{to_string(&1), %{}}))
     end
+  end
+
+  # "presetCounts" and "presetLabels" exist only on queries that declare
+  # preset_counts; run/5 fills them, a state built without a read holds no
+  # count and the plain labels.
+  defp put_preset_counts_state(state, %{preset_counts: true} = query, l10n),
+    do: put_preset_counts(state, query, %{}, l10n)
+
+  defp put_preset_counts_state(state, _query, _l10n), do: state
+
+  defp put_preset_counts(state, query, counts, l10n) do
+    state
+    |> Map.put("presetCounts", counts)
+    |> Map.put("presetLabels", AshA2ui.Query.counted_preset_labels(query, counts, l10n))
   end
 
   defp put_options_state(state, %{path_filters: []}), do: state
@@ -430,6 +519,7 @@ defmodule AshA2ui.QueryRunner do
         ) ::
           {:ok, [Ash.Resource.record()], map} | {:error, term}
   def run(view, params, ash_opts, scope \\ [], l10n \\ nil) do
+    ash_opts = World.for_component(ash_opts, view)
     query = view.query
     calendar = Map.get(view, :calendar)
     params = with_window(params, view)
@@ -455,8 +545,9 @@ defmodule AshA2ui.QueryRunner do
 
     paged =
       windowed
-      |> Ash.Query.sort(effective_sort ++ tiebreaker(view.resource, effective_sort))
-      |> Ash.Query.load(view.loads)
+      |> ReaderQuery.sort(effective_sort)
+      |> Ash.Query.sort(tiebreaker(view.resource, effective_sort))
+      |> World.load(view.loads, ash_opts)
       |> Ash.Query.limit(params.page_size + 1)
       |> Ash.Query.offset((params.page - 1) * params.page_size)
 
@@ -464,14 +555,16 @@ defmodule AshA2ui.QueryRunner do
          has_more = length(rows) > params.page_size,
          records = Enum.take(rows, params.page_size),
          {:ok, marks} <- window_marks(filtered, calendar, params, records, has_more) do
-      options = path_filter_options(base, query)
+      options = path_filter_options(base, query, ash_opts)
 
       state =
         query
-        |> state(params, total_count(windowed), has_more, l10n)
+        |> state(params, nil, has_more, l10n)
+        |> put_total(view, windowed, params, length(records), l10n)
         |> put_marks(marks)
         |> put_path_options(options)
-        |> put_facets(facets(base, query, params, calendar, options))
+        |> put_facets(facets(base, query, params, calendar, options, ash_opts))
+        |> count_presets(view, params, {scope, calendar, l10n}, ash_opts)
         |> put_empty_total(base)
 
       {:ok, records, state}
@@ -536,64 +629,163 @@ defmodule AshA2ui.QueryRunner do
   defp put_facets(state, facets) when facets == %{}, do: state
   defp put_facets(state, facets), do: Map.put(state, "facets", facets)
 
+  # --- preset counts ------------------------------------------------------------
+
+  # Each preset's count: the table's read under that preset (its filter, or
+  # its read_action) in place of the selected one, with the context scope,
+  # filters, ranges, search and calendar window applied. The selected preset's
+  # count is the read's own total, where the table counted it. A count that
+  # fails leaves its preset out, as a failing facet leaves its counts empty,
+  # and that preset's label says no count.
+  defp count_presets(
+         state,
+         %{query: %{preset_counts: true} = query} = view,
+         params,
+         {scope, calendar, l10n},
+         ash_opts
+       ) do
+    total = own_total(state, view)
+
+    counts =
+      Enum.reduce(query.presets, %{}, fn preset, counts ->
+        count =
+          if total != nil and preset.name == params.preset,
+            do: total,
+            else: count_preset(view, params, preset, {scope, calendar}, ash_opts)
+
+        if count, do: Map.put(counts, to_string(preset.name), count), else: counts
+      end)
+
+    put_preset_counts(state, query, counts, l10n)
+  end
+
+  defp count_presets(state, _view, _params, _scope, _ash_opts), do: state
+
+  # The read's total when it is this table's own count (`put_total/6`), not a
+  # board's `counts_source`, which may count otherwise; nil when there is none.
+  defp own_total(%{"totalCount" => total}, view)
+       when is_integer(total) and not is_map_key(view, :source_total),
+       do: total
+
+  defp own_total(_state, _view), do: nil
+
+  defp count_preset(view, params, preset, {scope, calendar}, ash_opts) do
+    query = view.query
+
+    view
+    |> preset_read(%{params | preset: preset.name}, ash_opts)
+    |> AshA2ui.ContextRunner.apply_scope(scope)
+    |> apply_filters(query, params.filters)
+    |> apply_ranges(params.ranges)
+    |> apply_search(query, params.search)
+    |> apply_window(calendar, counted_window(params, calendar, preset))
+    |> total_count()
+  end
+
+  # Choosing a preset with a `calendar_anchor` moves the window to the one
+  # holding today plus its anchor (`AshA2ui.Calendar.parse_window/4`), of the
+  # size shown: such a preset that is not the selected one is counted in the
+  # window it would show. Every other preset is counted in the window shown.
+  defp counted_window(
+         %{preset: selected, window: %{granularity: granularity}} = params,
+         %{} = calendar,
+         %{name: name, calendar_anchor: days} = preset
+       )
+       when is_integer(days) and name != selected do
+    window =
+      calendar
+      |> Map.put(:granularity, granularity)
+      |> AshA2ui.Calendar.default_window(nil, preset)
+
+    %{params | window: window}
+  end
+
+  defp counted_window(params, _calendar, _preset), do: params
+
   # --- path filter options and facets ------------------------------------------
 
   # The distinct non-nil values of each path filter's field over the table's
   # read (preset, actor, tenant, context scope), sorted. One aggregate per
   # path filter: a `list` aggregate of the field (or, through a relationship
   # path, of each record's related values).
-  defp path_filter_options(_base, %{path_filters: []}), do: %{}
+  defp path_filter_options(_base, %{path_filters: []}, _ash_opts), do: %{}
 
-  defp path_filter_options(base, query) do
+  defp path_filter_options(base, query, ash_opts) do
     Map.new(query.path_filters, fn {name, target} ->
-      {name, distinct_values(base, target)}
+      {name, distinct_values(base, target, ash_opts)}
     end)
   end
 
-  defp distinct_values(base, field) when is_atom(field) do
-    case Ash.aggregate(base, {:values, :list, field: field, uniq?: true}) do
+  defp distinct_values(base, field, _ash_opts) when is_atom(field) do
+    case base
+         |> with_visible(field)
+         |> Ash.aggregate({:values, :list, field: field, uniq?: true}) do
       {:ok, %{values: values}} -> sorted_values(values)
       {:error, _error} -> []
     end
   end
 
-  # `Ash.Query.aggregate/5` is specced for one relationship, so a path's
-  # aggregate is built the way it builds one (over the related resource's
-  # primary read) and loaded.
-  defp distinct_values(base, path) do
-    {relationships, [attribute]} = Enum.split(path, -1)
-    base = Ash.Query.new(base)
-    related = ResourceInfo.related(base.resource, relationships)
-    related_read = ResourceInfo.primary_action!(related, :read).name
-
-    with {:ok, aggregate} <-
-           Aggregate.new(base.resource, :a2ui_path_values, :list,
-             path: relationships,
-             field: attribute,
-             uniq?: true,
-             query: Ash.Query.for_read(related, related_read)
-           ),
-         {:ok, records} <- base |> Ash.Query.select([]) |> Ash.Query.load(aggregate) |> Ash.read() do
-      records
-      |> Enum.flat_map(&(&1.aggregates[:a2ui_path_values] || []))
-      |> sorted_values()
-    else
+  defp distinct_values(base, path, ash_opts) do
+    case related_values(base, path, ash_opts) do
+      {:ok, values} -> values |> Enum.concat() |> sorted_values()
       {:error, _error} -> []
     end
   end
+
+  # Each record's distinct values at the end of `path`, of the related records
+  # and fields the reader may see.
+  #
+  # `Ash.Query.aggregate/5` is specced for one relationship, so a path's
+  # aggregate is built the way it builds one (over the related resource's
+  # primary read) and loaded.
+  # In a world the related read is the world's, so it is told who reads, as the
+  # provider expects of every read.
+  defp related_values(query, path, ash_opts) do
+    related_opts =
+      if World.of(ash_opts),
+        do: Keyword.take(ash_opts, [:actor, :tenant, :as_of, :world]),
+        else: []
+
+    {relationships, [attribute]} = Enum.split(path, -1)
+    query = Ash.Query.new(query)
+    related = ResourceInfo.related(query.resource, relationships)
+    related_read = ResourceInfo.primary_action!(related, :read).name
+
+    values = related |> World.for_read(related_read, %{}, related_opts) |> with_visible(attribute)
+
+    with {:ok, aggregate} <-
+           Aggregate.new(query.resource, :a2ui_path_values, :list,
+             path: relationships,
+             field: attribute,
+             uniq?: true,
+             join_filters: World.join_filters(query.resource, relationships, ash_opts),
+             query: values
+           ),
+         {:ok, records} <-
+           query |> Ash.Query.select([]) |> Ash.Query.load(aggregate) |> Ash.read() do
+      {:ok, Enum.map(records, &(&1.aggregates[:a2ui_path_values] || []))}
+    end
+  end
+
+  # The records whose `field` has a value the reader may see. A list
+  # aggregate answers with the values themselves, and its own field is not
+  # checked record by record, nor on a related resource; a filter on it is.
+  defp with_visible(query, field),
+    do: Ash.Query.filter(query, not is_nil(^ReaderQuery.ref(field)))
 
   defp sorted_values(values) do
     values |> List.wrap() |> Enum.reject(&is_nil/1) |> Enum.uniq() |> Enum.sort()
   end
 
-  defp facets(base, query, params, calendar, options) do
+  defp facets(base, query, params, calendar, options, ash_opts) do
     case AshA2ui.Query.faceted_filters(query) do
       [] ->
         %{}
 
       names ->
         Map.new(names, fn name ->
-          {to_string(name), facet_counts(base, query, params, calendar, options, name)}
+          {to_string(name),
+           facet_counts(base, query, params, calendar, {options, ash_opts}, name)}
         end)
     end
   end
@@ -601,7 +793,7 @@ defmodule AshA2ui.QueryRunner do
   # One filter's counts: the read with every other filter (and search,
   # ranges, window) applied, then counted per option value in one aggregate
   # call (`count_options/4`). Groups sum their leaves.
-  defp facet_counts(base, query, params, calendar, options, name) do
+  defp facet_counts(base, query, params, calendar, {options, ash_opts}, name) do
     others = Enum.reject(params.filters, fn {filter, _value} -> filter == name end)
 
     counted =
@@ -613,7 +805,7 @@ defmodule AshA2ui.QueryRunner do
 
     values = facet_values(counted.resource, query, options, name)
 
-    case values != [] && count_options(counted, query, name, values) do
+    case values != [] && count_options(counted, query, name, values, ash_opts) do
       {:ok, leaf_counts} -> Map.merge(leaf_counts, group_counts(query, name, leaf_counts))
       _none_or_error -> %{}
     end
@@ -624,29 +816,59 @@ defmodule AshA2ui.QueryRunner do
   # here: the field is written into the statement once. A calculation can
   # compile to a large expression, and a filtered count per option repeats
   # it once per option (a 12-option filter over an 18 KB calculation made
-  # one 177 KB statement). A to-many path counts records with a related
-  # value among the option's, so it keeps one filtered count per option.
-  defp count_options(counted, query, name, values) do
-    case listed_field(counted.resource, query, name) do
-      nil -> count_each_option(counted, query, name, values)
-      field -> tally_values(counted, field, values)
+  # one 177 KB statement). A path through a relationship is tallied from each
+  # record's related values, which are the ones the reader may see; Ash does
+  # not ask that of the filter of a count.
+  defp count_options(counted, query, name, values, ash_opts) do
+    field = own_field(query, name)
+
+    cond do
+      field == nil ->
+        tally_related(counted, query.path_filters[name], values, ash_opts)
+
+      tallied_type?(field_type(counted.resource, field) |> elem(0)) ->
+        tally_values(counted, field, values)
+
+      true ->
+        count_each_option(with_visible(counted, field), field, values)
     end
   end
 
   defp tally_values(counted, field, values) do
     with {:ok, %{a2ui_facet_values: found}} <-
-           Ash.aggregate(counted, [{:a2ui_facet_values, :list, field: field}]) do
-      tally = Enum.frequencies_by(found, &stringify/1)
-      {:ok, Map.new(values, &{stringify(&1), Map.get(tally, stringify(&1), 0)})}
+           counted
+           |> with_visible(field)
+           |> Ash.aggregate([{:a2ui_facet_values, :list, field: field}]) do
+      {:ok, tally(found, values)}
     end
   end
 
-  defp count_each_option(counted, query, name, values) do
+  # A record counts once for an option, however many related records have it.
+  defp tally_related(counted, path, values, ash_opts) do
+    with {:ok, found} <- related_values(counted, path, ash_opts) do
+      {:ok,
+       found
+       |> Enum.flat_map(&Enum.uniq_by(&1, fn value -> comparable(value) end))
+       |> tally(values)}
+    end
+  end
+
+  defp tally(found, values) do
+    tally = Enum.frequencies_by(found, &comparable/1)
+    Map.new(values, &{stringify(&1), Map.get(tally, comparable(&1), 0)})
+  end
+
+  # Case-insensitive text is one value however it is written, as it is to the
+  # filter.
+  defp comparable(%Ash.CiString{} = value), do: Ash.CiString.to_comparable_string(value)
+  defp comparable(value), do: stringify(value)
+
+  defp count_each_option(counted, field, values) do
     aggregates =
       values
       |> Enum.with_index()
       |> Enum.map(fn {value, index} ->
-        {facet_key(index), :count, query: [filter: filter_condition(query, name, value)]}
+        {facet_key(index), :count, query: [filter: expr(^ref(field) == ^value)]}
       end)
 
     with {:ok, counts} <- Ash.aggregate(counted, aggregates) do
@@ -657,21 +879,19 @@ defmodule AshA2ui.QueryRunner do
     end
   end
 
-  # The resource's own field a faceted filter compares, when its values can
-  # be tallied in Elixir exactly as the filter compares them: not an array
-  # (the filter compares whole arrays) and not case-insensitive text (the
-  # filter folds case, a tally would not).
-  defp listed_field(resource, query, name) do
-    field =
-      case Keyword.get(query.path_filters, name) do
-        nil -> name
-        field when is_atom(field) -> field
-        _path -> nil
-      end
-
-    if field && tallied_type?(field_type(resource, field) |> elem(0)), do: field
+  # The resource's own field a filter compares; `nil` for one behind a
+  # relationship.
+  defp own_field(query, name) do
+    case Keyword.get(query.path_filters, name) do
+      nil -> name
+      field when is_atom(field) -> field
+      _path -> nil
+    end
   end
 
+  # Whether a field's values can be tallied in Elixir exactly as the filter
+  # compares them: not an array (the filter compares whole arrays) and not
+  # case-insensitive text (the filter folds case).
   defp tallied_type?({:array, _inner}), do: false
 
   defp tallied_type?(type) do
@@ -734,10 +954,12 @@ defmodule AshA2ui.QueryRunner do
 
     # A related table reads a resource that may live in another domain.
     ash_opts =
-      Keyword.put(ash_opts, :domain, ResourceInfo.domain(view.resource) || ash_opts[:domain])
+      ash_opts
+      |> Keyword.put(:domain, ResourceInfo.domain(view.resource) || ash_opts[:domain])
+      |> World.for_component(view)
 
     view.resource
-    |> Ash.Query.for_read(read_action(view, preset), %{}, ash_opts)
+    |> World.for_read(read_action(view, preset), %{}, ash_opts)
     |> apply_preset(preset)
   end
 
@@ -1026,6 +1248,9 @@ defmodule AshA2ui.QueryRunner do
         dir = Map.get(sort, "dir", "asc")
 
         cond do
+          default_sort?(query, field, dir) ->
+            {:ok, nil}
+
           is_nil(allowlisted(query.sortable, field)) ->
             {:error,
              "Sort field #{inspect(field)} is not allowlisted: it is not declared in the " <>
@@ -1042,6 +1267,16 @@ defmodule AshA2ui.QueryRunner do
         {:error, ~s(Malformed query action: "sort" must be a {"field", "dir"} map or null.)}
     end
   end
+
+  # The state a client is given names the sort its rows were read in, and the
+  # client sends that state back. The query's own default, word for word, is
+  # therefore no request: it is read as the whole `default_sort` (the state
+  # names only its first field), which need not be `sortable`. Any other
+  # field or direction is the client's and has to be.
+  defp default_sort?(%{default_sort: [{default, default_dir} | _rest]}, field, dir),
+    do: field == to_string(default) and dir == to_string(default_dir)
+
+  defp default_sort?(_query, _field, _dir), do: false
 
   # Precedence: a literal "page" in the context wins (the Apply button resets
   # to page 1), then "pageDelta" relative to the state's page (prev/next
@@ -1104,13 +1339,13 @@ defmodule AshA2ui.QueryRunner do
   defp apply_preset(query, %{filter: conditions}) when is_list(conditions) do
     Enum.reduce(conditions, query, fn
       {field, nil}, query ->
-        Ash.Query.filter(query, is_nil(^ref(field)))
+        Ash.Query.filter(query, is_nil(^ReaderQuery.ref(field)))
 
       {field, values}, query when is_list(values) ->
-        Ash.Query.filter(query, ^ref(field) in ^values)
+        Ash.Query.filter(query, ^ReaderQuery.ref(field) in ^values)
 
       {field, value}, query ->
-        Ash.Query.filter(query, ^ref(field) == ^value)
+        Ash.Query.filter(query, ^ReaderQuery.ref(field) == ^value)
     end)
   end
 
@@ -1118,34 +1353,23 @@ defmodule AshA2ui.QueryRunner do
 
   defp apply_filters(ash_query, ui_query, filters) do
     Enum.reduce(filters, ash_query, fn {name, value}, ash_query ->
-      Ash.Query.filter(ash_query, ^filter_condition(ui_query, name, value))
+      ReaderQuery.filter(ash_query, filter_condition(ash_query, ui_query, name, value))
     end)
   end
 
   # A filter's condition: equality (membership for a list) on the field, on
   # a path filter's single field, or on the terminal attribute through a
   # path filter's relationship path (any related value matches).
-  defp filter_condition(ui_query, name, value) do
-    target = filter_ref(ui_query, name)
-
-    if is_list(value),
-      do: expr(^target in ^value),
-      else: expr(^target == ^value)
+  defp filter_condition(ash_query, ui_query, name, value) do
+    World.related(ash_query, filter_path(ui_query, name), fn target ->
+      if is_list(value),
+        do: expr(^target in ^value),
+        else: expr(^target == ^value)
+    end)
   end
 
-  defp filter_ref(ui_query, name) do
-    case Keyword.get(ui_query.path_filters, name) do
-      nil ->
-        ref(name)
-
-      field when is_atom(field) ->
-        ref(field)
-
-      path ->
-        {relationships, [attribute]} = Enum.split(path, -1)
-        ref(relationships, attribute)
-    end
-  end
+  defp filter_path(ui_query, name),
+    do: ui_query.path_filters |> Keyword.get(name, name) |> List.wrap()
 
   defp apply_ranges(query, ranges) do
     Enum.reduce(ranges, query, fn range, query ->
@@ -1158,10 +1382,10 @@ defmodule AshA2ui.QueryRunner do
   defp apply_range_bound(query, _field, _op, nil), do: query
 
   defp apply_range_bound(query, field, :>=, value),
-    do: Ash.Query.filter(query, ^ref(field) >= ^value)
+    do: Ash.Query.filter(query, ^ReaderQuery.ref(field) >= ^value)
 
   defp apply_range_bound(query, field, :<=, value),
-    do: Ash.Query.filter(query, ^ref(field) <= ^value)
+    do: Ash.Query.filter(query, ^ReaderQuery.ref(field) <= ^value)
 
   defp apply_search(query, _ui_query, ""), do: query
 
@@ -1170,23 +1394,17 @@ defmodule AshA2ui.QueryRunner do
 
     condition =
       ui_query.search_fields
-      |> Enum.map(&search_condition(&1, ci_search))
+      |> Enum.map(&search_condition(query, &1, ci_search))
       |> Enum.reduce(&expr(^&2 or ^&1))
 
-    Ash.Query.filter(query, ^condition)
+    ReaderQuery.filter(query, condition)
   end
 
   # A plain attribute matches directly; a relationship path references the
   # terminal attribute through the path (Ash data layers apply exists
   # semantics to to-many paths in filters).
-  defp search_condition(field, ci_search) when is_atom(field) do
-    expr(contains(^ref(field), ^ci_search))
-  end
-
-  defp search_condition(path, ci_search) when is_list(path) do
-    {relationship_path, [attribute]} = Enum.split(path, -1)
-    expr(contains(^ref(relationship_path, attribute), ^ci_search))
-  end
+  defp search_condition(query, field, ci_search),
+    do: World.related(query, List.wrap(field), &expr(contains(^&1, ^ci_search)))
 
   defp effective_sort(query, params) do
     case params.sort do
@@ -1202,6 +1420,44 @@ defmodule AshA2ui.QueryRunner do
     |> ResourceInfo.primary_key()
     |> Enum.reject(&(&1 in sorted_fields))
     |> Enum.map(&{&1, :asc})
+  end
+
+  # The total is this query's own count, except on a cell whose board's
+  # `counts_source` was asked for it (`AshA2ui.Board.Counts.put_totals/5`).
+  # What the source did not say is said in words ("totalText"), and so is a
+  # count below the rows just read, which cannot be right.
+  defp put_total(state, %{source_total: total}, _windowed, params, row_count, l10n) do
+    seen = if row_count == 0, do: 0, else: (params.page - 1) * params.page_size + row_count
+
+    case total do
+      {:known, count} when count >= seen ->
+        %{state | "totalCount" => count}
+
+      _not_known ->
+        Map.put(state, "totalText", AshA2ui.Board.unknown_total(l10n))
+    end
+  end
+
+  defp put_total(state, _view, windowed, _params, _row_count, _l10n),
+    do: %{state | "totalCount" => total_count(windowed)}
+
+  @doc false
+  # The number of rows `run/5` would count for `params`, without reading a
+  # page: `{:ok, count}`, or `:error` when the data layer cannot count.
+  @spec count(ResolvedView.table(), params, keyword, [{atom, term}]) ::
+          {:ok, non_neg_integer} | :error
+  def count(table, params, ash_opts, scope) do
+    table
+    |> preset_read(params, ash_opts)
+    |> AshA2ui.ContextRunner.apply_scope(scope)
+    |> apply_filters(table.query, params.filters)
+    |> apply_ranges(params.ranges)
+    |> apply_search(table.query, params.search)
+    |> total_count()
+    |> case do
+      nil -> :error
+      count -> {:ok, count}
+    end
   end
 
   defp total_count(filtered_query) do

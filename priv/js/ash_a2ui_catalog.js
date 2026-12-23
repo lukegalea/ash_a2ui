@@ -50,9 +50,9 @@
  *     Button also honours `apply_on_change` queries: their Apply button
  *     hides and sends its own envelope as the controls change — see
  *     "Apply on change" below.
- *   - **Row** → `<ash-a2ui-row>`: renders as upstream, except that a
- *     table's query controls Row wraps (the basic Row has no wrap
- *     property).
+ *   - **Row** → `<ash-a2ui-row>`: renders as upstream, except that a Row
+ *     whose line is wider than the Row goes on in another line (the
+ *     basic Row has no wrap property). See "Rows that do not fit" below.
  *   - **Modal** → `<ash-a2ui-modal>`: the stock Modal closes only through
  *     its × button, so a row-action prompt stayed open (its fields
  *     cleared) after a successful Confirm. The override closes the dialog
@@ -118,6 +118,8 @@ const BUTTON_TAG = "ash-a2ui-button";
 const ROW_TAG = "ash-a2ui-row";
 const MODAL_TAG = "ash-a2ui-modal";
 const TEXTFIELD_TAG = "ash-a2ui-textfield";
+const CHECKBOX_TAG = "ash-a2ui-checkbox";
+const DATETIMEINPUT_TAG = "ash-a2ui-datetimeinput";
 
 /**
  * Builds the merged catalog. See the module docs for the `deps` contract.
@@ -156,6 +158,8 @@ export function createAshA2uiCatalog(deps) {
     ["Button", BUTTON_TAG],
     ["Row", ROW_TAG],
     ["TextField", TEXTFIELD_TAG],
+    ["CheckBox", CHECKBOX_TAG],
+    ["DateTimeInput", DATETIMEINPUT_TAG],
   ]) {
     const api = basicCatalog.components.get(type);
     if (api && customElements.get(tag)) overrides.set(type, retagged(api, tag));
@@ -275,7 +279,7 @@ export function dispatchActionSpec(
 function defineChoicePickerElement({A2uiLitElement, A2uiController, ChoicePickerApi, lit}) {
   if (customElements.get(CHOICEPICKER_TAG)) return;
 
-  const {html, css, nothing} = lit;
+  const {html, css, nothing, repeat} = lit;
 
   class AshA2uiChoicePickerElement extends A2uiLitElement {
     /**
@@ -436,6 +440,11 @@ function defineChoicePickerElement({A2uiLitElement, A2uiController, ChoicePicker
         this.style.removeProperty("flex");
       }
     }
+
+    updated(changedProperties) {
+      super.updated(changedProperties);
+      markField(this);
+    }
   }
 
   customElements.define(CHOICEPICKER_TAG, AshA2uiChoicePickerElement);
@@ -537,6 +546,71 @@ function componentIdOf(element) {
   }
 }
 
+// The name inside a component's id. An id is an identifier, so the encoder writes a character of a name that an
+// identifier cannot hold as `_x<hex>_` (`AshA2ui.ComponentId`); this reads it back.
+function nameInId(id) {
+  return id.replace(/_x([0-9A-F]+)_/g, (_mark, hex) => String.fromCodePoint(parseInt(hex, 16)));
+}
+
+// Whether a reference link's button has a record to open and a text to show. It sits in the row template, so every
+// row has one: a row whose reference is empty, or leads to a record the reader may not see, has no `_links` entry, and
+// a record without a label has no text. Both are data, so both are followed. A button whose surface is not bound is
+// not the encoder's, and opens what it says.
+function referenceOf(element) {
+  const {dataContext, componentModel} = element.context;
+  const surface = componentActionSpec(componentModel)?.context.surface;
+  if (bindingPath(surface) === null) return {opens: true, words: true};
+  const text = dataContext.surface.componentsModel.get(childRefId(componentModel.properties.child))?.properties.text;
+
+  const watched = element._a2uiReference;
+  if (watched?.dataContext !== dataContext || watched.surface !== surface || watched.text !== text) {
+    unwatchReference(element);
+    const follow = (value) => dataContext.subscribeDynamicValue(value, () => element.requestUpdate());
+    element._a2uiReference = {dataContext, surface, text, values: [follow(surface), follow(text)]};
+  }
+  const [opens, words] = element._a2uiReference.values.map(({value}) => String(value ?? ""));
+  // A card's title is a Markdown heading: its marks are no words.
+  return {opens: opens !== "", words: words.replace(/^#+ /, "").trim() !== ""};
+}
+
+function unwatchReference(element) {
+  for (const subscription of element._a2uiReference?.values ?? []) subscription.unsubscribe();
+  element._a2uiReference = null;
+}
+
+// The tone of a basic Button (the encoder's `put_button_tone/2`): an action
+// that refuses, removes or stops says so in the component's own metadata,
+// `@metadata: {extensions: {ash_a2ui: {tone: "danger"}}}`, where the
+// specification lets a vendor add what its schema does not have. A renderer
+// that does not read it draws the button in its variant.
+function buttonTone(element) {
+  return element.extensions?.ash_a2ui?.tone;
+}
+
+// A moment or a day that the encoder wants written as the admin dataGrid writes it
+// (`format: "datetime"` in the component's metadata, where a button has its tone): its
+// words, and whether it heads a card. Null for every other Text, and for what a cell
+// may say in place of a date.
+const MOMENT = /^(#{1,6} )?(\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}\S*)?)$/;
+
+function momentIn(element, props) {
+  if (element.extensions?.ash_a2ui?.format !== "datetime") return null;
+  const found = MOMENT.exec(String(props.text ?? "").trim());
+  return found && {heading: Boolean(found[1]), words: momentWords(found[2])};
+}
+
+/**
+ * An ISO 8601 moment, or a day, in the reader's language and time zone. The words are those of `formatDisplayValue` in
+ * ash_admin_tokens.js, which this file cannot import: it has no imports, so that a host can bundle it alone.
+ */
+export function momentWords(text) {
+  const day = !text.includes("T");
+  // A day is no moment: it is read at local midnight, the zone that it is written in.
+  const date = new Date(day ? `${text}T00:00` : text);
+  if (Number.isNaN(date.getTime())) return text;
+  return new Intl.DateTimeFormat(undefined, day ? {dateStyle: "medium"} : {dateStyle: "medium", timeStyle: "short"}).format(date);
+}
+
 // Selection attributes, for tools that find a table's rows and row actions
 // by identity rather than by text (see AshA2ui.Manifest). The basic
 // composition's rows are Cards with no row semantics, so a role cannot find
@@ -583,23 +657,97 @@ function unmarkRecordRow(element) {
 
 // A row action's button (`row_action_<action>_button`, with the table's
 // suffix; not the prompt's confirm or search buttons) carries
-// `data-a2ui-action`, the name of the action it invokes or prompts for.
+// `data-a2ui-action`, the name of the action it invokes or prompts for. The
+// buttons that open and submit the record task panel carry the event they
+// send, as the admin grid's row controls do: the create button
+// `start_create`, a row's View `view_record` and Edit `start_edit`, and the
+// form's submit `submit_form`.
+const FORM_CONTROL_EVENTS = new Set(["start_create", "view_record", "start_edit", "submit_form"]);
+
 function markRowAction(element) {
   const id = componentIdOf(element);
   let name = null;
-  if (/(^|_)row_action_.*_button$/.test(id) && !id.endsWith("_confirm_button") && !id.includes("_prompt_")) {
-    try {
-      const action = componentActionSpec(element.context?.componentModel)?.context?.action;
+  try {
+    const spec = componentActionSpec(element.context?.componentModel);
+    if (/(^|_)row_action_.*_button$/.test(id) && !id.endsWith("_confirm_button") && !id.includes("_prompt_")) {
+      const action = spec?.context?.action;
       if (typeof action === "string" && action !== "") name = action;
-    } catch {
-      // No component model yet.
+    } else if (FORM_CONTROL_EVENTS.has(spec?.name)) {
+      name = spec.name;
     }
+  } catch {
+    // No component model yet.
   }
   if (name === null) {
     element.removeAttribute("data-a2ui-action");
   } else {
     element.setAttribute("data-a2ui-action", name);
   }
+}
+
+/**
+ * Marks an input with `data-a2ui-field`: the absolute data-model path its
+ * `value` binds (`/form/<field>`, `/prompt/values/<action>/<field>`,
+ * `/query/search`, ...), so a tool finds a form field, a prompt field or a
+ * search box by what it edits (see AshA2ui.Manifest). An input bound to a
+ * row-relative path, or to no path, carries none. Shared with
+ * `createAshAdminCatalog`, whose inputs carry it too.
+ */
+export function markField(element) {
+  let path = null;
+  try {
+    path = bindingPath(element.context?.componentModel?.properties?.value);
+  } catch {
+    // No component model yet.
+  }
+  if (typeof path === "string" && path.startsWith("/")) {
+    element.setAttribute("data-a2ui-field", path);
+  } else {
+    element.removeAttribute("data-a2ui-field");
+  }
+}
+
+// A wizard step's page (`form_step_<step>`, the only Column under that
+// prefix) carries `data-a2ui-step="<step>"`.
+const WIZARD_STEP_PAGE = /^form_step_(.+)$/;
+
+function markStep(element) {
+  const match = WIZARD_STEP_PAGE.exec(componentIdOf(element));
+  if (match) {
+    element.setAttribute("data-a2ui-step", nameInId(match[1]));
+  } else {
+    element.removeAttribute("data-a2ui-step");
+  }
+}
+
+// The wizard's Back and Next buttons carry `data-a2ui-step="<step>.back"`
+// and `"<step>.next"`, naming the step they leave: the one current at
+// `/ui/wizard/index`, followed as it changes.
+const WIZARD_NAV_BUTTON = /^form_wizard_(next|back)_button$/;
+
+function markStepControl(element) {
+  const match = WIZARD_NAV_BUTTON.exec(componentIdOf(element));
+  if (!match) return;
+  let step = null;
+  try {
+    const dataModel = element.context.dataContext.surface.dataModel;
+    if (!element._a2uiStepSubscription) {
+      element._a2uiStepSubscription = dataModel.subscribe("/ui/wizard/index", () => element.requestUpdate());
+    }
+    step = dataModel.get(`/ui/wizard/steps/${dataModel.get("/ui/wizard/index")}/name`);
+  } catch {
+    // No surface yet: the next update marks the control.
+  }
+  if (typeof step === "string" && step !== "") {
+    element.setAttribute("data-a2ui-step", `${step}.${match[1]}`);
+  } else {
+    element.removeAttribute("data-a2ui-step");
+  }
+}
+
+function unmarkStepControl(element) {
+  element._a2uiStepSubscription?.unsubscribe();
+  element._a2uiStepSubscription = null;
 }
 
 // Defines a subclass of a basic-catalog element under its own tag. The
@@ -701,6 +849,19 @@ function defineAnatomyElements({lit, basicCatalog}) {
         }
         .a2ui-badge em {
           font-style: normal;
+        }
+        .nb-tone-emergency,
+        .nb-tone-urgent,
+        .nb-tone-soon,
+        .nb-tone-routine,
+        .nb-tone-visit,
+        .nb-tone-discharged,
+        .nb-tone-compliant,
+        .nb-tone-noncompliant {
+          color: var(--a2ui-badge-color, var(--a2ui-badge-tone-color, var(--a2ui-color-on-surface, #141414)));
+        }
+        .nb-tone-booked {
+          color: var(--a2ui-badge-color, var(--a2ui-badge-booked-color, var(--a2ui-color-on-surface, #141414)));
         }
         .nb-tone-emergency {
           background: var(--a2ui-badge-emergency-fill, #ff5c64);
@@ -892,6 +1053,17 @@ function defineAnatomyElements({lit, basicCatalog}) {
         >${message}</span>`;
       }
 
+      const moment = momentIn(this, props);
+      if (moment) {
+        const flexStyle = typeof props.weight === "number" ? `flex: ${props.weight};` : nothing;
+        // A timeline's moment leads its row as a caption, as the basic Text draws one.
+        if (props.variant === "caption")
+          return html`<span class="a2ui-text a2ui-text-caption" style=${flexStyle}><em>${moment.words}</em></span>`;
+        return html`<span class="a2ui-text a2ui-text-body" style=${flexStyle}
+          >${moment.heading ? html`<h4>${moment.words}</h4>` : html`<p>${moment.words}</p>`}</span
+        >`;
+      }
+
       return super.render();
     }
 
@@ -932,12 +1104,15 @@ function defineAnatomyElements({lit, basicCatalog}) {
         /* The neobrutalist button system (digest §3), layered after the
          * upstream styles so equal specificity resolves to these. */
         .a2ui-button {
+          --nb-button-raise: var(--a2ui-button-box-shadow, 4px 4px 0 0 var(--a2ui-color-border, #141414));
           display: inline-flex;
           align-items: center;
           justify-content: center;
           gap: 0.5rem;
           box-sizing: border-box;
           min-height: var(--a2ui-button-height, 2.5rem);
+          /* A button takes the browser's own font unless it is told otherwise. */
+          font-family: var(--a2ui-button-font-family, inherit);
           font-size: var(--a2ui-button-font-size, 0.875rem);
           font-weight: var(--a2ui-button-font-weight, 500);
           line-height: 1.25;
@@ -961,12 +1136,12 @@ function defineAnatomyElements({lit, basicCatalog}) {
          * INTO its own shadow — translate +4px/+4px and the shadow goes
          * none. No fill shift, no scale. */
         .a2ui-button:hover:not(:disabled) {
-          transform: translate(4px, 4px);
+          transform: var(--a2ui-button-press-transform, translate(4px, 4px));
           box-shadow: var(--a2ui-button-box-shadow-none, none);
           background: var(--a2ui-button-background, var(--a2ui-color-surface, #ffffff));
         }
         .a2ui-button:active:not(:disabled) {
-          transform: translate(4px, 4px);
+          transform: var(--a2ui-button-press-transform, translate(4px, 4px));
           box-shadow: none;
         }
 
@@ -990,7 +1165,7 @@ function defineAnatomyElements({lit, basicCatalog}) {
         }
         .a2ui-button.primary:hover:not(:disabled) {
           background: var(--a2ui-color-primary, #3b82f6);
-          transform: translate(4px, 4px);
+          transform: var(--a2ui-button-press-transform, translate(4px, 4px));
           box-shadow: none;
         }
 
@@ -999,16 +1174,26 @@ function defineAnatomyElements({lit, basicCatalog}) {
           display: none !important;
         }
 
-        /* Borderless stays the quiet link tier. */
+        /* Borderless stays the quiet link tier: words alone, with nothing
+         * but a line to say that they can be pressed. The line is thicker
+         * under the pointer. --a2ui-button-borderless-decoration: none
+         * takes it away at rest (ADR 0030).
+         * A reference link (below) has its own tokens. */
         .a2ui-button.borderless {
           border: none;
           box-shadow: none;
           color: var(--a2ui-color-primary, inherit);
-          text-underline-offset: 2px;
+          text-decoration-line: var(--a2ui-button-borderless-decoration, underline);
+          text-decoration-thickness: var(--a2ui-button-borderless-decoration-thickness, 1px);
+          text-underline-offset: var(--a2ui-button-borderless-underline-offset, 2px);
         }
         .a2ui-button.borderless:hover:not(:disabled) {
           transform: none;
-          text-decoration: underline;
+          text-decoration-line: underline;
+          text-decoration-thickness: var(
+            --a2ui-button-borderless-hover-decoration-thickness,
+            var(--a2ui-button-borderless-decoration-thickness, 2px)
+          );
         }
 
         /* Reference links ("<value id>_link" borderless Buttons wrapping a
@@ -1071,22 +1256,26 @@ function defineAnatomyElements({lit, basicCatalog}) {
 
         /* The quiet utility tier: row actions and pagination — sm, white,
          * shadowless. Utility chrome beside the one loud primary; hover is
-         * a tint, never the press (the press belongs to the buttons that
-         * carry shadows). */
+         * a tint, not the press (the press belongs to the buttons that
+         * carry shadows). A theme that wants every button to look like one
+         * raises the tier with --a2ui-button-quiet-box-shadow, and presses
+         * it with --a2ui-button-quiet-press-box-shadow and
+         * --a2ui-button-quiet-press-transform. */
         .a2ui-button.nb-quiet {
           min-height: var(--a2ui-button-height-sm, 2.25rem);
           padding: var(--a2ui-button-padding-sm, 0.375rem 0.75rem);
           font-size: var(--a2ui-button-font-size-sm, 0.8125rem);
-          box-shadow: none;
+          --nb-button-raise: var(--a2ui-button-quiet-box-shadow, none);
+          box-shadow: var(--nb-button-raise);
         }
         .a2ui-button.nb-quiet:hover:not(:disabled) {
-          transform: none;
-          box-shadow: none;
+          transform: var(--a2ui-button-quiet-press-transform, none);
+          box-shadow: var(--a2ui-button-quiet-press-box-shadow, var(--nb-button-raise));
           background: var(--a2ui-button-quiet-hover, var(--a2ui-color-background, #d6ebfc));
         }
         .a2ui-button.nb-quiet:active:not(:disabled) {
-          transform: none;
-          box-shadow: none;
+          transform: var(--a2ui-button-quiet-press-transform, none);
+          box-shadow: var(--a2ui-button-quiet-press-box-shadow, var(--nb-button-raise));
         }
         .a2ui-button.nb-quiet.primary {
           background: var(--a2ui-color-primary, #3b82f6);
@@ -1098,6 +1287,27 @@ function defineAnatomyElements({lit, basicCatalog}) {
 
         .a2ui-button:disabled {
           opacity: 0.5;
+        }
+        /* A disabled button keeps its raise unless a theme flattens it. */
+        .a2ui-button:disabled:not(.borderless):not(.nb-link) {
+          box-shadow: var(--a2ui-button-disabled-box-shadow, var(--nb-button-raise));
+        }
+
+        /* An action that refuses, removes or stops (its tone, see
+         * buttonTone below): red words, or a red face where the button is
+         * the primary one, which takes the danger pair for the accent one
+         * and keeps every primary rule. */
+        .a2ui-button.nb-danger:not(.primary) {
+          --_a2ui-text-color: var(
+            --a2ui-button-danger-text,
+            var(--a2ui-button-danger-background, #b91c1c)
+          );
+          color: var(--_a2ui-text-color);
+        }
+        .a2ui-button.primary.nb-danger {
+          --a2ui-color-primary: var(--a2ui-button-danger-background, #b91c1c);
+          --a2ui-color-on-primary: var(--a2ui-button-danger-color, #ffffff);
+          --a2ui-color-primary-hover: var(--a2ui-button-danger-background, #b91c1c);
         }
 
         /* The reduced-motion kill-switch. The scoping shim rewrites these
@@ -1130,13 +1340,18 @@ function defineAnatomyElements({lit, basicCatalog}) {
       const isDisabled = props.isValid === false;
       const variant = props.variant ?? "default";
       const link = this.isReferenceLink(variant);
-      this.toggleAttribute("data-a2ui-link", link);
+      const {opens, words} = link ? referenceOf(this) : {opens: true, words: true};
+      this.toggleAttribute("data-a2ui-link", link && opens && words);
+      if (!words) return nothing;
+      // Nothing to open: the value alone, as a cell without a link draws it.
+      if (!opens) return html`${this.renderNode(props.child)}`;
       const classes = {
         "a2ui-button": true,
         [variant]: true,
         ["a2ui-button-" + variant]: true,
         "nb-quiet": this.isQuietUtility(),
         "nb-link": link,
+        "nb-danger": buttonTone(this) === "danger",
       };
 
       return html`
@@ -1157,12 +1372,22 @@ function defineAnatomyElements({lit, basicCatalog}) {
       super.updated(changedProperties);
       watchAutoApply(this);
       hideAutoApplyHost(this);
+      markQueryApply(this);
       markRowAction(this);
+      markStepControl(this);
+    }
+
+    // Moved to another place, it follows its data again.
+    connectedCallback() {
+      super.connectedCallback();
+      if (this.hasUpdated) this.requestUpdate();
     }
 
     disconnectedCallback() {
       super.disconnectedCallback();
       unwatchAutoApply(this);
+      unmarkStepControl(this);
+      unwatchReference(this);
     }
 
     // A reference link: the encoder's `<value id>_link` borderless Button
@@ -1194,14 +1419,17 @@ function defineAnatomyElements({lit, basicCatalog}) {
 
   defineRowElement(basicCatalog);
   defineTextFieldElement(basicCatalog);
+  defineMarkedInputElement(basicCatalog, "CheckBox", CHECKBOX_TAG);
+  defineMarkedInputElement(basicCatalog, "DateTimeInput", DATETIMEINPUT_TAG);
 }
 
-// A table's query controls Row (`query_controls_body`, or
-// `query_<table>_controls_body` on a multi-table surface) wraps: the basic
-// catalog's Row has no wrap property, and a filter bar with several pickers
-// (or longer translated labels) must not run off a narrow screen. Every
-// other Row renders as upstream.
-const QUERY_CONTROLS_ROW = /^query_(?:.+_)?controls_body$/;
+// Three Rows wrap, since the basic catalog's Row has no wrap property: a table's
+// query controls (`query_controls_body`, or `query_<table>_controls_body` on a
+// multi-table surface), the buttons over a list with bulk actions (`bulk_toolbar`) and
+// the line under a list (`table_card_footer`). Several pickers, several actions or
+// longer translated labels must not run off a narrow screen. Every other Row wraps only
+// where its one line does not fit ("Rows that do not fit").
+const WRAPPED_ROW = /^(?:query_(?:.+_)?controls_body|bulk(?:_.+)?_toolbar|table(?:_.+)?_card_footer)$/;
 
 function defineRowElement(basicCatalog) {
   if (customElements.get(ROW_TAG)) return;
@@ -1209,23 +1437,124 @@ function defineRowElement(basicCatalog) {
   if (!A2uiBasicRowElement) return;
 
   class AshA2uiRowElement extends A2uiBasicRowElement {
+    connectedCallback() {
+      super.connectedCallback();
+      rowSizes?.observe(this);
+      rowWords?.observe(this, {childList: true, characterData: true, subtree: true});
+    }
+
     updated(changedProperties) {
       super.updated(changedProperties);
-      if (QUERY_CONTROLS_ROW.test(componentIdOf(this))) {
-        this.style.flexWrap = "wrap";
-      } else {
-        this.style.removeProperty("flex-wrap");
-      }
+      if (alwaysWraps(this)) this.style.flexWrap = "wrap";
       markRecordRow(this);
     }
 
     disconnectedCallback() {
       super.disconnectedCallback();
+      rowSizes?.unobserve(this);
       unmarkRecordRow(this);
     }
   }
 
   defineSubclassElement(ROW_TAG, AshA2uiRowElement);
+}
+
+// --- Rows that do not fit ------------------------------------------------------
+//
+// The buttons of a card are a Row, in the Row of its header. One line of them is wider
+// than a phone. Such a Row goes on in another line, and one that fits is drawn as upstream
+// draws it.
+//
+// CSS alone cannot say that. With `flex-wrap: wrap` a line breaks where its children do not
+// fit at their full width, so it would also break the many Rows that fit because a text in
+// them takes two lines. So a Row is measured on one line, when its size or the words in it
+// change. A Row in a Row is wrapped only if it is still too wide on a line of its own, and
+// a word is broken only if it is longer than its line.
+//
+// Where any word may break, as in a column of a split view, everything fits on one line, by
+// breaking words. So a Row is measured with whole words, and keeps them while it is on one line.
+// The label of a button or a checkbox ("Claim task") counts as one word: it is broken between
+// its words only where it is longer than a line of its own.
+//
+// A Row in a frame that scrolls sideways (a board's lanes) is meant to be wider.
+
+const unfittedRows = new Set();
+
+const rowSizes =
+  typeof ResizeObserver === "function"
+    ? new ResizeObserver((entries) => entries.forEach(({target}) => fitRowOf(target)))
+    : undefined;
+
+// A Text has its words only some time after it is updated (the markdown renderer is
+// asynchronous), so the words themselves are watched.
+const rowWords =
+  rowSizes && typeof MutationObserver === "function"
+    ? new MutationObserver((records) => records.forEach(({target}) => fitRowOf(target.closest ? target : target.parentElement)))
+    : undefined;
+
+const isRow = (element) => element?.localName === ROW_TAG;
+const alwaysWraps = (row) => WRAPPED_ROW.test(componentIdOf(row));
+const rowsIn = (row) => [...row.children].filter(isRow);
+const withItsRows = (row) => [row, ...rowsIn(row).flatMap(withItsRows)];
+// By the type, since a host may draw a Button with an element of its own. What is in the dialog
+// that a button of the Row opens has the width of the dialog.
+const isLabelled = (element) => /^(?:Button|CheckBox)$/.test(element.context?.componentModel?.type ?? "");
+const labelledIn = (row) =>
+  [...row.querySelectorAll("*")].filter(
+    (element) => isLabelled(element) && element.closest(`${ROW_TAG}, dialog, [role=dialog]`) === row,
+  );
+
+// Has the outermost Row around `element` measured before the next frame is drawn, with all
+// that changed by then.
+function fitRowOf(element) {
+  let row = element?.closest(ROW_TAG);
+  if (!row) return;
+  while (isRow(row.parentElement)) row = row.parentElement;
+  if (unfittedRows.size === 0) requestAnimationFrame(fitRows);
+  unfittedRows.add(row);
+}
+
+// Rows are changed together and then measured together, so that a long list is laid out a
+// few times and not once for each Row.
+function fitRows() {
+  const outermost = [...unfittedRows].filter((row) => row.isConnected);
+  unfittedRows.clear();
+  outermost.flatMap(withItsRows).forEach(putOnOneLine);
+  let onOneLine = outermost;
+  const onSeveral = [];
+  for (;;) {
+    const wrapped = onOneLine.filter((row) => alwaysWraps(row) || tooWide(row));
+    if (wrapped.length === 0) break;
+    for (const row of wrapped) row.style.flexWrap = "wrap";
+    onSeveral.push(...wrapped);
+    const within = wrapped.flatMap(rowsIn);
+    // It is as wide as its one line otherwise, and so never too wide for itself.
+    for (const row of within) row.style.minWidth = "0";
+    // A Row that fitted may not any more: what it is in was as wide as one that is now wrapped.
+    onOneLine = onOneLine.filter((row) => !wrapped.includes(row)).concat(within);
+  }
+  // What is too wide on lines of its own has a label that is longer than the line, or a word.
+  for (const row of outermost.flatMap(withItsRows).filter(tooWide)) {
+    for (const element of labelledIn(row)) element.style.removeProperty("white-space");
+  }
+  const broken = outermost.filter((row) => withItsRows(row).some(tooWide));
+  for (const row of onSeveral) row.style.removeProperty("overflow-wrap");
+  for (const row of broken) row.style.overflowWrap = "anywhere";
+}
+
+function putOnOneLine(row) {
+  if (!alwaysWraps(row)) row.style.removeProperty("flex-wrap");
+  row.style.removeProperty("min-width");
+  row.style.overflowWrap = "normal";
+  for (const element of labelledIn(row)) element.style.whiteSpace = "nowrap";
+}
+
+// A pixel is what rounding can make of nothing.
+function tooWide(row) {
+  return (
+    row.scrollWidth > row.clientWidth + 1 &&
+    !/auto|scroll/.test(getComputedStyle(row.parentElement).overflowX)
+  );
 }
 
 // The basic TextField draws its label as a <label> beside the <input> with
@@ -1241,6 +1570,7 @@ function defineTextFieldElement(basicCatalog) {
   class AshA2uiTextFieldElement extends A2uiBasicTextFieldElement {
     updated(changedProperties) {
       super.updated(changedProperties);
+      markField(this);
       const input = (this.renderRoot || this).querySelector("input, textarea");
       if (!input) return;
       const label = this.controller?.props?.label;
@@ -1251,6 +1581,23 @@ function defineTextFieldElement(basicCatalog) {
   }
 
   defineSubclassElement(TEXTFIELD_TAG, AshA2uiTextFieldElement);
+}
+
+// The CheckBox and DateTimeInput render as upstream's; they only carry the
+// field anchor (markField).
+function defineMarkedInputElement(basicCatalog, type, tag) {
+  if (customElements.get(tag)) return;
+  const A2uiBasicInputElement = upstreamElementClass(basicCatalog, type);
+  if (!A2uiBasicInputElement) return;
+
+  class AshA2uiMarkedInputElement extends A2uiBasicInputElement {
+    updated(changedProperties) {
+      super.updated(changedProperties);
+      markField(this);
+    }
+  }
+
+  defineSubclassElement(tag, AshA2uiMarkedInputElement);
 }
 
 // --- Apply on change -----------------------------------------------------------
@@ -1344,6 +1691,18 @@ export function watchAutoApply(element) {
   element._autoApply = watch;
 }
 
+// A query's Apply button carries `data-a2ui-apply="<query path>"` (see
+// AshA2ui.Manifest), so a tool finds the control that applies a table's
+// search; any other button carries none.
+function markQueryApply(element) {
+  const path = autoApplyQueryPath(element);
+  if (path) {
+    element.setAttribute("data-a2ui-apply", path);
+  } else {
+    element.removeAttribute("data-a2ui-apply");
+  }
+}
+
 // An apply_on_change query's Apply button is hidden on its host, from
 // updated(): a host app that subclasses the Button and draws it its own way
 // (overriding render) inherits the hiding without checking autoApplyConfig
@@ -1421,6 +1780,33 @@ export function unsubscribeActionOutcomes(subscription) {
   }
 }
 
+/**
+ * Runs `close` when a refresh says that the record a prompt was opened on is
+ * gone, or may not be acted on any more (`/prompt/gone/<action>`,
+ * `{recordId, message}`, see `AshA2ui.Refresh`), and shows the message where
+ * an outcome is shown. Returns the subscription, for
+ * `unsubscribeActionOutcomes`.
+ */
+export function watchPromptGone(dataModel, action, recordId, close) {
+  if (!dataModel || typeof action !== "string" || recordId === undefined) return null;
+  return dataModel.subscribe(`/prompt/gone/${action}`, () => {
+    const gone = dataModel.get(`/prompt/gone/${action}`);
+    if (!gone || String(gone.recordId) !== String(recordId)) return;
+    // After the batch that brought it.
+    Promise.resolve().then(() => {
+      close();
+      dataModel.set(FEEDBACK_PATH, {
+        kind: "warning",
+        message: typeof gone.message === "string" ? gone.message : "",
+        code: "",
+        functionCallId: "",
+        result: {},
+        resultText: "",
+      });
+    });
+  });
+}
+
 // --- Prompt Modal -------------------------------------------------------------
 //
 // A row action declaring `prompt_fields` renders, in the basic composition
@@ -1445,8 +1831,32 @@ export function unsubscribeActionOutcomes(subscription) {
 // nothing. The server contract (`prompt`, `invoke` with `values`) is
 // unchanged, and the emitted tree stays basic catalog: a stock renderer
 // still shows the stock Modal.
+//
+// The dialog is of the record it was opened on, and the Modal is of a place in
+// a list: a refresh can put another record there, or leave nothing. So the
+// dialog remembers its record's id. Confirm is sent for that record. When the
+// Modal leaves the page while its dialog is open, it goes on in the surface
+// itself, with what was typed, the focus and the caret, until it is closed.
+// `/prompt/gone/<action>` closes it (`watchPromptGone`).
+//
+// A bulk action's prompt (the toolbar's Modal) settles the same way on its
+// Confirm, which dispatches `bulk_invoke`: a run that wrote every selected
+// record closes it; a partial run ("4 of 5 done; 1 refused") leaves it
+// open with that line.
 
 const PROMPT_ERROR_CLASS = "ash-a2ui-prompt-error";
+const PROMPT_CONFIRM_ACTIONS = Object.freeze(["invoke", "bulk_invoke"]);
+
+// The `<a2ui-surface>` that `element` is drawn in, through the shadow roots.
+function surfaceElementOf(element) {
+  for (let node = element; node; node = node.parentNode ?? node.host) {
+    if (node.localName === "a2ui-surface") return node;
+  }
+  return null;
+}
+
+// Where the id of the record is whose scope `dataContext` is.
+const idPathIn = ({path}) => `${path === "/" ? "" : path}/id`;
 
 function definePromptModalElement(basicCatalog) {
   if (customElements.get(MODAL_TAG)) return true;
@@ -1458,6 +1868,12 @@ function definePromptModalElement(basicCatalog) {
       super();
       this._ashPromptSubscriptions = null;
       this._ashErrorEl = null;
+      // What an open dialog is about, and the control in it that has the focus.
+      this._ashOpened = null;
+      this._ashFocused = null;
+      this.addEventListener("focusin", (event) => {
+        if (this.isOpen) this._ashFocused = event.composedPath()[0];
+      });
       // The content stops a click's propagation (so it does not close the
       // overlay), so the click is seen on the way down.
       this.addEventListener("click", (event) => this.onDialogClick(event), true);
@@ -1465,13 +1881,78 @@ function definePromptModalElement(basicCatalog) {
 
     updated(changed) {
       super.updated?.(changed);
+      if (changed.has("isOpen") && this.isOpen) this.onDialogOpen();
       // Closed by ×, the overlay or a success: the next opening starts clean.
       if (changed.has("isOpen") && !this.isOpen && changed.get("isOpen")) this.onDialogClose();
+      // A dialog needs a name, and the Modal has no title prop: its first text is the prompt's title.
+      // Later renderers draw a native <dialog>, earlier ones an element with the role.
+      const dialog = this.isOpen ? this.renderRoot.querySelector("dialog, [role=dialog]") : null;
+      const name = dialog && this.firstText(this.context?.componentModel?.properties?.content);
+      if (name && !dialog.getAttribute("aria-label")) dialog.setAttribute("aria-label", name);
+    }
+
+    // The first text below a component, in reading order, without its Markdown heading marks.
+    firstText(id) {
+      const surface = this.context?.dataContext?.surface;
+      const model = typeof id === "string" ? surface?.componentsModel?.get(id) : null;
+      if (!model) return "";
+      const {text, child, children} = model.properties ?? {};
+      if (model.type === "Text") {
+        const value = typeof text === "string" ? text : text?.path ? surface.dataModel?.get(text.path) : "";
+        return String(value ?? "").replace(/^#+\s*/, "").trim();
+      }
+      for (const next of [child, ...(Array.isArray(children) ? children : [])]) {
+        const found = this.firstText(next);
+        if (found) return found;
+      }
+      return "";
     }
 
     disconnectedCallback() {
       super.disconnectedCallback();
-      this.dropPromptSubscription();
+      if (!this.isOpen || !this._ashOpened) {
+        this.dropPromptSubscription();
+        return;
+      }
+      // Moved, or taken out: it is known once the update that did it is over.
+      Promise.resolve().then(() => this.goOnWithoutRow());
+    }
+
+    onDialogOpen() {
+      const {dataContext, componentModel} = this.context ?? {};
+      const surface = dataContext?.surface;
+      const trigger = surface?.componentsModel?.get(componentModel?.properties?.trigger);
+      const id = surface?.dataModel?.get(idPathIn(dataContext));
+      const recordId = id === null ? undefined : id;
+      unsubscribeActionOutcomes(this._ashOpened?.gone);
+      this._ashOpened = {
+        recordId,
+        surface,
+        page: surfaceElementOf(this),
+        gone: watchPromptGone(surface?.dataModel, componentActionSpec(trigger)?.context?.action, recordId, () => {
+          if (this.isOpen) this.closeModal();
+        }),
+      };
+    }
+
+    goOnWithoutRow() {
+      if (this.isConnected || !this.isOpen) return;
+      const {page, surface} = this._ashOpened;
+      if (!page?.isConnected || page.surface !== surface) {
+        this.onDialogClose();
+        return;
+      }
+      // The renderer has let go of the row, and of what was drawn in its scope: the dialog is drawn from the surface's.
+      const {constructor: ComponentContext, componentModel} = this.context;
+      this.node = undefined;
+      this.context = new ComponentContext(surface, componentModel.id, "/");
+      (page.renderRoot ?? page).append(this);
+      this._ashLoose = true;
+      const focused = this._ashFocused;
+      this.updateComplete.then(() => {
+        const active = document.activeElement;
+        if (focused?.isConnected && (!active || active === document.body)) focused.focus({preventScroll: true});
+      });
     }
 
     dialogContent() {
@@ -1496,14 +1977,35 @@ function definePromptModalElement(basicCatalog) {
 
     onDialogClick(event) {
       const model = this.clickedButtonModel(event);
-      if (componentActionSpec(model)?.name !== "invoke") return;
+      if (!PROMPT_CONFIRM_ACTIONS.includes(componentActionSpec(model)?.name)) return;
       this.showPromptError("");
       this.awaitPromptOutcome();
+      this.confirmForRecord(event, model);
+    }
+
+    // Another record is in the place that the Button's `recordId` binds to: it is sent for the dialog's.
+    confirmForRecord(event, model) {
+      const recordId = this._ashOpened?.recordId;
+      const {dataContext} = this.context;
+      const spec = componentActionSpec(model);
+      if (recordId === undefined || spec.context?.recordId === undefined) return;
+      if (dataContext.surface.dataModel.get(idPathIn(dataContext)) === recordId) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      dispatchActionSpec(this.context, spec, {
+        sourceComponentId: model.id,
+        basePath: dataContext.path,
+        update: (context) => ({...context, recordId}),
+      });
     }
 
     onDialogClose() {
       this.dropPromptSubscription();
+      unsubscribeActionOutcomes(this._ashOpened?.gone);
       this._ashErrorEl = null;
+      this._ashOpened = null;
+      this._ashFocused = null;
+      if (this._ashLoose) this.remove();
     }
 
     awaitPromptOutcome() {
@@ -1672,6 +2174,13 @@ function detectPicker(surface, id) {
   };
 }
 
+// `lit/repeat.js` keyed options when the host's Lit ships it; hosts that
+// have not added `repeat` to their `lit` object keep the positional `.map`.
+function keyed(repeat, rows, keyFn, templateFn) {
+  if (typeof repeat !== "function") return rows.map(templateFn);
+  return repeat(rows, keyFn, templateFn);
+}
+
 // A child reference's component id: static children are plain id strings,
 // template children `{id, basePath}` objects.
 function childRefId(child) {
@@ -1726,7 +2235,7 @@ function onSwimlaneBand(element) {
 function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
   if (customElements.get(COLUMN_TAG)) return;
 
-  const {html, css, nothing} = lit;
+  const {html, css, nothing, repeat} = lit;
 
   const JUSTIFY_MAP = {
     start: "flex-start",
@@ -1797,6 +2306,10 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
         min-width: 0;
         max-width: 100%;
         padding-bottom: var(--a2ui-spacing-s, 0.5rem);
+      }
+      .board-lanes:focus-visible {
+        outline: 2px solid var(--a2ui-color-border, #141414);
+        outline-offset: 2px;
       }
       .board-stages {
         padding-inline: calc(
@@ -1970,6 +2483,8 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
       super.updated(changedProperties);
       if (this.picker) return;
       markRecordRow(this);
+      markStep(this);
+      this.watchLanesFrame();
       const props = this.controller?.props;
       if (props) {
         this.style.justifyContent = JUSTIFY_MAP[props.justify ?? ""] ?? "flex-start";
@@ -2032,7 +2547,7 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
       if (typeof id !== "string" || !/^swimlane_.+/.test(id)) return null;
       const children = (this.controller?.props?.children ?? []).map(childRefId);
       if (!children.includes(`${id}_header`) || !children.includes(`${id}_cells`)) return null;
-      return id.slice("swimlane_".length);
+      return nameInId(id.slice("swimlane_".length));
     }
 
     // Paints a swimlane row from its tone: the band background, a border in
@@ -2085,7 +2600,43 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
       this.teardownPicker();
       this.swimlaneSubscription?.unsubscribe();
       this.swimlaneSubscription = null;
+      this.lanesResize?.disconnect();
+      this.lanesResize = null;
       unmarkRecordRow(this);
+    }
+
+    // A board's lanes that do not fit their frame are a tab stop, so the
+    // keyboard can scroll to the lanes out of view: their cards may hold
+    // nothing that takes focus. Lanes that fit are none, which is why this is
+    // measured and not declared (the data grid's frame does the same).
+    watchLanesFrame() {
+      const frame = this.renderRoot?.querySelector(".board-lanes");
+      if (!frame) {
+        this.lanesResize?.disconnect();
+        this.lanesResize = null;
+        return;
+      }
+      if (!this.lanesResize && typeof ResizeObserver === "function") {
+        this.lanesResize = new ResizeObserver(() => this.syncLanesScrollStop());
+        this.lanesResize.observe(frame);
+        if (frame.firstElementChild) this.lanesResize.observe(frame.firstElementChild);
+      }
+      this.syncLanesScrollStop();
+    }
+
+    syncLanesScrollStop() {
+      const frame = this.renderRoot?.querySelector(".board-lanes");
+      if (!frame) return;
+      const scrolls = frame.scrollWidth > frame.clientWidth + 1;
+      if (scrolls === (frame.tabIndex === 0)) return;
+      frame.tabIndex = scrolls ? 0 : -1;
+      if (scrolls) {
+        frame.setAttribute("role", "group");
+        frame.setAttribute("aria-label", "Lanes");
+      } else {
+        frame.removeAttribute("role");
+        frame.removeAttribute("aria-label");
+      }
     }
 
     teardownPicker() {
@@ -2255,8 +2806,8 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
 
       return html`
         <ul id=${listboxId} role="listbox" class="combobox-popup" @mousedown=${keepFocus}>
-          ${state.options.map(
-            (option, index) => html`
+          ${/* Keyed by value: options keep their elements across searches. */
+            keyed(repeat, state.options, (option) => String(option.value), (option, index) => html`
               <li
                 id="${listboxId}_opt_${index}"
                 class="combobox-option ${index === this.activeIndex ? "active" : ""}"
@@ -2270,8 +2821,7 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
               >
                 ${String(option?.label ?? "")}
               </li>
-            `,
-          )}
+            `)}
         </ul>
       `;
     }

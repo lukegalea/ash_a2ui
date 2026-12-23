@@ -8,7 +8,7 @@ defmodule AshA2ui.Adoption.ActorReadsTest do
   the option lists of relationship selects, and on a sections source read.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshA2ui.ActionHandler
   alias AshA2ui.Test.Adoption.{Clerk, Job, JobsUI, Queue, QueuedJobsUI}

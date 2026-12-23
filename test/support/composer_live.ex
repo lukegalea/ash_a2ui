@@ -31,7 +31,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     """
 
     use AshA2ui.Web.ComposerLive,
-      surfaces: [AshA2ui.Test.Links.PeopleUI],
+      surfaces: [AshA2ui.Test.Links.PeopleUI, AshA2ui.Test.ComposedColumnsUI],
       allowlist: [AshA2ui.Test.Links.Note, AshA2ui.Test.Links.Participant]
   end
 

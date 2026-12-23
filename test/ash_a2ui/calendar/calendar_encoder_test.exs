@@ -5,7 +5,7 @@ defmodule AshA2ui.Calendar.CalendarEncoderTest do
   catalog's `calendarView` wrapping the table's `dataGrid`.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import AshA2ui.Test.SchemaHelper
 
@@ -14,7 +14,6 @@ defmodule AshA2ui.Calendar.CalendarEncoderTest do
   alias AshA2ui.Test.Surface
 
   setup do
-    on_exit(fn -> Application.delete_env(:ash_a2ui, :catalog) end)
     :ok
   end
 
@@ -284,7 +283,7 @@ defmodule AshA2ui.Calendar.CalendarEncoderTest do
   @tag ac: "A2UI-107/AC-4"
   test "encodes the admin calendar view" do
     seed_october()
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     messages = AshA2ui.Info.build_surface(MonthUI, [authorize?: false] ++ october())
 
@@ -342,7 +341,7 @@ defmodule AshA2ui.Calendar.CalendarEncoderTest do
 
   @tag ac: "A2UI-107/AC-4"
   test "an exported calendar stays a calendarView under the admin catalog (#114)" do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     assert [message] =
              AshA2ui.Info.build_surface(DayUI,

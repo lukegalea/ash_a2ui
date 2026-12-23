@@ -5,11 +5,9 @@ defmodule AshA2ui.LinkUrlTest do
   `{href, label}` with no surface, and none when the URL is empty.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.Dynamic.Importer
@@ -17,7 +15,6 @@ defmodule AshA2ui.LinkUrlTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       for resource <- [Appointment, Clinic, Owner], do: Ets.stop(resource)
     end)
 
@@ -36,7 +33,7 @@ defmodule AshA2ui.LinkUrlTest do
   end
 
   defp build(opts \\ []) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(LinkedVisitsUI, [authorize?: false] ++ opts)
@@ -88,7 +85,7 @@ defmodule AshA2ui.LinkUrlTest do
 
   describe "compile-time checks" do
     test "link_url with another kind of link" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule UrlAndLink do
                  @moduledoc false
                  use AshA2ui.Standalone
@@ -110,7 +107,7 @@ defmodule AshA2ui.LinkUrlTest do
     end
 
     test "link_url naming no field" do
-      assert capture_io(:stderr, fn ->
+      assert Warnings.capture(fn ->
                defmodule UrlUnknown do
                  @moduledoc false
                  use AshA2ui.Standalone

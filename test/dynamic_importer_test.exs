@@ -94,6 +94,21 @@ defmodule AshA2ui.DynamicImporterTest do
                )
     end
 
+    test "a board's counts_source, and refreshes of single lanes" do
+      {:ok, spec, rejections} = Importer.import(AshA2ui.Test.CountedBoardUI)
+
+      assert %{path: "components[0].sections.counts_source"} =
+               Enum.find(rejections, &(&1.feature == "counts_source"))
+
+      assert %{path: "actions[0].refreshes"} = Enum.find(rejections, &(&1.feature == "refreshes"))
+
+      # The composed board refreshes the whole table: more reads, never less.
+      assert Enum.find(spec["actions"], &(&1["name"] == "start"))["refreshes"] == ["board"]
+
+      assert [%{"sections" => %{"scope_by" => "stage", "swimlanes_by" => "role"}}] =
+               spec["components"]
+    end
+
     test "inline editing is rejected; sectioned tables import their sections config" do
       {:ok, _spec, rejections} = Importer.import(AshA2ui.Test.EditableWordsUI)
       assert Enum.any?(rejections, &(&1.feature == "editable"))

@@ -28,9 +28,16 @@ defmodule AshA2ui.Conditions do
       template slot (a `List` templated over the row-relative
       `_visible_<action>` path) so renderers that support nested templates
       hide the button; renderers that don't can still consult `"_actions"`.
+    * `"_row_actions_reason"` — only when *every* one of the table's row
+      actions is hidden for the record (the table contract's "a row left
+      with no runnable action says why"): the one-line, translated reason
+      the grid draws in place of controls. Derived from the visibility
+      above; it never queries.
   """
 
   alias Ash.Resource.Info, as: ResourceInfo
+  import AshA2ui.Gettext, only: [msg: 1]
+  alias AshA2ui.L10n
 
   @doc """
   Whether `record` satisfies every condition in `conditions` (an empty list
@@ -94,11 +101,29 @@ defmodule AshA2ui.Conditions do
             {"_visible_#{name}", (visible[name] && [%{"id" => id}]) || []}
           end)
 
-        Map.put(
-          slots,
+        slots
+        |> Map.put(
           "_actions",
           for(name <- table.row_actions, Map.get(visible, name, true), do: to_string(name))
         )
+        |> put_row_actions_reason(view, table)
+    end
+  end
+
+  # The table contract's reserved row key: when every one of the table's
+  # row actions is hidden for this record, the row carries the one-line
+  # reason the grid shows in place of controls. Derived only from the
+  # per-row visibility already computed — never a query. The message is a
+  # library string, translated like every other (`AshA2ui.L10n`).
+  defp put_row_actions_reason(data, view, table) do
+    if table.row_actions != [] and data["_actions"] == [] do
+      Map.put(
+        data,
+        "_row_actions_reason",
+        L10n.t(view.l10n, msg("No actions available for this record."))
+      )
+    else
+      data
     end
   end
 

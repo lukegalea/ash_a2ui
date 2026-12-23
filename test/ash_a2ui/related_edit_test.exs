@@ -8,11 +8,9 @@ defmodule AshA2ui.RelatedEditTest do
   record's primary key.
   """
 
-  # Not async: capture_io(:stderr) captures a global device, and the catalog
-  # is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
+  alias AshA2ui.Test.Warnings
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.ActionHandler
@@ -20,7 +18,6 @@ defmodule AshA2ui.RelatedEditTest do
 
   setup do
     on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
       Ets.stop(Statement)
       Ets.stop(StatementTerm)
     end)
@@ -38,7 +35,7 @@ defmodule AshA2ui.RelatedEditTest do
   end
 
   defp surface(statement) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     [%{"createSurface" => surface} = message] =
       AshA2ui.Info.build_surface(StatementTermEditUI,
@@ -54,7 +51,7 @@ defmodule AshA2ui.RelatedEditTest do
   end
 
   defp save(statement, values) do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     context = %{
       "edits" => %{"term" => %{"recordId" => statement.id, "values" => values}},
@@ -179,7 +176,7 @@ defmodule AshA2ui.RelatedEditTest do
   describe "the verifier" do
     test "the update action must take the relationship's argument" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule RelatedNoArgument do
             @moduledoc false
             use AshA2ui.Standalone
@@ -216,7 +213,7 @@ defmodule AshA2ui.RelatedEditTest do
 
     test "the attribute must be the related resource's" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule RelatedNoAttribute do
             @moduledoc false
             use AshA2ui.Standalone
@@ -253,7 +250,7 @@ defmodule AshA2ui.RelatedEditTest do
 
     test "the relationship must lead to one record" do
       result =
-        capture_io(:stderr, fn ->
+        Warnings.capture(fn ->
           defmodule RelatedNotToOne do
             @moduledoc false
             use AshA2ui.Standalone

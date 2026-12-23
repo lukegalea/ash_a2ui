@@ -27,6 +27,7 @@ defmodule AshA2ui.Links do
   """
 
   alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.WireValue
 
   @label_fallbacks [:name, :title, :label, :username, :email]
 
@@ -127,7 +128,7 @@ defmodule AshA2ui.Links do
 
     case specs do
       [] -> nil
-      specs -> %{specs: specs, url: Application.get_env(:ash_a2ui, :open_surface_url)}
+      specs -> %{specs: specs, url: ScopedEnv.get_env(:ash_a2ui, :open_surface_url)}
     end
   end
 
@@ -322,7 +323,7 @@ defmodule AshA2ui.Links do
     |> Map.get(relationship.name)
     |> loaded()
     |> List.wrap()
-    |> Enum.map(&label_string(Map.get(&1, label)))
+    |> Enum.map(&WireValue.label(Map.get(&1, label)))
     |> Enum.reject(&(&1 == ""))
   end
 
@@ -336,7 +337,7 @@ defmodule AshA2ui.Links do
   end
 
   defp record_label(related, spec) do
-    case label_string(Map.get(related, spec.label)) do
+    case WireValue.label(Map.get(related, spec.label)) do
       "" -> id_string(Map.get(related, spec.primary_key))
       label -> label
     end
@@ -386,14 +387,4 @@ defmodule AshA2ui.Links do
   defp id_string(nil), do: nil
   defp id_string(value) when is_binary(value), do: value
   defp id_string(value), do: to_string(value)
-
-  defp label_string(nil), do: ""
-  defp label_string(%Ash.NotLoaded{}), do: ""
-  defp label_string(value) when is_binary(value), do: value
-  defp label_string(%Ash.CiString{} = value), do: to_string(value)
-
-  defp label_string(value) when is_atom(value) or is_number(value) or is_struct(value, Decimal),
-    do: to_string(value)
-
-  defp label_string(value), do: inspect(value)
 end

@@ -26,7 +26,10 @@
  *
  *   entityPage, dataGrid, emptyState, pagination, recordPanel, fieldDisplay,
  *   formSection, actionBar, statusBanner, confirmDialog, calendarView,
- *   liveDiagram, filterPicker, documentPane, documentViewer
+ *   liveDiagram, filterPicker, documentPane, documentViewer, saveBar,
+ *   helpArticle, editableDocument, flowProgress, fileUpload, timeScrubber,
+ *   receiptDrawer, logTail, worldPicker, treeView, diffView, graphView,
+ *   matrixGrid, chosenRecord, presetTabs
  *
  * and the basic kinds it renders itself (ADMIN_BASIC_KINDS): TextField,
  * CheckBox, ChoicePicker and DateTimeInput (the a11y-hardened inputs below)
@@ -106,14 +109,15 @@
  * ## Schema provenance
  *
  * `@a2ui/web_core`'s GenericBinder classifies binding-capable props by
- * introspecting zod 3 internals. The component schemas are therefore
+ * introspecting the schemas' zod internals. The binding props are therefore
  * composed from web_core's own exported builders (`DynamicStringSchema`,
  * `DynamicValueSchema`, `ActionSchema`, `ChildListSchema`, ... imported
  * from `@a2ui/web_core/v1_0`, the SAME module instance the binder uses),
- * and static props take their primitives from web_core's exported schemas
- * too, so the whole tree is binder-visible whatever zod the host bundles.
- * The envelope keys (`@accessibility`, `@checks`) are the renderer's, not
- * the components'.
+ * and static props are plain primitives of the host's `zod`. The host's zod
+ * must be the same major as web_core's: `buildSchemas` throws at catalog
+ * creation otherwise, where a mismatch used to degrade every prop to STATIC
+ * silently (issue #5). The envelope keys (`@accessibility`, `@checks`) are
+ * the renderer's, not the components'.
  */
 
 import {
@@ -124,6 +128,7 @@ import {
   childRefs,
   badgeTone,
   cellIcon,
+  rowLinkHref,
   moreCount,
   detailText,
   linkEntries,
@@ -139,15 +144,27 @@ import {
   actionSpec,
   bindingPath,
   dispatchActionSpec,
+  markField,
   resolveEventContext,
   promptModalComponent,
   retagged,
   subscribeActionOutcomes,
   unsubscribeActionOutcomes,
+  watchPromptGone,
 } from "./ash_a2ui_catalog.js";
 
 // The ash_a2ui catalog's id: the admin envelopes are sent as its ashAction.
-import {ASH_A2UI_CATALOG_ID, EDITS_PATH, PREVIEW_PATH, LIVE_LINK_ATTRIBUTE, LIVE_LINK_KINDS} from "./ash_a2ui_protocol.js";
+import {
+  ASH_A2UI_CATALOG_ID,
+  EDITS_PATH,
+  PREVIEW_PATH,
+  LIVE_LINK_ATTRIBUTE,
+  LIVE_LINK_KINDS,
+  OUTCOME_ROOT,
+  PENDING_ROOT,
+  actionScope,
+  pendingPath,
+} from "./ash_a2ui_protocol.js";
 
 /**
  * The attribute a drawn link carries when the surface declared it live
@@ -165,9 +182,103 @@ import {defineNbComponents} from "./nb_components.js";
 // Keeps a live diagram's edge labels and marker badges clear of each other
 // and of the nodes (pure geometry, unit-tested without a browser).
 import {placeMarkerGroups, separate} from "./ash_a2ui_diagram_layout.js";
+import {DIAGRAM_COLORS, diagramConfig, diagramVariables} from "./ash_a2ui_diagram_theme.js";
+import {paintColor, watchTheme} from "./ash_a2ui_graph_engine.js";
 
 // 3.4: the document pane and viewer (pdf.js loaded through deps.loadPdf).
 import {defineDocumentElements, REGION_ATTRIBUTE} from "./ash_admin_document.js";
+import {defineSplitElement} from "./ash_admin_split.js";
+import {defineChartElement} from "./ash_admin_chart.js";
+
+// 3.52: the timeline of a `:tape`.
+import {defineTapeElement} from "./ash_admin_tape.js";
+
+// 3.53: the `:receipt` of a value, and the button that opens it.
+import {createReceiptButton, defineReceiptElement, receiptAddress} from "./ash_admin_receipt.js";
+
+// 3.62: the mark of a value. 3.64: how far it was tested, and how far its sources disagree.
+import {GAUGE_KINDS, gaugeEntry, markEntry, signEntry, signSaidByMark, valueMarks} from "./ash_admin_marks.js";
+import {meterEntry, valueMeter} from "./ash_admin_meter.js";
+// 3.71: what each source says of a value that they disagree about.
+import {claimsEntry, valueClaims} from "./ash_admin_claims.js";
+// 3.73: the acts pinned to the bottom of a page.
+import {definePinnedActsElement} from "./ash_admin_pinned_acts.js";
+// 3.85: a detail card while its context has no record.
+import {defineChosenRecordElement} from "./ash_admin_chosen_record.js";
+// 3.90: the presets of a query as tabs.
+import {definePresetTabsElement} from "./ash_admin_preset_tabs.js";
+// 3.78: the keys of acts, and the sheet that lists them.
+import {defineShortcutSheetElement, keyHolders, keyOf, press, shownKey} from "./ash_admin_keys.js";
+// 3.74: why an act cannot be done now.
+import {refusals} from "./ash_admin_refusal.js";
+// 3.75: what an act will do, before it is confirmed.
+import {createAsk} from "./ash_admin_effects.js";
+// 1.2 and 3.91: the prompt dialog of an action that declares prompt_fields.
+import {createPrompt, hasPrompt, promptStyles} from "./ash_admin_prompt.js";
+// 3.72: how a page uses its window.
+import {createPageFit, pageFlow, pageFlowStyles} from "./ash_admin_page.js";
+
+// 3.54: the newest lines of a `:log_tail`.
+import {defineLogTailElement} from "./ash_admin_log_tail.js";
+
+// 3.55: which world a surface shows.
+import {defineWorldPickerElement} from "./ash_admin_world_picker.js";
+
+// 3.58: the things of a `:graph` (Cytoscape loaded through deps.loadGraph).
+import {defineGraphElement} from "./ash_admin_graph.js";
+import {bulkSelection} from "./ash_admin_bulk_select.js";
+import {gridLayouts, leftOut} from "./ash_admin_grid_layouts.js";
+// 3.57: the two sides of a `:diff`.
+import {defineDiffElement} from "./ash_admin_diff.js";
+import {defineMatrixElement} from "./ash_admin_matrix.js";
+// 3.56: the entries of a `:tree`.
+import {defineTreeElement} from "./ash_admin_tree.js";
+
+// 3.22: the editable document, and the pure helpers a host's swap draws from. A record input on a field edited in
+// place (3.96) searches and narrows its options as a record choice does.
+import {choiceOptions, defineEditableDocumentElement, searchSpec} from "./ash_admin_editable_document.js";
+import {defineFileUploadElement} from "./ash_admin_file_upload.js";
+// 3.93: the leave guard an editableDocument has (3.31), on a saveBar too.
+import {followLeave, leaveConfirm as leaveGuardTexts, syncConfirmDialog, watchLeaving} from "./ash_admin_leave_guard.js";
+export {
+  HOLE_ATTRIBUTE,
+  HOLE_STATES,
+  HOLE_VALUE_ATTRIBUTE,
+  PENDING_STATES,
+  addRow,
+  carriedStore,
+  choiceOptions,
+  copyDraft,
+  documentSpec,
+  documentView,
+  draftRows,
+  firstPending,
+  holeAddress,
+  holeError,
+  holeKey,
+  holeOf,
+  holeOrder,
+  keepChoice,
+  keepText,
+  nextPending,
+  nextStep,
+  pendingCount,
+  documentLabel,
+  documentTitle,
+  draftChanged,
+  leaveConfirm,
+  leavingLink,
+  pendingConfirm,
+  pendingHole,
+  removeRow,
+  restoredCarry,
+  reviewHole,
+  searchSpec,
+  secondaryAction,
+  submitBlocked,
+  submitOutcome,
+  submitSpec,
+} from "./ash_admin_editable_document.js";
 
 /**
  * The attribute a drawn value carries when it cites regions of a document
@@ -180,7 +291,9 @@ export {REGION_ATTRIBUTE};
 
 // 3.1: the review a review field binds, {state, stateLabel, page?,
 // pageLabel?, href?, quote?}; anything without a known state is none.
-const REVIEW_STATES = ["pending", "reviewed", "missing"];
+// 3.95: placed, a value the application wrote into the document: drawn
+// neutral, never highlighted or counted, with no review to do.
+const REVIEW_STATES = ["pending", "reviewed", "missing", "placed"];
 
 function reviewEntry(value) {
   if (!value || typeof value !== "object" || !REVIEW_STATES.includes(value.state)) return null;
@@ -269,7 +382,7 @@ export {EDITS_PATH, PREVIEW_PATH};
 /** Where a refused save writes each edited field's message. */
 export const EDIT_ERRORS_PATH = "/ui/edit_errors";
 
-const EDIT_INPUTS = ["text", "integer", "number", "date", "choice"];
+const EDIT_INPUTS = ["text", "integer", "number", "date", "choice", "record"];
 
 /** A fieldDisplay's `edit`, its `input` defaulted to text, or null. */
 export function editEntry(edit) {
@@ -293,22 +406,37 @@ export function editText(value) {
  * holds, `stored` the value it started from (`editValue`): a value back at
  * it drops the field's draft (and the card's entry once it holds none);
  * anything else is the draft, as text, with the card's `recordId`. Either
- * way the field's message from a refused save goes.
+ * way the field's message from a refused save goes. A record input's pick
+ * (3.96) passes the option's `label`, kept beside the value at
+ * `/ui/edits/<card>/labels/<field>` for the value to show; it goes with
+ * the draft.
  *
  * Each map is written whole (`/ui/edits`, `/ui/edit_errors`), never a path
  * inside it: a binding of the whole map (the saveBar's `edits`) sees only
  * the writes of its own path and its descendants' bindings.
  */
-export function writeDraft(dataModel, edit, {recordId, value, stored}) {
+export function writeDraft(dataModel, edit, {recordId, value, stored, label}) {
   const edits = jsonCopy(dataModel.get(EDITS_PATH));
   const card = edits[edit.component] && typeof edits[edit.component] === "object" ? edits[edit.component] : {};
   const values = card.values && typeof card.values === "object" ? {...card.values} : {};
+  const labels = card.labels && typeof card.labels === "object" ? {...card.labels} : {};
 
-  if (editText(value) === editText(stored)) delete values[edit.field];
-  else values[edit.field] = editText(value);
+  if (editText(value) === editText(stored)) {
+    delete values[edit.field];
+    delete labels[edit.field];
+  } else {
+    values[edit.field] = editText(value);
+    if (label === undefined || label === null) delete labels[edit.field];
+    else labels[edit.field] = String(label);
+  }
 
   if (Object.keys(values).length === 0) delete edits[edit.component];
-  else edits[edit.component] = {...card, recordId, values};
+  else {
+    const next = {...card, recordId, values};
+    if (Object.keys(labels).length === 0) delete next.labels;
+    else next.labels = labels;
+    edits[edit.component] = next;
+  }
   dataModel.set(EDITS_PATH, edits);
 
   const errors = jsonCopy(dataModel.get(EDIT_ERRORS_PATH));
@@ -461,25 +589,46 @@ export function showsWhileWaiting(props) {
 }
 
 /**
+ * Whether a saveBar stays on its record while nothing changed (3.93): its
+ * `showAlways` is true, or names a field of the bar's record that is true.
+ */
+export function showsAlways(props) {
+  const show = props?.showAlways;
+  if (show === true) return true;
+  if (typeof show !== "string" || show === "") return false;
+  return props?.record?.[show] === true;
+}
+
+/**
  * What a saveBar draws, from its props: `shown` (a change waits, or, with
- * `showWhileWaiting`, fields under review wait), the change and waiting
- * counts, its message (`messageWaiting` while fields wait), its status tag
- * ("" when none waits), its reviewed tag (3.17: `statusReviewed`, "" unless
- * the review is open and a field is reviewed) and whether it offers Discard
- * (only while a change waits). The stock bar and a host's swap both draw
- * from it.
+ * `showWhileWaiting`, fields under review wait, or, 3.93, `showAlways`
+ * keeps it up), the change and waiting counts, its message
+ * (`messageWaiting` while fields wait, `messageSaved` when saved), its
+ * status tag ("" when none waits), its reviewed tag (3.17:
+ * `statusReviewed`, "" unless the review is open and a field is reviewed),
+ * whether it offers Discard (only while a change waits), and (3.93)
+ * `saved`: kept up by `showAlways` with nothing changed and, with
+ * `showWhileWaiting`, nothing waiting, which disables Save. The stock bar
+ * and a host's swap both draw from it.
  */
 export function saveBarState(props) {
   const edits = editCount(props?.edits);
   const {waiting, reviewed, open} = reviewCounts(props);
   const reviewedShown = open && reviewed > 0 && typeof props?.statusReviewed === "string";
-  const shown = edits > 0 || (waiting > 0 && showsWhileWaiting(props));
-  const message = waiting > 0 && props?.messageWaiting ? props.messageWaiting : props?.message;
+  const whileWaiting = waiting > 0 && showsWhileWaiting(props);
+  const saved = edits === 0 && !whileWaiting && showsAlways(props);
+  const shown = edits > 0 || whileWaiting || saved;
+  const message = saved
+    ? props?.messageSaved
+    : waiting > 0 && props?.messageWaiting
+      ? props.messageWaiting
+      : props?.message;
   return {
     shown,
     edits,
     waiting,
     reviewed,
+    saved,
     message: typeof message === "string" ? message : "",
     status: waiting > 0 ? countText(props?.status, props?.statusOne, waiting) : "",
     statusReviewed: reviewedShown ? countText(props.statusReviewed, props.statusReviewedOne, reviewed) : "",
@@ -510,6 +659,22 @@ export function choiceSends(props, choice) {
   return choice === "then" || editCount(props?.edits) > 0;
 }
 
+/** The English a pager draws when its payload sends no words. */
+const PAGER_WORDS = {previous: "Previous", next: "Next", page: "Page %{page}", results: "Results", rowsPerPage: "Rows per page"};
+
+/** 3.88: a pager's words, each the payload's (`strings`) when it sends one, else English. */
+export function pagerWords(props) {
+  const strings = props?.strings || {};
+  return Object.fromEntries(
+    Object.entries(PAGER_WORDS).map(([key, english]) => [key, typeof strings[key] === "string" && strings[key] !== "" ? strings[key] : english]),
+  );
+}
+
+/** A page's name, "Page 3" in English, from a pager's words. */
+export function pageWords(words, page) {
+  return words.page.replaceAll("%{page}", String(page));
+}
+
 /**
  * The words of a saveBar's dialog for the fields still waiting: title,
  * message, and the buttons (`thenLabel` only while it is offered).
@@ -538,29 +703,25 @@ export function saveSpec(props, choice) {
   };
 }
 
-// Schema builders from web_core's OWN zod (3.x), the instance the
-// GenericBinder introspects. Importing the module directly (rather than
-// receiving builders through `deps`) guarantees instance identity: the
-// host bundle resolves the same specifier the renderer uses, so there is
-// no dual-zod hazard regardless of which zod the host itself bundles.
+// Binding schemas from `@a2ui/web_core`'s own exported builders: they carry
+// the `REF:` stamps the GenericBinder keys on, and are imported from the same
+// module the renderer uses. Static props are built with the host's `zod`,
+// which must be the same major as web_core's (see `buildSchemas`).
+import {z} from "zod";
 import {
   ActionSchema,
   ChildListSchema,
-  ComponentIdSchema,
-  CreateSurfaceMessageSchema,
   DynamicBooleanSchema,
   DynamicNumberSchema,
   DynamicStringSchema,
   DynamicValueSchema,
-  TextApi,
-  WeightSchema,
 } from "@a2ui/web_core/v1_0";
 
 /** The admin catalog id a surface must declare to resolve here. */
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.17.0";
+export const ADMIN_CATALOG_VERSION = "3.98.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -655,7 +816,26 @@ const TAGS = {
   filterPicker: "ash-admin-filter-picker",
   documentPane: "ash-admin-document-pane",
   documentViewer: "ash-admin-document-viewer",
+  splitView: "ash-admin-split-view",
+  chart: "ash-admin-chart",
+  timeScrubber: "ash-admin-time-scrubber",
+  receiptDrawer: "ash-admin-receipt-drawer",
+  logTail: "ash-admin-log-tail",
+  worldPicker: "ash-admin-world-picker",
+  treeView: "ash-admin-tree-view",
+  diffView: "ash-admin-diff-view",
+  graphView: "ash-admin-graph-view",
+  matrixGrid: "ash-admin-matrix-grid",
   saveBar: "ash-admin-save-bar",
+  helpArticle: "ash-admin-help-article",
+  editableDocument: "ash-admin-editable-document",
+  flowProgress: "ash-admin-flow-progress",
+  fileUpload: "ash-admin-file-upload",
+  stepBar: "ash-admin-step-bar",
+  pinnedActs: "ash-admin-pinned-acts",
+  chosenRecord: "ash-admin-chosen-record",
+  presetTabs: "ash-admin-preset-tabs",
+  shortcutSheet: "ash-admin-shortcut-sheet",
 };
 
 /** Basic input kinds this catalog replaces with a11y-hardened elements. */
@@ -674,6 +854,9 @@ const INPUT_OVERRIDE_TAGS = {
   ChoicePicker: "ash-admin-choicepicker",
   DateTimeInput: "ash-admin-datetimeinput",
 };
+
+/** What in a row of a grid can have the focus, in order. */
+const rowControls = (row) => [...row.querySelectorAll("a[href], button, input, [data-am-button], [tabindex]")];
 
 /**
  * The element that has focus inside `element`, whichever DOM it renders
@@ -710,6 +893,14 @@ function focusedAround(element) {
 const GRID_TABLE_MIN = "48rem";
 void GRID_TABLE_MIN;
 
+// The root font size in px, default 16. 48rem thresholds are read from the
+// document, not hardcoded: a reader's larger root font moves the compact
+// band with it.
+function rootRem() {
+  const px = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return Number.isFinite(px) && px > 0 ? px : 16;
+}
+
 /**
  * Builds the admin catalog. See the module docs for the `deps` contract:
  * `{basicCatalog, A2uiLitElement, A2uiController, lit: {html, css,
@@ -717,7 +908,8 @@ void GRID_TABLE_MIN;
  * returning a promise of the mermaid engine, called the first time a
  * `liveDiagram` draws; see priv/js/ash_a2ui_mermaid.js), `loadPdf` (a
  * function returning a promise of the pdf.js engine, called the first time
- * a `documentViewer` opens a document; see priv/js/ash_a2ui_pdf.js) and
+ * a `documentViewer` opens a document; see priv/js/ash_a2ui_pdf.js), `loadGraph`
+ * (the same for the engine of a `graphView`; see priv/js/ash_a2ui_graph.js) and
  * `openSurface`, and `renderActionButton(opts)`: every button the catalog
  * draws for an action (row actions, the form's primary button, dialog
  * Cancel/Confirm, pager, calendar tools) is passed to it, and a host that
@@ -809,15 +1001,14 @@ export function createAshAdminCatalog(deps) {
  * Every BEHAVIOR-BEARING (binding-capable) prop is composed from
  * `@a2ui/web_core`'s own exported builders — `DynamicStringSchema`,
  * `DynamicNumberSchema`, `DynamicBooleanSchema`, `DynamicValueSchema`,
- * `ChildListSchema`, `ActionSchema` — which are built on web_core's zod 3
- * and stamped with the `REF:common_types.json#/$defs/...` descriptions the
- * GenericBinder's `scrapeSchemaBehavior` keys on first. (The hand-built
- * host-z unions this file used before classified only via the binder's
- * zod-3 union-shape fallback, so they silently degraded to STATIC under a
- * host zod 4 — the issue #5 root cause.) Static props (plain strings,
- * numbers, booleans, enums, records) derive their primitives from
- * web_core's exported schemas too, via public zod-3 accessors, so the
- * whole schema tree is binder-visible regardless of the host zod.
+ * `ChildListSchema`, `ActionSchema` — which are stamped with the
+ * `REF:common_types.json#/$defs/...` descriptions the GenericBinder's
+ * `scrapeSchemaBehavior` keys on first. (Hand-built host-z unions classify
+ * only via the binder's union-shape fallback and degraded to STATIC under a
+ * mismatched zod — the issue #5 root cause.) Static props (plain strings,
+ * numbers, booleans, enums, records) are plain primitives of the host's
+ * `zod`, which must be the same major as web_core's; the first statement
+ * of this function throws if it is not.
  *
  * Exported for host-side verification (the binder classification repro).
  *
@@ -826,25 +1017,27 @@ export function createAshAdminCatalog(deps) {
  * component validation.
  */
 export function buildSchemas(basicCatalog = null) {
-  // --- static primitives on web_core's own zod ------------------------------
-  // Taken from web_core's exported schemas through public zod-3 API
-  // (`.unwrap()`, `.removeDefault()`, `.array()`, static `.create()`), so
-  // static props need no host `z`. Each primitive classifies STATIC in the
-  // binder (plain ZodString/Number/Boolean/Any/Record; `ComponentIdSchema`
-  // is a plain ZodString whose `component-id` child-ref stamp only matters
-  // inside ChildList classification, which these positions never reach).
-  const createSurface = CreateSurfaceMessageSchema.shape.createSurface.shape;
+  // --- static primitives on the host's zod ---------------------------------
+  // Binding-capable props come from web_core's builders (the binder's
+  // definitions); static props are plain host-zod primitives, which classify
+  // STATIC. They compose with web_core's schemas only when both are the same
+  // zod major, so a mismatch fails loudly here (issue #5 failed silently:
+  // every prop degraded to STATIC and rendered as `[object Object]`).
+  if (("_zod" in z.string()) !== ("_zod" in DynamicStringSchema)) {
+    throw new Error(
+      "ash_a2ui admin catalog: the host's zod and @a2ui/web_core's zod are different major versions; install the zod major @a2ui/web_core depends on",
+    );
+  }
   // An empty object with no description (a REF description, like
   // Checkable's, would classify every admin component as that def).
-  const EmptyObject = CreateSurfaceMessageSchema.pick({}).strip();
-  const Str = ComponentIdSchema;
-  const Num = WeightSchema;
-  const Bool = createSurface.sendDataModel.unwrap();
-  const RecordAny = createSurface.dataModel.unwrap();
-  const Any = RecordAny.valueSchema;
-  const ArrayOf = (element) => element.array();
-  const ZodEnum = TextApi.schema.shape.variant.unwrap().removeDefault().constructor;
-  const EnumOf = (values) => ZodEnum.create(values);
+  const EmptyObject = z.object({});
+  const Str = z.string();
+  const Num = z.number();
+  const Bool = z.boolean();
+  const Any = z.any();
+  const RecordAny = z.record(z.string(), Any);
+  const ArrayOf = (element) => z.array(element);
+  const EnumOf = (values) => z.enum(values);
 
   const formatEnum = () => EnumOf(["text", "datetime", "boolean", "number"]).optional();
 
@@ -903,6 +1096,26 @@ export function buildSchemas(basicCatalog = null) {
       lead: ChildListSchema.optional(),
       leadVisible: RecordAny.optional(),
       nav: RecordAny.optional(),
+      // 3.29: a flow's top bar ({progress, back?}: static, the element reads
+      // a back link's page value itself) and the eyebrow over the title.
+      topBar: RecordAny.optional(),
+      eyebrow: DynamicStringSchema.nullable().optional(),
+      // 3.45: the description per host page value: the key's path (static,
+      // the element reads it itself) and one {value, text} per entry, each
+      // text shaped like description (resolved like it).
+      descriptionPagePath: Str.optional(),
+      descriptions: ArrayOf(
+        EmptyObject.extend({
+          value: Str,
+          text: DynamicStringSchema.nullable().optional(),
+        }),
+      ).optional(),
+      // 3.72: how the page uses its window, "page" or "fit".
+      flow: Str.optional(),
+      // 3.73: the id of the pinnedActs component, the last thing in the page.
+      pinned: Str.optional(),
+      // 3.78: the id of the shortcutSheet component, after the last row.
+      shortcuts: Str.optional(),
       weight: Num.optional(),
     }),
 
@@ -927,6 +1140,8 @@ export function buildSchemas(basicCatalog = null) {
           // icon, a "+N more" tag and a detail line, all row-relative.
           subtitle: RecordAny.optional(),
           icon: RecordAny.optional(),
+          // 3.38: a status tag after the text ({path, tonePath?}).
+          tag: RecordAny.optional(),
           more: RecordAny.optional(),
           // 3.3: the row's review of the column's field ({path}); the
           // subtitle's own review rides on subtitle.reviewPath.
@@ -935,6 +1150,25 @@ export function buildSchemas(basicCatalog = null) {
           // the row's offer of it ({path}, row-relative).
           action: RecordAny.optional(),
           actionVisible: RecordAny.optional(),
+          // 3.53: the button that opens the value's receipt and the row's
+          // address of it ({path}, row-relative).
+          receipt: RecordAny.optional(),
+          receiptAddress: RecordAny.optional(),
+          // 3.62: the mark of the row's value ({path}, row-relative).
+          mark: RecordAny.optional(),
+          // 3.64: the assurance and the disagreement of it, the same way.
+          assurance: RecordAny.optional(),
+          disagreement: RecordAny.optional(),
+          // 3.67: the value against its limit, the same way.
+          meter: RecordAny.optional(),
+          // 3.71: what each source says, where they are in conflict.
+          claims: RecordAny.optional(),
+          // 3.76: the yes or the no that it is, or tells of.
+          sign: RecordAny.optional(),
+          // 3.77: "foot" draws a title's assurance and disagreement at the foot of its row.
+          gaugePlace: Str.optional(),
+          // 3.81: "beside" draws the mark of a row's title as its sign beside it, and not round it.
+          markPlace: Str.optional(),
           // 3.12: the row's masked-field reason ({path}, row-relative); a
           // non-empty one draws the cell as plain text (the masked word).
           masked: RecordAny.optional(),
@@ -964,11 +1198,16 @@ export function buildSchemas(basicCatalog = null) {
           pairAction: RecordAny.optional(),
           // 1.14: the field's empty_text, for a list-rows renderer.
           emptyText: Str.optional(),
+          // 3.82: what the row says of a value that it does not have, where it says something.
+          emptyReason: RecordAny.optional(),
+          // 3.87: the row leaves the column out where its value is empty.
+          hideEmpty: Bool.optional(),
         }),
       ),
       // 1.12: "rows" asks for list rows instead of a grid (display :rows).
-      // 1.16: "cards", one card per row.
-      layout: EnumOf(["rows", "cards"]).optional(),
+      // 1.16: "cards", one card per row. 3.22: "compact", a narrow
+      // column's grid kept at every container width (display :compact).
+      layout: EnumOf(["rows", "cards", "compact"]).optional(),
       // 1.16: the words on the disclosure opening the expand columns.
       expandLabel: Str.optional(),
       // 1.18: the header of the table's own card and the caption under it,
@@ -987,6 +1226,14 @@ export function buildSchemas(basicCatalog = null) {
       rows: DynamicValueSchema.optional(),
       rowId: Str.optional(),
       label: DynamicStringSchema.nullable().optional(),
+      // 3.97: the name the selected preset gives the table (bound to the
+      // query state's tableLabel); label when it is empty.
+      presetLabel: DynamicStringSchema.nullable().optional(),
+      // 3.18: the row actions column's accessible name, translated.
+      actionsLabel: Str.optional(),
+      // 3.22: the row's "More actions" menu button label, translated
+      // (table contract: actions beyond the first two live in the menu).
+      moreActionsLabel: Str.optional(),
       // Flat envelope shape the admin encoder emits (`admin_row_actions/2`):
       // `action` is the client action NAME string ("view_record",
       // "start_edit", "invoke") and `context` carries literal +
@@ -1000,16 +1247,27 @@ export function buildSchemas(basicCatalog = null) {
           action: Str,
           context: RecordAny.optional(),
           destructive: Bool.optional(),
+          // 3.59: "danger" draws the entry's buttons as ones that refuse,
+          // remove or stop. It asks for nothing: `destructive` does.
+          tone: Str.optional(),
           // 3.13: the ConfirmDialog's heading and body for a destructive
           // entry, translated by the server; a body only for a destroy.
           confirmTitle: Str.optional(),
           confirmBody: Str.optional(),
+          confirmCancelLabel: Str.optional(),
           // 1.2: the row-relative per-row visibility of a visible_when
           // action (`_visible_<action>`: a non-empty list = offered), and
           // the prompt a prompt_fields action collects first —
           // {content, title, confirmLabel, open}. Static, like the rest of
           // the entry: the grid resolves them against the clicked row.
           visiblePath: Str.optional(),
+          // 3.74: where the row says why the action is refused on it,
+          // {path, label, unknown} (ash_admin_refusal.js).
+          refusal: RecordAny.optional(),
+          // 3.75: asks first, and shows what the action will do,
+          // {title, cancelLabel, label, reading, none, unknown}
+          // (ash_admin_effects.js).
+          effects: RecordAny.optional(),
           prompt: RecordAny.optional(),
         }),
       ).optional(),
@@ -1027,12 +1285,31 @@ export function buildSchemas(basicCatalog = null) {
         inline: Bool.optional(),
         // 1.10: the inline button column's fixed width in px.
         width: Num.optional(),
+        // 3.35: an icon beside the inline button's label (a cell icon
+        // name), leading or trailing, or 3.77 in its place (only).
+        icon: Str.optional(),
+        iconPosition: Str.optional(),
+        // 3.46: the row's own icon, read off the row (`_primary_icon`, ""
+        // for none); icon stays the default for a row without the key.
+        iconPath: Str.optional(),
+        // 3.77: "focus" shows the inline button only while it has the focus.
+        shown: Str.optional(),
       }).optional(),
+      // 3.39: a secondary link in each row, before the primary action:
+      // {label, hrefPath, icon?, newTab?}, the address read off the row.
+      rowLink: RecordAny.optional(),
       // 1.7: {path, action} — the current sort's binding ({field, dir} or
       // null) and the query envelope a sortable header dispatches. Static,
       // like rowActions: the grid reads the path and resolves the envelope
       // itself at click time.
       sort: RecordAny.optional(),
+      // 3.37: {path, label, selectedLabel} — one row at a time selected,
+      // kept whole at `path` (/ui/selected/<table>). Static: the grid
+      // subscribes to the path itself.
+      selectRow: RecordAny.optional(),
+      // 3.84: {path, label}: a checkbox on each row, bound to the row-relative `path`, for the bulk actions over the
+      // grid. Static: the grid writes `<rows>/<index>/<path>`.
+      bulkSelect: RecordAny.optional(),
       children: ChildListSchema.optional(),
       weight: Num.optional(),
     }),
@@ -1047,6 +1324,8 @@ export function buildSchemas(basicCatalog = null) {
       icon: DynamicStringSchema.nullable().optional(),
       clearAction: RecordAny.optional(),
       clearVisible: DynamicBooleanSchema.nullable().optional(),
+      // 3.79: true where the rows could not be read, which is not that there are none.
+      failed: DynamicBooleanSchema.nullable().optional(),
       child: Str.optional(),
       children: ChildListSchema.optional(),
       weight: Num.optional(),
@@ -1068,6 +1347,9 @@ export function buildSchemas(basicCatalog = null) {
       // pageSize, page 1) when one is picked.
       pageSizeOptions: ArrayOf(Num).optional(),
       pageSizeAction: bareEvent().optional(),
+      // 3.88: the pager's words in the reader's language ({previous, next,
+      // page, results, rowsPerPage}; `page` holds %{page}). English without.
+      strings: RecordAny.optional(),
       weight: Num.optional(),
     }),
 
@@ -1076,6 +1358,8 @@ export function buildSchemas(basicCatalog = null) {
       title: DynamicStringSchema.nullable().optional(),
       recordId: DynamicValueSchema.nullable().optional(),
       children: ChildListSchema.optional(),
+      // 3.47: part of the page (a form bound to its record): focus stays put.
+      inline: Bool.optional(),
       weight: Num.optional(),
     }),
 
@@ -1092,7 +1376,11 @@ export function buildSchemas(basicCatalog = null) {
       badgeHelp: DynamicStringSchema.nullable().optional(),
       note: Str.optional(),
       emptyText: Str.optional(),
+      // 3.82: what the record says of a value that it does not have, where it says something.
+      emptyReason: DynamicStringSchema.nullable().optional(),
       hideWhenEmpty: Bool.optional(),
+      // 3.68: the label is the value's name, and is not drawn.
+      hideLabel: Bool.optional(),
       // 1.17: a steps field's normalized steps, drawn as a numbered stepper.
       steps: DynamicValueSchema.nullable().optional(),
       // 3.1: how a review field's value was filled in: its state and citation.
@@ -1104,6 +1392,25 @@ export function buildSchemas(basicCatalog = null) {
       // whether the record offers it.
       action: RecordAny.optional(),
       actionVisible: DynamicValueSchema.nullable().optional(),
+      // 3.53: the button that opens the value's receipt, and its address.
+      receipt: RecordAny.optional(),
+      receiptAddress: DynamicValueSchema.nullable().optional(),
+      // 3.62: the value's mark ({mark, label}), and the word for an unsaved
+      // change of it, which has the mark unknown.
+      mark: DynamicValueSchema.nullable().optional(),
+      markUnsaved: Str.optional(),
+      // 3.64: the same of its assurance and its disagreement ({value, label}).
+      assurance: DynamicValueSchema.nullable().optional(),
+      assuranceUnsaved: Str.optional(),
+      disagreement: DynamicValueSchema.nullable().optional(),
+      disagreementUnsaved: Str.optional(),
+      // 3.67: the value against its limit (AshA2ui.Meter).
+      meter: DynamicValueSchema.nullable().optional(),
+      meterUnsaved: Str.optional(),
+      // 3.71: what each source says of it, where they are in conflict (AshA2ui.Claims).
+      claims: DynamicValueSchema.nullable().optional(),
+      // 3.76: the yes or the no that it is, or tells of (AshA2ui.Sign).
+      sign: DynamicValueSchema.nullable().optional(),
       // 3.11: editing in place: the card, field and input (static), the
       // stored value, whether the record offers editing, the unsaved change
       // and a refused save's message (bindings).
@@ -1112,6 +1419,9 @@ export function buildSchemas(basicCatalog = null) {
       editVisible: DynamicValueSchema.nullable().optional(),
       editDraft: DynamicValueSchema.nullable().optional(),
       editError: DynamicValueSchema.nullable().optional(),
+      // 3.96: a record input's options ({label, value}) and the label of the record picked.
+      editOptions: DynamicValueSchema.nullable().optional(),
+      editLabel: DynamicValueSchema.nullable().optional(),
       // 3.15: the field worked out again with the unsaved changes ({value, steps?}).
       preview: DynamicValueSchema.nullable().optional(),
       weight: Num.optional(),
@@ -1134,6 +1444,11 @@ export function buildSchemas(basicCatalog = null) {
       editReviews: Bool.optional(),
       // 3.14: also shown while reviews wait: true, or the record's field gating it.
       showWhileWaiting: Any.optional(),
+      // 3.93: kept up in a saved state while nothing changed: true, or the record's field gating it.
+      showAlways: Any.optional(),
+      messageSaved: Str.optional(),
+      // 3.93: the dialog a link off the page opens while a change waits.
+      leaveGuard: RecordAny.optional(),
       // The save_changes envelope (static: the bar adds the choice and the
       // context's bindings resolve at click time).
       action: RecordAny.optional(),
@@ -1142,6 +1457,81 @@ export function buildSchemas(basicCatalog = null) {
       preview: RecordAny.optional(),
       confirm: RecordAny.optional(),
       domId: Str.optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.21: a help article. Every prop is static (the server's words in the
+    // reader's language); showMe is the bare {label, action} the element
+    // sends as an ashAction on a click.
+    helpArticle: EmptyObject.extend({
+      title: Str,
+      goal: Str.optional(),
+      steps: ArrayOf(RecordAny),
+      outcome: Str.optional(),
+      proof: Str.optional(),
+      showMe: RecordAny.optional(),
+    }),
+
+    // 3.23: a surface's place in a flow of pages. steps binds /flow/steps
+    // ({name, label, state, stateLabel, number?} in order).
+    flowProgress: EmptyObject.extend({
+      label: Str,
+      steps: DynamicValueSchema.nullable().optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.37: a step's bar, pinned to the bottom of the page. previous
+    // {label, href?, pagePath?, live?}; actions [{name, label, variant,
+    // tone? (3.59), href?, pagePath?, live?, selection?, hrefPath?, action?,
+    // whenSelected? (3.44), untilSelected? (3.44)}]; static:
+    // the element reads /page and each selection path itself.
+    stepBar: EmptyObject.extend({
+      label: Str,
+      previous: RecordAny.optional(),
+      separator: Str.optional(),
+      actions: ArrayOf(RecordAny),
+      weight: Num.optional(),
+    }),
+
+    // 3.90: the presets of a query as tabs. `value` and `counts` are bound;
+    // `action`, the query event the element sends with the chosen preset, is
+    // absent on a query that applies on change (its Apply button sends it).
+    presetTabs: EmptyObject.extend({
+      label: Str,
+      options: ArrayOf(EmptyObject.extend({label: Str, value: Str})),
+      value: DynamicValueSchema,
+      counts: DynamicValueSchema.nullable().optional(),
+      action: bareEvent().optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.85: a detail card's fields, or one line while its context has no
+    // record. `record`, `chosen` and `name` are bound.
+    chosenRecord: EmptyObject.extend({
+      record: DynamicValueSchema.nullable().optional(),
+      chosen: DynamicValueSchema.nullable().optional(),
+      name: DynamicValueSchema.nullable().optional(),
+      child: Str,
+      strings: RecordAny,
+      weight: Num.optional(),
+    }),
+
+    // 3.73: the acts pinned to the bottom of the page. `record` and `chosen`
+    // are bound; actions are a page header's ({name, label, variant, tone?,
+    // title?, visible?, href? | action?}), their keys read from the record.
+    pinnedActs: EmptyObject.extend({
+      record: DynamicValueSchema.nullable().optional(),
+      chosen: DynamicValueSchema.nullable().optional(),
+      label: Str,
+      actions: ArrayOf(RecordAny),
+      strings: RecordAny,
+      weight: Num.optional(),
+    }),
+
+    // 3.78: the keys of the page's acts, as {label, keys: [{key, label}]}.
+    shortcutSheet: EmptyObject.extend({
+      groups: ArrayOf(RecordAny),
+      strings: RecordAny,
       weight: Num.optional(),
     }),
 
@@ -1174,6 +1564,16 @@ export function buildSchemas(basicCatalog = null) {
       linkLabel: DynamicStringSchema.nullable().optional(),
       // 3.6: a review summary's count of fields still waiting.
       count: DynamicValueSchema.nullable().optional(),
+      // 3.42: a link inside the message, sent as its parts: the words
+      // before and after it (static, translated) and its words and address
+      // (bound to the record).
+      messageLink: EmptyObject.extend({
+        before: Str.optional(),
+        label: DynamicStringSchema.nullable().optional(),
+        href: DynamicStringSchema.nullable().optional(),
+        newTab: Bool.optional(),
+        after: Str.optional(),
+      }).optional(),
       weight: Num.optional(),
     }),
 
@@ -1228,6 +1628,129 @@ export function buildSchemas(basicCatalog = null) {
       weight: Num.optional(),
     }),
 
+    // 3.13: a chart: a generic action's rows drawn as a line or a
+    // stacked bar. `points` binds /chart/<name>/points; the run button
+    // beside it (a standard Button) dispatches the "chart" action and the
+    // response rewrites points, re-rendering the figure.
+    chart: EmptyObject.extend({
+      type: Str.optional(),
+      title: Str.optional(),
+      x: DynamicValueSchema.optional(),
+      series: DynamicValueSchema.optional(),
+      band: DynamicValueSchema.optional(),
+      points: DynamicValueSchema.optional(),
+      // 3.51: calibration's thresholds and bucket count, the events over x,
+      // and what the chart says about its rows.
+      rules: ArrayOf(RecordAny).optional(),
+      count: RecordAny.optional(),
+      bandSource: RecordAny.optional(),
+      bandAge: RecordAny.optional(),
+      events: RecordAny.optional(),
+      simulated: Any.optional(),
+      synthetic: Any.optional(),
+      strings: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.52: a tape's timeline. `tape` binds its whole state; `moveAction` is
+    // the bare tape event, sent with `at` or `now` added.
+    timeScrubber: EmptyObject.extend({
+      label: Str.optional(),
+      tape: DynamicValueSchema.nullable().optional(),
+      moveAction: bareEvent().optional(),
+      strings: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.53: a value's receipt. `receipt` binds its whole state;
+    // `closeAction` is a rowActions-shaped entry.
+    receiptDrawer: EmptyObject.extend({
+      label: Str.optional(),
+      receipt: DynamicValueSchema.nullable().optional(),
+      presentation: Str.optional(),
+      closeAction: RecordAny.optional(),
+      strings: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.55: which world the surface shows. `world` binds its state.
+    // 3.58: things and what connects them. `graph` binds the whole state, `child` is
+    // the treeView of its outline.
+    graphView: EmptyObject.extend({
+      label: Str.optional(),
+      graph: DynamicValueSchema.nullable().optional(),
+      selected: DynamicValueSchema.nullable().optional(),
+      selectAction: RecordAny.optional(),
+      child: Str.optional(),
+      strings: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+    // 3.65: a matrix whose cells have something beside their text. `matrix` binds the
+    // whole grid, `beside` names what every cell has, `receipt` is a rowActions-shaped
+    // entry, sent with the address of the cell.
+    matrixGrid: EmptyObject.extend({
+      label: Str.optional(),
+      matrix: DynamicValueSchema.nullable().optional(),
+      beside: ArrayOf(Str).optional(),
+      // 3.83: the heading over the headings of the rows is their name, and is not drawn.
+      hideCorner: Bool.optional(),
+      receipt: RecordAny.optional(),
+      strings: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+    // 3.57: two sides of one thing. `diff` binds the whole state.
+    diffView: EmptyObject.extend({
+      label: Str.optional(),
+      diff: DynamicValueSchema.nullable().optional(),
+      receiptAction: RecordAny.optional(),
+      strings: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+    // 3.56: entries with entries below them. `tree` binds the whole state.
+    treeView: EmptyObject.extend({
+      label: Str.optional(),
+      tree: DynamicValueSchema.nullable().optional(),
+      selected: DynamicValueSchema.nullable().optional(),
+      openAction: RecordAny.optional(),
+      selectAction: RecordAny.optional(),
+      strings: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+    worldPicker: EmptyObject.extend({
+      label: Str.optional(),
+      world: DynamicValueSchema.nullable().optional(),
+      liveAction: bareEvent().optional(),
+      forkAction: bareEvent().optional(),
+      forkLabel: Str.optional(),
+      strings: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.54: the newest lines of a log. `log` binds its whole state.
+    logTail: EmptyObject.extend({
+      label: Str.optional(),
+      log: DynamicValueSchema.nullable().optional(),
+      limit: Num.optional(),
+      follow: Bool.optional(),
+      strings: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.13: a work surface `layout`: the placed sections side by side in
+    // `columns` (each with its `childIds` slice of `children`). The element
+    // slices by `childIds` — the exact ids the encoder built. `activateOn`
+    // binds the record column's context value; 3.22 `listColumn` names the
+    // column the element rests on while that value is empty.
+    splitView: EmptyObject.extend({
+      columns: DynamicValueSchema.optional(),
+      activateOn: DynamicValueSchema.nullable().optional(),
+      listColumn: DynamicValueSchema.nullable().optional(),
+      // 3.72: that of the page. In one that fits the columns scroll.
+      flow: Str.optional(),
+      children: ChildListSchema.optional(),
+      weight: Num.optional(),
+    }),
+
     // 3.4: a PDF drawn with pdf.js, its regions on the pages. `regionAction`
     // is the bare document_region event, sent with `regionId` added.
     documentViewer: EmptyObject.extend({
@@ -1237,6 +1760,62 @@ export function buildSchemas(basicCatalog = null) {
       selected: DynamicStringSchema.nullable().optional(),
       regionAction: bareEvent().optional(),
       strings: RecordAny.optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.22: an editable document. document, draft and check bind the
+    // server's document, the client's drafts and the server's check; the two
+    // envelopes are static (their bindings resolve when they are sent).
+    editableDocument: EmptyObject.extend({
+      label: Str,
+      hint: Str.optional(),
+      document: DynamicValueSchema.nullable().optional(),
+      draft: DynamicValueSchema.nullable().optional(),
+      check: DynamicValueSchema.nullable().optional(),
+      submitLabel: Str,
+      pendingStatus: Str.optional(),
+      pendingStatusOne: Str.optional(),
+      confirmLabel: Str.optional(),
+      removeRowLabel: Str.optional(),
+      // 3.25: false disables the submit while any value waits for review.
+      submitWhilePending: Bool.optional(),
+      // 3.30: the confirmation a submit asks for while values wait.
+      confirmPending: RecordAny.optional(),
+      // 3.30: the dialogs while the submit runs and when it fails.
+      submitWorking: RecordAny.optional(),
+      submitFailed: RecordAny.optional(),
+      // 3.31: the question a link out of the page asks while edits are unsaved.
+      leaveGuard: RecordAny.optional(),
+      // 3.31: a link before the submit, a jump to the first value waiting,
+      // and the help on a value by its state.
+      secondaryAction: RecordAny.optional(),
+      firstPendingLabel: Str.optional(),
+      stateHelp: RecordAny.optional(),
+      // 3.40: the document as a step of a flow, and the later page that
+      // carries its drafts.
+      nextStep: RecordAny.optional(),
+      carried: Bool.optional(),
+      carryKey: Str.optional(),
+      checkAction: RecordAny.optional(),
+      submitAction: RecordAny.optional(),
+      // 3.24: a record choice's search envelope and the words for no options.
+      searchAction: RecordAny.optional(),
+      noOptionsLabel: Str.optional(),
+      weight: Num.optional(),
+    }),
+
+    // 3.41: a form field that takes files. `value` binds the chosen files'
+    // descriptions (/form/<field>); the limits and the words are static.
+    fileUpload: EmptyObject.extend({
+      label: DynamicStringSchema.nullable().optional(),
+      value: DynamicValueSchema.nullable().optional(),
+      field: Str,
+      multiple: Bool.optional(),
+      accept: ArrayOf(Str).optional(),
+      maxFileSize: Num.optional(),
+      maxFiles: Num.optional(),
+      hint: Str.optional(),
+      texts: RecordAny.optional(),
       weight: Num.optional(),
     }),
 
@@ -1251,6 +1830,7 @@ export function buildSchemas(basicCatalog = null) {
       title: DynamicStringSchema.nullable().optional(),
       body: DynamicStringSchema.nullable().optional(),
       confirmLabel: DynamicStringSchema.nullable().optional(),
+      cancelLabel: DynamicStringSchema.nullable().optional(),
       destructive: Bool.optional(),
       action: ActionSchema.optional(),
       weight: Num.optional(),
@@ -1322,6 +1902,9 @@ function fieldErrors(props, selfError) {
   return errors;
 }
 
+/** Whether an action's wire entry declares `tone: "danger"` (3.59). */
+const isDanger = (entry) => entry?.tone === "danger";
+
 /**
  * The button tone of a primary action variant (the A2UI Button variants):
  * primary is the filled call to action, borderless reads as a link,
@@ -1348,6 +1931,13 @@ function adminActionSpec(envelope) {
     return {name, context: envelope.context || {}, catalogId: ASH_A2UI_CATALOG_ID};
   }
   return actionSpec(typeof envelope.action === "object" ? envelope.action : envelope);
+}
+
+/** The id of the record that the press `spec` on `row` acts on, or undefined when it names none. */
+function recordIdOf(spec, row) {
+  const ref = spec?.context?.recordId;
+  const id = typeof ref?.["@path"] === "string" ? getByPath(row, ref["@path"]) : undefined;
+  return id === null ? undefined : id;
 }
 
 /**
@@ -1456,12 +2046,26 @@ function buildSubmitFormContext(surface) {
  * and hot reloads). All classes are created inside the factory so they close
  * over the host's single Lit instance and the freshly-built APIs.
  */
+
+// `lit/repeat.js` keyed rows when the host's Lit ships it; hosts that have
+// not added `repeat` to their `lit` object keep the positional `.map`.
+function keyed(repeat, rows, keyFn, templateFn) {
+  if (typeof repeat !== "function") return rows.map(templateFn);
+  return repeat(rows, keyFn, templateFn);
+}
+
 function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   const {basicCatalog, A2uiLitElement, A2uiController, lit} = deps;
-  const {html, css, nothing} = lit;
+  const {html, css, nothing, repeat} = lit;
   const {shared, buttons, content} = createAdminStyles(css);
 
   // --- action buttons ----------------------------------------------------------
+
+  /** The classes of a link drawn as a button (`a.am-btn`), as stockActionButton's. */
+  function buttonLinkClass(primary, danger) {
+    if (primary) return danger ? "am-btn am-btn-destructive" : "am-btn am-btn-primary";
+    return danger ? "am-btn am-btn-danger" : "am-btn";
+  }
 
   /**
    * The stock action button: a native `<button class="am-btn ...">`.
@@ -1469,8 +2073,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    * `opts` is the whole contract of the `deps.renderActionButton` seam:
    *   label          string or Lit template, the button's content
    *   tone           "default" (outlined) | "primary" (filled) | "quiet" (link-like)
-   *   destructive    boolean; a primary tone draws as the destructive fill,
-   *                  a quiet one as danger text
+   *   destructive    boolean; the action refuses, removes or stops. A primary
+   *                  tone draws as the destructive fill, a quiet one as red
+   *                  words, and since 3.59 a default one as red words and a red
+   *                  edge. Colour only: the dialog of an action that asks first
+   *                  is the catalog's, opened before `onClick` sends anything.
+   *                  True for a destroy, for `confirm :destructive` and (3.59)
+   *                  for an action that declares `tone :danger`
    *   size           "md" (default) | "sm"
    *   busy           undefined when the button has no busy state; otherwise
    *                  true draws a spinner and disables the button, with
@@ -1481,29 +2090,62 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    *   icon           optional icon name (3.2, a field action's): a host may draw
    *                  the button as that icon, the label becoming its accessible
    *                  name and tooltip; the stock button draws the label
+   *   iconPosition   optional, "leading" | "trailing" (3.35, a table's primary
+   *                  action): the icon is drawn beside the label, before or
+   *                  after it, and the label stays the button's name; the stock
+   *                  button draws a cell icon (CELL_ICONS) there. "only" (3.77)
+   *                  draws the icon alone, with the label as its name and tooltip
+   *   unavailable    boolean (3.74); the act is refused now. The button stays in the
+   *                  tab order, as `aria-disabled` and not `disabled`, and calls
+   *                  `onClick`, which shows and says the reasons and sends nothing
+   *   describedBy    the id of those reasons, beside the button, for its
+   *                  `aria-describedby`
+   *   shortcut       undefined, or the key that presses the button (3.78), for its
+   *                  `aria-keyshortcuts`
+   *   showShortcut   boolean (3.78); the key is also drawn after the label
    *   onClick        (event) => void, called for an enabled button
    */
   function stockActionButton(opts) {
-    const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, onClick} = opts;
+    const {label, tone = "default", destructive = false, size = "md", busy, disabled = false, pressed, primaryAction = false, hasPopup = false, expanded = false, menuItem = false, revealKey, icon, iconPosition, unavailable = false, describedBy, shortcut, showShortcut = false, onClick} = opts;
+    // 3.35: an icon beside the label (decorative), only with a position.
+    const paths = ["leading", "trailing", "only"].includes(iconPosition) ? cellIcon(icon) : null;
+    const alone = iconPosition === "only" && Boolean(paths) && typeof label === "string" && label !== "";
+    const drawnIcon = paths
+      ? html`<svg class="am-btn-icon" data-position=${iconPosition} ?data-mirrors=${alone && icon === "chevron_right"} viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${paths.join(" ")}></path></svg>`
+      : nothing;
     const classes = ["am-btn"];
     if (tone === "primary") classes.push(destructive ? "am-btn-destructive" : "am-btn-primary");
     if (tone === "quiet") classes.push("am-btn-quiet");
     if (size === "sm") classes.push("am-btn-sm");
-    if (tone === "quiet" && destructive) classes.push("am-btn-danger");
+    if (tone !== "primary" && destructive) classes.push("am-btn-danger");
+    if (alone) classes.push("am-btn-icon-only");
     return html`<button
       type="button"
       class=${classes.join(" ")}
       data-am-button
       ?data-primary-action=${primaryAction}
+      ?data-unavailable=${unavailable}
       ?disabled=${disabled || busy === true}
+      aria-disabled=${unavailable ? "true" : nothing}
+      aria-describedby=${describedBy || nothing}
+      aria-label=${alone ? label : nothing}
+      title=${alone ? label : nothing}
       aria-busy=${busy === undefined ? nothing : busy ? "true" : "false"}
       aria-pressed=${pressed === undefined ? nothing : pressed ? "true" : "false"}
+      aria-haspopup=${hasPopup ? "menu" : nothing}
+      aria-expanded=${hasPopup ? (expanded ? "true" : "false") : nothing}
+      role=${menuItem ? "menuitem" : nothing}
+      aria-keyshortcuts=${shortcut ? shortcut.toUpperCase() : nothing}
+      data-a2ui-reveal=${revealKey || nothing}
       @click=${onClick}
     >
       ${busy === true ? html`<span class="am-spinner" aria-hidden="true"></span>` : nothing}
-      ${label}
+      ${iconPosition === "leading" || (alone && busy !== true) ? drawnIcon : nothing}${alone ? nothing : label}${iconPosition === "trailing" ? drawnIcon : nothing}${shortcut && showShortcut ? renderKey(shortcut) : nothing}
     </button>`;
   }
+
+  /** 3.78: the key of a button, beside its words. Its button says it to a screen reader. */
+  const renderKey = (key) => html`<kbd aria-hidden="true">${key.toUpperCase()}</kbd>`;
 
   /**
    * Every button the catalog draws for an action goes through here, so a
@@ -1513,7 +2155,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
    * The element it draws must be the focusable control itself (or a host that
    * delegates focus), honour `disabled` and `aria-busy`, call `onClick(event)`
    * only while enabled, and carry the `data-am-button` attribute, which the
-   * dialogs' focus traps look for.
+   * dialogs' focus traps look for. `hasPopup`/`expanded` draw the "More
+   * actions" menu state, `menuItem` the role inside the open menu, and
+   * `revealKey` the data-a2ui-reveal anchor value.
    */
   function renderActionButton(opts) {
     if (typeof deps.renderActionButton === "function") {
@@ -1522,6 +2166,21 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     }
     return stockActionButton(opts);
   }
+
+  // 3.53: the button beside a value that has a receipt.
+  const renderReceiptButton = createReceiptButton({html, renderActionButton});
+
+  // 3.62: a value with its mark round it.
+  const {styles: markStyles, renderMark, renderMarkBeside, renderSign, renderSigned, renderSignedMark, renderGauged} = valueMarks({html, css, nothing});
+  // 3.67: and against its limit.
+  const {styles: meterStyles, renderMeter} = valueMeter({html, css, nothing});
+  // 3.71: and what each source says of it.
+  const {styles: claimStyles, renderClaims} = valueClaims({html, css, nothing});
+  // 3.74: a button whose act may be refused.
+  const {styles: refusalStyles, renderRefusable} = refusals({html, css, nothing});
+  // 1.2: the prompt of an action that asks for values first, a row's and (3.91) an act's.
+  const promptDialog = createPrompt({lit, renderActionButton, isDanger, str, focusedIn, release: unsubscribeActionOutcomes});
+  const promptDialogStyles = promptStyles(css);
 
   // --- shared read-only content: links, values -------------------------------
 
@@ -1597,26 +2256,93 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   // refresh (a PubSub push or URL-state change writing "/") are not
   // outcomes and do not settle. No styling round trip, no phx-*-loading:
   // these components own their shadow DOM.
-  function markActionBusy(component) {
-    if (component._amSettleUnsubscribes) return;
+  function markActionBusy(component, scope) {
     const surface = component.surface;
     if (!surface || !surface.dataModel || typeof surface.dataModel.subscribe !== "function") {
       return;
     }
-    component._amSettleUnsubscribes = subscribeActionOutcomes(surface.dataModel, () =>
-      settleActionBusy(component),
+    if (!component._amSettleUnsubscribes) component._amSettleUnsubscribes = new Map();
+    // Catalog 3.86: with a scope, the button is busy while its call's entry
+    // sits at /ui/pending/<scope> — another row's action can never settle
+    // it. Without one, the legacy surface-wide outcome subscription.
+    if (typeof scope !== "string") {
+      if (component._amSettleUnsubscribes.has("")) return;
+      component._amSettleUnsubscribes.set(
+        "",
+        subscribeActionOutcomes(surface.dataModel, () => settleActionBusy(component)),
+      );
+      return;
+    }
+    if (component._amSettleUnsubscribes.has(scope)) return;
+    const path = pendingPath(scope);
+    component._amSettleUnsubscribes.set(
+      scope,
+      surface.dataModel.subscribe(path, () => {
+        const entry = surface.dataModel.get(path);
+        if (entry === null || entry === undefined) settleActionBusy(component, scope);
+      }),
     );
   }
 
-  function settleActionBusy(component) {
-    dropActionBusySubscriptions(component);
+  /** The error an outcome carries for one row, or null. */
+  function rowOutcome(surface, rowIdentity) {
+    const outcomes = surface && surface.dataModel && surface.dataModel.get(OUTCOME_ROOT);
+    if (!outcomes || typeof outcomes !== "object") return null;
+    for (const [scope, outcome] of Object.entries(outcomes)) {
+      if (outcome && (outcome.recordId === rowIdentity || String(outcome.recordId) === rowIdentity)) {
+        return {...outcome, scope};
+      }
+    }
+    return null;
+  }
+
+  /** The call's scope for a component-level spec: its context resolved now. */
+  function componentCallScope(component, spec) {
+    const dataModel = component.surface && component.surface.dataModel;
+    if (!dataModel) return undefined;
+    return actionScope(spec.name, resolveEventContext(spec.context || {}, dataModel, "/"));
+  }
+
+  function settleActionBusy(component, scope) {
+    // Catalog 3.86: a scoped settle ends only its own watch — another
+    // row's call may still be in flight. The legacy settle drops every
+    // subscription, as it did.
+    if (typeof scope === "string" && component._amSettleUnsubscribes) {
+      const subscription = component._amSettleUnsubscribes.get(scope);
+      if (subscription) {
+        unsubscribeActionOutcomes(subscription);
+        component._amSettleUnsubscribes.delete(scope);
+      }
+    } else {
+      dropActionBusySubscriptions(component);
+    }
+    // The settled scope's row stops being busy; a scoped settle never
+    // touches another row's entry.
+    if (typeof scope === "string" && component._amBusyCalls) {
+      const entry = component._amBusyCalls.get(scope);
+      component._amBusyCalls.delete(scope);
+      // Another scoped call of this grid may still be in flight: the slot
+      // follows it, so the busy flags keep a row to name.
+      if (component._amBusyCalls.size > 0) {
+        const nextScope = component._amBusyCalls.keys().next().value;
+        const next = component._amBusyCalls.get(nextScope);
+        component._amBusyRowAction = {row: next.row, label: next.label, scope: nextScope};
+      } else if (component._amBusyRowAction && component._amBusyRowAction.scope === scope) {
+        component._amBusyRowAction = null;
+      }
+      if (typeof component.onScopedActionSettled === "function") {
+        component.onScopedActionSettled(scope, entry);
+      }
+    }
     if (typeof component.onActionSettled === "function") component.onActionSettled();
     component.requestUpdate();
   }
 
   function dropActionBusySubscriptions(component) {
     if (!component._amSettleUnsubscribes) return;
-    unsubscribeActionOutcomes(component._amSettleUnsubscribes);
+    for (const subscription of component._amSettleUnsubscribes.values()) {
+      unsubscribeActionOutcomes(subscription);
+    }
     component._amSettleUnsubscribes = null;
   }
 
@@ -1687,14 +2413,17 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     }
     .choice {
       display: flex;
-      align-items: center;
+      /* The box sits on the first line of a label that wraps. */
+      align-items: flex-start;
       gap: var(--am-space-xs);
       font-size: var(--am-font-size-m);
       font-weight: var(--am-font-weight-regular);
     }
     .choice input {
+      flex: none;
       width: 1rem;
       height: 1rem;
+      margin-block: calc((var(--am-line-height-body) * 1em - 1rem) / 2) 0;
       accent-color: var(--am-primary);
     }
   `;
@@ -1713,6 +2442,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   defineCalendarView();
   defineLiveDiagram();
   defineSaveBar();
+  defineHelpArticle();
+  defineFlowProgress();
+  defineStepBar();
   defineDocumentElements({
     A2uiLitElement,
     A2uiController,
@@ -1727,6 +2459,288 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     childRefs,
     catalogId: ASH_A2UI_CATALOG_ID,
     loadPdf: deps.loadPdf,
+  });
+  defineSplitElement({
+    A2uiLitElement,
+    A2uiController,
+    apis: adminApis,
+    lit,
+    styles: {shared, buttons},
+    childRefs,
+    str,
+  });
+  // 3.75: a button of the page header or of the pinned acts, which asks first where the act says what it will do.
+  // 3.91: or opens the prompt of its action, which declares prompt_fields; Confirm then sends `prompt.confirm`, the
+  // act's own envelope with the values. The act's `action` carries none.
+  const runAct = (component, act, spec) => {
+    const run = (update, sent = spec) => {
+      component._amBusyAction = act.name;
+      markActionBusy(component, actCallScope(component, sent, update));
+      component.requestUpdate();
+      dispatchActionSpec(component.context, sent, {update});
+    };
+    const confirmed = hasPrompt(act) ? adminActionSpec(act.prompt.confirm) : null;
+    if (confirmed) {
+      // What is confirmed is run on the record the prompt was filled from, whatever is chosen since, with what the
+      // act sends of it as it was shown (`inputs`) read now, when the button is pressed, as for an act that asks
+      // nothing: what the person types in the dialog has no say over them.
+      let recordId;
+      const pinned = pressedInputs(component, confirmed);
+      const opened = (context) => {
+        recordId = context.recordId;
+        return context;
+      };
+      const confirm = () => run((context) => withInputs({...context, recordId}, pinned), confirmed);
+      promptDialog.open(component, {...act, tone: act.danger ? "danger" : undefined}, {run: confirm});
+      const open = adminActionSpec(act.prompt.open);
+      if (open) dispatchActionSpec(component.context, open, {update: opened});
+      // A refresh that finds the record gone closes the dialog, as a row's (`/prompt/gone/<action>`).
+      const action = open?.context?.prompt;
+      component._amPrompt.gone = watchPromptGone(component.surface?.dataModel, action, recordId, () => promptDialog.close(component));
+      return;
+    }
+    if (act.effects === undefined || act.effects === null) return run();
+    component._ask ??= createAsk(component, {tag: TAGS.confirmDialog, dispatch: dispatchActionSpec});
+    component._ask.open({effects: act.effects, label: act.label, destructive: act.danger, spec, run});
+  };
+
+  /** The scope of an act's call: its context as it is sent. */
+  const actCallScope = (component, spec, update) => {
+    const dataModel = component.surface && component.surface.dataModel;
+    if (!dataModel) return undefined;
+    const resolved = resolveEventContext(spec.context || {}, dataModel, "/");
+    return actionScope(spec.name, update ? update(resolved) : resolved);
+  };
+
+  /** What an act's spec sends of its record as it was shown (`inputs`), read now; undefined where it sends none. */
+  const pressedInputs = (component, spec) => {
+    const dataModel = component.surface && component.surface.dataModel;
+    const inputs = spec.context && spec.context.inputs;
+    if (!dataModel || inputs === undefined) return undefined;
+    return resolveEventContext(inputs, dataModel, "/");
+  };
+
+  const withInputs = (context, inputs) => (inputs === undefined ? context : {...context, inputs});
+
+  // 3.91: the prompt of an act, the grid's dialog in the element that draws the button.
+  const actPrompt = {
+    render(component) {
+      const prompt = component._amPrompt;
+      if (!prompt) return nothing;
+      const [ref] = childRefs([prompt.entry.prompt.content]);
+      return promptDialog.render(component, ref, () => {
+        if (prompt.busy) return;
+        promptDialog.sent(component);
+        prompt.run();
+      });
+    },
+    focus: (component) => promptDialog.focus(component),
+    settle: (component) => promptDialog.settle(component),
+    close(component) {
+      unsubscribeActionOutcomes(component._amPrompt?.gone);
+      component._amPrompt = null;
+    },
+  };
+
+  defineShortcutSheetElement({
+    A2uiLitElement,
+    A2uiController,
+    api: adminApis.shortcutSheet,
+    tag: TAGS.shortcutSheet,
+    lit,
+    styles: [shared, buttons],
+    str,
+    renderActionButton,
+  });
+  defineChosenRecordElement({
+    A2uiLitElement,
+    A2uiController,
+    api: adminApis.chosenRecord,
+    tag: TAGS.chosenRecord,
+    lit,
+    shared,
+    str,
+  });
+  definePresetTabsElement({
+    A2uiLitElement,
+    A2uiController,
+    api: adminApis.presetTabs,
+    tag: TAGS.presetTabs,
+    lit,
+    shared,
+    str,
+    applyWeight,
+    bindingPath,
+    actionSpec: adminActionSpec,
+    dispatchActionSpec,
+  });
+  definePinnedActsElement({
+    A2uiLitElement,
+    A2uiController,
+    apis: adminApis,
+    tag: TAGS.pinnedActs,
+    bars: `${TAGS.saveBar}, ${TAGS.stepBar}`,
+    lit,
+    styles: {shared, buttons, refusals: refusalStyles, prompt: promptDialogStyles},
+    str,
+    acts: {
+      isDanger,
+      renderActionButton,
+      renderRefusable,
+      buttonLinkClass,
+      renderKey,
+      send(component, act) {
+        const spec = adminActionSpec(act.entry);
+        if (spec) runAct(component, act, spec);
+      },
+      settled(component) {
+        dropActionBusySubscriptions(component);
+        component._ask?.close();
+        actPrompt.close(component);
+      },
+      prompt: actPrompt,
+    },
+  });
+  defineChartElement({
+    A2uiLitElement,
+    A2uiController,
+    apis: adminApis,
+    lit,
+    styles: {shared, content},
+    renderActionButton,
+    dispatchActionSpec,
+    bindingPath,
+    catalogId: ASH_A2UI_CATALOG_ID,
+    loadChart: deps.loadChart,
+  });
+  defineTapeElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.timeScrubber,
+    tag: TAGS.timeScrubber,
+    styles: [shared, buttons, content],
+    renderActionButton,
+    dispatchActionSpec,
+    applyWeight,
+    catalogId: ASH_A2UI_CATALOG_ID,
+  });
+  defineReceiptElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.receiptDrawer,
+    tag: TAGS.receiptDrawer,
+    styles: [shared, buttons, content],
+    renderActionButton,
+    adminActionSpec,
+    dispatchActionSpec,
+    applyWeight,
+  });
+  defineWorldPickerElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.worldPicker,
+    tag: TAGS.worldPicker,
+    styles: [shared, buttons, content],
+    renderActionButton,
+    dispatchActionSpec,
+    applyWeight,
+    catalogId: ASH_A2UI_CATALOG_ID,
+  });
+  defineLogTailElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.logTail,
+    tag: TAGS.logTail,
+    styles: [shared, buttons, content],
+    renderActionButton,
+    applyWeight,
+  });
+  defineGraphElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.graphView,
+    tag: TAGS.graphView,
+    styles: [shared, buttons, content],
+    loadGraph: deps.loadGraph,
+    renderActionButton,
+    adminActionSpec,
+    dispatchActionSpec,
+    applyWeight,
+  });
+  defineMatrixElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.matrixGrid,
+    tag: TAGS.matrixGrid,
+    styles: [shared, buttons, content, markStyles],
+    renderMark,
+    renderSign,
+    renderSignedMark,
+    renderGauged,
+    renderReceiptButton,
+    adminActionSpec,
+    dispatchActionSpec,
+    applyWeight,
+  });
+  defineDiffElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.diffView,
+    tag: TAGS.diffView,
+    styles: [shared, buttons, content],
+    renderActionButton,
+    renderReceiptButton,
+    adminActionSpec,
+    dispatchActionSpec,
+    applyWeight,
+  });
+  defineTreeElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.treeView,
+    tag: TAGS.treeView,
+    styles: [shared, buttons, content],
+    renderActionButton,
+    adminActionSpec,
+    dispatchActionSpec,
+    applyWeight,
+  });
+  defineEditableDocumentElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.editableDocument,
+    tag: TAGS.editableDocument,
+    confirmDialogTag: TAGS.confirmDialog,
+    styles: [shared, buttons, content],
+    renderActionButton,
+    dispatchActionSpec,
+    markActionBusy,
+    applyWeight,
+    bindingPath,
+    catalogId: ASH_A2UI_CATALOG_ID,
+  });
+  // 3.41: a form field that takes files.
+  defineFileUploadElement({
+    A2uiLitElement,
+    A2uiController,
+    lit,
+    api: adminApis.fileUpload,
+    tag: TAGS.fileUpload,
+    styles: [shared, inputBaseStyles],
+    applyWeight,
+    bindingPath,
+    syncFieldError,
+    teardownFieldError,
+    fieldErrors,
   });
   defineTextField();
   defineCheckBox();
@@ -1781,6 +2795,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       static styles = [
         shared,
         buttons,
+        refusalStyles,
+        promptDialogStyles,
+        content,
         css`
           :host {
             display: block;
@@ -1788,12 +2805,36 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .page-header {
             margin: 0 0 var(--am-space-xl);
           }
+          .page-eyebrow {
+            margin: 0 0 var(--am-space-2xs);
+            color: var(--am-text-muted);
+            font-size: var(--am-font-size-s);
+            font-weight: var(--am-font-weight-medium);
+          }
+          .page-top-bar {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+            align-items: center;
+            gap: var(--am-space-m);
+            margin: 0 0 var(--am-space-xl);
+            padding: 0 0 var(--am-space-m);
+            border-bottom: var(--am-border-width) solid var(--am-border);
+          }
+          .page-top-bar-start {
+            justify-self: start;
+            font-size: var(--am-font-size-s);
+          }
+          .page-top-bar-progress {
+            justify-self: center;
+          }
           .page-title {
             margin: 0;
             font-size: var(--am-font-size-xl);
             font-weight: var(--am-font-weight-semibold);
             line-height: var(--am-line-height-tight);
             letter-spacing: -0.01em;
+            /* Only a word that is longer than its line, as a reference number on a phone. */
+            overflow-wrap: anywhere;
           }
           .page-description {
             margin: var(--am-space-2xs) 0 0;
@@ -1805,6 +2846,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             display: flex;
             flex-direction: column;
             gap: var(--am-space-xl);
+          }
+          /* A part that has left the page, with the gap that it had. */
+          .page-body > a2ui-list:not(:has(> .a2ui-list > *)) {
+            display: none;
           }
           .page-head {
             display: flex;
@@ -1882,6 +2927,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             font-weight: var(--am-font-weight-medium);
           }
         `,
+        pageFlowStyles(css),
       ];
 
       createController() {
@@ -1901,12 +2947,53 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       updated(changedProperties) {
         super.updated?.(changedProperties);
         if (this.controller?.props?.nav && !this._amNavStarted) this.startNav();
+        this.markSections();
+        this._amFit ||= createPageFit(this);
+        this._amFit.update(this.flow());
+        actPrompt.focus(this);
+      }
+
+      /** How the page uses its window (3.72). A section nav goes through a page that scrolls. */
+      flow() {
+        const props = this.controller?.props;
+        const flow = pageFlow(props);
+        return flow === "fit" && props.nav ? "page" : flow;
       }
 
       disconnectedCallback() {
         super.disconnectedCallback();
         this.unwatchPaths();
         this.stopNav();
+        this._amFit?.stop();
+        this._ask?.close();
+        actPrompt.close(this);
+        if (this._amSectionFrame) cancelAnimationFrame(this._amSectionFrame);
+        this._amSectionFrame = null;
+      }
+
+      /**
+       * Marks each section a nav entry reaches with `data-a2ui-section`, its
+       * entry's anchor (see AshA2ui.Manifest). A section the surface is
+       * still drawing is marked on a later frame (a few, then it gives up
+       * until the next update).
+       */
+      markSections(attempt = 0) {
+        const items = this.controller?.props?.nav?.items || [];
+        let missing = false;
+        for (const item of items) {
+          const section = item?.target ? this.findSection(item.target) : null;
+          if (section) {
+            section.setAttribute("data-a2ui-section", str(item.anchor));
+          } else {
+            missing = true;
+          }
+        }
+        if (missing && attempt < 10 && !this._amSectionFrame) {
+          this._amSectionFrame = requestAnimationFrame(() => {
+            this._amSectionFrame = null;
+            this.markSections(attempt + 1);
+          });
+        }
       }
 
       // --- the record, the host page's values and the lead gates ----------
@@ -1915,7 +3002,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       watchedPaths(props) {
         const paths = [];
         if (props?.header?.path) paths.push(props.header.path);
-        if (props?.header) paths.push("/page");
+        if (props?.header || props?.topBar?.back?.pagePath || props?.descriptionPagePath) paths.push("/page");
         for (const path of Object.values(props?.leadVisible || {})) {
           if (typeof path === "string") paths.push(path);
         }
@@ -1993,6 +3080,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             {label: value(header.title), href: null, current: true},
           ],
           title: value(header.title),
+          eyebrow: str(this.controller?.props?.eyebrow),
+          description: this.pageDescription(this.controller?.props),
           tags: (header.tags || []).map((entry) => item(entry, "tag")).filter((entry) => entry.text !== ""),
           meta: (header.meta || []).map((entry) => item(entry, "meta")).filter((entry) => entry.text !== ""),
           actions: (header.actions || [])
@@ -2000,9 +3089,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               name: action.name,
               label: str(action.label),
               variant: action.variant || "secondary",
+              danger: isDanger(action),
               title: action.title || null,
               href: action.href ? value(action.href) || null : null,
               entry: action.action || null,
+              refusal: action.refusal,
+              effects: action.effects,
+              prompt: action.prompt,
+              record,
               offered: action.visible ? record[action.visible] === true : true,
               busy: this._amBusyAction === action.name,
             }))
@@ -2010,18 +3104,83 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         };
       }
 
+      // --- the top bar (3.29) ---------------------------------------------
+
+      /**
+       * The flow's top bar: what an override draws (a host whose layout owns
+       * the top bar draws it there). `progress` is the flowProgress
+       * component's ref, for renderNode; `back` the link out of the flow,
+       * its address read from the host page's values when it names one, or
+       * null when it has no label or no address.
+       */
+      topBarModel() {
+        const bar = this.controller?.props?.topBar;
+        if (!bar || typeof bar !== "object") return null;
+        const [progress] = childRefs([bar.progress]);
+        const link = bar.back && typeof bar.back === "object" ? bar.back : null;
+        const key = typeof link?.pagePath === "string" ? link.pagePath.replace(/^\/page\//, "") : "";
+        const href = (key ? str((this.read("/page") || {})[key]) : "") || str(link?.href);
+        const label = str(link?.label);
+        return {
+          progress: progress || null,
+          back:
+            link && label && href
+              ? {label, href, live: LIVE_LINK_KINDS.includes(link.live) ? link.live : null}
+              : null,
+        };
+      }
+
+      /** The stock top bar: the back link at the start, the progress centred. */
+      renderTopBar(model) {
+        return html`<div class="page-top-bar" data-a2ui-top-bar>
+          <div class="page-top-bar-start">
+            ${model.back
+              ? html`<a class="am-link" href=${model.back.href} data-a2ui-back data-a2ui-live=${model.back.live || nothing}
+                  ><span aria-hidden="true">← </span>${model.back.label}</a
+                >`
+              : nothing}
+          </div>
+          <div class="page-top-bar-progress">${model.progress ? this.renderNode(model.progress) : nothing}</div>
+          <div></div>
+        </div>`;
+      }
+
+      /** The eyebrow over a title ("Step 2 of 3"); nothing when empty. */
+      renderEyebrow(eyebrow) {
+        return eyebrow ? html`<p class="page-eyebrow" data-a2ui-eyebrow>${eyebrow}</p>` : nothing;
+      }
+
+      /**
+       * The description in force: 3.45, the `descriptions` entry the host
+       * page's value at `descriptionPagePath` picks (own entries only),
+       * else `description`.
+       */
+      pageDescription(props) {
+        const key = typeof props?.descriptionPagePath === "string" ? props.descriptionPagePath.replace(/^\/page\//, "") : "";
+        const page = key ? this.read("/page") : null;
+        const value = page && typeof page === "object" && Object.hasOwn(page, key) ? str(page[key]) : "";
+        const entry =
+          value && Array.isArray(props.descriptions)
+            ? props.descriptions.find((candidate) => candidate && typeof candidate === "object" && str(candidate.value) === value)
+            : null;
+        return entry ? str(entry.text) : str(props?.description);
+      }
+
+      /** The description under a title (3.34: on a declared header too); nothing when empty. */
+      renderDescription(description) {
+        return description ? html`<p class="page-description" data-a2ui-description>${description}</p>` : nothing;
+      }
+
       /** Runs a header button's action: its envelope, bindings resolved now. */
       onHeaderAction(action) {
         const spec = adminActionSpec(action?.entry);
         if (!spec || this._amBusyAction || !this.context?.componentModel) return;
-        this._amBusyAction = action.name;
-        markActionBusy(this);
-        this.requestUpdate();
-        dispatchActionSpec(this.context, spec);
+        runAct(this, action, spec);
       }
 
       onActionSettled() {
         this._amBusyAction = null;
+        actPrompt.settle(this);
       }
 
       /**
@@ -2032,22 +3191,30 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return html`<a class="am-link" href=${crumb.href} data-a2ui-live=${crumb.live || nothing}>${crumb.label}</a>`;
       }
 
+      /** The way to this page; nothing without a step before it, where it would only say the title twice. */
+      renderBreadcrumb({breadcrumb, breadcrumbLabel}) {
+        if (breadcrumb.length < 2) return nothing;
+        return html`<nav class="page-crumbs" aria-label=${breadcrumbLabel || nothing}>
+          <ol>
+            ${breadcrumb.map((crumb) =>
+              crumb.current
+                ? html`<li aria-current="page">${crumb.label}</li>`
+                : html`<li>${crumb.href ? this.renderCrumbLink(crumb) : crumb.label}</li>`,
+            )}
+          </ol>
+        </nav>`;
+      }
+
       /** The stock header: breadcrumb, h1, the line under it, the buttons. */
       renderHeader(model) {
         const tone = (entry) => (entry.tone ? entry.tone : nothing);
         const tooltip = (entry) => entry.help || nothing;
         return html`<header class="page-head" data-a2ui-page-header>
           <div>
-            <nav class="page-crumbs" aria-label=${model.breadcrumbLabel || nothing}>
-              <ol>
-                ${model.breadcrumb.map((crumb) =>
-                  crumb.current
-                    ? html`<li aria-current="page">${crumb.label}</li>`
-                    : html`<li>${crumb.href ? this.renderCrumbLink(crumb) : crumb.label}</li>`,
-                )}
-              </ol>
-            </nav>
+            ${this.renderBreadcrumb(model)}
+            ${this.renderEyebrow(model.eyebrow)}
             <h1 class="page-title">${model.title}</h1>
+            ${this.renderDescription(model.description)}
             ${model.tags.length + model.meta.length > 0
               ? html`<div class="page-meta">
                   ${model.tags.map(
@@ -2068,19 +3235,29 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                 ${model.actions.map((action) =>
                   action.href
                     ? html`<a
-                        class=${action.variant === "primary" ? "am-btn am-btn-primary" : "am-btn"}
+                        class=${buttonLinkClass(action.variant === "primary", action.danger)}
                         data-a2ui-action=${action.name}
                         href=${action.href}
                         title=${action.title || nothing}
                         >${action.label}</a
                       >`
                     : html`<span data-a2ui-action=${action.name}
-                        >${renderActionButton({
-                          label: action.label,
-                          tone: action.variant === "secondary" ? "default" : action.variant,
-                          busy: action.busy,
-                          onClick: () => this.onHeaderAction(action),
-                        })}</span
+                        >${renderRefusable(
+                          {
+                            refusal: action.refusal,
+                            record: action.record,
+                            id: action.name,
+                            onClick: () => this.onHeaderAction(action),
+                          },
+                          (opts) =>
+                            renderActionButton({
+                              label: action.label,
+                              tone: action.variant === "secondary" ? "default" : action.variant,
+                              destructive: action.danger,
+                              busy: action.busy,
+                              ...opts,
+                            }),
+                        )}</span
                       >`,
                 )}
               </div>`
@@ -2102,7 +3279,15 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       }
 
       renderBody(props) {
-        return html`<div class="page-body">
+        // In a page that fits, a body without columns is what scrolls, so the keyboard reaches it.
+        const scrolls =
+          this.flow() === "fit" && !childRefs(props.children).some((ref) => this.bodyComponent(ref.id)?.type === "splitView");
+        return html`<div
+          class="page-body"
+          tabindex=${scrolls ? "0" : nothing}
+          role=${scrolls ? "region" : nothing}
+          aria-label=${scrolls ? str(props.title) : nothing}
+        >
           ${this.shownChildren(props).map((ref) => html`${this.renderNode(ref)}`)}
         </div>`;
       }
@@ -2186,21 +3371,23 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (!props) return nothing;
 
         const model = this.headerModel();
+        const topBar = this.topBarModel();
         const plain =
           props.headerVisible === false
             ? nothing
             : html`<header class="page-header">
+                ${this.renderEyebrow(str(props.eyebrow))}
                 <h1 class="page-title">${str(props.title)}</h1>
-                ${props.description
-                  ? html`<p class="page-description">${str(props.description)}</p>`
-                  : nothing}
+                ${this.renderDescription(this.pageDescription(props))}
               </header>`;
 
         return html`
-          ${model ? this.renderHeader(model) : plain} ${this.renderLead(props)}
+          ${topBar ? this.renderTopBar(topBar) : nothing} ${model ? this.renderHeader(model) : plain}
+          ${this.renderLead(props)}
           ${props.nav
             ? html`<div class="page-with-nav">${this.renderNav(props.nav)} ${this.renderBody(props)}</div>`
             : this.renderBody(props)}
+          ${childRefs([props.shortcuts, props.pinned]).map((ref) => this.renderNode(ref))} ${actPrompt.render(this)}
         `;
       }
 
@@ -2485,6 +3672,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     class AshAdminAlertBanner extends A2uiLitElement {
       static styles = [
         shared,
+        content,
         css`
           :host {
             display: block;
@@ -2536,22 +3724,619 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const props = this.controller?.props;
         if (!props) return nothing;
         const title = str(props.title);
-        const message = str(props.message);
-        if (title === "" && message === "") return nothing;
+        const message = this.renderMessage(props);
+        if (title === "" && message === nothing) return nothing;
         const href = str(props.linkHref);
+        // 3.32: ai (content filled in for the person) has no style of its
+        // own here: it draws as info, the base style. data-variant keeps
+        // "ai" so a host stylesheet can tell it apart.
         const role = props.variant === "danger" || props.variant === "warning" ? "alert" : "status";
         const count = typeof props.count === "number" ? props.count : nothing;
         return html`<div class="alert" role=${role} data-variant=${props.variant || "info"} data-layout=${props.layout || "inline"} data-count=${count}>
           <div>
             ${title ? html`<p class="alert-title">${title}</p>` : nothing}
-            ${message ? html`<p class="alert-message">${message}</p>` : nothing}
+            ${message}
           </div>
           ${href ? html`<a class="am-link" href=${href}>${str(props.linkLabel) || href}</a>` : nothing}
         </div>`;
       }
+
+      /** The message paragraph, or nothing for no words. 3.42: a
+       * messageLink draws its link inline, between the words around it; a
+       * record with no address (or a script one) leaves its words plain. */
+      renderMessage(props) {
+        const link = props.messageLink;
+        if (!link || typeof link !== "object") {
+          const message = str(props.message);
+          return message ? html`<p class="alert-message">${message}</p>` : nothing;
+        }
+        const before = str(link.before);
+        const after = str(link.after);
+        const href = rowLinkHref(link.href);
+        const label = str(link.label) || href;
+        if (before === "" && label === "" && after === "") return nothing;
+        const newTab = link.newTab === true;
+        const inline = href
+          ? html`<a
+              class="am-link"
+              href=${href}
+              target=${newTab ? "_blank" : nothing}
+              rel=${newTab ? "noopener noreferrer" : nothing}
+              data-a2ui-message-link
+              >${label}</a
+            >`
+          : label;
+        return html`<p class="alert-message">${before}${inline}${after}</p>`;
+      }
     }
 
     customElements.define(tag, AshAdminAlertBanner);
+  }
+
+  // --- HelpArticle: a help article (3.21) -------------------------------------
+  //
+  // The steps of one task: an article over an ordered list, each item keeping
+  // its number, each figure a <figure> with its alt text (and its caption as
+  // the <figcaption>), each note an aside marked with its kind. Every word is
+  // the server's, in the reader's language: nothing here draws a word of its
+  // own. A figure without alt text, or a note of an unknown kind, is not drawn
+  // (the definition refuses both; a renderer never guesses an alt). showMe
+  // sends its action as an ashAction and does nothing else: what "show me"
+  // means is the server's.
+
+  function defineHelpArticle() {
+    const tag = TAGS.helpArticle;
+    if (customElements.get(tag)) return;
+
+    const NOTE_KINDS = ["info", "tip", "warning"];
+
+    class AshAdminHelpArticle extends A2uiLitElement {
+      static styles = [
+        shared,
+        buttons,
+        css`
+          :host {
+            display: block;
+          }
+          .help {
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-l);
+            max-width: 48rem;
+            color: var(--am-text);
+            font-size: var(--am-font-size-m);
+            line-height: var(--am-line-height-body);
+          }
+          .help-head {
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-s);
+          }
+          .help-title {
+            margin: 0;
+            font-size: var(--am-font-size-xl);
+            font-weight: var(--am-font-weight-semibold);
+            line-height: var(--am-line-height-tight);
+          }
+          .help-goal,
+          .help-outcome,
+          .help-text p {
+            margin: 0;
+          }
+          .help-goal {
+            color: var(--am-text-muted);
+          }
+          .help-show-me {
+            width: fit-content;
+          }
+          .help-steps {
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-xl);
+            margin: 0;
+            padding-inline-start: var(--am-space-xl);
+            /* Drawn in light DOM, so a host's list reset (Tailwind's preflight) reaches it. */
+            list-style: decimal;
+          }
+          /* A list item keeps its number only while it is a list item: not a flex container. */
+          .help-step {
+            display: list-item;
+          }
+          .help-step > * + * {
+            margin-block-start: var(--am-space-s);
+          }
+          .help-step::marker {
+            font-weight: var(--am-font-weight-semibold);
+          }
+          .help-actor {
+            margin: 0;
+            color: var(--am-text-muted);
+            font-size: var(--am-font-size-s);
+            font-weight: var(--am-font-weight-medium);
+          }
+          .help-text {
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-s);
+          }
+          .help-figure {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: var(--am-space-xs);
+          }
+          .help-figure img {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            border: var(--am-border-width) solid var(--am-border);
+            border-radius: var(--am-radius-m);
+            background: var(--am-surface);
+          }
+          .help-figure figcaption {
+            color: var(--am-text-muted);
+            font-size: var(--am-font-size-s);
+          }
+          .help-note {
+            margin: 0;
+            padding: var(--am-space-s) var(--am-space-m);
+            border-inline-start: 3px solid var(--am-border-strong);
+            border-radius: var(--am-radius-s);
+            background: var(--am-hover-tint);
+          }
+          .help-note[data-kind="tip"] {
+            border-inline-start-color: var(--am-success);
+            background: var(--am-success-subtle);
+          }
+          .help-note[data-kind="warning"] {
+            border-inline-start-color: var(--am-warning);
+            background: var(--am-warning-subtle);
+          }
+          .help-proof {
+            margin: 0;
+            color: var(--am-text-faint);
+            font-size: var(--am-font-size-xs);
+          }
+        `,
+      ];
+
+      createController() {
+        return new A2uiController(this, adminApis.helpArticle);
+      }
+
+      render() {
+        const props = this.controller?.props;
+        if (!props) return nothing;
+        const steps = Array.isArray(props.steps) ? props.steps : [];
+        const goal = str(props.goal);
+        const outcome = str(props.outcome);
+        const proof = str(props.proof);
+        return html`<article class="help">
+          <header class="help-head">
+            <h2 class="help-title">${str(props.title)}</h2>
+            ${goal ? html`<p class="help-goal">${goal}</p>` : nothing}
+            ${this.renderShowMe(props.showMe)}
+          </header>
+          <ol class="help-steps">
+            ${steps.map((step) => this.renderStep(step))}
+          </ol>
+          ${outcome ? html`<p class="help-outcome">${outcome}</p>` : nothing}
+          ${proof ? html`<p class="help-proof">${proof}</p>` : nothing}
+        </article>`;
+      }
+
+      renderStep(step) {
+        if (!step || typeof step !== "object") return nothing;
+        const number = Number.isInteger(step.number) && step.number > 0 ? step.number : nothing;
+        const actor = str(step.actor);
+        const paragraphs = Array.isArray(step.text) ? step.text : [];
+        const figures = Array.isArray(step.figures) ? step.figures : [];
+        const notes = Array.isArray(step.notes) ? step.notes : [];
+        return html`<li class="help-step" value=${number}>
+          ${actor ? html`<p class="help-actor">${actor}</p>` : nothing}
+          <div class="help-text">
+            ${paragraphs.map((runs) => html`<p>${(Array.isArray(runs) ? runs : []).map(renderRun)}</p>`)}
+          </div>
+          ${figures.map(renderFigure)}
+          ${notes.map(renderNote)}
+        </li>`;
+      }
+
+      renderShowMe(showMe) {
+        const name = showMe?.action?.name;
+        if (typeof name !== "string" || name === "" || !str(showMe.label).trim()) return nothing;
+        return html`<span class="help-show-me" data-a2ui-action=${name}>${renderActionButton({
+          label: str(showMe.label),
+          onClick: () => this.showMe(),
+        })}</span>`;
+      }
+
+      /** Sends showMe's action as an ashAction, and nothing else. */
+      showMe() {
+        const spec = adminActionSpec(this.controller?.props?.showMe?.action);
+        if (!spec || !this.context?.componentModel) return;
+        dispatchActionSpec(this.context, spec);
+      }
+    }
+
+    function renderRun(run) {
+      const text = str(run?.text);
+      return run?.strong === true ? html`<strong>${text}</strong>` : text;
+    }
+
+    function renderFigure(figure) {
+      const src = str(figure?.src);
+      const alt = str(figure?.alt);
+      if (!src.trim() || !alt.trim()) return nothing;
+      const caption = str(figure.caption);
+      const size = (value) => (Number.isInteger(value) && value > 0 ? value : nothing);
+      return html`<figure class="help-figure">
+        <img src=${src} alt=${alt} width=${size(figure.width)} height=${size(figure.height)} loading="lazy" decoding="async" />
+        ${caption ? html`<figcaption>${caption}</figcaption>` : nothing}
+      </figure>`;
+    }
+
+    function renderNote(note) {
+      if (!NOTE_KINDS.includes(note?.kind) || !str(note.text).trim()) return nothing;
+      const label = str(note.label);
+      return html`<aside class="help-note" role="note" data-kind=${note.kind}>
+        ${label ? html`<strong>${label}</strong> ` : nothing}${str(note.text)}
+      </aside>`;
+    }
+
+    customElements.define(tag, AshAdminHelpArticle);
+  }
+
+  // --- FlowProgress: a surface's place in a flow of pages (3.23) -------------
+  //
+  // A nav named by `label` over an ordered list, one item per step. The
+  // current step carries aria-current="step"; every step says its state in
+  // the server's words (stateLabel), so a reader who cannot see the marks
+  // still hears done, current, not started or skipped. A skipped step keeps
+  // its place, struck through, without a number. A step that is not an
+  // object, or has no label, is not drawn. Nothing here draws a word of its
+  // own.
+
+  function defineFlowProgress() {
+    const tag = TAGS.flowProgress;
+    if (customElements.get(tag)) return;
+
+    const STATES = ["done", "current", "todo", "skipped"];
+
+    class AshAdminFlowProgress extends A2uiLitElement {
+      static styles = [
+        shared,
+        css`
+          :host {
+            display: block;
+          }
+          .flow-steps {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--am-space-s) var(--am-space-l);
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            font-size: var(--am-font-size-s);
+          }
+          .flow-step {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--am-space-xs);
+            color: var(--am-text-muted);
+          }
+          .flow-number {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 1.5rem;
+            height: 1.5rem;
+            border-radius: var(--am-radius-pill);
+            border: var(--am-border-width) solid var(--am-border-strong);
+            font-weight: var(--am-font-weight-semibold);
+          }
+          .flow-step[data-state="current"] {
+            color: var(--am-text);
+            font-weight: var(--am-font-weight-semibold);
+          }
+          .flow-step[data-state="current"] .flow-number,
+          .flow-step[data-state="done"] .flow-number {
+            border-color: var(--am-primary);
+            background: var(--am-primary);
+            color: var(--am-on-primary);
+          }
+          .flow-step[data-state="skipped"] .flow-label {
+            text-decoration: line-through;
+            color: var(--am-text-faint);
+          }
+          .flow-state {
+            color: var(--am-text-faint);
+            font-weight: var(--am-font-weight-regular);
+          }
+        `,
+      ];
+
+      createController() {
+        return new A2uiController(this, adminApis.flowProgress);
+      }
+
+      willUpdate(changedProperties) {
+        super.willUpdate(changedProperties);
+        applyWeight(this, this.controller?.props);
+      }
+
+      render() {
+        const props = this.controller?.props;
+        if (!props) return nothing;
+        const steps = (Array.isArray(props.steps) ? props.steps : []).filter(
+          (step) => step && typeof step === "object" && str(step.label).trim() !== "",
+        );
+        if (steps.length === 0) return nothing;
+        return html`<nav class="flow-progress" aria-label=${str(props.label) || nothing}>
+          <ol class="flow-steps">
+            ${steps.map((step) => this.renderStep(step))}
+          </ol>
+        </nav>`;
+      }
+
+      renderStep(step) {
+        const state = STATES.includes(step.state) ? step.state : "todo";
+        const number = Number.isInteger(step.number) && step.number > 0 ? step.number : null;
+        const stateLabel = str(step.stateLabel);
+        return html`<li
+          class="flow-step"
+          data-state=${state}
+          data-step=${str(step.name) || nothing}
+          aria-current=${state === "current" ? "step" : nothing}
+        >
+          ${number === null ? nothing : html`<span class="flow-number" aria-hidden="true">${number}</span>`}
+          <span class="flow-label">${str(step.label)}</span>
+          ${stateLabel ? html`<span class="flow-state">(${stateLabel})</span>` : nothing}
+        </li>`;
+      }
+    }
+
+    customElements.define(tag, AshAdminFlowProgress);
+  }
+
+  // --- StepBar: a step's way back and ways on (3.37) -------------------------
+  //
+  // Pinned to the bottom of the page: `previous` at the start, the actions
+  // at the end, the secondary ones, then `separator` when both kinds are
+  // there, then the primary ones. A navigation is a link (its address from
+  // the host page's values when it names one, or from the selected row's
+  // `hrefPath`); an action dispatches its envelope, bindings resolved at
+  // click time. An action with a `selection` waits, disabled, for that
+  // table's selected row. A swap draws its own bar from `barModel()` and
+  // calls `onAction(action)` for an action entry.
+
+  function defineStepBar() {
+    const tag = TAGS.stepBar;
+    if (customElements.get(tag)) return;
+
+    class AshAdminStepBar extends A2uiLitElement {
+      static styles = [
+        shared,
+        buttons,
+        css`
+          :host {
+            display: block;
+            position: sticky;
+            /* Over the acts that are pinned to the page (3.73), if it has any. */
+            bottom: var(--am-pinned-height, 0px);
+            z-index: 30;
+          }
+          .bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--am-space-s);
+            padding: var(--am-space-s) var(--am-space-m);
+            border-top: var(--am-border-width) solid var(--am-border);
+            background: var(--am-surface, #fff);
+          }
+          .bar-end {
+            margin-inline-start: auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--am-space-s);
+          }
+          /* A long label wraps inside the bar instead of leaving it. */
+          .bar .am-btn {
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: anywhere;
+          }
+          .bar-separator {
+            color: var(--am-text-muted);
+            font-size: var(--am-font-size-s);
+            text-transform: uppercase;
+          }
+          a.am-btn[aria-disabled="true"] {
+            opacity: 0.5;
+            pointer-events: none;
+          }
+        `,
+      ];
+
+      createController() {
+        return new A2uiController(this, adminApis.stepBar);
+      }
+
+      get surface() {
+        return this.context?.dataContext?.surface;
+      }
+
+      willUpdate(changedProperties) {
+        super.willUpdate(changedProperties);
+        applyWeight(this, this.controller?.props);
+        this.watchPaths(this.controller?.props);
+      }
+
+      disconnectedCallback() {
+        super.disconnectedCallback();
+        this.unwatchPaths();
+        dropActionBusySubscriptions(this);
+      }
+
+      /** /page and each action's selection path: static props the controller does not follow. */
+      watchPaths(props) {
+        const dataModel = this.surface?.dataModel;
+        if (!dataModel || typeof dataModel.subscribe !== "function") return;
+        const paths = ["/page"];
+        for (const action of Array.isArray(props?.actions) ? props.actions : []) {
+          if (typeof action?.selection === "string") paths.push(action.selection);
+          if (typeof action?.whenSelected?.selection === "string") paths.push(action.whenSelected.selection);
+        }
+        const key = [...new Set(paths)].join("|");
+        if (this._amWatched?.key === key && this._amWatched.dataModel === dataModel) return;
+        this.unwatchPaths();
+        this._amWatched = {
+          key,
+          dataModel,
+          subscriptions: [...new Set(paths)].map((path) => dataModel.subscribe(path, () => this.requestUpdate())),
+        };
+      }
+
+      unwatchPaths() {
+        for (const subscription of this._amWatched?.subscriptions || []) {
+          try {
+            subscription.unsubscribe();
+          } catch {
+            // The data model may already be gone (surface torn down).
+          }
+        }
+        this._amWatched = null;
+      }
+
+      read(path) {
+        const dataModel = this.surface?.dataModel;
+        return path && dataModel ? dataModel.get(path) : undefined;
+      }
+
+      pageHref(link) {
+        const key = typeof link?.pagePath === "string" ? link.pagePath.replace(/^\/page\//, "") : "";
+        return key ? str((this.read("/page") || {})[key]) : "";
+      }
+
+      /**
+       * What the bar draws: `previous` ({label, href, live} or null) and
+       * `actions` in drawing order, each {name, label, variant, danger
+       * (3.59), href, live, entry, enabled, busy}, with `separator` (or null) between the
+       * secondary and the primary ones. A navigation's href is resolved now;
+       * one with no address, and an action whose selection is empty, is not
+       * enabled. 3.44: `variant` is the `whenSelected` one while its table
+       * has a selected row, and an `untilSelected: "hidden"` action is left
+       * out while its selection is empty.
+       */
+      barModel() {
+        const props = this.controller?.props;
+        if (!props) return null;
+        const live = (link) => (LIVE_LINK_KINDS.includes(link?.live) ? link.live : null);
+        const previous = props.previous && typeof props.previous === "object" ? props.previous : null;
+        const previousHref = previous ? this.pageHref(previous) || str(previous.href) : "";
+
+        const picked = (path) => {
+          const row = typeof path === "string" ? this.read(path) : null;
+          return row && typeof row === "object" ? row : null;
+        };
+
+        const actions = (Array.isArray(props.actions) ? props.actions : [])
+          .filter((action) => action && typeof action === "object" && str(action.label) !== "")
+          // 3.44: an action hidden until its selection holds a row.
+          .filter((action) => !(action.untilSelected === "hidden" && typeof action.selection === "string" && !picked(action.selection)))
+          .map((action) => {
+            const selected = picked(action.selection);
+            const waiting = typeof action.selection === "string" && !selected;
+            // 3.44: the variant while a row is selected in the followed table.
+            const follows = action.whenSelected && typeof action.whenSelected === "object" ? action.whenSelected : null;
+            const variant = follows && picked(follows.selection) ? follows.variant : action.variant;
+            const entry = action.action && typeof action.action === "object" ? action.action : null;
+            const href = entry
+              ? null
+              : (typeof action.hrefPath === "string"
+                  ? str(selected?.[action.hrefPath])
+                  : this.pageHref(action) || str(action.href)) || null;
+            return {
+              name: str(action.name),
+              label: str(action.label),
+              variant: variant === "primary" ? "primary" : "secondary",
+              danger: isDanger(action),
+              href,
+              live: live(action),
+              entry,
+              enabled: !waiting && (entry !== null || href !== null),
+              busy: this._amBusyAction === action.name,
+            };
+          });
+        const secondary = actions.filter((action) => action.variant !== "primary");
+        const primary = actions.filter((action) => action.variant === "primary");
+        return {
+          label: str(props.label),
+          previous: previous && str(previous.label) ? {label: str(previous.label), href: previousHref || null, live: live(previous)} : null,
+          secondary,
+          separator: str(props.separator) && secondary.length > 0 && primary.length > 0 ? str(props.separator) : null,
+          primary,
+        };
+      }
+
+      /** Sends an action entry's envelope, its bindings resolved now. */
+      onAction(action) {
+        const spec = adminActionSpec(action?.entry);
+        if (!spec || !action.enabled || this._amBusyAction || !this.context?.componentModel) return;
+        this._amBusyAction = action.name;
+        markActionBusy(this, componentCallScope(this, spec));
+        this.requestUpdate();
+        dispatchActionSpec(this.context, spec);
+      }
+
+      onActionSettled() {
+        this._amBusyAction = null;
+      }
+
+      renderLink(link, {lead = false, primary = false} = {}) {
+        const classes = buttonLinkClass(primary, link.danger === true);
+        const words = lead
+          ? html`<span aria-hidden="true">‹ </span>${link.label}`
+          : html`${link.label}<span aria-hidden="true"> ›</span>`;
+        if (!link.href) {
+          return html`<a class=${classes} role="link" aria-disabled="true">${words}</a>`;
+        }
+        return html`<a class=${classes} href=${link.href} data-a2ui-live=${link.live || nothing}>${words}</a>`;
+      }
+
+      renderAction(action) {
+        const primary = action.variant === "primary";
+        const body = action.entry
+          ? renderActionButton({
+              label: action.label,
+              tone: primary ? "primary" : "default",
+              destructive: action.danger,
+              busy: action.busy,
+              disabled: !action.enabled,
+              onClick: () => this.onAction(action),
+            })
+          : this.renderLink({...action, href: action.enabled ? action.href : null}, {primary});
+        return html`<span data-a2ui-step-action=${action.name} data-variant=${action.variant}>${body}</span>`;
+      }
+
+      render() {
+        const model = this.barModel();
+        if (!model) return nothing;
+        return html`<div class="bar" role="group" aria-label=${model.label || nothing} data-a2ui-step-bar>
+          ${model.previous ? html`<span data-a2ui-step-previous>${this.renderLink(model.previous, {lead: true})}</span>` : nothing}
+          <div class="bar-end">
+            ${model.secondary.map((action) => this.renderAction(action))}
+            ${model.separator ? html`<span class="bar-separator" data-a2ui-step-separator>${model.separator}</span>` : nothing}
+            ${model.primary.map((action) => this.renderAction(action))}
+          </div>
+        </div>`;
+      }
+    }
+
+    customElements.define(tag, AshAdminStepBar);
   }
 
   // --- DataGrid: table / card collection -----------------------------------
@@ -2559,6 +4344,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   function defineDataGrid() {
     const tag = TAGS.dataGrid;
     if (customElements.get(tag)) return;
+
+    const ariaSortOf = (dir) => (dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none");
+    const layouts = gridLayouts({html, css, nothing, str, getByPath, cellIcon});
+    const bulk = bulkSelection({html, css, nothing, str, getByPath});
 
     class AshAdminDataGrid extends A2uiLitElement {
       constructor() {
@@ -2570,15 +4359,29 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // Zero jank: the row action whose envelope is in flight —
         // {row, label} — disabled + spinner from click to outcome write.
         this._amBusyRowAction = null;
+        // Catalog 3.86: every scoped call in flight, by scope —
+        // {row, label} — so two rows' actions can be busy at once.
+        this._amBusyCalls = new Map();
         this._amSettleUnsubscribes = null;
         // The open prompt dialog of a prompt_fields row action:
         // {entry, rowIdentity, busy, error, restoreFocus, focused}.
         this._amPrompt = null;
+        // Table contract: the identity of the row whose "More actions"
+        // menu is open (null = none).
+        this._amMenuRow = null;
+        // Table contract: roving tabindex — the identity of the row the
+        // arrow keys last focused (null = the first row).
+        this._amRoving = null;
+        // Table contract: a dispatched row action's {identity, index} —
+        // when a refresh drops that row, focus hands to its neighbour.
+        this._amHandoffFrom = null;
       }
 
       static styles = [
         shared,
         buttons,
+        refusalStyles,
+        promptDialogStyles,
         content,
         css`
           :host {
@@ -2602,6 +4405,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               --ash-admin-grid-row-active,
               color-mix(in srgb, var(--am-hover-tint) 70%, var(--am-primary))
             );
+            /* Table contract: row density. xs 24 / sm 32 (default) / md 40 /
+             * lg 48 px; the header, the toolbar line and the pager follow
+             * the same size. */
+            --am-grid-row-size: var(--ash-admin-grid-row-size, 32px);
+            /* Table contract: the sticky offset — the header sticks below
+             * the surface's own sticky navigation. */
+            --am-grid-sticky-top: var(--ash-admin-nav-top, 0px);
           }
           /* Scroll frame: the table scrolls inside it (both axes) and the
            * header sticks — opaque, so rows never show through it. */
@@ -2622,20 +4432,30 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           .grid-table thead th {
             position: sticky;
-            top: 0;
+            top: var(--am-grid-sticky-top);
             z-index: 1;
+            height: var(--am-grid-row-size);
             text-align: left;
+            font-family: var(--am-font-label);
             font-size: var(--am-grid-header-size);
             font-weight: var(--am-grid-header-weight);
             letter-spacing: var(--am-grid-header-tracking);
             text-transform: var(--am-grid-header-transform);
             color: var(--am-grid-header-text);
             background: var(--am-grid-header-bg);
-            padding: var(--am-space-s) var(--am-space-m);
+            /* The block padding fits the cell and its line inside the row-size
+             * token: the row's height is the token, not content plus fixed
+             * padding. */
+            padding-block: calc((var(--am-grid-row-size) - 1.5rem - var(--am-border-width)) / 2);
+            padding-inline: var(--am-space-m);
             border-bottom: var(--am-border-width) solid var(--am-border-strong);
-            white-space: nowrap;
+            overflow-wrap: break-word;
           }
-          .grid-table thead th .sort-button {
+          /* A long name takes lines, not the other columns' width. */
+          .grid-table th[data-col="0"] {
+            max-width: min(24rem, 60cqi);
+          }
+          .sort-button {
             all: unset;
             display: inline-flex;
             align-items: center;
@@ -2646,15 +4466,15 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             text-transform: inherit;
             color: inherit;
           }
-          .grid-table thead th .sort-button:focus-visible {
+          .sort-button:focus-visible {
             outline: 2px solid var(--am-focus);
             outline-offset: 2px;
           }
-          .grid-table thead th .sort-mark {
+          .sort-mark {
+            flex: none;
             opacity: 0.5;
           }
-          .grid-table thead th[aria-sort="ascending"] .sort-mark,
-          .grid-table thead th[aria-sort="descending"] .sort-mark {
+          .sort-button:not([data-sort="none"]) .sort-mark {
             opacity: 1;
           }
           .grid-table tbody tr:hover {
@@ -2666,20 +4486,73 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .grid-table tbody tr.is-clickable:active {
             background: var(--am-grid-row-active);
           }
+          /* 3.22: the row whose record is open stays marked while it shows
+           * in the record pane. */
+          .grid-table tbody tr.is-current,
+          .card.is-current {
+            background: var(--am-grid-row-active);
+          }
+          /* 3.37: the selected row of a single-row selection. */
+          .grid-table tbody tr.is-selected,
+          .card.is-selected {
+            background: var(--am-grid-row-active);
+            box-shadow: inset 3px 0 0 var(--am-primary);
+          }
+          /* The accent on its own tint is too faint to read: what is written
+           * in it takes on the text colour there. */
+          :is(tr, .card, .list-row):is(.is-current, .is-selected) {
+            --am-on-active: color-mix(in srgb, var(--am-primary) 50%, var(--am-text));
+            --am-link: var(--am-on-active);
+            --am-link-hover: var(--am-on-active);
+          }
+          :is(tr, .card, .list-row):is(.is-current, .is-selected) .am-btn-quiet:not(.am-btn-danger) {
+            color: var(--am-on-active);
+          }
           .grid-table tbody tr.is-clickable:focus-visible {
             outline: 2px solid var(--am-focus);
             outline-offset: -2px;
           }
           .grid-table td,
           .grid-table th[scope="row"] {
-            padding: var(--am-space-s) var(--am-space-m);
+            height: var(--am-grid-row-size);
+            /* The block padding fits the cell and its line inside the row-size
+             * token: the row's height is the token, not content plus fixed
+             * padding. */
+            padding-block: calc((var(--am-grid-row-size) - 1.5rem - var(--am-border-width)) / 2);
+            padding-inline: var(--am-space-m);
             border-bottom: var(--am-border-width) solid var(--am-border);
             text-align: left;
             vertical-align: top;
+            /* A cell wraps between words. A page's column may break anywhere (a split view's
+             * does), which a table would read as leave to narrow a column below its longest
+             * word and split "Certification" in its letters. Only a word longer than the
+             * column it was given breaks. */
+            overflow-wrap: break-word;
           }
           .grid-table th[scope="row"] {
             font-weight: var(--am-font-weight-medium);
-            white-space: nowrap;
+            overflow-wrap: break-word;
+          }
+          /* Table contract: controls inside a row fit its density. A button
+           * and a field in a cell are 1.5rem tall — the sm row's content
+           * budget — so the row keeps the token's height, never the
+           * control's default. */
+          .grid-table tbody .am-btn,
+          .grid-table tbody input,
+          .grid-table tbody select {
+            min-height: 1.5rem;
+            padding: 0 var(--am-space-s);
+            font-size: var(--am-font-size-s);
+            /* The control's own line keeps the 1.5rem budget: a button's
+             * inherited 1.5 line-height would push the row past the token. */
+            line-height: 1.1;
+          }
+          /* Nor does the line a control or a badge sits on add to it. */
+          .grid-table tbody :is(.am-cell, .am-badge, .am-cell-action, .am-btn) {
+            vertical-align: top;
+          }
+          .grid-table tbody .am-cell-action {
+            display: inline-flex;
           }
           .grid-table tbody tr:last-child td,
           .grid-table tbody tr:last-child th {
@@ -2695,9 +4568,70 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .cell-actions {
             text-align: right;
           }
+          /* The row's actions take the room their buttons need and no more, so the data columns share the rest.
+           * The buttons in the row stay on one line; "More actions" goes under them when the table is short of
+           * room. */
+          .grid-table td.cell-actions {
+            width: 1%;
+          }
+          .row-buttons {
+            display: inline-flex;
+            flex-wrap: nowrap;
+            gap: var(--am-space-2xs);
+          }
+          /* Table contract: the row's actions cell is the anchor of the
+           * "More actions" menu; the cell positions the open menu. */
+          .cell-actions .row-actions {
+            position: relative;
+          }
+          /* Table contract: a row left with no runnable action says why —
+           * one muted line, server-translated (_row_actions_reason). */
+          .row-actions-reason {
+            color: var(--am-text-muted);
+            font-size: var(--am-font-size-s);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 22rem;
+            display: inline-block;
+            vertical-align: middle;
+          }
+          /* The row's "More actions" menu: a floating list over the cell. */
+          .am-row-menu {
+            position: absolute;
+            top: calc(100% + var(--am-space-2xs));
+            right: 0;
+            z-index: 20;
+            min-width: 12rem;
+            display: grid;
+            padding: var(--am-space-2xs);
+            gap: 2px;
+            background: var(--am-surface);
+            color: var(--am-text);
+            border: var(--am-border-width) solid var(--am-border);
+            border-radius: var(--am-radius-m);
+            box-shadow: var(--am-shadow-2);
+          }
+          .am-row-menu:focus {
+            outline: none;
+          }
+          .am-row-menu [role="menuitem"] {
+            justify-content: flex-start;
+            width: 100%;
+          }
           .cell-primary {
             text-align: right;
             white-space: nowrap;
+          }
+          /* 3.39: the row's secondary link, its icon after the words. */
+          .cell-link {
+            text-align: right;
+            white-space: nowrap;
+          }
+          .am-row-link {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--am-space-2xs);
           }
           /* Row actions wrap inside their cell instead of pushing the
            * table past its frame. */
@@ -2709,62 +4643,35 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           /* The per-action wrapper carrying data-a2ui-action takes no box:
            * its button stays a flex item of .row-actions. */
-          .row-action {
+          .row-action,
+          .primary-action {
             display: contents;
           }
-          /* Prompt dialog (prompt_fields row actions). */
-          .prompt-overlay {
-            position: fixed;
-            inset: 0;
-            z-index: 80;
-            display: grid;
-            place-items: center;
-            padding: var(--am-space-l);
-            background: rgb(15 23 42 / 0.45);
+          /* 3.77: a row's button that is seen only while it has the focus. It is then over the end of its row, so
+           * that nothing moves for it. */
+          .has-unseen,
+          .cell-on-focus {
+            position: relative;
           }
-          .prompt-dialog {
-            width: min(32rem, 100%);
-            max-height: calc(100vh - 2 * var(--am-space-l));
-            overflow: auto;
-            background: var(--am-surface);
-            color: var(--am-text);
-            border: 1px solid var(--am-border);
-            border-radius: var(--am-radius-l);
-            box-shadow: var(--am-shadow-3);
-            padding: var(--am-space-xl);
+          .grid-table :is(td, th).cell-on-focus {
+            width: 0;
+            padding-inline: 0;
           }
-          .prompt-focus-guard {
+          .primary-action.is-on-focus {
+            display: block;
             position: absolute;
+            z-index: 1;
+            inset-block-start: 50%;
+            inset-inline-end: var(--am-space-s);
+            transform: translateY(-50%);
+            border-radius: var(--am-radius-s);
+            background: var(--am-surface);
+          }
+          .primary-action.is-on-focus:not(:focus-within) {
             width: 1px;
             height: 1px;
             overflow: hidden;
             clip-path: inset(50%);
-            outline: none;
-          }
-          .prompt-title {
-            margin: 0 0 var(--am-space-m);
-            font-size: var(--am-font-size-l);
-            font-weight: var(--am-font-weight-semibold);
-            line-height: var(--am-line-height-tight);
-          }
-          .prompt-title:focus {
-            outline: none;
-          }
-          .prompt-title:focus-visible {
-            outline: 2px solid var(--am-focus);
-            outline-offset: 2px;
-          }
-          .prompt-error {
-            margin: 0 0 var(--am-space-m);
-            color: var(--am-error);
-            font-size: var(--am-font-size-s);
-            font-weight: var(--am-font-weight-medium);
-          }
-          .prompt-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: var(--am-space-s);
-            margin-top: var(--am-space-l);
           }
           .grid-cards {
             display: none;
@@ -2790,6 +4697,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
           }
           .card-field dt {
+            font-family: var(--am-font-label);
             font-size: var(--am-grid-header-size);
             font-weight: var(--am-grid-header-weight);
             letter-spacing: var(--am-grid-header-tracking);
@@ -2853,20 +4761,132 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .grid-pagination {
             display: flex;
             justify-content: center;
+            align-items: center;
+            min-height: var(--am-grid-row-size);
             margin-top: var(--am-space-m);
           }
+          /* A pager that draws nothing leaves no empty row under the
+           * table. The row is under the table, so the table does not move
+           * when a refresh brings it back. */
+          .grid-pagination:not(:has(> :not([data-am-empty]))) {
+            min-height: 0;
+            margin-top: 0;
+          }
           /* Real table at ≥ 48rem, card list below. Browsers without
-           * container queries degrade to the table. */
+           * container queries degrade to the table. Two DOM modes, as
+           * separate rules so an unusable selector in one rule never
+           * invalidates the other: :host … is the shadow-DOM mode; the
+           * tag-prefixed form is the light-DOM mode, whose style scoping
+           * prefixes the base rules ("ash-admin-data-grid .grid-cards",
+           * specificity 0,2,0) but passes @container rules through
+           * unscoped, so the container rule carries the tag to tie that
+           * specificity and win by source order. Same specificity, later
+           * in source: this wins. */
           @container (max-width: 47.99rem) {
-            .grid-frame {
+            :host .grid-frame {
               display: none;
             }
-            .grid-cards {
+            :host .grid-cards {
+              display: grid;
+              grid-template-columns: 1fr;
+            }
+            ash-admin-data-grid .grid-frame {
+              display: none;
+            }
+            ash-admin-data-grid .grid-cards {
               display: grid;
               grid-template-columns: 1fr;
             }
           }
+          /* 3.22 display :compact: the grid stays a grid at every
+           * container width — cards only under 48rem of *window*. Rules
+           * inside @media and @container are written twice, as separate
+           * rules with the same declarations: the :host(...) form is the
+           * shadow-DOM mode, the tag-prefixed form the light-DOM mode
+           * (whose @container rules pass through unscoped, so the tag ties
+           * the scoped base rules' specificity there). The two plain rules
+           * outside the @-wrappers need only the :host() form: the
+           * light-DOM scoping rewrites :host(...) to the tag there, as the
+           * split view's :host([data-mode="narrow"]) .tabs shows.
+           * Specificity 0,3,0 beats the card-mode container rule in both
+           * modes; the media rule comes after the plain ones and wins on a
+           * narrow window. */
+          :host([data-grid-layout="compact"]) .grid-frame {
+            display: block;
+          }
+          :host([data-grid-layout="compact"]) .grid-cards {
+            display: none;
+          }
+          /* display :cards: one card per row at every width. */
+          :host([data-grid-layout="cards"]) .grid-cards {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+          }
+          @media (max-width: 47.99rem) {
+            :host([data-grid-layout="compact"]) .grid-frame {
+              display: none;
+            }
+            :host([data-grid-layout="compact"]) .grid-cards {
+              display: grid;
+              grid-template-columns: 1fr;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-frame {
+              display: none;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-cards {
+              display: grid;
+              grid-template-columns: 1fr;
+            }
+          }
+          @container (max-width: 47.99rem) {
+            :host([data-grid-layout="compact"]) .grid-table thead tr > th[data-col="0"],
+            :host([data-grid-layout="compact"]) .grid-table tbody tr > th[scope="row"] {
+              overflow: hidden;
+              text-overflow: ellipsis;
+              /* Gives way to the other columns, and takes what they leave. */
+              max-width: 0;
+              width: 100%;
+            }
+            :host([data-grid-layout="compact"]) .grid-table th,
+            :host([data-grid-layout="compact"]) .grid-table td:not(.cell-actions):not(.cell-primary) {
+              white-space: nowrap;
+            }
+            :host([data-grid-layout="compact"]) .cell-actions {
+              white-space: nowrap;
+            }
+            :host([data-grid-layout="compact"]) .am-cell-line {
+              flex-wrap: nowrap;
+            }
+            :host([data-grid-layout="compact"]) .cell-actions .row-actions {
+              flex-wrap: nowrap;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-table thead tr > th[data-col="0"],
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-table tbody tr > th[scope="row"] {
+              overflow: hidden;
+              text-overflow: ellipsis;
+              /* Gives way to the other columns, and takes what they leave. */
+              max-width: 0;
+              width: 100%;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-table th,
+            ash-admin-data-grid[data-grid-layout="compact"] .grid-table td:not(.cell-actions):not(.cell-primary) {
+              white-space: nowrap;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .cell-actions {
+              white-space: nowrap;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .am-cell-line {
+              flex-wrap: nowrap;
+            }
+            ash-admin-data-grid[data-grid-layout="compact"] .cell-actions .row-actions {
+              flex-wrap: nowrap;
+            }
+          }
         `,
+        layouts.styles,
+        bulk.styles,
+        markStyles,
+        meterStyles,
       ];
 
       createController() {
@@ -2877,6 +4897,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
         this.watchSort(this.controller?.props);
+        this.watchCurrent();
+        this.watchSelected();
+        bulk.watch(this);
+        this._amHeldFocus = this.heldFocus();
       }
 
       updated(changedProperties) {
@@ -2887,18 +4911,68 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // renderRowActions).
         const componentId = this.context?.componentModel?.id;
         if (componentId) this.setAttribute("data-a2ui-id", componentId);
+        // display :compact, :cards and :rows: the attribute names the layout
+        // the CSS keys on (shadow and light DOM). A plain grid carries none.
+        const layout = this.controller?.props?.layout;
+        if (["compact", "cards", "rows"].includes(layout)) {
+          this.setAttribute("data-grid-layout", layout);
+        } else {
+          this.removeAttribute("data-grid-layout");
+        }
         this.syncConfirmDialog();
-        if (this._amPrompt && !this._amPrompt.focused) {
-          // Prompt opened: move focus into the dialog.
-          this._amPrompt.focused = true;
-          this.renderRoot?.querySelector("[data-prompt-heading]")?.focus();
+        this.followFocus(this._amHeldFocus);
+        this._amHeldFocus = null;
+        if (this._amMenuFocusPending !== null && this._amMenuRow === this._amMenuFocusPending) {
+          // `a` opened the menu from the row: focus moves to its items.
+          const pending = this._amMenuFocusPending;
+          this._amMenuFocusPending = null;
+          const firstItem = this.renderRoot.querySelector(
+            '[data-a2ui-menu="actions"] [role="menuitem"]',
+          );
+          (firstItem ?? this.rowMenuButton(pending))?.focus();
+        }
+        // Prompt opened: move focus into the dialog.
+        promptDialog.focus(this);
+        this.refit();
+      }
+
+      connectedCallback() {
+        super.connectedCallback();
+        keyHolders.add(this);
+        this._amCompact = false;
+        this._amColumns = null;
+        this._amResize = new ResizeObserver(() => this.refit());
+        this._amResize.observe(this);
+        // Catalog 3.86: scoped pending entries and outcomes live in the data
+        // model; a write to either redraws the busy flags and the row alerts.
+        const dataModel = this.surface?.dataModel;
+        if (dataModel && typeof dataModel.subscribe === "function") {
+          this._amScopedUnwatch = [
+            dataModel.subscribe(PENDING_ROOT, () => this.requestUpdate()),
+            dataModel.subscribe(OUTCOME_ROOT, () => this.requestUpdate()),
+          ];
         }
       }
 
       disconnectedCallback() {
         super.disconnectedCallback();
+        keyHolders.remove(this);
         dropActionBusySubscriptions(this);
+        for (const subscription of this._amScopedUnwatch || []) {
+          try {
+            subscription?.unsubscribe();
+          } catch {
+            // The surface may be torn down already.
+          }
+        }
+        this._amScopedUnwatch = null;
         this.unwatchSort();
+        this.unwatchCurrent();
+        this.unwatchSelected();
+        bulk.unwatch(this);
+        this._amResize?.disconnect();
+        this._ask?.close();
+        unsubscribeActionOutcomes(this._amPrompt?.gone);
         if (this._confirmEl && this._confirmEl.parentNode) {
           this._confirmEl.parentNode.removeChild(this._confirmEl);
         }
@@ -2938,24 +5012,242 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this._amSort = null;
       }
 
-      onActionSettled() {
-        this._amBusyRowAction = null;
-        const prompt = this._amPrompt;
-        if (!prompt || !prompt.busy) return;
-        // The outcome batch is processed synchronously; read it once the
-        // whole batch has landed.
-        Promise.resolve().then(() => {
-          if (this._amPrompt !== prompt) return;
-          prompt.busy = false;
-          const dataModel = this.surface?.dataModel;
-          const kind = dataModel?.get("/ui/feedback/kind");
-          if (kind === "success") {
-            this.closePrompt();
-          } else {
-            prompt.error = str(dataModel?.get("/ui/feedback/message"));
-            this.requestUpdate();
+      /**
+       * display :compact: a list that sits in a narrow work-surface column
+       * stays a grid. Judged against the *window* (below 48rem the cards
+       * take over), the grid draws compact while its own container is
+       * narrower than 48rem: `data-compact` marks it and fitColumns prunes
+       * the trailing columns to what fits. The ResizeObserver refits when
+       * the column resizes; updated() refits on every render.
+       */
+      refit() {
+        const compact =
+          this.controller?.props?.layout === "compact" &&
+          window.innerWidth >= 48 * rootRem() &&
+          this.clientWidth < 48 * rootRem();
+        this.toggleAttribute("data-compact", compact);
+        if (compact !== this._amCompact) {
+          this._amCompact = compact;
+          if (!compact) this._amColumns = null;
+          this.requestUpdate();
+          return;
+        }
+        if (compact) this.fitColumns();
+        this.syncScrollStop();
+      }
+
+      /**
+       * 3.97: the table's name. presetLabel, the name the selected preset
+       * gives the table (a binding to the query state's tableLabel), when it
+       * resolves to words; else label, the table's own name.
+       */
+      tableName() {
+        const props = this.controller?.props;
+        return str(props?.presetLabel) || str(props?.label);
+      }
+
+      /**
+       * A table that does not fit its frame is a tab stop, so the keyboard can
+       * scroll it: its rows may hold nothing that takes focus. One that fits
+       * is none, which is why this is measured and not declared.
+       */
+      syncScrollStop() {
+        const frame = this.renderRoot?.querySelector(".grid-frame");
+        if (!frame) return;
+        const scrolls = frame.scrollWidth > frame.clientWidth + 1 || frame.scrollHeight > frame.clientHeight + 1;
+        // 3.97: the frame is named as its table is, and the name may change
+        // (a preset's presetLabel) while the frame keeps scrolling.
+        if (scrolls) {
+          frame.tabIndex = 0;
+          frame.setAttribute("role", "group");
+          frame.setAttribute("aria-label", this.tableName() || "Records");
+        } else if (frame.tabIndex === 0) {
+          frame.tabIndex = -1;
+          frame.removeAttribute("role");
+          frame.removeAttribute("aria-label");
+        }
+      }
+
+      /**
+       * The compact band: unhide every column, measure, and hide the
+       * trailing ones while the frame overflows, or while they leave the
+       * first column too little to be read — one synchronous pass, no paint
+       * between the unhide and the hides. The first column stays.
+       */
+      fitColumns() {
+        const frame = this.renderRoot?.querySelector(".grid-frame");
+        if (!frame) return;
+        const cells = frame.querySelectorAll("[data-col]");
+        for (const cell of cells) cell.hidden = false;
+        const shown = new Set(Array.from(cells, (cell) => cell.getAttribute("data-col"))).size;
+        // The first column gives way to the others (max-width: 0), so it can
+        // be down to a letter before the frame overflows.
+        const least = 10 * rootRem();
+        const names = [...frame.querySelectorAll('tbody [data-col="0"]')];
+        const cut = () => names.some((cell) => cell.clientWidth < least && cell.scrollWidth > cell.clientWidth + 1);
+        let keep = shown;
+        while (keep > 1 && (frame.scrollWidth > frame.clientWidth || cut())) {
+          keep -= 1;
+          for (const cell of cells) {
+            if (Number(cell.getAttribute("data-col")) >= keep) cell.hidden = true;
           }
+        }
+        this._amColumns = keep;
+      }
+
+      /** A column hidden by the compact band (a header or a row cell). */
+      isHiddenColumn(index) {
+        return this._amCompact === true && this._amColumns !== null && index >= this._amColumns;
+      }
+
+      /** The row action that selects a row into a context, if declared. 3.77: also where it is the row's own quiet
+       * button, which is no row action: such a list has nothing else that says which row is open. */
+      selectEntry() {
+        const selects = (action) => action?.action === "context_select";
+        const primary = this.inlinePrimary();
+        const quiet = primary?.iconPosition === "only" || primary?.shown === "focus";
+        return (this.controller?.props?.rowActions || []).find(selects) ?? (quiet && selects(primary) ? primary : undefined);
+      }
+
+      /**
+       * The row whose record is open: a `context_select` row action writes
+       * the selected id at `/context/<name>/value`, a static prop the
+       * controller does not subscribe to — like the sort path, the grid
+       * subscribes itself (3.22) and marks the row on every change.
+       */
+      watchCurrent() {
+        const context = this.selectEntry()?.context?.context;
+        const dataModel = this.surface?.dataModel;
+        if (typeof context !== "string" || !dataModel || typeof dataModel.subscribe !== "function") {
+          this.unwatchCurrent();
+          return;
+        }
+        const path = `/context/${context}/value`;
+        if (this._amCurrentWatch?.path === path && this._amCurrentWatch.dataModel === dataModel) {
+          return;
+        }
+        this.unwatchCurrent();
+        this._amCurrentWatch = {
+          path,
+          dataModel,
+          subscription: dataModel.subscribe(path, () => {
+            const value = this.surface?.dataModel?.get(path);
+            const current = value ? value : null;
+            if (current !== this._amCurrent) {
+              this._amCurrent = current;
+              this.requestUpdate();
+            }
+          }),
+        };
+        const initial = this.surface?.dataModel?.get(path);
+        this._amCurrent = initial ? initial : null;
+      }
+
+      unwatchCurrent() {
+        try {
+          this._amCurrentWatch?.subscription?.unsubscribe();
+        } catch {
+          // The data model may already be gone (surface torn down).
+        }
+        this._amCurrentWatch = null;
+        this._amCurrent = null;
+      }
+
+      // --- the selected row (3.37) -------------------------------------------
+
+      /** The table's single-row selection ({path, label, selectedLabel}), or null. */
+      selectRowModel() {
+        const select = this.controller?.props?.selectRow;
+        return select && typeof select === "object" && typeof select.path === "string" ? select : null;
+      }
+
+      /** Follows the selected row at the selection's path (written by this
+       * grid, or by anything else that writes the path). */
+      watchSelected() {
+        const path = this.selectRowModel()?.path;
+        const dataModel = this.surface?.dataModel;
+        if (!path || !dataModel || typeof dataModel.subscribe !== "function") {
+          this.unwatchSelected();
+          return;
+        }
+        if (this._amSelectedWatch?.path === path && this._amSelectedWatch.dataModel === dataModel) return;
+        this.unwatchSelected();
+        this._amSelectedWatch = {
+          path,
+          dataModel,
+          subscription: dataModel.subscribe(path, () => this.requestUpdate()),
+        };
+      }
+
+      unwatchSelected() {
+        try {
+          this._amSelectedWatch?.subscription?.unsubscribe();
+        } catch {
+          // The data model may already be gone (surface torn down).
+        }
+        this._amSelectedWatch = null;
+      }
+
+      /** The id of the selected row, or null. */
+      selectedRowId() {
+        const path = this.selectRowModel()?.path;
+        const selected = path ? this.surface?.dataModel?.get(path) : null;
+        const id = selected && typeof selected === "object" ? selected.id : null;
+        return id === undefined || id === null || id === "" ? null : String(id);
+      }
+
+      isSelectedRow(row) {
+        const id = this.selectedRowId();
+        return id !== null && row && row.id !== undefined && String(row.id) === id;
+      }
+
+      /** Selects `row` (the whole row, at the selection's path), or clears the
+       * selection when `row` is the one selected. */
+      toggleRow(row) {
+        const path = this.selectRowModel()?.path;
+        const dataModel = this.surface?.dataModel;
+        if (!path || !dataModel || !row || typeof row !== "object") return;
+        dataModel.set(path, this.isSelectedRow(row) ? null : {...row});
+        this.requestUpdate();
+      }
+
+      /** The row's select button: "Select", or "Selected" (pressed) on the
+       * selected row. A click here never reaches the row's own handler. */
+      renderSelectButton(row) {
+        const select = this.selectRowModel();
+        const selected = this.isSelectedRow(row);
+        return html`<span class="primary-action" data-a2ui-select-row>${renderActionButton({
+          label: selected ? str(select.selectedLabel) || "Selected" : str(select.label) || "Select",
+          tone: selected ? "primary" : "default",
+          size: "sm",
+          pressed: selected,
+          onClick: (event) => {
+            event.stopPropagation();
+            this.toggleRow(row);
+          },
+        })}</span>`;
+      }
+
+      /** Whether `row` holds the open record (3.22): its select key — the
+       * entry's `context.value` path, "id" by default — is the current
+       * selection. */
+      isCurrentRow(row) {
+        const entry = this.selectEntry();
+        if (!entry || this._amCurrent === null) return false;
+        const key = entry.context?.value?.["@path"] || "id";
+        return getByPath(row, key) === this._amCurrent;
+      }
+
+      onActionSettled() {
+        // Catalog 3.86: a scoped settle leaves the slot to another call
+        // still in flight; it is cleared with the last one.
+        if (this._amBusyCalls.size === 0) this._amBusyRowAction = null;
+        const handoff = this._amHandoffFrom;
+        this._amHandoffFrom = null;
+        const waited = promptDialog.settle(this, () => {
+          if (handoff) this.handoffFocus(handoff);
         });
+        if (!waited && handoff) this.handoffFocus(handoff);
       }
 
       get surface() {
@@ -3008,15 +5300,15 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (!props) return nothing;
 
         const columns = Array.isArray(props.columns) ? props.columns : [];
-        const rows = Array.isArray(props.rows) ? props.rows : [];
+        const rows = this.displayedRows(Array.isArray(props.rows) ? props.rows : []);
         const rowActions = Array.isArray(props.rowActions) ? props.rowActions : [];
-        const label = str(props.label);
+        const label = this.tableName();
         const {empty, pagination, prompts, rest} = this.partitionChildren();
 
         const body =
           rows.length === 0
             ? html`
-                <div class="grid-empty">
+                <div class="grid-empty" tabindex="-1">
                   ${empty.length > 0
                     ? empty.map((ref) => html`${this.renderNode(ref)}`)
                     : html`<p class="no-records">
@@ -3024,14 +5316,22 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                       </p>`}
                 </div>
               `
-            : html`
-                ${this.renderTable(columns, rows, rowActions, label)}
-                ${this.renderCards(columns, rows, rowActions, label)}
-              `;
+            : props.layout === "rows"
+              ? layouts.renderRows(this, columns, rows, rowActions, label)
+              : props.layout === "cards"
+                ? layouts.renderCards(this, columns, rows, rowActions, label)
+                : html`
+                    ${this.renderTable(columns, rows, rowActions, label)}
+                    ${this.renderCards(columns, rows, rowActions, label)}
+                  `;
+        const sorts =
+          rows.length > 0 && (props.layout === "rows" || props.layout === "cards")
+            ? layouts.renderSorts(this, columns)
+            : nothing;
 
         return html`
           <div class="grid-root">
-            ${this.renderCardHeader(props, body)}
+            ${sorts} ${this.renderCardHeader(props, body)}
             ${pagination.length > 0
               ? html`<div class="grid-pagination">
                   ${pagination.map((ref) => html`${this.renderNode(ref)}`)}
@@ -3049,46 +5349,69 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       /**
        * 1.18: a declared heading and caption make the grid one card: the
        * header on top, then the rows (table or card list) or the empty
-       * state. Without them the body draws as before.
+       * state. 1.15: a footer note or link sits under them, in the card.
+       * Without any the body draws as before.
        */
       renderCardHeader(props, body) {
         const heading = str(props.heading);
         const description = str(props.description);
-        if (!heading && !description) return body;
+        const footer = this.renderCardFooter(props);
+        if (!heading && !description && footer === nothing) return body;
         return html`
           <section class="grid-card" part="card">
-            <header class="grid-heading" part="heading">
-              ${heading ? html`<h3 class="grid-heading-title">${heading}</h3>` : nothing}
-              ${description
-                ? html`<p class="grid-heading-description">${description}</p>`
-                : nothing}
-            </header>
-            ${body}
+            ${heading || description
+              ? html`<header class="grid-heading" part="heading">
+                  ${heading ? html`<h3 class="grid-heading-title">${heading}</h3>` : nothing}
+                  ${description
+                    ? html`<p class="grid-heading-description">${description}</p>`
+                    : nothing}
+                </header>`
+              : nothing}
+            ${body} ${footer}
           </section>
         `;
+      }
+
+      renderCardFooter(props) {
+        const note = str(props.footerNote);
+        const link = props.footerLink && typeof props.footerLink === "object" ? props.footerLink : {};
+        const href = rowLinkHref(link.href);
+        const words = str(link.label);
+        if (!note && !(href && words)) return nothing;
+        return html`<p class="grid-footer" part="footer">
+          ${note ? html`<span>${note}</span>` : nothing}
+          ${href && words ? html`<a class="am-link" href=${href}>${words}</a>` : nothing}
+        </p>`;
       }
 
       renderTable(columns, rows, rowActions, label) {
         const hasActions = rowActions.length > 0;
         const primary = this.inlinePrimary();
         return html`
-          <div class="grid-frame" part="frame">
+          <div class="grid-frame" part="frame" tabindex="-1">
             <table class="grid-table" aria-label=${label || "Records"}>
               <thead>
                 <tr>
-                  ${columns.map((column) => this.renderHeader(column))}
+                  ${bulk.headCell(this)}${columns.map((column, index) => this.renderHeader(column, index))}
+                  ${this.rowLink()
+                    ? html`<th scope="col"><span class="sr-only">${str(this.rowLink().label)}</span></th>`
+                    : nothing}
                   ${primary
-                    ? html`<th scope="col"><span class="sr-only">${str(primary.label)}</span></th>`
+                    ? html`<th scope="col" class=${this.primaryOnFocus() ? "cell-on-focus" : nothing}><span class="sr-only">${str(primary.label)}</span></th>`
+                    : nothing}
+                  ${this.selectRowModel()
+                    ? html`<th scope="col"><span class="sr-only">${str(this.selectRowModel().label) || "Select"}</span></th>`
                     : nothing}
                   ${hasActions
-                    ? html`<th scope="col"><span class="sr-only">Actions</span></th>`
+                    ? html`<th scope="col"><span class="sr-only">${str(this.controller?.props?.actionsLabel) || "Actions"}</span></th>`
                     : nothing}
                 </tr>
               </thead>
               <tbody>
-                ${rows.map(
-                  (row, index) => this.renderTableRow(row, index, columns, rowActions, hasActions),
-                )}
+                ${/* Keyed by row identity: a refresh that leaves a row where it was keeps its element (and its focus), also when other rows change. */
+                  keyed(repeat, rows, (row, index) => this.rowIdentity(row, index), (row, index) =>
+                    this.renderTableRow(row, index, columns, rowActions, hasActions),
+                  )}
               </tbody>
             </table>
           </div>
@@ -3129,27 +5452,35 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
        * A header cell: plain text, or (1.7) for a sortable column a button
        * with the label and a sort mark, the th carrying aria-sort.
        */
-      renderHeader(column) {
+      renderHeader(column, index) {
         const label = str(column.label);
         const help = this.renderColumnHelp(column);
-        // 1.10: a fixed column width.
+        // 1.10: a fixed column width. 3.22: `data-col` names the column for
+        // the compact band, which hides the trailing ones that overflow.
         const width = Number.isInteger(column.width) ? `width: ${column.width}px` : nothing;
         if (!column.sortable || !this.controller?.props?.sort) {
-          return html`<th scope="col" class=${alignClass(column)} style=${width}>${label}${help}</th>`;
+          return html`<th scope="col" data-col=${index} ?hidden=${this.isHiddenColumn(index)} class=${alignClass(column)} style=${width}>${label}${help}</th>`;
         }
-        const dir = this.sortDirection(column);
-        const ariaSort = dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none";
-        const mark = dir === "asc" ? "\u2191" : dir === "desc" ? "\u2193" : "\u2195";
-        return html`<th scope="col" class=${alignClass(column)} aria-sort=${ariaSort} style=${width}>
-          <button
-            type="button"
-            class="sort-button"
-            data-sort=${ariaSort}
-            @click=${() => this.sortBy(column)}
-          >
-            <span>${label}</span><span class="sort-mark" aria-hidden="true">${mark}</span>
-          </button>${help}
+        return html`<th scope="col" data-col=${index} ?hidden=${this.isHiddenColumn(index)} class=${alignClass(column)} aria-sort=${ariaSortOf(this.sortDirection(column))} style=${width}>
+          ${this.renderSortButton(column)}${help}
         </th>`;
+      }
+
+      /** The button that sorts by a column. `pressed` is for one that is not
+       * in a header, where no `aria-sort` can say which column sorts. */
+      renderSortButton(column, pressed = false) {
+        const dir = this.sortDirection(column);
+        const mark = dir === "asc" ? "\u2191" : dir === "desc" ? "\u2193" : "\u2195";
+        return html`<button
+          type="button"
+          class="sort-button"
+          data-sort=${ariaSortOf(dir)}
+          data-a2ui-sort=${column.path || nothing}
+          aria-pressed=${pressed ? String(Boolean(dir)) : nothing}
+          @click=${() => this.sortBy(column)}
+        >
+          <span>${str(column.label)}</span><span class="sort-mark" aria-hidden="true">${mark}</span>
+        </button>`;
       }
 
       /**
@@ -3181,25 +5512,35 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       renderTableRow(row, index, columns, rowActions, hasActions) {
         const rowId = this.rowIdentity(row, index);
         const clickable = this.rowClickable();
+        const current = this.isCurrentRow(row);
+        const selected = this.isSelectedRow(row);
+        const marked = selected || bulk.isTicked(this, row, index);
+        const rowClass = [clickable ? "is-clickable" : "", current ? "is-current" : "", marked ? "is-selected" : ""]
+          .filter(Boolean)
+          .join(" ");
         return html`
           <tr
             id="row-${rowId}"
             data-a2ui-row-id=${rowId}
             data-a2ui-region=${regionAddresses(rowReviews(row, columns)) || nothing}
-            class=${clickable ? "is-clickable" : ""}
-            tabindex=${clickable ? "0" : nothing}
+            class=${rowClass}
+            aria-current=${current ? "true" : nothing}
+            aria-selected=${this.selectRowModel() ? String(selected) : nothing}
+            tabindex=${clickable ? (this.isRovingTarget(rowId, index) ? "0" : "-1") : nothing}
             @click=${clickable ? (event) => this.onRowClick(event, index) : nothing}
             @keydown=${clickable ? (event) => this.onRowKey(event, index) : nothing}
           >
-            ${columns.map((column, columnIndex) => {
+            ${bulk.cell(this, row, index, columns)}${columns.map((column, columnIndex) => {
               const cell = this.renderCell(row, column);
               return columnIndex === 0
-                ? html`<th scope="row" class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</th>`
-                : html`<td class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</td>`;
+                ? html`<th scope="row" data-col=${columnIndex} ?hidden=${this.isHiddenColumn(columnIndex)} class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</th>`
+                : html`<td data-col=${columnIndex} ?hidden=${this.isHiddenColumn(columnIndex)} class=${alignClass(column)} data-a2ui-column=${column.path || nothing}>${cell}</td>`;
             })}
+            ${this.rowLink() ? html`<td class="cell-link">${this.renderRowLink(row)}</td>` : nothing}
             ${this.inlinePrimary()
-              ? html`<td class="cell-primary">${this.renderPrimaryAction(row, index)}</td>`
+              ? html`<td class=${this.primaryOnFocus() ? "cell-primary cell-on-focus" : "cell-primary"}>${this.renderPrimaryAction(row, index)}</td>`
               : nothing}
+            ${this.selectRowModel() ? html`<td class="cell-primary">${this.renderSelectButton(row)}</td>` : nothing}
             ${hasActions
               ? html`<td class="cell-actions">${this.renderRowActions(row, index, rowActions)}</td>`
               : nothing}
@@ -3210,23 +5551,25 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       renderCards(columns, rows, rowActions, label) {
         return html`
           <ul class="grid-cards" aria-label=${label || "Records"}>
-            ${rows.map((row, index) => this.renderCard(row, index, columns, rowActions))}
+            ${keyed(repeat, rows, (row, index) => this.rowIdentity(row, index), (row, index) =>
+              this.renderCard(row, index, columns, rowActions),
+            )}
           </ul>
         `;
       }
 
       renderCard(row, index, columns, rowActions) {
-        const hasActions = rowActions.length > 0;
-        const clickable = this.rowClickable();
         return html`
           <li
-            class="card ${clickable ? "is-clickable" : ""}"
+            class=${this.rowClass("card", row, index)}
+            aria-current=${this.isCurrentRow(row) ? "true" : nothing}
             data-a2ui-row-id=${this.rowIdentity(row, index)}
-            data-a2ui-region=${regionAddresses(rowReviews(row, columns)) || nothing}
-            @click=${clickable ? (event) => this.onRowClick(event, index) : nothing}
+            data-a2ui-region=${this.rowRegion(row, columns)}
+            @click=${this.rowClickable() ? (event) => this.onRowClick(event, index) : nothing}
           >
+            ${this.renderBulkBox(row, index, columns, {worded: true})}
             <dl class="card-fields">
-              ${columns.map(
+              ${columns.filter((column) => !leftOut(row, column, getByPath)).map(
                 (column) => html`
                   <div class="card-field">
                     <dt>${str(column.label)}</dt>
@@ -3235,14 +5578,47 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                 `,
               )}
             </dl>
-            ${hasActions || this.inlinePrimary()
-              ? html`<div class="card-actions">
-                  ${this.inlinePrimary() ? this.renderPrimaryAction(row, index) : nothing}
-                  ${hasActions ? this.renderRowActions(row, index, rowActions) : nothing}
-                </div>`
-              : nothing}
+            ${this.renderCardActions(row, index, rowActions)}
           </li>
         `;
+      }
+
+      /** The checkbox of a row that is no table row (3.84). */
+      renderBulkBox(row, index, columns, options) {
+        return bulk.box(this, row, index, columns, options);
+      }
+
+      /** What can be done with a row that is no table row. */
+      renderCardActions(row, index, rowActions) {
+        const hasActions = rowActions.length > 0;
+        // One that is out of sight takes no room either.
+        const unseen = this.primaryOnFocus() ? this.renderPrimaryAction(row, index) : nothing;
+        const primary = this.inlinePrimary() && !this.primaryOnFocus();
+        if (!hasActions && !primary && !this.selectRowModel() && !this.rowLink()) return unseen;
+        return html`${unseen}<div class="card-actions">
+          ${this.rowLink() ? this.renderRowLink(row) : nothing}
+          ${primary ? this.renderPrimaryAction(row, index) : nothing}
+          ${this.selectRowModel() ? this.renderSelectButton(row) : nothing}
+          ${hasActions ? this.renderRowActions(row, index, rowActions, "card") : nothing}
+        </div>`;
+      }
+
+      /** The classes of a row drawn as `name`, with the states it is in. */
+      rowClass(name, row, index) {
+        return [
+          name,
+          this.rowClickable() ? "is-clickable" : "",
+          this.isCurrentRow(row) ? "is-current" : "",
+          this.isSelectedRow(row) || bulk.isTicked(this, row, index) ? "is-selected" : "",
+          this.primaryOnFocus() ? "has-unseen" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+      }
+
+      /** The document regions a row's reviews name. */
+      rowRegion(row, columns) {
+        return regionAddresses(rowReviews(row, columns)) || nothing;
       }
 
       /**
@@ -3271,15 +5647,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const index = rows.indexOf(row);
         const rowIdentity = this.rowIdentity(row, index);
         const label = str(entry.label);
-        const busy =
-          this._amBusyRowAction !== null &&
-          this._amBusyRowAction.row === rowIdentity &&
-          this._amBusyRowAction.label === label;
+        const busy = this.busyRowAction(rowIdentity, label);
         return html`<span class="am-cell-action" data-a2ui-action="field_action">${renderActionButton({
           label,
           icon: typeof entry.icon === "string" && entry.icon !== "" ? entry.icon : undefined,
           tone: "quiet",
           size: "sm",
+          destructive: isDanger(entry),
           busy,
           onClick: (event) => {
             event?.stopPropagation?.();
@@ -3291,9 +5665,28 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       /** 3.9: sends a row's field action, the row's bindings resolved now. */
       onCellAction(entry, index) {
         const spec = adminActionSpec(entry);
-        if (!spec || index < 0 || this._amBusyRowAction) return;
+        if (!spec || index < 0 || this.rowActionInFlight()) return;
         this.markRowActionBusy(entry, index);
         this.dispatchRowAction(spec, this.rowBasePath(index));
+      }
+
+      /** 3.53: the button that opens the receipt of a row's value, on a row
+       * that has its address. A click never reaches the row's own click. */
+      renderCellReceipt(row, column) {
+        const path = column.receiptAddress?.path;
+        const address = typeof path === "string" ? getByPath(row, path) : undefined;
+        if (!receiptAddress(column.receipt, address)) return nothing;
+        return html`<span class="am-cell-action" data-a2ui-action="context_select">${renderReceiptButton(
+          column.receipt,
+          () => this.onCellReceipt(row, column),
+        )}</span>`;
+      }
+
+      /** 3.53: chooses the row's value, the row's bindings resolved now. */
+      onCellReceipt(row, column) {
+        const index = (this.controller?.props?.rows || []).indexOf(row);
+        const spec = adminActionSpec(column.receipt);
+        if (spec && index >= 0) this.dispatchRowAction(spec, this.rowBasePath(index));
       }
 
       /**
@@ -3331,15 +5724,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const label = str(entry.label);
         const identity = `${this.rowIdentity(row, index)}#${item.key}`;
         const busy =
-          this._amBusyRowAction !== null &&
-          this._amBusyRowAction?.row === identity &&
-          this._amBusyRowAction?.label === label;
+          this.busyRowAction(identity, label);
         return html`<span class="am-cell-action" data-a2ui-action="field_action" data-a2ui-item=${item.key}
           >${renderActionButton({
             label,
             icon: typeof entry.icon === "string" && entry.icon !== "" ? entry.icon : undefined,
             tone: "quiet",
             size: "sm",
+            destructive: isDanger(entry),
             busy,
             onClick: (event) => {
               event?.stopPropagation?.();
@@ -3351,7 +5743,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       /** 3.10: sends a pairs column's action for one item. */
       onPairAction(column, item, index) {
-        if (!pairActionOffered(column, item) || index < 0 || this._amBusyRowAction) return;
+        if (!pairActionOffered(column, item) || index < 0 || this.rowActionInFlight()) return;
         const entry = pairActionEntry(column, item);
         const spec = adminActionSpec(entry);
         if (!spec) return;
@@ -3366,15 +5758,17 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
        * line, a second line and a detail line under it.
        */
       renderCell(row, column) {
-        const value = this.renderCellValue(row, column);
+        const value = this.renderMarked(row, column, this.renderCellValue(row, column));
         if (
           !column.subtitle &&
           !column.icon &&
+          !column.tag &&
           !column.more &&
           !column.detail &&
           !column.caption &&
           !column.review &&
-          !column.action
+          !column.action &&
+          !column.receipt
         )
           return value;
 
@@ -3389,6 +5783,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const icon = cellIcon(at(column.icon));
         const label = column.icon ? str(getByPath(row, column.icon.labelPath)) : "";
         const tone = column.icon?.tonePath ? badgeTone(getByPath(row, column.icon.tonePath)) : "neutral";
+        // 3.38: a status tag after the text, its words and tone per row
+        // (an empty one draws nothing).
+        const tagText = str(at(column.tag));
+        const tagTone = column.tag?.tonePath ? badgeTone(getByPath(row, column.tag.tonePath)) : "neutral";
         const more = moreCount(at(column.more));
         // 1.10: all the values behind the tag, listed in its title.
         const moreValues =
@@ -3403,6 +5801,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           (Array.isArray(moreValues) ? `${moreValues.length} ${str(column.moreNoun) || "values"}` : "");
         const moreTitle = Array.isArray(moreValues) ? `${moreCaption}: ${moreValues.join(", ")}` : "";
         const moreLabel = rowText(column.more?.labelPath);
+        // A tag whose values the row carries reveals them on a click
+        // (data-a2ui-reveal, see AshA2ui.Manifest): a list under the line.
+        const revealKey =
+          Array.isArray(moreValues) && moreValues.length > 0 && typeof column.path === "string"
+            ? `${this.rowIdentity(row, 0)}\u0000${column.path}`
+            : null;
+        const revealed = revealKey !== null && this._amRevealed?.has(revealKey) === true;
         const subtitle = at(column.subtitle);
         const detail = column.detail
           ? detailText(at(column.detail), column.detail.datePath ? getByPath(row, column.detail.datePath) : null)
@@ -3451,17 +5856,43 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                 </svg>`
               : nothing}
             <span class="am-cell-value" data-review=${review ? review.state : nothing}>${value}</span>
-            ${renderCellReview(review)} ${this.renderCellAction(row, column)}
-            ${more > 0
+            ${tagText
+              ? html`<span class="am-badge am-cell-tag" data-tone=${tagTone} data-a2ui-tag=${column.path || nothing}
+                  >${tagText}</span
+                >`
+              : nothing}
+            ${renderCellReview(review)} ${this.renderCellAction(row, column)}${this.renderCellReceipt(row, column)}
+            ${more > 0 && revealKey !== null
               ? html`<span
                   class="am-badge"
                   data-tone="neutral"
+                  role="button"
+                  tabindex="0"
+                  aria-expanded=${revealed ? "true" : "false"}
+                  data-a2ui-reveal=${column.path}
                   title=${moreTitle || nothing}
                   aria-label=${moreLabel || nothing}
+                  @click=${(event) => this.toggleReveal(event, revealKey)}
+                  @keydown=${(event) => {
+                    if (event.key === "Enter" || event.key === " ") this.toggleReveal(event, revealKey);
+                  }}
                   >${moreText}</span
                 >`
-              : nothing}
+              : more > 0
+                ? html`<span
+                    class="am-badge"
+                    data-tone="neutral"
+                    title=${moreTitle || nothing}
+                    aria-label=${moreLabel || nothing}
+                    >${moreText}</span
+                  >`
+                : nothing}
           </span>
+          ${revealed
+            ? html`<ul class="am-more-list" data-a2ui-revealed=${column.path} aria-label=${moreCaption || nothing}>
+                ${moreValues.map((value) => html`<li>${str(value)}</li>`)}
+              </ul>`
+            : nothing}
           ${subtitle === null || subtitle === undefined || subtitle === ""
             ? nothing
             : subtitleReview
@@ -3502,6 +5933,41 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         </span>`;
       }
 
+      /** 3.62: a cell's value with the row's mark round it, when the column
+       * has one, (3.64) its assurance and its disagreement and (3.67) its meter. A row that
+       * brings none is unknown. */
+      /** 3.77: whether the gauges of a column are at the foot of its row, which a table's has none of. */
+      gaugesAtFoot(column) {
+        return column?.gaugePlace === "foot" && ["rows", "cards"].includes(this.controller?.props?.layout);
+      }
+
+      /** What the foot of `row` has of the title's `column`: its gauges, as wide as the row. */
+      renderFootGauges(row, column) {
+        if (!this.gaugesAtFoot(column)) return nothing;
+        const kinds = GAUGE_KINDS.filter((kind) => column[kind]);
+        if (kinds.length === 0) return nothing;
+        return html`<div class="row-gauges">${renderGauged(kinds.map((kind) => [kind, gaugeEntry(kind, getByPath(row, column[kind].path))]), nothing)}</div>`;
+      }
+
+      renderMarked(row, column, value) {
+        const at = ({path}) => (typeof path === "string" ? getByPath(row, path) : undefined);
+        const form = {inline: this.controller?.props?.layout === "compact"};
+        // 3.71: how many claims there are. A cell has no room for them, and no one value to draw.
+        const claims = column.claims ? claimsEntry(at(column.claims)) : null;
+        if (claims) value = html`<span class="am-claims-count">${claims.summary}</span>`;
+        // 3.76: a yes or a no, in the words of the mark where it has words for it.
+        const mark = column.mark ? markEntry(at(column.mark)) : null;
+        const sign = column.sign ? signEntry(at(column.sign)) : null;
+        const said = renderSigned(sign, value, {said: signSaidByMark(mark, sign)});
+        const how = {...form, signed: Boolean(sign), answer: sign?.sign};
+        const marked = !mark ? said : column.markPlace === "beside" ? renderMarkBeside(mark, said, how) : renderMark(mark, said, how);
+        return renderGauged(
+          GAUGE_KINDS.filter((kind) => column[kind] && !this.gaugesAtFoot(column)).map((kind) => [kind, gaugeEntry(kind, at(column[kind]))]),
+          column.meter ? renderMeter(meterEntry(at(column.meter)), str(column.label), marked, form) : marked,
+          form,
+        );
+      }
+
       /**
        * A cell's value: the column's link(s) when the row carries them (pruned
        * per actor server-side — absent means plain value), a toned status
@@ -3525,6 +5991,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             >`;
           }
         }
+        // 3.87: a value that is left out where it is empty has no dash in a table's cell either.
+        if (leftOut(row, column, getByPath)) return nothing;
+        // 3.82: a value that does not apply says so, where one that is missing has a dash.
+        const reason = typeof column.emptyReason?.path === "string" ? str(getByPath(row, column.emptyReason.path)) : "";
+        const held = getByPath(row, column.path);
+        if (reason && (held === null || held === undefined || held.length === 0)) return html`<span class="am-empty-text">${reason}</span>`;
         if (column.link && typeof column.link.path === "string") {
           const links = linkEntries(getByPath(row, column.link.path));
           if (links.length > 0) return renderLinks(this, links);
@@ -3559,11 +6031,58 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       /** The row click when it is also drawn as a button per row (1.9
        * `inline`), else null. */
+      /** 3.39: the grid's secondary row link ({label, hrefPath, icon?,
+       * newTab?}), or null. */
+      rowLink() {
+        const link = this.controller?.props?.rowLink;
+        return link && typeof link === "object" && typeof link.hrefPath === "string" && str(link.label)
+          ? link
+          : null;
+      }
+
+      /** 3.39: the row's secondary link, a plain anchor to the address the
+       * row carries (nothing when it carries none), its icon after the
+       * words. A click on it never reaches the row's own click. */
+      renderRowLink(row) {
+        const link = this.rowLink();
+        const href = rowLinkHref(getByPath(row, link.hrefPath));
+        if (!href) return nothing;
+        const icon = cellIcon(link.icon);
+        return html`<a
+          class="am-link am-row-link"
+          href=${href}
+          target=${link.newTab === true ? "_blank" : nothing}
+          rel=${link.newTab === true ? "noopener noreferrer" : nothing}
+          data-a2ui-row-link
+          >${str(link.label)}${icon
+            ? html`<svg
+                class="am-cell-icon"
+                viewBox="0 0 20 20"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d=${icon.join(" ")}></path>
+              </svg>`
+            : nothing}</a
+        >`;
+      }
+
       inlinePrimary() {
         const rowClick = this.controller?.props?.rowClick;
         return rowClick && rowClick.inline === true && typeof rowClick.action === "string"
           ? rowClick
           : null;
+      }
+
+      /** 3.77: whether the row's button is out of sight until it has the focus. */
+      primaryOnFocus() {
+        return this.inlinePrimary()?.shown === "focus";
       }
 
       /** The row's primary action button: the row click's envelope, its
@@ -3583,25 +6102,35 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             : primaryVariantTone(null);
         const action = {...rowClick, label};
         const busy =
-          this._amBusyRowAction !== null &&
-          this._amBusyRowAction.row === this.rowIdentity(row, index) &&
-          this._amBusyRowAction.label === label;
-        return renderActionButton({
+          this.busyRowAction(this.rowIdentity(row, index), label);
+        // The wrapper (display: contents) carries data-a2ui-primary-action,
+        // naming what the click sends, whatever draws the button.
+        // 3.35: an icon beside the label, sent only when declared. 3.46: the
+        // row's own (iconPath; "" for none on that row), else icon.
+        const rowIcon = typeof rowClick.iconPath === "string" ? getByPath(row, rowClick.iconPath) : undefined;
+        const iconName = typeof rowIcon === "string" ? rowIcon : rowClick.icon;
+        const icon =
+          typeof iconName === "string" && iconName !== ""
+            ? {icon: iconName, iconPosition: ["trailing", "only"].includes(rowClick.iconPosition) ? rowClick.iconPosition : "leading"}
+            : {};
+        const place = this.primaryOnFocus() ? "primary-action is-on-focus" : "primary-action";
+        return html`<span class=${place} data-a2ui-primary-action=${rowClick.action}>${renderActionButton({
           label,
           tone: variant,
           size: "sm",
           busy,
           primaryAction: true,
+          ...icon,
           onClick: (event) => {
             event.stopPropagation();
             this.onRowAction(action, index);
           },
-        });
+        })}</span>`;
       }
 
       rowClickable() {
         const rowClick = this.controller?.props?.rowClick;
-        return !!(rowClick && typeof rowClick.action === "string");
+        return !!(rowClick && typeof rowClick.action === "string") || !!this.selectRowModel();
       }
 
       /** Whole-row activation dispatches the row's primary action — unless
@@ -3609,76 +6138,411 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
        * button, a link) or finished a text selection. */
       onRowClick(event, index) {
         const rowClick = this.controller?.props?.rowClick;
-        if (!rowClick) return;
+        const select = this.selectRowModel();
+        if (!rowClick && !select) return;
         for (const node of event.composedPath()) {
           if (node === event.currentTarget) break;
-          if (node.tagName && /^(A|BUTTON|INPUT|SELECT|TEXTAREA|LABEL)$/.test(node.tagName)) return;
+          if (node.tagName && /^(A|BUTTON|INPUT|SELECT|TEXTAREA|LABEL|SUMMARY)$/.test(node.tagName)) return;
         }
         const selection = globalThis.getSelection ? globalThis.getSelection() : null;
         if (selection && String(selection).trim() !== "") return;
+        if (select) {
+          this.toggleRow((this.controller?.props?.rows || [])[index]);
+          return;
+        }
+        if (this.followRowOpensHref(rowClick, index)) return;
         this.onRowAction(rowClick, index);
       }
 
-      onRowKey(event, index) {
-        if (event.key !== "Enter" || event.target !== event.currentTarget) return;
-        event.preventDefault();
-        this.onRowAction(this.controller?.props?.rowClick, index);
+      /** A row that opens its own page through a plain link (`link_url`,
+       * catalog 3.89): the row's `_links[field]` carries the server-built
+       * `href` and no `surface`, so the click follows the address the way
+       * the cell's anchor would — no dispatch, no read (ADR 0059). Returns
+       * whether it followed. A link with a `surface` keeps dispatching, so
+       * the transport navigates after the server has validated it. */
+      followRowOpensHref(rowClick, index) {
+        if (!rowClick || rowClick.action !== "open_surface") return false;
+        const field = rowClick.context?.field;
+        const row = (this.controller?.props?.rows || [])[index];
+        const link = field && row && row._links ? row._links[field] : null;
+        if (!link || typeof link.href !== "string" || link.href === "" || link.surface) {
+          return false;
+        }
+        globalThis.location.assign(link.href);
+        return true;
       }
 
-      renderRowActions(row, index, rowActions) {
+      onRowKey(event, index) {
+        const rows = this.controller?.props?.rows || [];
+        if (event.key === "Enter") {
+          if (event.target !== event.currentTarget) return;
+          event.preventDefault();
+          if (this.selectRowModel()) {
+            this.toggleRow((this.controller?.props?.rows || [])[index]);
+            return;
+          }
+          this.onRowAction(this.controller?.props?.rowClick, index);
+          return;
+        }
+        // Table contract: `a` on a focused row opens its "More actions"
+        // menu (when the row has one).
+        if (event.key === "a" && event.target === event.currentTarget) {
+          const overflow = this.overflowActions(rows[index], index);
+          if (overflow.length > 0) {
+            event.preventDefault();
+            this.openRowMenu(this.rowIdentity(rows[index], index));
+          }
+          return;
+        }
+        // Table contract: roving focus — ArrowDown/ArrowUp move row to
+        // row, Home/End to the first and last.
+        const target = this.rovingTarget(event.key, index, rows);
+        if (target === null) return;
+        event.preventDefault();
+        this.focusRow(target);
+      }
+
+      /** The row index a roving key lands on, or null when the key is not
+       * one (movement never wraps: the list ends where it ends). */
+      rovingTarget(key, index, rows) {
+        const last = rows.length - 1;
+        if (key === "ArrowDown") return index < last ? index + 1 : null;
+        if (key === "ArrowUp") return index > 0 ? index - 1 : null;
+        if (key === "Home") return last >= 0 ? 0 : null;
+        if (key === "End") return last;
+        return null;
+      }
+
+      /** Which row holds the roving tabindex: the arrow-key target, else
+       * the first row until a key or a click moves it. */
+      isRovingTarget(rowId, index) {
+        return this._amRoving === null ? index === 0 : this._amRoving === rowId;
+      }
+
+      focusRow(index) {
+        const rows = this.controller?.props?.rows || [];
+        if (index < 0 || index >= rows.length) return;
+        const rowId = this.rowIdentity(rows[index], index);
+        this._amRoving = rowId;
+        this.requestUpdate();
+        // Focus after the re-render: the row may have been re-rendered by
+        // the same refresh that dropped its neighbour, and a removed row
+        // cannot take focus.
+        this.updateComplete?.then?.(() => {
+          const tr = [...this.renderRoot.querySelectorAll("tr[data-a2ui-row-id]")].find(
+            (element) => element.getAttribute("data-a2ui-row-id") === rowId,
+          );
+          (tr ?? this.renderRoot.querySelector('tr[tabindex="0"]'))?.focus();
+        });
+      }
+
+      rowsLike(row) {
+        return [...this.renderRoot.querySelectorAll(`${row.localName}[data-a2ui-row-id]`)];
+      }
+
+      /** The row that has the focus before an update, and its control that has it. */
+      heldFocus() {
+        const active = focusedIn(this);
+        const row = active?.closest?.("[data-a2ui-row-id]");
+        if (!row) return null;
+        return {
+          row,
+          active,
+          identity: row.dataset.a2uiRowId,
+          action: active.closest("[data-a2ui-action]")?.dataset.a2uiAction,
+          control: rowControls(row).indexOf(active),
+          index: this.rowsLike(row).indexOf(row),
+        };
+      }
+
+      /**
+       * The rows are drawn by place, so a refresh can put another record under
+       * the focus: the focus goes with its record, to the same control. When
+       * the record left the list, the row that is now in its place takes it,
+       * and not one of that row's buttons.
+       */
+      followFocus(held) {
+        if (!held || this._amHandoffFrom) return;
+        if (held.row.isConnected && held.row.dataset.a2uiRowId === held.identity) return;
+        const now = focusedIn(this);
+        if (now && now !== held.active) return;
+        const rows = this.rowsLike(held.row);
+        const row = rows.find((each) => each.dataset.a2uiRowId === held.identity);
+        if (!row) {
+          this.focusRow(Math.min(held.index, rows.length - 1));
+          return;
+        }
+        const named = held.action && row.querySelector(`[data-a2ui-action="${held.action}"] :is([data-am-button], button, a)`);
+        const control = held.active === held.row ? row : named || rowControls(row)[held.control];
+        (control ?? row).focus({preventScroll: true});
+      }
+
+      /** The row's actions that are in its menu. */
+      overflowActions(row, index) {
+        const rowActions = this.controller?.props?.rowActions || [];
+        return rowActions
+          .filter((action) => rowActionVisible(action, row))
+          .slice(this.buttonsInRow());
+      }
+
+      /** How many of its actions a row has as buttons, before its "More actions". A compact list (3.22) is narrow: one. */
+      buttonsInRow() {
+        return this._amCompact === true ? 1 : 2;
+      }
+
+      // --- the row's "More actions" menu (table contract) ----------------
+
+      toggleRowMenu(rowIdentity, button) {
+        if (this._amMenuRow === rowIdentity) {
+          this.closeRowMenu();
+          return;
+        }
+        this._amMenuRow = rowIdentity;
+        this._amMenuButton = button ?? null;
+        this.requestUpdate();
+      }
+
+      openRowMenu(rowIdentity) {
+        this._amMenuRow = rowIdentity;
+        this._amMenuButton = null;
+        // Focus lands on the menu once it renders (opened from the row, so
+        // the overflow button is not focused to restore to).
+        this._amMenuFocusPending = rowIdentity;
+        this.requestUpdate();
+      }
+
+      closeRowMenu({restoreFocus = false} = {}) {
+        const rowIdentity = this._amMenuRow;
+        const button = this._amMenuButton;
+        this._amMenuRow = null;
+        this._amMenuButton = null;
+        this._amMenuFocusPending = null;
+        this.requestUpdate();
+        if (restoreFocus && rowIdentity !== null) {
+          // Restore after the menu has left the DOM: focus set before the
+          // re-render is lost with the removed element.
+          this.updateComplete?.then?.(() => {
+            const target =
+              (button && button.isConnected ? button : null) ??
+              this.rowMenuButton(rowIdentity);
+            target?.focus();
+          });
+        }
+      }
+
+      /** The row's "More actions" button, found again by identity (a
+       * refresh may have re-rendered the row). */
+      rowMenuButton(rowIdentity) {
+        const tr = [...this.renderRoot.querySelectorAll("tr[data-a2ui-row-id]")].find(
+          (element) => element.getAttribute("data-a2ui-row-id") === rowIdentity,
+        );
+        return tr?.querySelector('[data-a2ui-reveal="actions"]') ?? null;
+      }
+
+      onMenuKey(event) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          this.closeRowMenu({restoreFocus: true});
+          return;
+        }
+        const items = [...event.currentTarget.querySelectorAll('[role="menuitem"]')].filter(
+          (button) => !button.disabled,
+        );
+        if (items.length === 0) return;
+        const active = items.indexOf(focusedIn(this));
+        let target = null;
+        if (event.key === "ArrowDown") target = items[(Math.max(active, 0) + 1) % items.length];
+        else if (event.key === "ArrowUp") target = items[active <= 0 ? items.length - 1 : active - 1];
+        else if (event.key === "Home") target = items[0];
+        else if (event.key === "End") target = items[items.length - 1];
+        if (target) {
+          event.preventDefault();
+          target.focus();
+        }
+      }
+
+      /**
+       * Table contract: when a dispatched row action's row leaves the grid
+       * (the outcome's refresh dropped it), focus moves to the next row's
+       * primary control, else the previous row's, else the grid's first
+       * control. Evaluated once, from the action's settle. While the row is
+       * still there, the button that was pressed has the focus again.
+       */
+      handoffFocus(handoff) {
+        const rows = this.controller?.props?.rows || [];
+        const index = rows.findIndex(
+          (row, rowIndex) => this.rowIdentity(row, rowIndex) === handoff.identity,
+        );
+        if (index !== -1) {
+          this.focusAgain(handoff.pressed);
+          return;
+        }
+        const fallback = Math.min(handoff.index, rows.length - 1);
+        if (fallback >= 0) {
+          this._amRoving = null;
+          this.focusRow(fallback);
+          return;
+        }
+        // No row is left: the grid's first control takes focus, looked up
+        // after the refresh's render (the rows write and the outcome land
+        // in one batch, ahead of the render).
+        this.updateComplete?.then?.(() => {
+          const first = this.renderRoot.querySelector(
+            "[data-am-button]:not([disabled]), .grid-frame, .grid-empty",
+          );
+          first?.focus();
+        });
+      }
+
+      /** Focuses `pressed` again, which lost the focus when it was disabled for its action, unless the focus is elsewhere by now. */
+      focusAgain(pressed) {
+        if (!pressed) return;
+        this.requestUpdate();
+        this.updateComplete?.then?.(() => {
+          const active = document.activeElement;
+          if (pressed.isConnected && (!active || active === document.body)) pressed.focus();
+        });
+      }
+
+      /** `place` tells the buttons of a row's card from those of its table row: the grid draws both, and shows one. */
+      /** 3.78: what presses the act whose key is `letter`, on the row that the focus is in, or null. */
+      pressFor(letter, path) {
+        const id = path.find((each) => each?.dataset?.a2uiRowId !== undefined && path.includes(this))?.dataset.a2uiRowId;
+        if (id === undefined) return null;
+        const {rows = [], rowActions = []} = this.controller?.props ?? {};
+        const row = rows.find((each, index) => this.rowIdentity(each, index) === id);
+        if (!row || !rowActions.some((action) => keyOf(action) === letter && rowActionVisible(action, row))) return null;
+        const button = () =>
+          [...this.renderRoot.querySelectorAll(`[data-a2ui-key="${letter}"] [data-am-button]`)].find(
+            (each) => each.closest("[data-a2ui-row-id]")?.dataset.a2uiRowId === id,
+          );
+        return async () => {
+          // One that is in the row's menu is pressed there, so that it can say why it is refused.
+          if (!button()) {
+            this.openRowMenu(id);
+            await this.updateComplete;
+          }
+          press(button());
+        };
+      }
+
+      renderRowActions(row, index, rowActions, place = "row") {
         const rowIdentity = this.rowIdentity(row, index);
         const offered = rowActions.filter((action) => rowActionVisible(action, row));
-        return html`<div class="row-actions">${offered.map((action) => {
-          const label = str(action?.label);
-          const destructive = action?.destructive === true;
-          const busy =
-            this._amBusyRowAction !== null &&
-            this._amBusyRowAction.row === rowIdentity &&
-            this._amBusyRowAction.label === label;
-          // The wrapper (display: contents) names the action — a declared
-          // row action's name, else the entry's own ("view_record", ...) —
-          // whatever draws the button (renderActionButton's host seam).
-          return html`<span class="row-action" data-a2ui-action=${rowActionKey(action)}>${renderActionButton({
-            label,
-            tone: "quiet",
-            size: "sm",
-            destructive,
-            busy,
-            onClick: () => this.onRowAction(action, index),
-          })}</span>`;
-        })}</div>`;
+        // Table contract: a row left with no runnable action shows the
+        // server's one-line reason instead of controls (_row_actions_reason,
+        // translated; the row carries it only when every action hid).
+        if (offered.length === 0) {
+          const reason = str(getByPath(row, "_row_actions_reason"));
+          return reason
+            ? html`<div class="row-actions">
+                <span class="row-actions-reason">${reason}</span>
+              </div>`
+            : html`<div class="row-actions"></div>`;
+        }
+        // Table contract: the first two declared row actions are quiet
+        // buttons in the row; the rest sit in the row's "More actions"
+        // menu (opened by the button, or by `a` on the focused row). In a
+        // compact list (3.22) the column is narrow: the first action
+        // alone beside More actions.
+        const keep = this.buttonsInRow();
+        const inline = offered.slice(0, keep);
+        const overflow = offered.slice(keep);
+        const menuOpen = this._amMenuRow === rowIdentity;
+        return html`<div class="row-actions">
+          ${this.renderRowOutcome(rowIdentity)}
+          <span class="row-buttons">${inline.map((action) => this.renderRowAction(action, row, index, {place}))}</span>
+          ${overflow.length > 0
+            ? html`
+                ${renderActionButton({
+                  label: str(this.controller?.props?.moreActionsLabel) || "More actions",
+                  tone: "quiet",
+                  size: "sm",
+                  hasPopup: true,
+                  expanded: menuOpen,
+                  revealKey: "actions",
+                  onClick: (event) => {
+                    event.stopPropagation();
+                    this.toggleRowMenu(rowIdentity, event.currentTarget);
+                  },
+                })}
+                ${menuOpen
+                  ? html`<div
+                      class="am-row-menu"
+                      role="menu"
+                      tabindex="-1"
+                      data-a2ui-menu="actions"
+                      aria-label=${str(this.controller?.props?.moreActionsLabel) || "More actions"}
+                      @keydown=${(event) => this.onMenuKey(event)}
+                    >
+                      ${overflow.map((action) =>
+                        this.renderRowAction(action, row, index, {menuItem: true, place}),
+                      )}
+                    </div>`
+                  : nothing}
+              `
+            : nothing}
+        </div>`;
       }
 
-      // --- prompt dialog (prompt_fields row actions) -----------------------
+      /** One row-action button in its manifest wrapper (the wrapper names
+       * the action, whatever draws the button); inside the menu the button
+       * is a menuitem and the wrapper steps aside. */
+      renderRowAction(action, row, index, {menuItem = false, place = "row"} = {}) {
+        const rowIdentity = this.rowIdentity(row, index);
+        const label = str(action?.label);
+        const destructive = action?.destructive === true || isDanger(action);
+        const busy = this.busyRowAction(rowIdentity, label);
+        return html`<span
+          role=${menuItem ? "none" : nothing}
+          class="row-action"
+          data-a2ui-action=${rowActionKey(action)}
+          data-a2ui-key=${keyOf(action) ?? nothing}
+          >${renderRefusable(
+            {
+              refusal: action?.refusal,
+              record: row,
+              id: `${place}-${rowIdentity}-${rowActionKey(action)}`,
+              onClick: () => {
+                this.closeRowMenu();
+                this.onRowAction(action, index);
+              },
+            },
+            (opts) => renderActionButton({label, tone: "quiet", size: "sm", destructive, busy, menuItem, shortcut: shownKey(action) ?? undefined, ...opts}),
+          )}</span
+        >`;
+      }
+
+      // --- prompt dialog (prompt_fields row actions, ash_admin_prompt.js) ---
 
       /** Opens the prompt of `action` for row `index`: the dialog shows the
        * prompt's content child and the server pre-fills its values
        * (`prompt`). Nothing is invoked until Confirm. */
       openPrompt(action, index) {
         const rows = this.controller?.props?.rows || [];
-        this._amPrompt = {
-          entry: action,
+        const recordId = recordIdOf(adminActionSpec(action), rows[index]);
+        promptDialog.open(this, action, {
           rowIdentity: this.rowIdentity(rows[index], index),
-          busy: false,
-          error: "",
-          restoreFocus: focusedIn(this) || document.activeElement,
-          focused: false,
-        };
+          recordId,
+          gone: this.watchGone(rowActionKey(action), recordId),
+        });
         const open = adminActionSpec(action.prompt.open);
         if (open) this.dispatchRowAction(open, this.rowBasePath(index));
-        this.requestUpdate();
+      }
+
+      /** Closes the prompt when a refresh says that its record is gone (`/prompt/gone/<action>`), and says so. */
+      watchGone(name, recordId) {
+        return watchPromptGone(this.surface?.dataModel, name, recordId, () => this.closePrompt());
       }
 
       closePrompt() {
-        const prompt = this._amPrompt;
-        this._amPrompt = null;
-        this.requestUpdate();
-        if (prompt?.restoreFocus?.isConnected) prompt.restoreFocus.focus();
+        promptDialog.close(this);
       }
 
       /** Confirm: the entry's own invoke envelope (its `values` bind the
-       * prompt state), resolved against the prompt's row — found again by
-       * identity, since a refresh may have moved it. */
+       * prompt state), for the record the prompt was opened on. A refresh may
+       * have moved its row, or taken it out of the list: whether the record
+       * can still be acted on is for the server to say. */
       confirmPrompt() {
         const prompt = this._amPrompt;
         if (!prompt || prompt.busy) return;
@@ -3686,95 +6550,27 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const index = rows.findIndex(
           (row, rowIndex) => this.rowIdentity(row, rowIndex) === prompt.rowIdentity,
         );
-        if (index === -1) {
+        if (index === -1 && prompt.recordId === undefined) {
           prompt.error = "This record is no longer listed.";
           this.requestUpdate();
           return;
         }
         const envelope = adminActionSpec(prompt.entry);
         if (!envelope) return;
-        prompt.busy = true;
-        prompt.error = "";
-        this.markRowActionBusyByIdentity(prompt.entry, prompt.rowIdentity);
-        this.dispatchRowAction(envelope, this.rowBasePath(index));
-      }
-
-      onPromptKey(event) {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          this.closePrompt();
-          return;
-        }
-        if (event.key === "Tab") {
-          // Focus trap over the dialog's own buttons (the inputs live in
-          // nested shadow roots and take focus in between): Tab from the
-          // last button wraps to the heading, Shift+Tab from the heading to
-          // the last button. Shift+Tab from the first input lands on the
-          // start guard, which does the same (onPromptGuardFocus).
-          const last = this.lastPromptButton();
-          if (!last) return;
-          const active = focusedIn(this);
-          const heading = this.renderRoot.querySelector("[data-prompt-heading]");
-          if (!event.shiftKey && active === last) {
-            event.preventDefault();
-            heading?.focus();
-          } else if (event.shiftKey && active === heading) {
-            event.preventDefault();
-            last.focus();
-          }
-        }
+        promptDialog.sent(this);
+        const scope = this.rowActionScope(envelope, index === -1 ? 0 : index);
+        this.markRowActionBusyByIdentity(prompt.entry, prompt.rowIdentity, scope);
+        this.dispatchRowAction(envelope, index === -1 ? "/" : this.rowBasePath(index), prompt.recordId);
       }
 
       lastPromptButton() {
-        const buttons = [...this.renderRoot.querySelectorAll(".prompt-dialog :is(button, [data-am-button])")].filter(
-          (element) => !element.hasAttribute("disabled"),
-        );
-        return buttons[buttons.length - 1] ?? null;
-      }
-
-      onPromptGuardFocus() {
-        (this.lastPromptButton() ?? this.renderRoot.querySelector("[data-prompt-heading]"))?.focus();
+        return promptDialog.lastButton(this);
       }
 
       renderPrompt(promptRefs) {
-        const prompt = this._amPrompt;
-        const spec = prompt.entry.prompt || {};
+        const spec = this._amPrompt.entry.prompt || {};
         const ref = promptRefs.find((candidate) => candidate.id === spec.content);
-        const title = str(spec.title) || str(prompt.entry.label);
-        return html`
-          <div
-            class="prompt-overlay"
-            @keydown=${(event) => this.onPromptKey(event)}
-            @pointerdown=${(event) => {
-              if (event.target === event.currentTarget) this.closePrompt();
-            }}
-          >
-            <div class="prompt-dialog" role="dialog" aria-modal="true" aria-labelledby="am-prompt-title">
-              <span
-                class="prompt-focus-guard"
-                tabindex="0"
-                data-prompt-focus-guard
-                @focus=${() => this.onPromptGuardFocus()}
-              ></span>
-              <h2 class="prompt-title" id="am-prompt-title" tabindex="-1" data-prompt-heading>
-                ${title}
-              </h2>
-              ${prompt.error
-                ? html`<p class="prompt-error" role="alert">${prompt.error}</p>`
-                : nothing}
-              ${ref ? html`${this.renderNode(ref)}` : nothing}
-              <div class="prompt-actions">
-                ${renderActionButton({label: "Cancel", onClick: () => this.closePrompt()})}
-                ${renderActionButton({
-                  label: str(spec.confirmLabel) || "Confirm",
-                  tone: "primary",
-                  busy: prompt.busy,
-                  onClick: () => this.confirmPrompt(),
-                })}
-              </div>
-            </div>
-          </div>
-        `;
+        return promptDialog.render(this, ref, () => this.confirmPrompt());
       }
 
       /** Formats a cell: explicit column format wins; ISO-datetime-looking
@@ -3788,6 +6584,18 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return formatDisplayValue(value);
       }
 
+      /** Shows or hides the values behind a row's "+N more" tag. The click
+       * stays on the tag: it never selects the row. */
+      toggleReveal(event, key) {
+        event.preventDefault();
+        event.stopPropagation();
+        const revealed = new Set(this._amRevealed || []);
+        if (revealed.has(key)) revealed.delete(key);
+        else revealed.add(key);
+        this._amRevealed = revealed;
+        this.requestUpdate();
+      }
+
       rowIdentity(row, index) {
         const rowIdProp = this.controller?.props?.rowId || "id";
         const value = getByPath(row, rowIdProp);
@@ -3798,51 +6606,233 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return this.rowsBasePath ? `${this.rowsBasePath}/${index}` : "/";
       }
 
+      /** Catalog 3.86: the rows as they show while an optimistic action is
+       * in flight. The overlays live in the call's pending entry: a `remove`
+       * hides its row; a `set` moves a copy of the row into the lane whose
+       * section value is the overlay's value, marked on the wire. The answer
+       * replaces the entry, so the rows return to what the server says. */
+      displayedRows(rows) {
+        const dataModel = this.surface?.dataModel;
+        const pending = dataModel?.get?.(PENDING_ROOT);
+
+        if (!pending || typeof pending !== "object") return rows;
+
+        const overlays = Object.values(pending)
+          .map((entry) => entry && entry.overlay)
+          .filter(Boolean);
+
+        if (overlays.length === 0) return rows;
+
+        const removed = new Set(
+          overlays.filter((o) => o.kind === "remove").map((o) => String(o.recordId)),
+        );
+
+        const moved = overlays.filter((o) => o.kind === "set");
+
+        const shown = rows.filter((row) => !removed.has(String(row?.id)));
+
+        for (const overlay of moved) {
+          if (!shown.some((row) => String(row?.id) === String(overlay.recordId))) {
+            shown.push({...overlay.row, "data-a2ui-overlay": true, _a2ui_overlay: true});
+          }
+        }
+
+        return shown;
+      }
+
+      /** Catalog 3.86: an optimistic action writes what the browser shows
+       * the moment it dispatches, into the call's pending entry — the
+       * hook's pending write merges over it, and the answer replaces both. */
+      writeOverlay(action, envelope, index) {
+        const spec = adminActionSpec(envelope);
+        const overlay = action?.optimistic;
+        const dataModel = this.surface?.dataModel;
+
+        if (!spec || !overlay || !dataModel || typeof dataModel.set !== "function") return;
+
+        const rows = this.controller?.props?.rows || [];
+        const row = rows[index];
+
+        if (!row) return;
+
+        const recordId = recordIdOf(spec, row);
+        const scope = this.rowActionScope(envelope, index);
+        const path = pendingPath(scope);
+        const existing = dataModel.get(path) || {};
+
+        const value =
+          overlay.kind === "set"
+            ? dataModel.get(`/prompt/values/${rowActionKey(action)}/${overlay.from}`)
+            : undefined;
+
+        const entryOverlay =
+          overlay.kind === "remove"
+            ? {kind: "remove", recordId}
+            : {
+                kind: "set",
+                field: overlay.field,
+                value,
+                recordId,
+                row: {...row, [overlay.field]: value},
+              };
+
+        dataModel.set(path, {...existing, overlay: entryOverlay});
+      }
+
+      /** Catalog 3.86: before the row's `context_select` dispatches, tell the
+       * page a row opened its own record: the retained inspector's slot
+       * shows its title while the read is in flight. */
+      raiseSlotOpen(envelope, index) {
+        const spec = adminActionSpec(envelope);
+        if (!spec || spec.name !== "context_select") return;
+        const name = typeof spec.context?.context === "string" ? spec.context.context : undefined;
+        const rows = this.controller?.props?.rows || [];
+        const row = rows[index];
+        if (!name || !row) return;
+        const recordId = recordIdOf(spec, row);
+        const columns = this.controller?.props?.columns || [];
+        const first = columns[0];
+        const value = first ? getByPath(row, first.path) : undefined;
+        const title = value === undefined || value === null ? "" : formatDisplayValue(value, first?.format);
+
+        this.dispatchEvent(
+          new CustomEvent("ash-a2ui:slot-open", {
+            bubbles: true,
+            composed: true,
+            detail: {context: name, recordId, title},
+          }),
+        );
+      }
+
+      /** Catalog 3.86: the call's scope — the envelope's context, resolved
+       * for this row now — so its pending entry and outcome belong to this
+       * row alone. */
+      rowActionScope(envelope, index) {
+        const spec = adminActionSpec(envelope);
+        const dataModel = this.surface && this.surface.dataModel;
+        if (!spec || !dataModel) return undefined;
+        return actionScope(spec.name, resolveEventContext(spec.context || {}, dataModel, this.rowBasePath(index)));
+      }
+
+      /** The outcome an answer left beside this row, or null. */
+      outcomeFor(rowIdentity) {
+        return rowOutcome(this.surface, rowIdentity);
+      }
+
+      /** The error a row's settled action carries, drawn beside its actions. */
+      renderRowOutcome(rowIdentity) {
+        const outcome = this.outcomeFor(rowIdentity);
+        if (!outcome || !outcome.message) return nothing;
+        return html`<span role="alert" class="am-row-outcome" data-a2ui-outcome=${outcome.scope}>${outcome.message}</span>`;
+      }
+
       onRowAction(action, index) {
         if (!action) return;
+        if (this._amMenuRow !== null) this.closeRowMenu();
         const envelope = adminActionSpec(action);
         if (!envelope) return;
+        const scope = this.rowActionScope(envelope, index);
+        this.raiseSlotOpen(envelope, index);
+        this.writeOverlay(action, envelope, index);
 
         if (action.prompt && typeof action.prompt.content === "string") {
           this.openPrompt(action, index);
           return;
         }
 
+        if (action.effects !== undefined && action.effects !== null) {
+          // 3.75: asks as a destructive one does, and shows what it will do.
+          const rowIdentity = this.rowIdentity((this.controller?.props?.rows || [])[index], index);
+          const basePath = this.rowBasePath(index);
+          this._ask ??= createAsk(this, {tag: TAGS.confirmDialog, dispatch: dispatchActionSpec});
+          this._ask.open({
+            effects: action.effects,
+            label: str(action.label),
+            body: str(action.confirmBody),
+            destructive: action.destructive === true || isDanger(action),
+            spec: envelope,
+            basePath,
+            run: (update) => {
+              this.markRowActionBusyByIdentity(action, rowIdentity, scope);
+              if (this.surface && this.context?.componentModel) dispatchActionSpec(this.context, envelope, {basePath, update});
+            },
+          });
+          return;
+        }
+
         if (action.destructive === true) {
           // Destructive actions gate behind the ConfirmDialog; confirming
-          // dispatches this exact envelope unchanged.
+          // dispatches this exact envelope, for the record it was asked about.
+          const row = (this.controller?.props?.rows || [])[index];
           this.pendingConfirm = {
             envelope,
+            recordId: recordIdOf(envelope, row),
             basePath: this.rowBasePath(index),
             label: str(action.label),
             title: str(action.confirmTitle),
             body: str(action.confirmBody),
-            rowIdentity: this.rowIdentity((this.controller?.props?.rows || [])[index], index),
+            cancelLabel: str(action.confirmCancelLabel),
+            rowIdentity: this.rowIdentity(row, index),
+            scope,
           };
           this.requestUpdate();
           return;
         }
 
-        this.markRowActionBusy(action, index);
+        this.markRowActionBusy(action, index, scope);
         this.dispatchRowAction(envelope, this.rowBasePath(index));
       }
 
       /** Zero jank: the clicked button acknowledges at 0 RTT; the data
        * model's next outcome write (subscribeActionOutcomes) re-enables it. */
-      markRowActionBusy(action, index) {
+      markRowActionBusy(action, index, scope) {
         const rows = this.controller?.props?.rows || [];
-        this.markRowActionBusyByIdentity(action, this.rowIdentity(rows[index], index));
+        this.markRowActionBusyByIdentity(action, this.rowIdentity(rows[index], index), scope);
       }
 
-      markRowActionBusyByIdentity(action, rowIdentity) {
-        this._amBusyRowAction = {row: rowIdentity, label: str(action?.label)};
-        markActionBusy(this);
+      markRowActionBusyByIdentity(action, rowIdentity, scope) {
+        // Table contract: remember where the action ran from — when the
+        // outcome's refresh drops the row, focus hands to its neighbour
+        // (handoffFocus, from the action's settle).
+        const rows = this.controller?.props?.rows || [];
+        const index = rows.findIndex(
+          (row, rowIndex) => this.rowIdentity(row, rowIndex) === rowIdentity,
+        );
+        this._amHandoffFrom = {identity: rowIdentity, index, pressed: focusedIn(this)};
+        this._amBusyRowAction = {row: rowIdentity, label: str(action?.label), scope};
+        if (typeof scope === "string") {
+          this._amBusyCalls.set(scope, {row: rowIdentity, label: str(action?.label)});
+        }
+        markActionBusy(this, scope);
         this.requestUpdate();
       }
 
-      dispatchRowAction(spec, basePath) {
+      /** Catalog 3.86: whether this row and label have a call in flight —
+       * the legacy single slot, or any scoped call of theirs. */
+      busyRowAction(rowIdentity, label) {
+        if (
+          this._amBusyRowAction !== null &&
+          this._amBusyRowAction.row === rowIdentity &&
+          this._amBusyRowAction.label === label
+        ) {
+          return true;
+        }
+        for (const entry of this._amBusyCalls.values()) {
+          if (entry.row === rowIdentity && entry.label === label) return true;
+        }
+        return false;
+      }
+
+      /** Catalog 3.86: whether any row action is in flight. */
+      rowActionInFlight() {
+        return this._amBusyRowAction !== null || this._amBusyCalls.size > 0;
+      }
+
+      /** `recordId` is the record that a dialog was opened on: another row may be at `basePath` since. */
+      dispatchRowAction(spec, basePath, recordId) {
         if (!this.surface || !this.context?.componentModel) return;
-        dispatchActionSpec(this.context, spec, {basePath});
+        const update = recordId === undefined ? undefined : (context) => ({...context, recordId});
+        dispatchActionSpec(this.context, spec, {basePath, update});
       }
 
       /**
@@ -3868,8 +6858,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             this.pendingConfirm = null;
             this.requestUpdate();
             if (current) {
-              this.markRowActionBusyByIdentity({label: current.label}, current.rowIdentity);
-              this.dispatchRowAction(current.envelope, current.basePath);
+              this.markRowActionBusyByIdentity({label: current.label}, current.rowIdentity, current.scope);
+              this.dispatchRowAction(current.envelope, current.basePath, current.recordId);
             }
           });
           this._confirmEl.addEventListener("cancel", () => {
@@ -3884,6 +6874,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         dialog.title = pending.title || pending.label;
         dialog.body = pending.body;
         dialog.confirmLabel = pending.label || "Confirm";
+        dialog.cancelLabel = pending.cancelLabel || "Cancel";
         dialog.destructive = true;
 
         if (!dialog.parentNode) this.renderRoot.appendChild(dialog);
@@ -3943,6 +6934,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             display: flex;
             gap: var(--am-space-s);
           }
+          .empty-failed .empty-glyph {
+            border-color: currentColor;
+            color: var(--am-error);
+          }
+          .empty-failed .empty-message {
+            color: inherit;
+          }
         `,
       ];
 
@@ -3958,6 +6956,26 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       render() {
         const props = this.controller?.props;
         if (!props) return nothing;
+
+        // Nothing that is said or offered where there are no rows goes for rows that could not be read.
+        if (props.failed === true)
+          return html`<div class="empty empty-failed" role="alert">
+            <span class="empty-glyph" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M12 3 2 20h20L12 3z M12 10v4 M12 17v.01"></path>
+              </svg>
+            </span>
+            <p class="empty-message">${str(props.message)}</p>
+          </div>`;
 
         const action = props.child
           ? [this.renderNode(props.child)]
@@ -4103,6 +7121,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             color: var(--am-text-muted);
             padding: 0 var(--am-space-2xs);
           }
+          /* The wrapper naming a turn control (see AshA2ui.Manifest). */
+          .page-turn {
+            display: contents;
+          }
           /* 1.10: the rows-per-page select. */
           .pager-size {
             display: inline-flex;
@@ -4131,6 +7153,18 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         applyWeight(this, this.controller?.props);
       }
 
+      updated(changedProperties) {
+        super.updated(changedProperties);
+        // The pager anchor (see AshA2ui.Manifest): the host carries its
+        // component id, its turn controls data-a2ui-page.
+        const componentId = this.context?.componentModel?.id;
+        if (componentId) this.setAttribute("data-a2ui-pager", componentId);
+        // Drawing nothing (one page, no size to pick), it says so, and the
+        // grid's row for it takes no room until a refresh brings a page.
+        const root = this.renderRoot ?? this;
+        this.toggleAttribute("data-am-empty", !root.querySelector?.(".pager"));
+      }
+
       render() {
         const props = this.controller?.props;
         if (!props) return nothing;
@@ -4138,7 +7172,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           // 1.10: with page sizes to pick, the size select stays while there
           // are more records than the smallest size shows.
           if (!this.pageSizeOffered(props)) return nothing;
-          return html`<nav class="pager" aria-label=${str(props.label) || "Results"}>
+          return html`<nav class="pager" aria-label=${str(props.label) || pagerWords(props).results}>
             ${props.rangeText
               ? html`<span class="pager-range">${str(props.rangeText)}</span>`
               : nothing}
@@ -4152,7 +7186,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           props.page === null || props.page === undefined || props.page === ""
             ? NaN
             : Number(props.page);
-        const label = str(props.label) || "Results";
+        const words = pagerWords(props);
+        const label = str(props.label) || words.results;
         const totalPages = this.totalPages(props);
 
         if (Number.isFinite(page) && totalPages > 1) {
@@ -4166,7 +7201,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               : nothing}
             <span class="pager-status">
               ${Number.isFinite(page)
-                ? html`<span class="pager-current" aria-current="page">Page ${page}</span>`
+                ? html`<span class="pager-current" aria-current="page">${pageWords(words, page)}</span>`
                 : nothing}
               ${props.rangeText
                 ? html`<span class="pager-range">${str(props.rangeText)}</span>`
@@ -4193,10 +7228,17 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       /** The Previous (direction -1) or Next (1) button. */
       renderTurn(direction, enabled) {
         const previous = direction < 0;
+        // The wrapper (display: contents) names the control, whatever draws
+        // the button (renderActionButton's host seam).
+        return html`<span class="page-turn" data-a2ui-page=${previous ? "previous" : "next"}>${this.renderTurnButton(previous, enabled, direction)}</span>`;
+      }
+
+      renderTurnButton(previous, enabled, direction) {
+        const words = pagerWords(this.controller?.props);
         return renderActionButton({
           label: previous
-            ? html`<span class="pager-chevron" aria-hidden="true">‹</span> Previous`
-            : html`Next <span class="pager-chevron" aria-hidden="true">›</span>`,
+            ? html`<span class="pager-chevron" aria-hidden="true"><span class="am-glyph">‹</span></span> ${words.previous}`
+            : html`${words.next} <span class="pager-chevron" aria-hidden="true"><span class="am-glyph">›</span></span>`,
           tone: "quiet",
           size: "sm",
           disabled: !enabled,
@@ -4217,7 +7259,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                     : html`<button
                         type="button"
                         class="pager-chip"
-                        aria-label="Page ${entry}"
+                        aria-label=${pageWords(pagerWords(props), entry)}
                         @click=${() => this.turnPage(entry - page)}
                       >
                         ${entry}
@@ -4258,7 +7300,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const current = Number(props.pageSize);
         const id = `${this.context?.componentModel?.id || "pagination"}-size`;
         return html`<label class="pager-size" for=${id}>
-          <span>Rows per page</span>
+          <span>${pagerWords(props).rowsPerPage}</span>
           <select
             id=${id}
             class="am-select"
@@ -4411,7 +7453,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // closing restores the user to whatever invoked the task (the row's
         // View/Edit button, a Create button, …).
         const mode = this.resolvedMode();
-        if (mode && !this._amLastMode && !this._amRestoreFocus) {
+        if (mode && !this._amLastMode && !this._amRestoreFocus && !this.inline()) {
           this._amRestoreFocus = document.activeElement;
         }
 
@@ -4422,7 +7464,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.updated(changedProperties);
         const mode = this.resolvedMode();
 
-        if (mode && !this._amLastMode) {
+        if (this.inline()) {
+          // 3.47: an inline panel is part of the page, not a task opened
+          // from it: opening or closing it leaves focus where it is.
+        } else if (mode && !this._amLastMode) {
           // Panel opened: move focus into the panel.
           this.focusPanel();
         } else if (!mode && this._amLastMode) {
@@ -4438,6 +7483,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         }
 
         this._amLastMode = mode;
+      }
+
+      inline() {
+        return this.controller?.props?.inline === true;
       }
 
       resolvedMode() {
@@ -4491,9 +7540,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               ${headingText}
             </h2>
             ${isView
-              ? html`<dl class="panel-fields">
+              ? html`<div class="panel-fields">
                     ${refs.map((ref) => html`${this.renderNode(ref)}`)}
-                  </dl>
+                  </div>
                   ${closeRefs.map((ref) => html`${this.renderNode(ref)}`)}`
               : html`<div class="panel-form">
                   ${refs.map((ref) => html`${this.renderNode(ref)}`)}
@@ -4512,9 +7561,17 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     const tag = TAGS.fieldDisplay;
     if (customElements.get(tag)) return;
 
+    /** The field's name. 3.68: one that is hidden is there for a screen reader, and its note is for everyone. */
+    const renderLabel = ({label, note, hideLabel}) => {
+      const said = note ? html` <span class="field-note">${str(note)}</span>` : nothing;
+      if (hideLabel !== true) return html`<dt class="field-label">${str(label)}${said}</dt>`;
+      return html`<dt class="field-label ${note ? "" : "sr-only"}"><span class=${note ? "sr-only" : nothing}>${str(label)}</span>${said}</dt>`;
+    };
+
     class AshAdminFieldDisplay extends A2uiLitElement {
       static styles = [
         shared,
+        buttons,
         content,
         css`
           :host {
@@ -4523,7 +7580,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           .field {
             display: grid;
-            grid-template-columns: minmax(8rem, 33%) 1fr;
+            grid-template-columns: var(--ash-admin-field-label-width, minmax(8rem, 33%)) 1fr;
             gap: var(--am-space-2xs) var(--am-space-l);
             align-items: baseline;
             padding: var(--am-space-xs) 0;
@@ -4534,11 +7591,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             border-bottom: none;
           }
           .field-label {
+            font-family: var(--am-font-label);
             font-size: var(--am-font-size-xs);
             font-weight: var(--am-font-weight-semibold);
             letter-spacing: var(--ash-admin-field-label-tracking, var(--am-tracking-wide));
             text-transform: var(--ash-admin-field-label-transform, uppercase);
             color: var(--ash-admin-field-label-text, var(--am-text-muted));
+            align-self: var(--ash-admin-field-label-align, auto);
           }
           .field-value {
             margin: 0;
@@ -4690,6 +7749,34 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .field-edit-input[aria-invalid="true"] {
             border-color: var(--am-error);
           }
+          /* 3.96: a record input's options, under it. */
+          .field-edit-record {
+            display: inline-flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 24rem;
+          }
+          .field-edit-options {
+            list-style: none;
+            margin: var(--am-space-2xs) 0 0;
+            padding: var(--am-space-2xs) 0;
+            max-height: 16rem;
+            overflow-y: auto;
+            border: var(--am-border-width) solid var(--am-border);
+            border-radius: var(--am-radius-s);
+            background: var(--am-surface);
+          }
+          .field-edit-options li {
+            padding: var(--am-space-2xs) var(--am-space-xs);
+            cursor: pointer;
+          }
+          .field-edit-options li[aria-selected="true"] {
+            background: var(--am-surface-sunken);
+          }
+          .field-edit-options li[data-empty] {
+            cursor: default;
+            color: var(--am-text-muted);
+          }
           .field-edit-error {
             grid-column: 2;
             margin: 0;
@@ -4701,19 +7788,29 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             grid-column: 2;
             margin: 0;
           }
+          /* 3.68: without its label a value has the whole width. What only a screen reader gets is placed, and stays in
+             its field. */
+          .field[data-label-hidden] {
+            position: relative;
+            grid-template-columns: minmax(0, 1fr);
+          }
+          .field[data-label-hidden] :is(.field-review, .field-action, .field-edit-error) {
+            grid-column: 1;
+          }
+          /* With :host, or in the light DOM the rules above, which get the element's name there, are the stronger. */
           @container (max-width: 29.99rem) {
-            .field-review,
-            .field-action {
+            :host .field {
+              grid-template-columns: minmax(0, 1fr);
+              gap: var(--am-space-2xs);
+            }
+            :host :is(.field-review, .field-action, .field-edit-error) {
               grid-column: 1;
             }
           }
-          @container (max-width: 29.99rem) {
-            .field {
-              grid-template-columns: 1fr;
-              gap: var(--am-space-2xs);
-            }
-          }
         `,
+        markStyles,
+        meterStyles,
+        claimStyles,
       ];
 
       createController() {
@@ -4739,7 +7836,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const spec = adminActionSpec(entry);
         if (!spec || this._amFieldActionBusy || !this.context?.componentModel) return;
         this._amFieldActionBusy = true;
-        markActionBusy(this);
+        markActionBusy(this, componentCallScope(this, spec));
         this.requestUpdate();
         dispatchActionSpec(this.context, spec);
       }
@@ -4778,6 +7875,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       openEdit() {
         if (this._amEditing) return;
         this._amEditing = true;
+        this.openRecordEdit();
         this.requestUpdate();
         this.updateComplete.then(() => {
           const input = this.renderRoot?.querySelector?.("[data-a2ui-edit-input]");
@@ -4806,7 +7904,157 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       cancelEdit() {
         if (!this._amEditing) return;
         this._amEditing = false;
+        clearTimeout(this._amSearchTimer);
         this.requestUpdate();
+      }
+
+      // --- 3.96: a record input ------------------------------------------
+      //
+      // A search over the options the server read as the actor
+      // (`editOptions`), sent to the server as `edit.search` when it
+      // searches them, else narrowed by label. A pick keeps the option's
+      // value as the draft and its label beside it (`writeDraft`), and sends
+      // `edit.select`, for the server to read the record again. A swap
+      // calls `recordOptions`, `searchRecords` and `pickRecord`.
+
+      /** 3.96: the options a record input offers for what is typed. */
+      recordOptions(props, query = this._amQuery) {
+        const edit = editEntry(props?.edit);
+        const options = (Array.isArray(props?.editOptions) ? props.editOptions : [])
+          .filter((option) => option && option.value !== undefined && option.value !== null)
+          .map((option) => ({label: str(option.label) || str(option.value), value: str(option.value)}));
+        return choiceOptions({options, searchable: Boolean(edit?.search)}, query);
+      }
+
+      /** 3.96: opening a record input starts from no text, and a searched one from the first page again. */
+      openRecordEdit() {
+        const edit = editEntry(this.controller?.props?.edit);
+        if (edit?.input !== "record") return;
+        const searched = str(this._amQuery) !== "";
+        this._amQuery = "";
+        this._amActive = 0;
+        if (searched && edit.search) this.searchRecords("");
+      }
+
+      /** 3.96: has the server search a record input's options for `text`. */
+      searchRecords(text) {
+        const edit = editEntry(this.controller?.props?.edit);
+        const key = edit?.search?.context?.field;
+        const spec = searchSpec({searchAction: edit?.search}, key, text, ASH_A2UI_CATALOG_ID);
+        if (!spec || !this.context?.componentModel) return null;
+        return dispatchActionSpec(this.context, spec);
+      }
+
+      /** 3.96: keeps the record `option` ({label, value}; null clears the value) and has the server read it again. */
+      pickRecord(option) {
+        if (!this._amEditing) return;
+        this._amEditing = false;
+        clearTimeout(this._amSearchTimer);
+        const props = this.controller?.props;
+        const edit = editEntry(props?.edit);
+        const dataModel = this.context?.dataContext?.surface?.dataModel;
+        if (edit && dataModel) {
+          writeDraft(dataModel, edit, {
+            recordId: resolveEventContext(edit.recordId, dataModel),
+            value: option ? option.value : "",
+            stored: props.editValue,
+            label: option ? option.label : undefined,
+          });
+          const select = edit.select;
+          const changed = option && editText(option.value) !== editText(props.editValue);
+          if (changed && select && typeof select.action === "string" && this.context?.componentModel) {
+            dispatchActionSpec(this.context, {
+              name: select.action,
+              context: {...(select.context || {}), value: option.value},
+              catalogId: ASH_A2UI_CATALOG_ID,
+            });
+          }
+        }
+        this.requestUpdate();
+      }
+
+      onRecordInput(event, props) {
+        this._amQuery = event.currentTarget.value;
+        this._amActive = 0;
+        if (editEntry(props.edit).search) {
+          clearTimeout(this._amSearchTimer);
+          const text = this._amQuery;
+          this._amSearchTimer = setTimeout(() => this.searchRecords(text), 250);
+        }
+        this.requestUpdate();
+      }
+
+      onRecordKey(event, props) {
+        const options = this.recordOptions(props);
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          if (options.length === 0) return;
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          this._amActive = ((((this._amActive ?? 0) + step) % options.length) + options.length) % options.length;
+          this.requestUpdate();
+        } else if (event.key === "Enter") {
+          event.preventDefault();
+          const option = options[Math.min(this._amActive ?? 0, options.length - 1)];
+          if (option) this.pickRecord(option);
+          else if (str(this._amQuery).trim() === "") this.pickRecord(null);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          this.cancelEdit();
+        }
+      }
+
+      /** 3.96: a record input: a combobox over the options, and the options as a listbox (the empty words when none). */
+      renderRecordInput(props) {
+        const edit = editEntry(props.edit);
+        const options = this.recordOptions(props);
+        const active = Math.min(this._amActive ?? 0, options.length - 1);
+        const base = `${str(edit.component)}-${str(edit.field)}`;
+        const listId = `${base}-options`;
+        const optionId = (index) => `${base}-option-${index}`;
+        const label = str(props.label);
+        const invalid = str(props.editError) !== "";
+        return html`<span class="field-edit-record"
+          ><input
+            class="field-edit-input"
+            data-a2ui-edit-input
+            type="text"
+            role="combobox"
+            aria-label=${label}
+            aria-expanded="true"
+            aria-controls=${listId}
+            aria-autocomplete="list"
+            aria-activedescendant=${options.length > 0 ? optionId(active) : nothing}
+            aria-invalid=${invalid ? "true" : "false"}
+            placeholder=${this.shownText(props)}
+            .value=${str(this._amQuery)}
+            @input=${(event) => this.onRecordInput(event, props)}
+            @keydown=${(event) => this.onRecordKey(event, props)}
+            @blur=${() => this.cancelEdit()}
+          /><ul class="field-edit-options" id=${listId} role="listbox" aria-label=${label}>
+            ${options.length === 0
+              ? html`<li data-empty role="presentation">${str(edit.noOptionsLabel)}</li>`
+              : options.map(
+                  (option, index) => html`<li
+                    id=${optionId(index)}
+                    role="option"
+                    data-value=${option.value}
+                    aria-selected=${index === active ? "true" : "false"}
+                    @mousedown=${(event) => {
+                      event.preventDefault();
+                      this.pickRecord(option);
+                    }}
+                  >${option.label}</li>`,
+                )}
+          </ul></span
+        >`;
+      }
+
+      /** 3.96: the words the value is shown in while it has a draft: a record's label, else the draft. */
+      shownText(props) {
+        if (!hasDraft(props?.editDraft)) return str(props?.value);
+        const label = str(props.editLabel);
+        return label !== "" ? label : editText(props.editDraft);
       }
 
       /** 3.11: Enter keeps the input's value, Escape drops it. */
@@ -4830,6 +8078,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const keydown = (event) => this.onEditKeydown(event);
         const blur = (event) => this.commitEdit(event.target.value);
 
+        if (edit.input === "record") return this.renderRecordInput(props);
+
         if (edit.input === "choice") {
           const options = Array.isArray(edit.options) ? edit.options : [];
           return html`<select class="field-edit-input" data-a2ui-edit-input aria-label=${label}
@@ -4847,29 +8097,72 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       }
 
       /** 3.11: an editable field: its input while open, else its value (the draft, marked as changed) as a control that opens it. */
-      renderEditable(props) {
+      renderEditable(props, previewed = false) {
         const review = reviewEntry(props.review);
         const region = regionAddresses(review) || nothing;
         const draft = hasDraft(props.editDraft);
         const error = str(props.editError);
         const empty = props.value == null || props.value === "";
         const shown = draft
-          ? editText(props.editDraft)
+          ? this.shownText(props)
           : empty
-            ? str(props.emptyText) || (review?.stateLabel ?? "")
+            ? str(props.emptyReason) || str(props.emptyText) || (review?.stateLabel ?? "")
             : renderValue(props.value, props.format);
+        // The name holds the value: a label alone would replace it for a screen reader.
+        const spoken = draft || empty ? shown : formatDisplayValue(listItems(props.value)?.join(", ") ?? props.value, props.format);
+        const name = [str(props.label), str(spoken)].filter(Boolean).join(": ");
 
         return html`
-          <dl class="field" data-review=${review ? review.state : nothing} data-a2ui-region=${region} ?data-changed=${draft}>
-            <dt class="field-label">${str(props.label)}${props.note ? html` <span class="field-note">${str(props.note)}</span>` : nothing}</dt>
+          <dl class="field" ?data-label-hidden=${props.hideLabel === true} data-review=${review ? review.state : nothing} data-a2ui-region=${region} ?data-changed=${draft}>
+            ${renderLabel(props)}
             <dd class="field-value">${this._amEditing
               ? this.renderEditInput(props)
-              : html`<button type="button" class="field-edit" data-a2ui-edit=${editEntry(props.edit).field}
-                  aria-label=${str(props.label)} @click=${() => this.openEdit()} @focus=${() => this.openEdit()}>${shown}</button>`}</dd>
-            ${error ? html`<dd class="field-edit-error" role="alert">${error}</dd>` : nothing}
+              : this.marked(
+                  props,
+                  html`<button type="button" class="field-edit" data-a2ui-edit=${editEntry(props.edit).field}
+                  aria-label=${name} @click=${() => this.openEdit()} @focus=${() => this.openEdit()}>${shown}</button>`,
+                  draft || previewed,
+                )}${this.renderReceipt(props)}</dd>
+            ${error ? html`<dd class="field-edit-error"><span role="alert">${error}</span></dd>` : nothing}
             ${renderReview(review)}${this.renderFieldAction(props)}
           </dl>
         `;
+      }
+
+      /** 3.53: the button that opens the value's receipt, after the value,
+       * while the record has its address. */
+      renderReceipt(props) {
+        if (!receiptAddress(props.receipt, props.receiptAddress)) return nothing;
+        return html` <span class="field-receipt" data-a2ui-action="context_select">${renderReceiptButton(
+          props.receipt,
+          () => this.onReceipt(props.receipt),
+        )}</span>`;
+      }
+
+      /** 3.53: chooses the value (the entry's bindings resolved now). */
+      onReceipt(entry) {
+        const spec = adminActionSpec(entry);
+        if (spec && this.context?.componentModel) dispatchActionSpec(this.context, spec);
+      }
+
+      /** 3.62: the field's value with its mark round it, when it has one, and
+       * (3.64) its assurance and its disagreement, and (3.67) its meter. A change that is not saved
+       * has them unknown: the record's are of the value it holds. Before there
+       * is a record there is nothing to say. */
+      marked(props, value, unsaved = false) {
+        const declared = (name) => this.context?.componentModel?.properties?.[name] !== undefined;
+        const empty = props.value == null || props.value === "";
+        const drawn = (name) => declared(name) && (unsaved || props[name] != null || !empty);
+        const said = (name, none) => (unsaved ? {...none, label: str(props[`${name}Unsaved`])} : props[name]);
+        // 3.76: its sign, which is that of the value that is stored.
+        const mark = drawn("mark") ? markEntry(said("mark", {mark: "unknown"})) : null;
+        const sign = declared("sign") && !unsaved && props.sign != null ? signEntry(props.sign) : null;
+        const signed = renderSigned(sign, value, {said: signSaidByMark(mark, sign)});
+        const marked = mark ? renderMark(mark, signed, {signed: Boolean(sign), answer: sign?.sign}) : signed;
+        return renderGauged(
+          GAUGE_KINDS.filter(drawn).map((kind) => [kind, gaugeEntry(kind, said(kind, {value: null}))]),
+          drawn("meter") ? renderMeter(meterEntry(unsaved ? {state: "unknown", words: str(props.meterUnsaved)} : props.meter), str(props.label), marked) : marked,
+        );
       }
 
       /** 3.2: the field action's button, while the record offers it. */
@@ -4881,6 +8174,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           icon: typeof entry.icon === "string" && entry.icon !== "" ? entry.icon : undefined,
           tone: "quiet",
           size: "sm",
+          destructive: isDanger(entry),
           busy: Boolean(this._amFieldActionBusy),
           onClick: () => this.onFieldAction(entry),
         })}</dd>`;
@@ -4896,6 +8190,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // unsaved changes while there is one.
         const props = previewedProps(this.controller?.props);
         if (!props) return nothing;
+        const previewed = props !== this.controller.props;
 
         // 3.12: a masked field draws its value (the masked word) as plain
         // text: format, link, badge, edit, emptyText and hideWhenEmpty are
@@ -4908,15 +8203,15 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           const review = reviewEntry(props.review);
           const region = regionAddresses(review) || nothing;
           return html`
-            <dl class="field" data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
-              <dt class="field-label">${str(props.label)}${props.note ? html` <span class="field-note">${str(props.note)}</span>` : nothing}</dt>
+            <dl class="field" ?data-label-hidden=${props.hideLabel === true} data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
+              ${renderLabel(props)}
               <dd
                 class="field-value"
                 data-a2ui-masked
                 title=${maskedReason}
                 aria-description=${maskedReason}
               >
-                ${str(props.value)}
+                ${this.marked(props, str(props.value))}${this.renderReceipt(props)}
               </dd>
             ${renderReview(review)}${this.renderFieldAction(props)}
             </dl>
@@ -4927,7 +8222,21 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // control that opens its input, and never hides.
         if (this.editOffered(props)) {
           this.hidden = false;
-          return this.renderEditable(props);
+          return this.renderEditable(props, previewed);
+        }
+
+        // 3.71: while the sources of the value are in conflict there is no one value.
+        const claims = previewed ? null : claimsEntry(props.claims);
+        if (claims) {
+          this.hidden = false;
+          const review = reviewEntry(props.review);
+          return html`
+            <dl class="field" ?data-label-hidden=${props.hideLabel === true} data-review=${review ? review.state : nothing} data-a2ui-region=${regionAddresses(review) || nothing}>
+              ${renderLabel(props)}
+              <dd class="field-value">${this.marked(props, html`<span class="am-claims-count">${claims.summary}</span>`)}${this.renderReceipt(props)}${renderClaims(claims, (value) => renderValue(value, props.format))}</dd>
+            ${renderReview(review)}${this.renderFieldAction(props)}
+            </dl>
+          `;
         }
 
         const isBoolean = props.format === "boolean";
@@ -4945,11 +8254,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this.hidden = Boolean(props.hideWhenEmpty) && empty;
         if (this.hidden) return nothing;
 
-        if (empty && props.emptyText) {
+        const absent = str(props.emptyReason) || str(props.emptyText);
+        if (empty && absent) {
           return html`
-            <dl class="field" data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
-              <dt class="field-label">${str(props.label)}${props.note ? html` <span class="field-note">${str(props.note)}</span>` : nothing}</dt>
-              <dd class="field-value field-value-empty">${str(props.emptyText)}</dd>
+            <dl class="field" ?data-label-hidden=${props.hideLabel === true} data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
+              ${renderLabel(props)}
+              <dd class="field-value field-value-empty">${this.marked(props, absent, previewed)}${this.renderReceipt(props)}</dd>
             ${renderReview(review)}${this.renderFieldAction(props)}
             </dl>
           `;
@@ -4960,11 +8270,15 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           const tone = props.badgeTone ? badgeTone(props.badgeTone) : "neutral";
           const help = str(props.badgeHelp);
           return html`
-            <dl class="field" data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
-              <dt class="field-label">${str(props.label)}${props.note ? html` <span class="field-note">${str(props.note)}</span>` : nothing}</dt>
+            <dl class="field" ?data-label-hidden=${props.hideLabel === true} data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
+              ${renderLabel(props)}
               <dd class="field-value">
-                <span class="am-badge" data-tone=${tone} title=${help || nothing}
-                  aria-description=${help || nothing}>${badge}</span>
+                ${this.marked(
+                  props,
+                  html`<span class="am-badge" data-tone=${tone} title=${help || nothing}
+                    aria-description=${help || nothing}>${badge}</span>`,
+                  previewed,
+                )}${this.renderReceipt(props)}
               </dd>
             ${renderReview(review)}${this.renderFieldAction(props)}
             </dl>
@@ -4973,9 +8287,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
         if (steps) {
           return html`
-            <dl class="field" data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
-              <dt class="field-label">${str(props.label)}${props.note ? html` <span class="field-note">${str(props.note)}</span>` : nothing}</dt>
-              <dd class="field-value">${renderSteps(steps)}</dd>
+            <dl class="field" ?data-label-hidden=${props.hideLabel === true} data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
+              ${renderLabel(props)}
+              <dd class="field-value">${this.marked(props, renderSteps(steps), previewed)}${this.renderReceipt(props)}</dd>
             ${renderReview(review)}${this.renderFieldAction(props)}
             </dl>
           `;
@@ -4983,9 +8297,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
         if (links.length > 0) {
           return html`
-            <dl class="field" data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
-              <dt class="field-label">${str(props.label)}${props.note ? html` <span class="field-note">${str(props.note)}</span>` : nothing}</dt>
-              <dd class="field-value">${renderLinks(this, links)}</dd>
+            <dl class="field" ?data-label-hidden=${props.hideLabel === true} data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
+              ${renderLabel(props)}
+              <dd class="field-value">${this.marked(props, renderLinks(this, links), previewed)}${this.renderReceipt(props)}</dd>
             ${renderReview(review)}${this.renderFieldAction(props)}
             </dl>
           `;
@@ -4994,12 +8308,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (isBoolean) {
           const value = formatDisplayValue(props.value, props.format);
           return html`
-            <dl class="field" data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
-              <dt class="field-label">${str(props.label)}${props.note ? html` <span class="field-note">${str(props.note)}</span>` : nothing}</dt>
-              <dd
-                class="field-value field-value-boolean ${value === "Yes" ? "is-true" : "is-false"}"
-              >
-                ${value}
+            <dl class="field" ?data-label-hidden=${props.hideLabel === true} data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
+              ${renderLabel(props)}
+              <dd class="field-value">
+                ${this.marked(
+                  props,
+                  html`<span class="field-value-boolean ${value === "Yes" ? "is-true" : "is-false"}">${value}</span>`,
+                  previewed,
+                )}${this.renderReceipt(props)}
               </dd>
             ${renderReview(review)}${this.renderFieldAction(props)}
             </dl>
@@ -5007,9 +8323,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         }
 
         return html`
-          <dl class="field" data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
-            <dt class="field-label">${str(props.label)}${props.note ? html` <span class="field-note">${str(props.note)}</span>` : nothing}</dt>
-            <dd class="field-value">${renderValue(props.value, props.format)}</dd>
+          <dl class="field" ?data-label-hidden=${props.hideLabel === true} data-review=${review ? review.state : nothing} data-a2ui-region=${region}>
+            ${renderLabel(props)}
+            <dd class="field-value">${this.marked(props, renderValue(props.value, props.format), previewed)}${this.renderReceipt(props)}</dd>
           ${renderReview(review)}${this.renderFieldAction(props)}
             </dl>
         `;
@@ -5026,10 +8342,16 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   // while fields under review wait (`saveBarState`). Save sends
   // save_changes (choice "save"), or first opens the confirm dialog while
   // fields under review still wait (`saveDecision`); a save with no change
-  // sends nothing (`choiceSends`). A swap draws its own bar and dialog from
-  // `saveBarState` and `confirmTexts` and calls `onSave`, `onDiscard`,
-  // `choose(choice)` and `closeConfirm`; it reads `confirmOpen()` and
-  // `busy()`.
+  // sends nothing (`choiceSends`). With showAlways (3.93) it also stays up
+  // while nothing changed, in its saved state (`saveBarState(props).saved`:
+  // messageSaved, Save disabled, no Discard). With a leaveGuard (3.93) it
+  // asks before the page is left while a change waits, through the leave
+  // guard an editableDocument has (ash_admin_leave_guard.js), in the
+  // catalog's confirm dialog. A swap draws its own bar and dialog from
+  // `saveBarState`, `confirmTexts` and `dialogTexts()` and calls `onSave`,
+  // `onDiscard`, `choose(choice)`, `closeConfirm`, `discardAndLeave` and
+  // `closeDialog`; it reads `confirmOpen()`, `dialog()` ("confirm",
+  // "leave" or null) and `busy()`.
 
   function defineSaveBar() {
     const tag = TAGS.saveBar;
@@ -5044,7 +8366,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           :host {
             display: block;
             position: sticky;
-            bottom: 0;
+            /* Over the acts that are pinned to the page (3.73), if it has any. */
+            bottom: var(--am-pinned-height, 0px);
             z-index: 30;
           }
           :host([hidden]) {
@@ -5081,6 +8404,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           dialog p {
             margin: 0 0 var(--am-space-m);
+          }
+          .bar .am-badge {
+            max-width: 100%;
+            white-space: normal;
           }
           .dialog-actions {
             display: flex;
@@ -5123,10 +8450,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (dataModel && !this._amSaveBusy) discardEdits(dataModel);
       }
 
-      /** Save: sends at once, or opens the dialog while fields still wait. */
+      /** Save: sends at once, or opens the dialog while fields still wait. Disabled while saved (3.93). */
       onSave() {
         const props = this.controller?.props;
-        if (!props || this._amSaveBusy) return;
+        if (!props || this._amSaveBusy || saveBarState(props).saved) return;
         const decision = saveDecision(props);
         if (decision === "confirm") {
           this._amConfirmOpen = true;
@@ -5147,7 +8474,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this.closeConfirm();
         if (!spec || this._amSaveBusy || !this.context?.componentModel) return;
         this._amSaveBusy = true;
-        markActionBusy(this);
+        markActionBusy(this, componentCallScope(this, spec));
         this.requestUpdate();
         dispatchActionSpec(this.context, spec);
       }
@@ -5161,6 +8488,82 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       onActionSettled() {
         this._amSaveBusy = false;
+      }
+
+      // --- leaving with unsaved changes (3.93) ---------------------------------
+
+      connectedCallback() {
+        super.connectedCallback?.();
+        if (!this._amStopLeaving) {
+          this._amStopLeaving = watchLeaving({
+            dirty: () => this.dirty(),
+            asking: () => this.dialog() !== null,
+            ask: (to) => {
+              this._amLeaveTo = to;
+              this.requestUpdate();
+            },
+          });
+        }
+      }
+
+      disconnectedCallback() {
+        super.disconnectedCallback?.();
+        this._amStopLeaving?.();
+        this._amStopLeaving = null;
+      }
+
+      /**
+       * Whether leaving now would drop changes: the bar has a leave guard
+       * and /ui/edits holds a change (a successful save or Discard empties
+       * it).
+       */
+      dirty() {
+        const props = this.controller?.props;
+        return Boolean(props?.leaveGuard) && !this._amLeaving && editCount(props.edits) > 0;
+      }
+
+      /** The dialog open over the bar: "confirm", "leave" (3.93), or null. */
+      dialog() {
+        if (this._amLeaveTo) return "leave";
+        return this._amConfirmOpen ? "confirm" : null;
+      }
+
+      /** The open leave dialog's words for the catalog's confirm dialog, or null. */
+      dialogTexts() {
+        return this._amLeaveTo ? leaveGuardTexts(this.controller?.props) : null;
+      }
+
+      /** Closes the open dialog with nothing sent (the leave dialog: keeps editing). */
+      closeDialog() {
+        if (this._amLeaveTo) {
+          this._amLeaveTo = null;
+          this.requestUpdate();
+        }
+        this.closeConfirm();
+      }
+
+      /** The leave dialog's discard: drops every change and goes where the person was going. */
+      discardAndLeave() {
+        const to = this._amLeaveTo;
+        if (!to) return;
+        this._amLeaveTo = null;
+        const dataModel = this.surface?.dataModel;
+        if (dataModel) discardEdits(dataModel);
+        this.requestUpdate();
+        this._amLeaving = true;
+        try {
+          followLeave(to);
+        } finally {
+          this._amLeaving = false;
+        }
+      }
+
+      onDialogConfirm() {
+        this.discardAndLeave();
+      }
+
+      onDialogCancel() {
+        this.closeDialog();
       }
 
       /**
@@ -5182,6 +8585,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       updated(changed) {
         super.updated?.(changed);
         this.sendPreview();
+        syncConfirmDialog(this, TAGS.confirmDialog, this.dialogTexts());
         const dialog = this.renderRoot?.querySelector?.("dialog");
         if (!dialog) return;
         if (this._amConfirmOpen && !dialog.open && typeof dialog.showModal === "function") dialog.showModal();
@@ -5220,7 +8624,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const {message, status, statusReviewed} = state;
         const busy = Boolean(this._amSaveBusy);
 
-        return html`<div class="bar" id=${props.domId || nothing} data-edit-count=${state.edits} data-waiting=${state.waiting} data-reviewed=${state.reviewed}>
+        return html`<div class="bar" id=${props.domId || nothing} data-edit-count=${state.edits} data-waiting=${state.waiting} data-reviewed=${state.reviewed} data-saved=${state.saved ? "true" : nothing}>
             ${message ? html`<p class="bar-message" aria-live="polite">${message}</p>` : nothing}
             ${status ? html`<span class="am-badge" data-tone="warning">${status}</span>` : nothing}
             ${statusReviewed ? html`<span class="am-badge" data-tone="success">${statusReviewed}</span>` : nothing}
@@ -5228,7 +8632,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               ${state.discard
                 ? renderActionButton({label: str(props.discardLabel), tone: "quiet", disabled: busy, onClick: () => this.onDiscard()})
                 : nothing}
-              ${renderActionButton({label: str(props.saveLabel), tone: "primary", busy, onClick: () => this.onSave()})}
+              ${renderActionButton({label: str(props.saveLabel), tone: "primary", busy, disabled: state.saved, onClick: () => this.onSave()})}
             </div>
           </div>
           ${this.renderConfirm(props)}`;
@@ -5238,7 +8642,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     customElements.define(tag, AshAdminSaveBar);
   }
 
-  const REVIEW_TONES = { pending: "warning", reviewed: "success", missing: "neutral" };
+  const REVIEW_TONES = { pending: "warning", reviewed: "success", missing: "neutral", placed: "neutral" };
 
   // The state in words as a badge, then the page tag: a link to the source
   // when there is an address, its quote as the tooltip.
@@ -5362,8 +8766,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           .fs-extra {
             margin-top: var(--am-space-l);
           }
+          /* Once per DOM mode, as in the DataGrid: the light-DOM mode
+           * prefixes the rule above with the tag, and not this one. */
           @container (max-width: 39.99rem) {
-            .fs-grid {
+            :host .fs-grid {
+              grid-template-columns: 1fr;
+            }
+            ash-admin-form-section .fs-grid {
               grid-template-columns: 1fr;
             }
           }
@@ -5510,6 +8919,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             flex-wrap: wrap;
             margin-top: var(--am-space-l);
           }
+          /* The wrapper naming the submit (data-a2ui-action) takes no box. */
+          .bar-primary {
+            display: contents;
+          }
           /* Quiet secondaries: custom properties pierce the basic Button's
            * shadow boundary, so its default chrome softens without touching
            * the basic catalog. */
@@ -5520,6 +8933,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             flex-wrap: wrap;
             --a2ui-button-border: 1px solid transparent;
             --a2ui-button-background: transparent;
+            --a2ui-button-box-shadow: none;
+            --a2ui-button-press-transform: none;
             --a2ui-button-padding: 0.375rem 0.75rem;
           }
         `,
@@ -5559,13 +8974,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return html`
           <div class="bar" role="group" aria-label="Record actions">
             ${label !== ""
-              ? renderActionButton({
+              ? html`<span class="bar-primary" data-a2ui-action="submit_form">${renderActionButton({
                   label,
                   tone: "primary",
                   destructive,
                   busy,
                   onClick: () => this.submit(),
-                })
+                })}</span>`
               : nothing}
             ${children.length > 0
               ? html`<div class="bar-secondary">
@@ -5595,6 +9010,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           return;
         }
 
+        // The encoder-driven call site has no envelope here; its hook write
+        // settles by the legacy outcome subscription.
+
         const context = this.context;
         const surface = context?.dataContext?.surface;
         if (!surface || !context.componentModel) return;
@@ -5608,7 +9026,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // the browser — disabled + spinner now, settled by the outcome
         // write (or the encoder-driven `busy` prop) later.
         this._amOptimisticBusy = true;
-        markActionBusy(this);
+        markActionBusy(this, componentCallScope(this, spec));
         this.requestUpdate();
 
         dispatchActionSpec(context, spec);
@@ -5635,7 +9053,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       stroke-linejoin="round"
       aria-hidden="true"
     >
-      ${paths.map((path) => html`<path d=${path}></path>`)}
+      <path d=${paths.join(" ")}></path>
     </svg>`;
 
     const GLYPHS = {
@@ -5803,11 +9221,6 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             display: inline-flex;
             gap: var(--am-space-2xs, 2px);
           }
-          .cal-sizes .am-btn[aria-pressed="true"] {
-            font-weight: var(--am-font-weight-semibold);
-            text-decoration: underline;
-            text-underline-offset: 0.25em;
-          }
           .cal-tools .cal-day {
             font-weight: var(--am-font-weight-semibold);
             margin-inline-end: auto;
@@ -5820,8 +9233,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             gap: var(--am-space-s);
             transition: opacity 120ms ease;
           }
-          .cal-list[aria-busy="true"] {
-            opacity: 0.6;
+          /* Only the rows fade: the heading and its button stay readable. */
+          .cal-list[aria-busy="true"] > :not(.cal-scope) {
+            opacity: 0.85;
           }
           .cal-scope {
             display: flex;
@@ -6176,7 +9590,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   //
   // Status styling follows the BPMN viewer's marker vocabulary: waiting is
   // dashed and hollow, executing pulses, active is solid, failed is the
-  // danger fill, done is muted. Tones color the fill and ink: the
+  // danger fill, done is an outline. Tones color the fill and ink: the
   // `--a2ui-marker-<tone>-background` / `-color` pairs of
   // ash_a2ui_theme.css, overridable per tone as `--ash-admin-diagram-<tone>`
   // and `--ash-admin-diagram-<tone>-ink`.
@@ -6188,12 +9602,22 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     let enginePromise = null;
     let sequence = 0;
 
-    const strictConfig = (mermaid) => {
-      const current =
-        typeof mermaid.mermaidAPI?.getConfig === "function" ? mermaid.mermaidAPI.getConfig() : {};
-      if (current.securityLevel !== "strict" || current.startOnLoad !== false) {
-        mermaid.initialize({...current, startOnLoad: false, securityLevel: "strict"});
-      }
+    // The theme variables this element last gave mermaid, and the drawing
+    // mermaid is busy with: its configuration is shared by every diagram on
+    // the page, so each is configured and drawn before the next.
+    let applied = null;
+    let drawing = Promise.resolve();
+
+    const configure = (mermaid, variables) => {
+      if (typeof mermaid.initialize !== "function") return;
+      // The site's configuration: the current one carries the directives of
+      // the diagram drawn last.
+      const api = mermaid.mermaidAPI;
+      const site = api?.getSiteConfig?.() ?? api?.getConfig?.() ?? {};
+      const config = diagramConfig(site, variables, applied);
+      if (!config) return;
+      mermaid.initialize(config);
+      if (config.themeVariables === variables) applied = variables;
     };
 
     // The loader may resolve to ash_a2ui_mermaid.js's engine, to a raw
@@ -6204,9 +9628,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       const mermaid = candidate?.mermaid ?? candidate;
       if (!mermaid || typeof mermaid.render !== "function") return null;
       return {
-        render: (id, source) => {
-          if (typeof mermaid.initialize === "function") strictConfig(mermaid);
-          return mermaid.render(id, source);
+        render: (id, source, variables) => {
+          const drawn = drawing.then(() => {
+            configure(mermaid, variables);
+            return mermaid.render(id, source);
+          });
+          drawing = drawn.catch(() => {});
+          return drawn;
         },
       };
     };
@@ -6248,6 +9676,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
     const markerTitle = (marker) =>
       `${str(marker.label)} — ${str(marker.nodeLabel) || str(marker.nodeId)} (${str(marker.statusLabel) || str(marker.status)})`;
+
+    // The name starts with what the badge shows, so that a person who speaks
+    // to their computer can say it.
+    const markerName = (marker) => {
+      const initials = str(marker.initials);
+      const title = markerTitle(marker);
+      return initials && !title.startsWith(initials) ? `${initials}, ${title}` : title;
+    };
 
     class AshAdminLiveDiagram extends A2uiLitElement {
       static styles = [
@@ -6383,23 +9819,35 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             color: var(--tone);
             box-shadow: none;
           }
-          .marker[data-status="executing"] {
-            animation: am-diagram-pulse 1.2s ease-in-out infinite;
+          /* A ring that grows and goes. The badge itself keeps its contrast. */
+          .marker[data-status="executing"]::after {
+            content: "";
+            position: absolute;
+            inset: -2px;
+            border: 2px solid var(--tone);
+            border-radius: inherit;
+            pointer-events: none;
+            animation: am-diagram-pulse 1.2s ease-out infinite;
           }
           .marker[data-status="failed"] {
             border-width: 3px;
           }
+          /* Done: the fill is gone, the outline is whole (waiting's is dashed). */
           .marker[data-status="done"] {
-            opacity: 0.6;
+            border-color: var(--tone);
+            background: var(--am-surface);
+            color: var(--am-text);
+            font-weight: var(--am-font-weight-medium);
             box-shadow: none;
           }
           @keyframes am-diagram-pulse {
-            0%,
-            100% {
+            from {
               opacity: 1;
+              transform: scale(1);
             }
-            50% {
-              opacity: 0.55;
+            to {
+              opacity: 0;
+              transform: scale(1.5);
             }
           }
           .diagram-status {
@@ -6431,7 +9879,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             font-size: var(--am-font-size-s);
           }
           .chip .marker {
-            position: static;
+            position: relative;
             margin: 0;
             width: 1.5rem;
             height: 1.5rem;
@@ -6439,7 +9887,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           @media (prefers-reduced-motion: reduce) {
             .marker,
-            .marker[data-status="executing"] {
+            .marker[data-status="executing"]::after {
               animation: none;
               transition: none;
             }
@@ -6456,15 +9904,36 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this._drawn = null; // the source the canvas holds
         this._drawing = null; // the source being drawn
         this._failed = null; // the source mermaid could not draw (or no engine)
+        this._palette = null; // the colours the canvas is drawn in
         this._mode = "pending"; // pending | ready | fallback
         this._slots = {};
         this._resize = null;
       }
 
+      connectedCallback() {
+        super.connectedCallback();
+        this._unwatchTheme = watchTheme(() => this.repaint());
+      }
+
       disconnectedCallback() {
         super.disconnectedCallback();
+        this._unwatchTheme?.();
         this._resize?.disconnect();
         this._resize = null;
+      }
+
+      /** The element's colours, as mermaid reads them. */
+      palette() {
+        return Object.fromEntries(
+          Object.entries(DIAGRAM_COLORS).map(([name, color]) => [name, paintColor(this.renderRoot, color)]),
+        );
+      }
+
+      /** Draws the diagram again when the page's theme gave it other colours.
+       * The one that is there stays until then. */
+      repaint() {
+        if (this._mode !== "ready" || this._drawing) return;
+        if (JSON.stringify(this.palette()) !== JSON.stringify(this._palette)) this.draw(this._drawn);
       }
 
       willUpdate(changedProperties) {
@@ -6527,6 +9996,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       renderMarker(marker, style) {
         const title = markerTitle(marker);
+        const name = markerName(marker);
         const tone = badgeTone(str(marker.tone));
         const status = str(marker.status);
         const link = marker.link && typeof marker.link === "object" ? marker.link : null;
@@ -6536,13 +10006,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           const activate = (event) => this.openLink(event, link);
           if (str(link.href)) {
             return html`<a class="marker" data-tone=${tone} data-status=${status} style=${style}
-              href=${link.href} title=${title} aria-label=${title} @click=${activate}>${text}</a>`;
+              href=${link.href} title=${title} aria-label=${name} @click=${activate}>${text}</a>`;
           }
           return html`<button type="button" class="marker" data-tone=${tone} data-status=${status}
-            style=${style} title=${title} aria-label=${title} @click=${activate}>${text}</button>`;
+            style=${style} title=${title} aria-label=${name} @click=${activate}>${text}</button>`;
         }
         return html`<span class="marker" data-tone=${tone} data-status=${status} style=${style}
-          role="img" title=${title} aria-label=${title}>${text}</span>`;
+          role="img" title=${title} aria-label=${name}>${text}</span>`;
       }
 
       openLink(event, link) {
@@ -6585,7 +10055,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       async draw(source) {
         this._drawing = source;
-        if (this._mode !== "pending") {
+        const again = this._mode === "ready" && source === this._drawn;
+        if (this._mode !== "pending" && !again) {
           this._mode = "pending";
           this.requestUpdate();
         }
@@ -6599,7 +10070,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           return;
         }
         try {
-          const {svg} = await engine.render(`ash-a2ui-diagram-${++sequence}`, source);
+          const palette = this.palette();
+          const {svg} = await engine.render(`ash-a2ui-diagram-${++sequence}`, source, diagramVariables(palette));
           if (this._drawing !== source) return;
           await this.updateComplete;
           const canvas = this.renderRoot.querySelector(".diagram-canvas");
@@ -6607,10 +10079,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           canvas.innerHTML = svg;
           this._drawn = source;
           this._drawing = null;
+          this._palette = palette;
           this._mode = "ready";
           this.observeResize(canvas);
           this.measure();
           this.requestUpdate();
+          // The theme may have changed while mermaid was drawing.
+          this.repaint();
         } catch (error) {
           console.error("liveDiagram: mermaid could not render the diagram", error);
           this._drawing = null;
@@ -6715,7 +10190,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         title: {type: String},
         body: {type: String},
         confirmLabel: {type: String},
+        cancelLabel: {type: String},
         destructive: {type: Boolean},
+        // 3.30: a dialog the person waits on (a submit running): no
+        // actions, and Escape and the backdrop do nothing.
+        blocking: {type: Boolean},
+        // 3.75: what the act will do, as readEffects has it, or null.
+        effects: {attribute: false},
       };
 
       constructor() {
@@ -6724,7 +10205,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         this.title = "";
         this.body = "";
         this.confirmLabel = "Confirm";
+        this.cancelLabel = "Cancel";
         this.destructive = true;
+        this.blocking = false;
+        this.effects = null;
         this._amRestoreFocus = null;
       }
 
@@ -6771,10 +10255,66 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             color: var(--am-text-muted);
             font-size: var(--am-font-size-m);
           }
+          /* It opens over whatever its button stands in, so a pinned bar does not hold it under the others. */
+          .overlay[popover] {
+            box-sizing: border-box;
+            width: auto;
+            height: auto;
+            max-width: none;
+            max-height: none;
+            margin: 0;
+            border: none;
+            overflow: auto;
+            align-items: safe center;
+          }
+          .overlay[popover]::backdrop {
+            display: none;
+          }
+          .effects {
+            margin: 0 0 var(--am-space-xl);
+            padding-inline-start: var(--am-space-m);
+            border-inline-start: 3px solid var(--ash-admin-effects-edge, var(--am-border-strong));
+            font-size: var(--am-font-size-m);
+            overflow-wrap: anywhere;
+          }
+          .dialog-title + .effects {
+            margin-block-start: var(--am-space-m);
+          }
+          .dialog-body:has(+ .effects) {
+            margin-block-end: var(--am-space-m);
+          }
+          .effects[data-effects="reading"] {
+            color: var(--am-text-muted);
+          }
+          .effects[data-effects="unknown"] {
+            border-inline-start-color: var(--ash-admin-effects-unknown-edge, var(--am-warning));
+          }
+          .effects p {
+            margin: 0;
+          }
+          .effects p + * {
+            margin-block-start: var(--am-space-2xs);
+          }
+          .effects ul {
+            margin: 0;
+            padding-inline-start: 1.25em;
+          }
+          .effects li + li {
+            margin-block-start: var(--am-space-2xs);
+          }
+          .effects-label {
+            font-weight: var(--am-font-weight-semibold);
+          }
           .dialog-actions {
             display: flex;
+            flex-wrap: wrap;
             justify-content: flex-end;
             gap: var(--am-space-s);
+          }
+          .dialog-actions .am-btn {
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: anywhere;
           }
         `,
       ];
@@ -6799,6 +10339,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (!changedProperties.has("open")) return;
 
         if (this.open) {
+          const overlay = this.renderRoot?.querySelector(".overlay[popover]");
+          if (overlay && !overlay.matches(":popover-open")) overlay.showPopover();
           // Read before the heading takes focus: the control that opened
           // the dialog, from the root the dialog sits in (in shadow DOM,
           // document.activeElement would be the outermost host).
@@ -6837,7 +10379,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       onKeydown(event) {
         if (event.key === "Escape") {
           event.preventDefault();
-          this.cancel();
+          if (!this.blocking) this.cancel();
+          return;
+        }
+        if (event.key === "Tab" && this.blocking) {
+          // Nothing to move to: focus stays on the heading.
+          event.preventDefault();
           return;
         }
         if (event.key === "Tab") {
@@ -6871,16 +10418,34 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         }
       }
 
+      /** What the act will do: said again when it changes, as the dialog opens before it is read. */
+      renderEffects() {
+        const {state, label, lines} = this.effects;
+        return html`<div class="effects" id="am-dialog-effects" data-effects=${state} aria-live="polite">
+          ${state === "known"
+            ? html`<p class="effects-label">${label}</p>
+                <ul>
+                  ${lines.map((line) => html`<li>${line}</li>`)}
+                </ul>`
+            : state === "none"
+              ? html`<p class="effects-label">${label}</p>
+                  <p>${lines[0]}</p>`
+              : html`<p>${lines[0]}</p>`}
+        </div>`;
+      }
+
       render() {
         if (!this.open) return nothing;
+        const described = ["am-dialog-body", this.effects ? "am-dialog-effects" : ""].join(" ").trim();
 
         return html`
           <div
             class="overlay"
+            popover=${this.effects ? "manual" : nothing}
             @keydown=${(event) => this.onKeydown(event)}
             @pointerdown=${(event) => {
               // Clicking the backdrop cancels; clicks inside the dialog do not.
-              if (event.target === event.currentTarget) this.cancel();
+              if (event.target === event.currentTarget && !this.blocking) this.cancel();
             }}
           >
             <div
@@ -6888,7 +10453,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               role="dialog"
               aria-modal="true"
               aria-labelledby="am-dialog-title"
-              aria-describedby="am-dialog-body"
+              aria-describedby=${described}
+              aria-busy=${this.blocking ? "true" : nothing}
             >
               <h2 class="dialog-title" id="am-dialog-title" tabindex="-1" data-dialog-heading>
                 ${str(this.title)}
@@ -6896,15 +10462,19 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               ${this.body
                 ? html`<p class="dialog-body" id="am-dialog-body">${str(this.body)}</p>`
                 : nothing}
-              <div class="dialog-actions">
-                ${renderActionButton({label: "Cancel", onClick: () => this.cancel()})}
-                ${renderActionButton({
-                  label: str(this.confirmLabel) || "Confirm",
-                  tone: "primary",
-                  destructive: this.destructive,
-                  onClick: () => this.confirm(),
-                })}
-              </div>
+              ${this.effects ? this.renderEffects() : nothing}
+              ${this.blocking
+                ? nothing
+                : html`<div class="dialog-actions">
+                    ${renderActionButton({label: str(this.cancelLabel) || "Cancel", onClick: () => this.cancel()})}
+                    ${renderActionButton({
+                      label: str(this.confirmLabel) || "Confirm",
+                      tone: "primary",
+                      destructive: this.destructive,
+                      disabled: this.effects?.state === "reading",
+                      onClick: () => this.confirm(),
+                    })}
+                  </div>`}
             </div>
           </div>
         `;
@@ -6931,6 +10501,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
         syncFieldError(this);
+        markField(this);
       }
 
       disconnectedCallback() {
@@ -7000,6 +10571,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
         syncFieldError(this);
+        markField(this);
       }
 
       disconnectedCallback() {
@@ -7079,6 +10651,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
         syncFieldError(this);
+        markField(this);
       }
 
       disconnectedCallback() {
@@ -7289,6 +10862,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.willUpdate(changedProperties);
         applyWeight(this, this.controller?.props);
         syncFieldError(this);
+        markField(this);
       }
 
       disconnectedCallback() {

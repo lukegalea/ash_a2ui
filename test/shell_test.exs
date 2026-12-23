@@ -102,6 +102,47 @@ defmodule AshA2ui.ShellTest do
     end
   end
 
+  describe "an entry with an action" do
+    @tour %{
+      "id" => "show_planning",
+      "title" => "Show me: plan a week",
+      "action" => %{"name" => "tour", "params" => %{"guide" => "plan_week"}}
+    }
+    @print %{"id" => "print", "title" => "Print this page", "action" => %{"name" => "print"}}
+    @runs {:action, "tour", %{"guide" => "plan_week"}}
+
+    test "is the host's action, whichever list it is in, and not a surface" do
+      here = %{title: "How do I…", surfaces: [@calendar, @tour]}
+      items = Shell.items(:palette, "plan a week", Map.put(@entries, :here, here))
+
+      assert %{label: "Show me: plan a week", section: "here", action: {:invoke, @runs}} =
+               hd(items)
+
+      entries = %{@entries | surfaces: [@print, @tour]}
+      assert [print, tour] = Shell.items(:launcher, "", entries)
+      assert print.action == {:invoke, {:action, "print", %{}}}
+      assert tour.action == {:invoke, @runs}
+    end
+
+    test "is run by a line that names it, and described by its title" do
+      entries = %{@entries | surfaces: [@calendar, @tour]}
+      assert Shell.route("/show_planning", entries) == @runs
+      assert Shell.route("/open show_planning", entries) == @runs
+
+      assert [%{label: "Show me: plan a week", action: {:invoke, @runs}} | _] =
+               Shell.items(:palette, "/show_planning", entries)
+
+      assert Shell.describe(@runs) == "Run tour"
+    end
+
+    test "takes no record" do
+      entries = %{@entries | surfaces: [@tour]}
+
+      assert Shell.route("/open show_planning 3", entries) ==
+               {:error, "Show me: plan a week takes no record or row."}
+    end
+  end
+
   describe "items/3" do
     test "the launcher lists the surfaces, filtered and grouped" do
       assert [
@@ -125,6 +166,38 @@ defmodule AshA2ui.ShellTest do
                ~w(/calendar /help) ++
                  ["/compose brief"] ++
                  ["Calendar", "People", "Time travel", "Agent", "Action items"]
+    end
+
+    test "the host's here surfaces lead the palette, under its heading" do
+      guide = %{"id" => "guide_plan", "title" => "Plan a week", "group" => "Guides"}
+      entries = Map.put(@entries, :here, %{title: "How do I…", surfaces: [guide]})
+
+      [launcher, here | rest] = Shell.items(:palette, "", entries)
+      assert launcher.action == {:mode, :launcher}
+
+      assert here == %{
+               label: "Plan a week",
+               detail: nil,
+               group: "How do I…",
+               section: "here",
+               action: {:invoke, {:open_surface, guide, nil}}
+             }
+
+      assert Enum.map(rest, & &1.label) ==
+               Enum.map(tl(Shell.items(:palette, "", @entries)), & &1.label)
+
+      # Typed text filters them with the rest; the launcher does not list them.
+      assert [%{label: "Plan a week", group: "How do I…"} | _] =
+               Shell.items(:palette, "plan", entries)
+
+      refute Enum.any?(Shell.items(:palette, "calendar", entries), &(&1.group == "How do I…"))
+      assert Shell.items(:launcher, "", entries) == Shell.items(:launcher, "", @entries)
+    end
+
+    test "with nothing here there is no here group" do
+      entries = Map.put(@entries, :here, %{title: "How do I…", surfaces: []})
+      assert Shell.items(:palette, "", entries) == Shell.items(:palette, "", @entries)
+      assert Shell.items(:palette, "cal", entries) == Shell.items(:palette, "cal", @entries)
     end
 
     test "a command that takes an argument is completed, not run" do

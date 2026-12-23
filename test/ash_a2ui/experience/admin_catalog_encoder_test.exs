@@ -7,7 +7,7 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
   guarantee.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   require Ash.Query
 
@@ -19,11 +19,7 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
   alias AshA2ui.Test.Surface
 
   setup do
-    Application.put_env(:ash_a2ui, :catalog, :admin_v1)
-
-    on_exit(fn ->
-      Application.put_env(:ash_a2ui, :catalog, :basic)
-    end)
+    ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :admin_v1)
 
     :ok
   end
@@ -35,6 +31,15 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
   defp components_by_id(components_message) do
     Surface.components_by_id(components_message)
   end
+
+  @french %{
+    "Previous" => "Précédent",
+    "Next" => "Suivant",
+    "Results" => "Résultats",
+    "Rows per page" => "Lignes par page"
+  }
+
+  def french(msgid, _bindings, "fr"), do: Map.get(@french, msgid)
 
   describe "semantic core subtree" do
     @tag ac: "A2UI-101B/AC-2"
@@ -271,6 +276,34 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
   end
 
   describe "Pagination props" do
+    test "the pager's words are in the reader's language, %{page} left for the renderer" do
+      [%{"createSurface" => %{"components" => english}}] =
+        AshA2ui.Info.build_surface(Task, actor: nil)
+
+      assert components_by_id(english)["pagination"]["strings"] == %{
+               "previous" => "Previous",
+               "next" => "Next",
+               "page" => "Page %{page}",
+               "results" => "Results",
+               "rowsPerPage" => "Rows per page"
+             }
+
+      [%{"createSurface" => %{"components" => french}}] =
+        AshA2ui.Info.build_surface(Task,
+          actor: nil,
+          locale: "fr",
+          gettext_fn: {__MODULE__, :french}
+        )
+
+      assert components_by_id(french)["pagination"]["strings"] == %{
+               "previous" => "Précédent",
+               "next" => "Suivant",
+               "page" => "Page %{page}",
+               "results" => "Résultats",
+               "rowsPerPage" => "Lignes par page"
+             }
+    end
+
     @tag ac: "A2UI-101B/AC-4"
     test "pagination component receives boolean props" do
       for i <- 1..3, do: Ash.create!(Task, %{name: "Item #{i}"}, authorize?: false)
@@ -395,10 +428,17 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
     @dispatch_names [
       "document_pane",
       "document_region",
+      "document_check",
+      "document_submit",
       "submit_form",
       "invoke",
       "prompt",
       "report",
+      "chart",
+      "tape",
+      "tree",
+      "fork_world",
+      "act_effects",
       "export",
       "edit_cell",
       "save_changes",
@@ -431,7 +471,10 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
       "field_action",
       # Catalog 3.5: a page header button that runs an action (the header's
       # declaration names the Ash action)
-      "page_action"
+      "page_action",
+      # The button of a surface in a world that is not live (AshA2ui.World), in
+      # both catalogs
+      "world"
     ]
 
     @tag ac: "A2UI-101B/AC-11"
@@ -464,7 +507,7 @@ defmodule AshA2ui.Experience.AdminCatalogEncoderTest do
           result
         end)
 
-      Application.put_env(:ash_a2ui, :catalog, :basic)
+      ScopedEnv.Test.put_env(:ash_a2ui, :catalog, :basic)
 
       basic_results =
         Map.new(events, fn {name, env} ->

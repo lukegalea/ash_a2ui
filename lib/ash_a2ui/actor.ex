@@ -63,7 +63,7 @@ defmodule AshA2ui.Actor do
   def session_key, do: "a2ui_actor_id"
 
   @doc "The configured actor selection, or nil when the host has none."
-  def config, do: Application.get_env(:ash_a2ui, :actor)
+  def config, do: ScopedEnv.get_env(:ash_a2ui, :actor)
 
   @doc "The choosable actors, labelled, filtered and ordered as configured."
   def list do
