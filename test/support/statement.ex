@@ -13,6 +13,8 @@ defmodule AshA2ui.Test.Statement do
     domain: AshA2ui.Test.Domain,
     data_layer: Ash.DataLayer.Ets
 
+  require Ash.Query
+
   ets do
     private? true
   end
@@ -44,7 +46,20 @@ defmodule AshA2ui.Test.Statement do
   end
 
   actions do
-    defaults [:read, :destroy, create: :*, update: :*]
+    defaults [:destroy, create: :*, update: :*]
+
+    read :read do
+      primary? true
+
+      # Reading as the actor: one carrying `hidden_statements` cannot read
+      # those (admin catalog 3.98, the bar's record read after a save).
+      prepare fn query, context ->
+        case context.actor do
+          %{hidden_statements: ids} -> Ash.Query.filter(query, id not in ^ids)
+          _anyone -> query
+        end
+      end
+    end
 
     update :correct do
       accept [:title, :amount, :kind, :due_on]
@@ -95,6 +110,8 @@ defmodule AshA2ui.Test.Statement do
 
     calculate :review_open, :boolean, expr(not reviewed), public?: true
     calculate :drafting, :boolean, expr(not reviewed), public?: true
+    calculate :needs_approval, :boolean, expr(amount > 5000), public?: true
+    calculate :unpriced, :boolean, expr(is_nil(amount)), public?: true
 
     calculate :amount_text,
               :string,
