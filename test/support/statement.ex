@@ -46,20 +46,7 @@ defmodule AshA2ui.Test.Statement do
   end
 
   actions do
-    defaults [:destroy, create: :*, update: :*]
-
-    read :read do
-      primary? true
-
-      # Reading as the actor: one carrying `hidden_statements` cannot read
-      # those (admin catalog 3.98, the bar's record read after a save).
-      prepare fn query, context ->
-        case context.actor do
-          %{hidden_statements: ids} -> Ash.Query.filter(query, id not in ^ids)
-          _anyone -> query
-        end
-      end
-    end
+    defaults [:read, :destroy, create: :*, update: :*]
 
     update :correct do
       accept [:title, :amount, :kind, :due_on]
@@ -87,6 +74,17 @@ defmodule AshA2ui.Test.Statement do
     update :review do
       accept []
       change set_attribute(:reviewed, true)
+    end
+  end
+
+  # Reading as the actor: one carrying `hidden_statements` cannot read
+  # those (admin catalog 3.98, the bar's record read after a save).
+  preparations do
+    prepare fn query, context ->
+      case context.actor do
+        %{hidden_statements: ids} -> Ash.Query.filter(query, id not in ^ids)
+        _anyone -> query
+      end
     end
   end
 
