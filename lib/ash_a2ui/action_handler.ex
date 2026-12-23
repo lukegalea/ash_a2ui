@@ -207,7 +207,12 @@ defmodule AshA2ui.ActionHandler do
       `/ui/edit_errors`, re-reads each saved card's record into
       `/detail/<context>`, refreshes the tables the update action's
       `refreshes` names (every table by default), and reports the bar's
-      `saved_message` (`then_saved_message` after `"then"`). A refusal
+      `saved_message` (`then_saved_message` after `"then"`). With
+      `saved_message_when` (admin catalog 3.98) and no `then_saved_message`
+      said, the bar's record is read again as the actor after the commit
+      (with the saved cards' records, or on its own when no saved card is
+      of the bar's context), and the first pair whose field is `true` on
+      it gives the message, else `saved_message`. A refusal
       keeps the changes, writes each edited field's message to
       `/ui/edit_errors/<card>/<field>`, and reports the rest as the outcome.
       On a surface with recalculated fields a success also clears
@@ -3398,12 +3403,6 @@ defmodule AshA2ui.ActionHandler do
       |> Map.put(:setting, action && Map.get(view.actions, action))
       |> Map.put(:shown_fields, [])
 
-    text =
-      case {then, bar.confirm} do
-        {%{}, %{then_saved_message: message}} when is_binary(message) -> message
-        _save -> bar.saved_message
-      end
-
     contexts =
       (Enum.map(saves, & &1.detail.context) ++ List.wrap(then && then.context.name))
       |> Enum.uniq()
@@ -3412,11 +3411,16 @@ defmodule AshA2ui.ActionHandler do
       Map.new(saves, &{&1.detail.context, &1.record_id})
       |> then_record_id(then)
 
-    with {:ok, messages} <- success(env, text),
-         {:ok, messages} <-
-           followed_by(env, text, messages, fn ->
-             saved_details(view, contexts, record_ids, env)
-           end) do
+    result =
+      case then_message(bar, then) do
+        nil when bar.saved_message_when != [] ->
+          saved_as_chosen(view, bar, contexts, record_ids, env)
+
+        then_text ->
+          saved_as_said(view, then_text || bar.saved_message, contexts, record_ids, env)
+      end
+
+    with {:ok, messages} <- result do
       {:ok,
        [
          update_data_model(view, "/ui/edits", %{}),
@@ -3425,11 +3429,69 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
+  defp saved_as_said(view, text, contexts, record_ids, env) do
+    with {:ok, messages} <- success(env, text) do
+      followed_by(env, text, messages, fn ->
+        saved_details(view, contexts, record_ids, env)
+      end)
+    end
+  end
+
+  defp then_message(_bar, nil), do: nil
+
+  defp then_message(%{confirm: %{then_saved_message: message}}, _then) when is_binary(message),
+    do: message
+
+  defp then_message(_bar, _then), do: nil
+
+  # Catalog 3.98: the message is chosen by the bar's record as saved, so the
+  # records are read again first (the bar's with them, or on its own when no
+  # saved card is of its context), then the success is said. A world no
+  # longer readable says `saved_message`.
+  defp saved_as_chosen(view, bar, contexts, record_ids, env) do
+    done(env, bar.saved_message, fn ->
+      with {:ok, details, values} <- saved_detail_values(view, contexts, record_ids, env),
+           {bar_details, bar_values} = bar_record(view, bar, contexts, env),
+           text = chosen_text(bar, Map.merge(values, bar_values)),
+           {:ok, messages} <- success(env, text) do
+        {:ok, details ++ bar_details ++ messages}
+      end
+    end)
+  end
+
+  defp chosen_text(bar, values),
+    do: AshA2ui.SaveBar.chosen_message(bar, Map.get(values, bar.context)) || bar.saved_message
+
+  # The bar's record read on its own, when no saved card is of its context.
+  # The save has committed by then: a read that fails (a calculation that
+  # raises, a policy that errors rather than filters) only chooses no
+  # message, so `saved_message` says the save.
+  defp bar_record(view, %{context: context}, contexts, env) do
+    case {context in contexts, Map.get(env.selected, context)} do
+      {false, %{value: value}} when not is_nil(value) and value != "" ->
+        case saved_detail_values(view, [context], %{context => value}, env) do
+          {:ok, details, values} -> {details, values}
+          {:error, _messages} -> {[], %{}}
+        end
+
+      _read_or_unselected ->
+        {[], %{}}
+    end
+  end
+
   defp then_record_id(ids, nil), do: ids
   defp then_record_id(ids, then), do: Map.put_new(ids, then.context.name, then.record_id)
 
-  defp saved_details(view, contexts, record_ids, %{ash_opts: ash_opts} = env) do
-    Enum.reduce_while(contexts, {:ok, []}, fn context, {:ok, acc} ->
+  defp saved_details(view, contexts, record_ids, env) do
+    with {:ok, messages, _values} <- saved_detail_values(view, contexts, record_ids, env),
+         do: {:ok, messages}
+  end
+
+  # Each saved context's record read again, written to `/detail/<context>`;
+  # the values by context too, for the bar's message (catalog 3.98).
+  defp saved_detail_values(view, contexts, record_ids, %{ash_opts: ash_opts} = env) do
+    contexts
+    |> Enum.reduce_while({:ok, [], %{}}, fn context, {:ok, acc, values} ->
       details =
         view |> ResolvedView.detail_sources() |> Enum.filter(&(&1.context == context))
 
@@ -3440,14 +3502,27 @@ defmodule AshA2ui.ActionHandler do
 
       case context_detail_value(view, context, details, selected, ash_opts) do
         {:ok, value} ->
-          {:cont, {:ok, acc ++ [update_data_model(view, "/detail/#{context}", value)]}}
+          {:cont,
+           {:ok, acc ++ [update_data_model(view, "/detail/#{context}", value)],
+            Map.put(values, context, value)}}
 
         {:error, error} ->
           {:halt, {:error, error_messages(view, error)}}
       end
     end)
-    |> with_baselines(view, contexts, saved_selection(env.selected, record_ids), ash_opts)
-    |> error_text_messages(view)
+    |> case do
+      {:ok, messages, values} ->
+        {:ok, messages}
+        |> with_baselines(view, contexts, saved_selection(env.selected, record_ids), ash_opts)
+        |> error_text_messages(view)
+        |> case do
+          {:ok, messages} -> {:ok, messages, values}
+          error -> error
+        end
+
+      error ->
+        error
+    end
   end
 
   defp saved_selection(selected, record_ids) do

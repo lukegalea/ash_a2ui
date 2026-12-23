@@ -8,6 +8,21 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: a save bar's message chosen by the record as saved (admin catalog 3.98.0)
+
+- `saved_message_when` on a `save_bar` takes `field: "message"` pairs, e.g.
+  `saved_message_when repricing: "Changes saved. The totals are being worked out again."`. After
+  the save commits, the bar's record is read again as the actor, in the read that already
+  refreshes `/detail/<context>`, and the first pair whose boolean field is `true` gives the
+  outcome's message; otherwise `saved_message`. A `then` choice with a `then_saved_message`
+  still says it. A record the actor can no longer read, or whose read fails, says
+  `saved_message`: the save has committed. The messages are
+  translated, and `mix ash_a2ui.gettext.extract_metadata` extracts them.
+- The verifier refuses a pair whose field is not a public boolean attribute, calculation or
+  aggregate of the bar's record, a blank message, and a field named twice.
+- Admin catalog 3.98.0 changes no component or prop: the version and changelog entry record the
+  server-side behaviour. A bar without the option sends and says what it did.
+
 ### Added: a table named after the preset it shows (admin catalog 3.97.0)
 
 - A preset's `table_label` names the table while the preset is selected, e.g. `table_label

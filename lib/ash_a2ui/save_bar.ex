@@ -15,8 +15,11 @@ defmodule AshA2ui.SaveBar do
   waiting. With `show_always` (3.93) it stays on the record, reading
   `message_saved` with Save disabled while nothing changed, and with a
   `leave_guard` (3.93, `AshA2ui.EditableDocument.LeaveGuard`) it asks
-  before the person leaves the page with changes it holds. See the
-  editing-a-record-in-place section of the contexts-and-details topic.
+  before the person leaves the page with changes it holds. With
+  `saved_message_when` (3.98) the message after a save is chosen by the
+  bar's record as saved: the first `field: "message"` pair whose field is
+  `true` on it, else `saved_message`. See the editing-a-record-in-place
+  section of the contexts-and-details topic.
   """
 
   defstruct [
@@ -34,6 +37,7 @@ defmodule AshA2ui.SaveBar do
     :saved_message,
     :message_saved,
     :leave_guard,
+    saved_message_when: [],
     edit_reviews: false,
     show_while_waiting: false,
     show_always: false,
@@ -55,6 +59,7 @@ defmodule AshA2ui.SaveBar do
           saved_message: String.t() | nil,
           message_saved: String.t() | nil,
           leave_guard: AshA2ui.EditableDocument.LeaveGuard.t() | nil,
+          saved_message_when: [{atom, String.t()}],
           edit_reviews: boolean,
           show_while_waiting: boolean | atom,
           show_always: boolean | atom
@@ -100,4 +105,29 @@ defmodule AshA2ui.SaveBar do
       do: field
 
   def always_field(_bar), do: nil
+
+  @doc """
+  The fields of the bar's record its `saved_message_when` pairs read
+  (admin catalog 3.98), in the order declared.
+  """
+  @spec saved_fields(t()) :: [atom]
+  def saved_fields(%__MODULE__{saved_message_when: pairs}) when is_list(pairs),
+    do: pairs |> Keyword.keys() |> Enum.uniq()
+
+  def saved_fields(_bar), do: []
+
+  @doc """
+  The message after a save chosen by the bar's record as saved (admin
+  catalog 3.98): the first `saved_message_when` pair whose field is `true`
+  in `value`, the record's values as written to `/detail/<context>`, or
+  `nil` when none holds.
+  """
+  @spec chosen_message(t(), map) :: String.t() | nil
+  def chosen_message(%__MODULE__{saved_message_when: pairs}, value) when is_map(value) do
+    Enum.find_value(pairs, fn {field, message} ->
+      if Map.get(value, to_string(field)) == true, do: message
+    end)
+  end
+
+  def chosen_message(_bar, _value), do: nil
 end

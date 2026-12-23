@@ -273,6 +273,21 @@ save_bar do
 end
 ```
 
+What a save says can depend on the record as saved. `saved_message_when`
+(admin catalog 3.98) takes `field: "message"` pairs over boolean fields of
+the bar's record; after the commit the record is read again as the actor,
+with the saved cards' records, and the first pair whose field is `true`
+gives the message, else `saved_message`. A `confirm`'s `then_saved_message`
+still words a `then` choice:
+
+```elixir
+save_bar do
+  context :statement
+  saved_message "Changes saved."
+  saved_message_when needs_approval: "Changes saved. The statement now needs approval."
+end
+```
+
 #### A value that names another record
 
 A field whose value is another record's id (a `belongs_to` source attribute,

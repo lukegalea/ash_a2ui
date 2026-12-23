@@ -292,12 +292,14 @@ defmodule AshA2ui.Experience do
   records whose field says so (`shown_when`); 3.95 the `placed` review
   state, for a value the application wrote into the document: drawn
   neutral, linked to its regions, never counted; 3.96 a record picked in
-  place on an editable detail card (`record_choice` inside `editable`); and
+  place on an editable detail card (`record_choice` inside `editable`);
   3.97 a table named after the selected preset (`presetLabel` on dataGrid,
-  from a preset's `table_label`).
+  from a preset's `table_label`); and 3.98 a save bar's message after a save
+  chosen by its record as saved (`saved_message_when`, server-side only: no
+  component or prop changed).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.97.0"
+  def admin_catalog_version, do: "3.98.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

@@ -1963,15 +1963,15 @@ defmodule AshA2ui.ResolvedView do
   # written to /detail/<context>, never drawn as a card's rows.
   # Catalog 3.11: a save bar's confirm reads whether its then_action is
   # offered with the bar's record, as a page header reads its fields; 3.14:
-  # so does the field gating `show_while_waiting`, and 3.93 the one gating
-  # `show_always`.
+  # so does the field gating `show_while_waiting`, 3.93 the one gating
+  # `show_always`, and 3.98 the fields choosing the message after a save.
   defp resolve_save_bar_reads(%AshA2ui.SaveBar{context: context} = bar, contexts, fields) do
     reads =
-      [
-        bar.confirm && bar.confirm.then_visible,
-        AshA2ui.SaveBar.show_field(bar),
-        AshA2ui.SaveBar.always_field(bar)
-      ]
+      ([
+         bar.confirm && bar.confirm.then_visible,
+         AshA2ui.SaveBar.show_field(bar),
+         AshA2ui.SaveBar.always_field(bar)
+       ] ++ AshA2ui.SaveBar.saved_fields(bar))
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq()
 
@@ -2217,6 +2217,10 @@ defmodule AshA2ui.ResolvedView do
               translate(l10n, bar.discard_label) || L10n.t(l10n, msg("Discard changes")),
             saved_message:
               translate(l10n, bar.saved_message) || L10n.t(l10n, msg("Changes saved.")),
+            saved_message_when:
+              Enum.map(bar.saved_message_when, fn {field, text} ->
+                {field, translate(l10n, text)}
+              end),
             message_saved: resolve_message_saved(bar, l10n),
             confirm: resolve_confirm(bar.confirm, l10n),
             leave_guard: resolve_leave_guard(bar.leave_guard, l10n)

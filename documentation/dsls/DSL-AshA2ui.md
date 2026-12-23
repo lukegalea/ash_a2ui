@@ -2030,6 +2030,8 @@ With `status_reviewed` it also counts the fields reviewed so far (3.17).
 With `show_always` it stays on the record while nothing changed, reading
 `message_saved` with Save disabled (3.93); with a `leave_guard` it asks
 before the person leaves the page with changes it holds (3.93).
+With `saved_message_when` the message after a save is chosen by the
+bar's record as saved (admin catalog 3.98).
 
 
 ### Nested DSLs
@@ -2044,6 +2046,16 @@ save_bar do
   message "You have unsaved changes"
   status "%{count} to check"
   saved_message "Changes saved."
+end
+
+```
+
+```
+save_bar do
+  context :order
+  message "You have unsaved changes"
+  saved_message "Changes saved."
+  saved_message_when repricing: "Changes saved. The totals are being worked out again."
 end
 
 ```
@@ -2092,6 +2104,7 @@ end
 | [`save_label`](#a2ui-save_bar-save_label){: #a2ui-save_bar-save_label } | `String.t` |  | The Save button. Translated. Defaults to the library's "Save changes". |
 | [`discard_label`](#a2ui-save_bar-discard_label){: #a2ui-save_bar-discard_label } | `String.t` |  | The Discard button. Translated. Defaults to the library's "Discard changes". |
 | [`saved_message`](#a2ui-save_bar-saved_message){: #a2ui-save_bar-saved_message } | `String.t` |  | The outcome's message after a save. Translated. Defaults to the library's "Changes saved." |
+| [`saved_message_when`](#a2ui-save_bar-saved_message_when){: #a2ui-save_bar-saved_message_when } | `keyword` | `[]` | Admin catalog 3.98: messages after a save chosen by the bar's record as saved, as `field: "message"` pairs. Each `field` is a public boolean attribute, calculation or aggregate of the bar's record (the record of `context`, whichever cards were saved). After the save commits the record is read again as the actor, and the first pair whose field is `true` gives the message; otherwise `saved_message`. A `then` choice whose `confirm` declares a `then_saved_message` says that instead. A record the actor can no longer read, or whose read fails, says `saved_message`: the save has committed. The fields are read with the bar's record, so they reach the client like any field of it. Translated. |
 | [`edit_reviews`](#a2ui-save_bar-edit_reviews){: #a2ui-save_bar-edit_reviews } | `boolean` | `false` | Whether saving an edited field reviews it (the host's update action records the review), so the count of fields still waiting leaves out the ones being edited. |
 | [`show_while_waiting`](#a2ui-save_bar-show_while_waiting){: #a2ui-save_bar-show_while_waiting } | `boolean \| atom` | `false` | Admin catalog 3.14: whether the bar also shows while fields under review still wait, before anything changed (a review the person works through: the bar reads `message_waiting` with its `status`, and Save opens the `confirm`). `true` shows it on every record; a public attribute, calculation or aggregate of the bar's record shows it where that is `true` (who may save there). Discard shows only while a change waits, and a save with no change sends nothing but the `confirm`'s `then` choice. Off by default: the bar shows only while a change waits. |
 | [`show_always`](#a2ui-save_bar-show_always){: #a2ui-save_bar-show_always } | `boolean \| atom` | `false` | Admin catalog 3.93: whether the bar stays on the record while nothing changed, for a record a person is still drafting. With nothing changed it reads `message_saved` with Save disabled and no Discard; a change turns it into the usual unsaved bar (`message`, Save and Discard), and Discard or a save turns it back. `true` keeps it on every record; a public attribute, calculation or aggregate of the bar's record keeps it where that is `true`. Where `show_while_waiting` also holds, fields under review waiting take precedence over the saved state. Off by default. |

@@ -3654,6 +3654,8 @@ defmodule AshA2ui do
     With `show_always` it stays on the record while nothing changed, reading
     `message_saved` with Save disabled (3.93); with a `leave_guard` it asks
     before the person leaves the page with changes it holds (3.93).
+    With `saved_message_when` the message after a save is chosen by the
+    bar's record as saved (admin catalog 3.98).
     """,
     examples: [
       """
@@ -3662,6 +3664,14 @@ defmodule AshA2ui do
         message "You have unsaved changes"
         status "%{count} to check"
         saved_message "Changes saved."
+      end
+      """,
+      """
+      save_bar do
+        context :order
+        message "You have unsaved changes"
+        saved_message "Changes saved."
+        saved_message_when repricing: "Changes saved. The totals are being worked out again."
       end
       """,
       """
@@ -3745,6 +3755,24 @@ defmodule AshA2ui do
         type: :string,
         doc:
           "The outcome's message after a save. Translated. Defaults to the library's \"Changes saved.\""
+      ],
+      saved_message_when: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        Admin catalog 3.98: messages after a save chosen by the bar's record
+        as saved, as `field: "message"` pairs. Each `field` is a public
+        boolean attribute, calculation or aggregate of the bar's record
+        (the record of `context`, whichever cards were saved). After the
+        save commits the record is read again as the actor, and the first
+        pair whose field is `true` gives the message; otherwise
+        `saved_message`. A `then` choice whose `confirm` declares a
+        `then_saved_message` says that instead. A record the actor can no
+        longer read, or whose read fails, says `saved_message`: the save
+        has committed. The fields are read with the
+        bar's record, so they reach the client like any field of it.
+        Translated.
+        """
       ],
       edit_reviews: [
         type: :boolean,

@@ -153,6 +153,7 @@ msgstr ""
 #: test/support/links.ex:267
 #: test/support/links.ex:333
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_saved_message_ui.ex:1
 #: test/support/worlds.ex:368
 msgid "Amount"
 msgstr ""
@@ -1360,6 +1361,7 @@ msgstr ""
 #: test/support/signed_value.ex:59
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_saved_message_ui.ex:1
 msgid "Facts"
 msgstr ""
 
@@ -1656,7 +1658,12 @@ msgstr ""
 #: test/support/manifest_note.ex:1
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_saved_message_ui.ex:1
 msgid "Kind"
+msgstr ""
+
+#: test/support/statement_saved_message_ui.ex:1
+msgid "Kind card"
 msgstr ""
 
 #: test/support/kitchen_sink.ex:1
@@ -2262,6 +2269,14 @@ msgstr ""
 msgid "Orders now"
 msgstr ""
 
+#: test/support/statement_saved_message_ui.ex:1
+msgid "Other"
+msgstr ""
+
+#: test/support/statement_saved_message_ui.ex:1
+msgid "Other facts"
+msgstr ""
+
 #: test/support/marked_matrix.ex:133
 #: test/support/marked_matrix.ex:217
 #: test/support/marked_matrix.ex:249
@@ -2860,7 +2875,12 @@ msgid "Runs?"
 msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_saved_message_ui.ex:1
 msgid "Save and finish"
+msgstr ""
+
+#: test/support/statement_saved_message_ui.ex:1
+msgid "Save and finish?"
 msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
@@ -3291,8 +3311,21 @@ msgstr ""
 
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_saved_message_ui.ex:1
 #: test/support/statement_term_edit_ui.ex:1
 msgid "Statement"
+msgstr ""
+
+#: test/support/statement_saved_message_ui.ex:1
+msgid "Statement saved."
+msgstr ""
+
+#: test/support/statement_saved_message_ui.ex:1
+msgid "Statement saved. It has no amount yet."
+msgstr ""
+
+#: test/support/statement_saved_message_ui.ex:1
+msgid "Statement saved. It now needs approval."
 msgstr ""
 
 #: test/support/action_handler_fixtures.ex:152
@@ -3648,6 +3681,7 @@ msgstr ""
 #: test/support/sort_only_ui.ex:1
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_saved_message_ui.ex:1
 #: test/support/statement_term_edit_ui.ex:1
 #: test/support/submission.ex:1
 #: test/support/submission_select_ui.ex:1
@@ -3993,6 +4027,7 @@ msgstr ""
 #: test/support/filled_agreement_ui.ex:1
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_saved_message_ui.ex:1
 msgid "You have unsaved changes"
 msgstr ""
 
