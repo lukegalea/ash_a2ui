@@ -144,8 +144,24 @@ defmodule AshA2ui.Gettext.Metadata do
         if view.form_context, do: Experience.panel_state(:edit, view, nil)
         if form.submit_label, do: Label.translate(view.l10n, form.submit_label)
         for {_value, text} <- form.success_messages, do: Label.translate(view.l10n, text)
+        for text <- form_submit_texts(form), is_binary(text), do: Label.translate(view.l10n, text)
         :ok
     end
+  end
+
+  # Catalog 3.100: a form's dialogs and cancel link, drawn only by the admin
+  # actionBar.
+  defp form_submit_texts(form) do
+    [
+      {form.confirm_submit, [:title, :body, :confirm_label, :cancel_label]},
+      {form.submit_working, [:title, :body]},
+      {form.submit_failed, [:title, :body, :retry_label, :back_label]},
+      {form.cancel_link, [:label]}
+    ]
+    |> Enum.flat_map(fn
+      {nil, _keys} -> []
+      {declared, keys} -> Enum.map(keys, &Map.get(declared, &1))
+    end)
   end
 
   # A report param's placeholder shows only under the admin catalog.

@@ -5608,8 +5608,25 @@ defmodule AshA2ui.ActionHandler do
       error_messages(view, error, shown_fields(env), Map.get(env, :sent_fields, [])) ++
         nested_error_mirrors(env, error)
 
-    {:error, messages ++ wizard_submit_failure(env, error)}
+    {:error, form_failed_message(env, error) ++ messages ++ wizard_submit_failure(env, error)}
   end
+
+  # Catalog 3.100: a form with a `submit_failed` dialog gets the failure's
+  # own words at /ui/panel/failed_message when every field-less message was
+  # written for the person to read (as a document's check gets them, 3.99),
+  # "" otherwise, so the dialog keeps its declared body. Written before the
+  # outcome, in the same batch. Any other submit, and any other form, writes
+  # nothing new.
+  defp form_failed_message(%{view: view, submitted: _values}, error) do
+    if AshA2ui.FormSubmit.failed_dialog?(view) do
+      words = failure_words(view, error_class(error)) || ""
+      [update_data_model(view, "/ui/panel/failed_message", words)]
+    else
+      []
+    end
+  end
+
+  defp form_failed_message(_env, _error), do: []
 
   # A success re-reads and re-emits every refresh-target table (each table's
   # records path, plus its query state when a query is attached — run
@@ -6677,7 +6694,7 @@ defmodule AshA2ui.ActionHandler do
     end)
   end
 
-  # Catalog 3.99: the words of a document submit's failure that is no value's
+  # Catalog 3.99: the words of a document submit's (3.100: a form submit's) failure that is no value's
   # error, when every field-less leaf was written for the person to read (none
   # concealed, not a Forbidden), as `general_messages/2` would show them; nil
   # otherwise, and the element's dialog keeps its declared body.

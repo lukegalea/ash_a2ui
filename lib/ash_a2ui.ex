@@ -1216,11 +1216,7 @@ defmodule AshA2ui do
       ],
       title: [type: :string, required: true, doc: "The dialog's title. Translated."],
       title_one: [type: :string, doc: "The title when one value waits. Translated."],
-      body: [
-        type: :string,
-        doc:
-          "The dialog's text. Translated. A failure the server words for the person (an error with no field, written to be read: a refusal's, an invalid change's) shows its own words instead; this is the text otherwise."
-      ],
+      body: [type: :string, doc: "The dialog's text. Translated."],
       body_one: [type: :string, doc: "The text when one value waits. Translated."],
       confirm_label: [
         type: :string,
@@ -1278,7 +1274,11 @@ defmodule AshA2ui do
     target: AshA2ui.EditableDocument.SubmitFailed,
     schema: [
       title: [type: :string, required: true, doc: "The dialog's title. Translated."],
-      body: [type: :string, doc: "The dialog's text. Translated."],
+      body: [
+        type: :string,
+        doc:
+          "The dialog's text. Translated. A failure the server words for the person (an error with no field, written to be read: a refusal's, an invalid change's) shows its own words instead; this is the text otherwise."
+      ],
       retry_label: [
         type: :string,
         doc: ~s(The retry. Translated. Defaults to the library's "Try again".)
@@ -4914,6 +4914,159 @@ defmodule AshA2ui do
     ]
   }
 
+  @form_confirm_submit %Spark.Dsl.Entity{
+    name: :confirm_submit,
+    describe: """
+    The question a `:form` asks before it submits (admin catalog 3.100): a
+    dialog with the host's words, whose cancel (with Escape and the
+    backdrop) returns to the form with nothing sent, and whose confirm
+    sends the submit the button would have sent. Every press of the submit
+    asks. `title` and `body` may hold `%{field}` for any field of the form,
+    the field's value as it stands. See `AshA2ui.FormSubmit`.
+    """,
+    examples: [
+      """
+      confirm_submit do
+        title "Send for signature?"
+        body "%{vendor_signer_name} and %{pmc_signer_name} will each get an email to sign the contract."
+        confirm_label "Send for signature"
+        cancel_label "Cancel"
+      end
+      """
+    ],
+    target: AshA2ui.FormSubmit.Confirm,
+    schema: [
+      title: [
+        type: :string,
+        required: true,
+        doc: "The dialog's title, with `%{field}`. Translated."
+      ],
+      body: [type: :string, doc: "The dialog's text, with `%{field}`. Translated."],
+      confirm_label: [
+        type: :string,
+        doc: "The choice that submits. Translated. Defaults to the form's submit label."
+      ],
+      cancel_label: [
+        type: :string,
+        doc: ~s(The choice back to the form. Translated. Defaults to the library's "Cancel".)
+      ]
+    ]
+  }
+
+  @form_submit_working %Spark.Dsl.Entity{
+    name: :submit_working,
+    describe: """
+    What a `:form` shows while its submit runs (admin catalog 3.100): a
+    blocking dialog, with no close, until the outcome arrives. Without it
+    the submit button shows its own busy state. `title` and `body` may hold
+    `%{field}` for any field of the form. See `AshA2ui.FormSubmit`.
+    """,
+    examples: [
+      """
+      submit_working do
+        title "Sending for signature"
+        body "Sending the contract to %{vendor_signer_name} and %{pmc_signer_name}…"
+      end
+      """
+    ],
+    target: AshA2ui.FormSubmit.Working,
+    schema: [
+      title: [type: :string, required: true, doc: "The dialog's title. Translated."],
+      body: [type: :string, doc: "The dialog's text, with `%{field}`. Translated."]
+    ]
+  }
+
+  @form_submit_failed %Spark.Dsl.Entity{
+    name: :submit_failed,
+    describe: """
+    What a `:form` shows when its submit fails for a reason that is not a
+    field's error (admin catalog 3.100): a dialog with a retry, which sends
+    the same submit again, and a way back to the form. Every value is kept.
+    Errors that land on fields show there, without the dialog. When every
+    field-less message of the failure was written for the person to read
+    (a refusal, an invalid change; not a Forbidden, not an internal error),
+    the dialog shows those words in place of `body`. Without it the failure
+    reads only in the surface's feedback. See `AshA2ui.FormSubmit`.
+    """,
+    examples: [
+      """
+      submit_failed do
+        title "Couldn't send for signature"
+        body "Nothing was sent. Your signers and message are still here."
+        retry_label "Try again"
+        back_label "Cancel"
+      end
+      """
+    ],
+    target: AshA2ui.FormSubmit.Failed,
+    schema: [
+      title: [type: :string, required: true, doc: "The dialog's title. Translated."],
+      body: [
+        type: :string,
+        doc:
+          "The dialog's text, with `%{field}`. Translated. A failure the server words for the person shows its own words instead."
+      ],
+      retry_label: [
+        type: :string,
+        doc: ~s(The retry. Translated. Defaults to the library's "Try again".)
+      ],
+      back_label: [
+        type: :string,
+        doc: ~s(The way back to the form. Translated. Defaults to the library's "Cancel".)
+      ]
+    ]
+  }
+
+  @form_cancel_link %Spark.Dsl.Entity{
+    name: :cancel_link,
+    describe: """
+    The way out of a `:form` (admin catalog 3.100): a link in its action
+    bar, before the submit, addressed as an editable document's
+    `secondary_action` is: `href`, or `page`, a value the host page writes
+    at `/page/<key>`, which replaces `href` when set; `live` follows it
+    inside the LiveView. On a form that is not bound to a context it
+    replaces the stock Cancel button, which only closes the panel. See
+    `AshA2ui.FormSubmit`.
+    """,
+    examples: [
+      """
+      cancel_link do
+        label "Cancel"
+        page :contract
+        live :navigate
+      end
+      """,
+      """
+      cancel_link do
+        href "/contracts"
+      end
+      """
+    ],
+    target: AshA2ui.FormSubmit.CancelLink,
+    schema: [
+      label: [
+        type: :string,
+        doc: ~s(The link's words. Translated. Defaults to the library's "Cancel".)
+      ],
+      href: [type: :string, doc: "The link's address."],
+      page: [
+        type: :atom,
+        doc: """
+        A key of the host page's values (`/page/<key>`, see
+        `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present,
+        is the address instead of `href`.
+        """
+      ],
+      live: [
+        type: {:one_of, [:navigate, :patch]},
+        doc: """
+        Follow it inside the LiveView: `:navigate` as `push_navigate`,
+        `:patch` as `push_patch`, as a breadcrumb step's `live`.
+        """
+      ]
+    ]
+  }
+
   @component %Spark.Dsl.Entity{
     name: :component,
     describe: """
@@ -4983,7 +5136,11 @@ defmodule AshA2ui do
       primary_action: [@primary_action],
       row_link: [@row_link],
       alert: [@alert],
-      review_summary: [@review_summary]
+      review_summary: [@review_summary],
+      confirm_submit: [@form_confirm_submit],
+      submit_working: [@form_submit_working],
+      submit_failed: [@form_submit_failed],
+      cancel_link: [@form_cancel_link]
     ],
     singleton_entity_keys: [
       :row_layout,
@@ -4993,7 +5150,11 @@ defmodule AshA2ui do
       :primary_action,
       :row_link,
       :alert,
-      :review_summary
+      :review_summary,
+      :confirm_submit,
+      :submit_working,
+      :submit_failed,
+      :cancel_link
     ],
     schema: [
       name: [
@@ -5314,6 +5475,29 @@ defmodule AshA2ui do
         attached.", kept: "This copy is kept with the record."`). The value
         matches the key by name (an atom or a string). Translated in the
         metadata domain like a field's `label`.
+        """
+      ],
+      submit_while_empty: [
+        type: :boolean,
+        default: true,
+        doc: """
+        Whether a `:form`'s submit can be pressed while a field the action
+        refuses empty is empty (admin catalog 3.100). `false` holds it,
+        disabled, until each such field has a value: an argument with
+        `allow_nil? false`, or an attribute the action requires
+        (`AshA2ui.RequiredInput`). The renderer reads the form's own
+        values, so the hold costs no round trip; the action is still the
+        rule, and its errors land on their fields. The form must have such
+        a field. See `AshA2ui.FormSubmit`.
+        """
+      ],
+      pin_action_bar: [
+        type: :boolean,
+        default: false,
+        doc: """
+        Whether a `:form`'s action bar (its submit and its `cancel_link`)
+        stays at the foot of the window while the form scrolls, above any
+        pinned acts (admin catalog 3.100). See `AshA2ui.FormSubmit`.
         """
       ],
       row_actions: [
@@ -6150,6 +6334,7 @@ defmodule AshA2ui do
   @verifiers [
     AshA2ui.Verifiers.VerifyNames,
     AshA2ui.Verifiers.VerifyComponents,
+    AshA2ui.Verifiers.VerifyFormSubmit,
     AshA2ui.Verifiers.VerifyLayouts,
     AshA2ui.Verifiers.VerifyPrimaryAction,
     AshA2ui.Verifiers.VerifyRowLink,
