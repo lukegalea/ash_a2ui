@@ -207,3 +207,39 @@ export const LongText = {
 };
 
 export const Narrow = {args: LongText.args, parameters: {width: 360}};
+
+const REMIND = {
+  label: "Reminders",
+  action: "field_action",
+  context: {component: "signers", field: "remind", recordId: at("/detail/contract/id"), contexts: at("/context")},
+};
+
+/** 3.101: a field action turned with a switch: turning it sends the action with the value. */
+export const Switch = {
+  args: {
+    label: "Remind every 3 days",
+    value: at("/detail/contract/remind"),
+    format: "boolean",
+    action: REMIND,
+    switch: true,
+    actionVisible: at("/detail/contract/_switch_remind"),
+    help: "A reminder goes out every 3 days until it is answered.",
+  },
+  parameters: {data: {detail: {contract: {id: "c1", remind: true, _switch_remind: true}}, context: {}}},
+  play: async ({canvasElement, args}) => {
+    const toggle = await find(canvasElement, "[data-a2ui-switch]");
+    await expect(toggle).toHaveAccessibleName("Remind every 3 days");
+    await expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    await expect(args.onAction).toHaveBeenCalledWith({
+      name: "field_action",
+      context: {component: "signers", field: "remind", recordId: "c1", contexts: {}, value: false},
+    });
+  },
+};
+
+/** 3.101: a switch the person may not turn: drawn disabled, with its value. */
+export const SwitchNotOffered = {
+  args: Switch.args,
+  parameters: {data: {detail: {contract: {id: "c1", remind: false, _switch_remind: false}}, context: {}}},
+};

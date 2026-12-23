@@ -721,7 +721,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.99.0";
+export const ADMIN_CATALOG_VERSION = "3.101.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1074,7 +1074,22 @@ export function buildSchemas(basicCatalog = null) {
   }
   const text = basicCatalog?.components?.get?.("TextField")?.schema;
   if (text && typeof text.extend === "function") {
-    inputs.TextField = text.extend({placeholder: Str.optional()});
+    inputs.TextField = text.extend({
+      placeholder: Str.optional(),
+      // 3.101: a character limit, shown as a counter, and the counter's
+      // words for a screen reader (%{count}, %{max}); a line of help.
+      maxLength: Num.optional(),
+      counterLabel: Str.optional(),
+      help: Str.optional(),
+    });
+  }
+  // 3.101: CheckBox drawn as a switch, and a line of help.
+  const check = basicCatalog?.components?.get?.("CheckBox")?.schema;
+  if (check && typeof check.extend === "function") {
+    inputs.CheckBox = check.extend({
+      variant: EnumOf(["checkBox", "switch"]).optional(),
+      help: Str.optional(),
+    });
   }
 
   return {
@@ -1392,6 +1407,10 @@ export function buildSchemas(basicCatalog = null) {
       // whether the record offers it.
       action: RecordAny.optional(),
       actionVisible: DynamicValueSchema.nullable().optional(),
+      // 3.101: the field action is turned with a switch drawing the value;
+      // the field's help beside its label.
+      switch: Bool.optional(),
+      help: Str.optional(),
       // 3.53: the button that opens the value's receipt, and its address.
       receipt: RecordAny.optional(),
       receiptAddress: DynamicValueSchema.nullable().optional(),
@@ -2425,6 +2444,84 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       height: 1rem;
       margin-block: calc((var(--am-line-height-body) * 1em - 1rem) / 2) 0;
       accent-color: var(--am-primary);
+    }
+    /* 3.101: a text input's counter, under it at the end. */
+    .counter {
+      align-self: flex-end;
+      font-size: var(--am-font-size-xs);
+      color: var(--am-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .counter[data-full] {
+      color: var(--am-text);
+      font-weight: var(--am-font-weight-medium);
+    }
+    /* 3.101: a label and its help mark. */
+    .label-line {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+  `;
+
+  // 3.101: a boolean drawn as a switch: a checkbox (role="switch") drawn as
+  // a track and its knob, on a form (CheckBox) and on a card (fieldDisplay).
+  const switchStyles = css`
+    .switch-line {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--am-space-xs);
+      font-size: var(--am-font-size-m);
+      font-weight: var(--am-font-weight-regular);
+    }
+    input.switch {
+      appearance: none;
+      flex: none;
+      position: relative;
+      width: 2.25rem;
+      height: 1.25rem;
+      margin: calc((var(--am-line-height-body) * 1em - 1.25rem) / 2) 0 0;
+      border-radius: var(--am-radius-pill);
+      background: var(--am-text-faint);
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+    input.switch::before {
+      content: "";
+      position: absolute;
+      inset-block-start: 0.125rem;
+      inset-inline-start: 0.125rem;
+      width: 1rem;
+      height: 1rem;
+      border-radius: 50%;
+      background: var(--am-surface);
+      transition: transform 120ms ease;
+    }
+    input.switch:checked {
+      background: var(--am-primary);
+    }
+    input.switch:checked::before {
+      transform: translateX(1rem);
+    }
+    input.switch:dir(rtl):checked::before {
+      transform: translateX(-1rem);
+    }
+    input.switch:focus-visible {
+      outline: 2px solid var(--am-focus);
+      outline-offset: 2px;
+    }
+    input.switch:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+    input.switch[aria-busy="true"] {
+      cursor: progress;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      input.switch,
+      input.switch::before {
+        transition: none;
+      }
     }
   `;
 
@@ -7562,10 +7659,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     if (customElements.get(tag)) return;
 
     /** The field's name. 3.68: one that is hidden is there for a screen reader, and its note is for everyone. */
-    const renderLabel = ({label, note, hideLabel}) => {
+    const renderLabel = ({label, note, hideLabel, help}) => {
       const said = note ? html` <span class="field-note">${str(note)}</span>` : nothing;
-      if (hideLabel !== true) return html`<dt class="field-label">${str(label)}${said}</dt>`;
-      return html`<dt class="field-label ${note ? "" : "sr-only"}"><span class=${note ? "sr-only" : nothing}>${str(label)}</span>${said}</dt>`;
+      // 3.101: the field's help, an info mark after the label.
+      const mark = renderHelpMark(help);
+      if (hideLabel !== true) return html`<dt class="field-label">${str(label)}${said}${mark}</dt>`;
+      return html`<dt class="field-label ${note ? "" : "sr-only"}"><span class=${note ? "sr-only" : nothing}>${str(label)}</span>${said}${mark}</dt>`;
     };
 
     class AshAdminFieldDisplay extends A2uiLitElement {
@@ -7573,6 +7672,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         shared,
         buttons,
         content,
+        switchStyles,
         css`
           :host {
             display: block;
@@ -7817,6 +7917,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         return new A2uiController(this, adminApis.fieldDisplay);
       }
 
+      // The surface the field reads (3.101: its field action's busy state,
+      // a switch's or a button's, settles on its call's outcome).
+      get surface() {
+        return this.context?.dataContext?.surface;
+      }
+
       /**
        * 3.2: whether the field's action is offered: there is one, and the
        * record offers it (`actionVisible` true; an unbound one always
@@ -7843,6 +7949,67 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       onActionSettled() {
         this._amFieldActionBusy = false;
+        this._amSwitchTo = undefined;
+      }
+
+      // --- 3.101: a switch that runs the field action ----------------------
+      //
+      // The switch draws the stored value, and the value it was turned to
+      // while the call is in flight. Turning it sends the field action with
+      // `value`; the switch never writes the data model, so when the call
+      // settles it draws the stored value again: the record as read again
+      // after a success, the one it had after a failure.
+
+      /** 3.101: whether the field action is turned with a switch. */
+      fieldSwitch(props) {
+        const entry = props?.action;
+        return props?.switch === true && Boolean(entry) && typeof entry === "object" && typeof entry.action === "string";
+      }
+
+      /** 3.101: sends the field action with the value the switch was turned to. */
+      onSwitch(entry, value) {
+        const spec = adminActionSpec({...entry, context: {...(entry.context || {}), value}});
+        if (!spec || this._amFieldActionBusy || !this.context?.componentModel) return;
+        this._amSwitchTo = value;
+        this._amFieldActionBusy = true;
+        markActionBusy(this, componentCallScope(this, spec));
+        this.requestUpdate();
+        dispatchActionSpec(this.context, spec);
+      }
+
+      /** 3.101: the field's value as a switch: disabled while the record does not offer its action. */
+      renderSwitch(props) {
+        const review = reviewEntry(props.review);
+        const busy = Boolean(this._amFieldActionBusy);
+        const checked = busy && typeof this._amSwitchTo === "boolean" ? this._amSwitchTo : props.value === true;
+        const offered = this.fieldActionOffered(props);
+        const change = (event) => {
+          if (busy) {
+            event.target.checked = checked;
+            return;
+          }
+          this.onSwitch(props.action, event.target.checked);
+        };
+
+        return html`
+          <dl class="field" ?data-label-hidden=${props.hideLabel === true} data-review=${review ? review.state : nothing} data-a2ui-region=${regionAddresses(review) || nothing}>
+            ${renderLabel(props)}
+            <dd class="field-value" data-a2ui-action="field_action">
+              <input
+                type="checkbox"
+                role="switch"
+                class="switch"
+                data-a2ui-switch
+                aria-label=${str(props.label)}
+                aria-busy=${busy ? "true" : nothing}
+                .checked=${checked}
+                ?disabled=${!offered}
+                @change=${change}
+              />${this.renderReceipt(props)}
+            </dd>
+            ${renderReview(review)}
+          </dl>
+        `;
       }
 
       // --- 3.11: editing in place ------------------------------------------
@@ -8223,6 +8390,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (this.editOffered(props)) {
           this.hidden = false;
           return this.renderEditable(props, previewed);
+        }
+
+        // 3.101: a field action turned with a switch draws the value as one.
+        if (this.fieldSwitch(props)) {
+          this.hidden = false;
+          return this.renderSwitch(props);
         }
 
         // 3.71: while the sources of the value are in conflict there is no one value.
@@ -10486,12 +10659,33 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
   // --- A11y-hardened basic inputs --------------------------------------------
 
+  /** 3.101: a line of help beside a label: an info mark whose tooltip it is. */
+  function renderHelpMark(help) {
+    const text = str(help);
+    if (!text) return nothing;
+    return html`<span class="am-help-mark" data-a2ui-help role="img" tabindex="0" title=${text} aria-label=${text}
+      >ⓘ</span
+    >`;
+  }
+
+  /** 3.101: a label with its help mark after it, or the label alone when it has none. */
+  function withHelp(label, help) {
+    if (!str(help)) return label;
+    return html`<span class="label-line">${label}${renderHelpMark(help)}</span>`;
+  }
+
+  /** 3.101: the counter's words for a screen reader: `%{count}` and `%{max}` filled in. */
+  function counterWords(label, count, max) {
+    const words = str(label) || "%{count} / %{max}";
+    return words.replaceAll("%{count}", String(count)).replaceAll("%{max}", String(max));
+  }
+
   function defineTextField() {
     const tag = INPUT_OVERRIDE_TAGS.TextField;
     if (customElements.get(tag)) return;
 
     class AshAdminTextField extends A2uiLitElement {
-      static styles = [shared, inputBaseStyles];
+      static styles = [shared, content, inputBaseStyles];
 
       createController() {
         return new A2uiController(this, basicInputApi("TextField"));
@@ -10522,19 +10716,25 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (props.variant === "number") type = "number";
         if (props.variant === "obscured") type = "password";
 
+        // 3.101: a character limit: the browser takes no more, and a
+        // counter under the input says how many are used of it.
+        const max = Number.isInteger(props.maxLength) && props.maxLength > 0 ? props.maxLength : null;
+        const counterId = `${inputId}-counter`;
+        const count = String(props.value ?? "").length;
+        const described = [invalid ? errorId : "", max ? counterId : ""].filter(Boolean).join(" ");
+
         return html`
           <div class="field">
-            ${props.label
-              ? html`<label class="field-label" for=${inputId}>${props.label}</label>`
-              : nothing}
+            ${props.label ? withHelp(html`<label class="field-label" for=${inputId}>${props.label}</label>`, props.help) : nothing}
             ${props.variant === "longText"
               ? html`<textarea
                   id=${inputId}
                   class="control"
                   placeholder=${props.placeholder ? str(props.placeholder) : nothing}
+                  maxlength=${max ?? nothing}
                   .value=${props.value ?? ""}
                   aria-invalid=${invalid ? "true" : "false"}
-                  aria-describedby=${invalid ? errorId : ""}
+                  aria-describedby=${described}
                   @input=${(event) => props.setValue?.(event.target.value)}
                 ></textarea>`
               : html`<input
@@ -10542,12 +10742,19 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                   class="control"
                   type=${type}
                   placeholder=${props.placeholder ? str(props.placeholder) : nothing}
+                  maxlength=${max ?? nothing}
                   .value=${props.value ?? ""}
                   aria-invalid=${invalid ? "true" : "false"}
-                  aria-describedby=${invalid ? errorId : ""}
+                  aria-describedby=${described}
                   @input=${(event) => props.setValue?.(event.target.value)}
                 />`}
             ${invalid ? html`<div class="error" id=${errorId}>${errors[0]}</div>` : nothing}
+            ${max
+              ? html`<div class="counter" id=${counterId} data-a2ui-counter ?data-full=${count >= max}>
+                  <span aria-hidden="true">${count} / ${max}</span
+                  ><span class="sr-only">${counterWords(props.counterLabel, count, max)}</span>
+                </div>`
+              : nothing}
           </div>
         `;
       }
@@ -10561,7 +10768,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     if (customElements.get(tag)) return;
 
     class AshAdminCheckBox extends A2uiLitElement {
-      static styles = [shared, inputBaseStyles];
+      static styles = [shared, content, inputBaseStyles, switchStyles];
 
       createController() {
         return new A2uiController(this, basicInputApi("CheckBox"));
@@ -10588,19 +10795,26 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const errors = fieldErrors(props, this._amErrText);
         const invalid = errors.length > 0;
 
+        // 3.101: drawn as a switch: the same checkbox, role="switch".
+        const isSwitch = props.variant === "switch";
+
+        const box = html`<label class=${isSwitch ? "switch-line" : "choice"} for=${inputId}>
+          <input
+            id=${inputId}
+            type="checkbox"
+            class=${isSwitch ? "switch" : nothing}
+            role=${isSwitch ? "switch" : nothing}
+            .checked=${props.value === true}
+            aria-invalid=${invalid ? "true" : "false"}
+            aria-describedby=${invalid ? errorId : ""}
+            @change=${(event) => props.setValue?.(event.target.checked)}
+          />
+          ${props.label}
+        </label>`;
+
         return html`
           <div class="field">
-            <label class="choice" for=${inputId}>
-              <input
-                id=${inputId}
-                type="checkbox"
-                .checked=${props.value === true}
-                aria-invalid=${invalid ? "true" : "false"}
-                aria-describedby=${invalid ? errorId : ""}
-                @change=${(event) => props.setValue?.(event.target.checked)}
-              />
-              ${props.label}
-            </label>
+            ${withHelp(box, props.help)}
             ${invalid ? html`<div class="error" id=${errorId}>${errors[0]}</div>` : nothing}
           </div>
         `;

@@ -316,7 +316,14 @@ defmodule AshA2ui.ResolvedView do
   @type prompt_field :: %{
           name: atom,
           label: String.t(),
-          widget: :select | :choice_picker | :check_box | :date_time_input | :text_field,
+          widget:
+            :select
+            | :choice_picker
+            | :check_box
+            | :switch
+            | :date_time_input
+            | :text_field
+            | :text_area,
           choices: [{atom | String.t(), String.t()}],
           select: select | nil,
           numeric?: boolean,
@@ -1028,8 +1035,9 @@ defmodule AshA2ui.ResolvedView do
   the page header's `_header_action_<name>` offers when the header reads
   that context (`AshA2ui.PageHeader.data/3`), those of the pinned acts
   (`AshA2ui.PinnedActs.data/3`), what refuses the actions that they run
-  (`AshA2ui.Refusal.data/3`), and each review summary of
-  that context (`AshA2ui.ReviewSummary.data/4`). `opts` carries the read's
+  (`AshA2ui.Refusal.data/3`), each review summary of
+  that context (`AshA2ui.ReviewSummary.data/4`), and whether each switch of
+  its cards may be turned (`AshA2ui.Switch.data/4`). `opts` carries the read's
   `:actor` and `:tenant`. Shared by the initial render and every refresh of
   `/detail/<context>`.
   """
@@ -1057,6 +1065,7 @@ defmodule AshA2ui.ResolvedView do
     |> Map.merge(AshA2ui.Refusal.data(refusals, record, view.l10n))
     |> Map.merge(AshA2ui.ReviewSummary.data(view, context, record, opts))
     |> Map.merge(record_name_data(view, context, record))
+    |> Map.merge(AshA2ui.Switch.data(view, context, record, opts))
   end
 
   @doc """
@@ -2658,7 +2667,7 @@ defmodule AshA2ui.ResolvedView do
     |> Enum.concat(Map.keys(declared))
     |> Enum.uniq()
     |> Map.new(fn name ->
-      field = declared[name] || %AshA2ui.Field{name: name, label: argument_label(arguments, name)}
+      field = declared[name] || argument_field(arguments, name)
 
       default_widget =
         if name in select_names do
@@ -2676,10 +2685,21 @@ defmodule AshA2ui.ResolvedView do
     end)
   end
 
-  defp argument_label(arguments, name) do
+  # A field no `field` entity declares: an action argument's `argument`
+  # entity lends it its label, and (catalog 3.101) how a form draws it.
+  defp argument_field(arguments, name) do
     case arguments do
-      %{^name => %AshA2ui.Argument{label: label}} -> label
-      _undeclared -> nil
+      %{^name => %AshA2ui.Argument{} = argument} ->
+        %AshA2ui.Field{
+          name: name,
+          label: argument.label,
+          widget: argument.widget,
+          max_length: argument.max_length,
+          help: argument.help
+        }
+
+      _undeclared ->
+        %AshA2ui.Field{name: name}
     end
   end
 

@@ -67,3 +67,34 @@ export const Typing = {
 };
 
 export const Narrow = {args: LongText.args, parameters: {width: 360}};
+
+/** 3.101: long text with a character limit: a counter under it, and no more than the limit can be typed. */
+export const WithLimit = {
+  args: {
+    label: "Message (optional)",
+    value: at("/form/message"),
+    variant: "longText",
+    placeholder: "Type a message for the signer…",
+    maxLength: 500,
+    counterLabel: "%{count} of %{max} characters",
+    help: "The signer reads it in the email that asks them to sign.",
+  },
+  parameters: {data: form({message: ""})},
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const area = await find(surface, "textarea");
+    await expect(area).toHaveAttribute("maxlength", "500");
+    await userEvent.type(area, "Please sign by Friday.");
+    const counter = await find(surface, "[data-a2ui-counter]");
+    await expect(counter).toHaveTextContent("22 / 500");
+    await expect(surface.surface.dataModel.get("/form/message")).toBe("Please sign by Friday.");
+  },
+};
+
+/** 3.101: at the limit the counter stands out. */
+export const AtLimit = {
+  args: {...WithLimit.args, help: undefined, value: at("/form/message")},
+  parameters: {data: form({message: "x".repeat(500)})},
+};
+
+export const NarrowWithLimit = {args: WithLimit.args, parameters: {data: form({message: ""}), width: 360}};

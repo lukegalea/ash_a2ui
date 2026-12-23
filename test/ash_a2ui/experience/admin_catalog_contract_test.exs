@@ -44,6 +44,16 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
   defp contract(catalog), do: catalog["metadata"]["extensions"]["ash_a2ui"]
   defp changelog(catalog), do: contract(catalog)["changelog"]
 
+  # The optional props the admin catalog adds to a basic kind it draws itself.
+  @admin_props %{"TextField" => ~w(maxLength counterLabel help), "CheckBox" => ~w(variant help)}
+
+  defp without_admin_props(%{"allOf" => [checkable, own]} = definition, kind) do
+    props = Map.drop(own["properties"], Map.get(@admin_props, kind, []))
+    %{definition | "allOf" => [checkable, %{own | "properties" => props}]}
+  end
+
+  defp without_admin_props(definition, _kind), do: definition
+
   @tag ac: "A2UI-101B/AC-1"
   test "catalog declares the full component vocabulary" do
     assert {:ok, catalog} =
@@ -221,8 +231,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.99.0"
-    assert Experience.admin_catalog_version() == "3.99.0"
+    assert contract(catalog)["version"] == "3.101.0"
+    assert Experience.admin_catalog_version() == "3.101.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -232,9 +242,12 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
     # each is the basic catalog's definition, verbatim (a catalog may not
     # $ref into another one, so the definition is a copy), with the leaf
-    # $defs it refers to
+    # $defs it refers to, and only the optional props the admin catalog adds
+    # to it (3.101)
     for kind <- owned do
-      assert catalog["components"][kind] == basic["components"][kind], kind
+      assert without_admin_props(catalog["components"][kind], kind) == basic["components"][kind],
+             kind
+
       assert %{"$ref" => "#/components/" <> kind} in catalog["$defs"]["anyComponent"]["oneOf"]
     end
 
@@ -246,7 +259,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.99.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.101.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -393,6 +406,29 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
     purposes = catalog["components"]["splitView"]["properties"]["columns"]["description"]
     for purpose <- AshA2ui.Layout.purposes(), do: assert(purposes =~ to_string(purpose))
+  end
+
+  test "catalog 3.101 is long text with a character limit, and a boolean drawn as a switch" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.101.0"] =~ "Additive"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    [_checkable, text] = catalog["components"]["TextField"]["allOf"]
+    assert text["properties"]["maxLength"]["type"] == "integer"
+    assert text["properties"]["counterLabel"]["type"] == "string"
+    assert text["properties"]["help"]["type"] == "string"
+    assert text["required"] == ~w(component label value)
+
+    [_checkable, check] = catalog["components"]["CheckBox"]["allOf"]
+    assert check["properties"]["variant"]["enum"] == ~w(checkBox switch)
+    assert check["properties"]["help"]["type"] == "string"
+    assert check["required"] == ~w(component label value)
+
+    field = catalog["components"]["fieldDisplay"]
+    assert field["properties"]["switch"]["type"] == "boolean"
+    assert field["properties"]["help"]["type"] == "string"
+    refute "switch" in field["required"]
   end
 
   test "catalog 3.99 is a failed submit's own words on the check, with no component or prop changed" do

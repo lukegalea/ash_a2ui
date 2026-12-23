@@ -70,3 +70,4 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0061](0061-presets-are-tabs-with-their-counts.md) | A query's presets are tabs, each with its count | proposed |
 | [0062](0062-an-act-asks-for-what-it-needs.md) | An act asks for what it needs before it is run | proposed |
 | [0063](0063-a-table-is-named-after-its-preset.md) | A table is named after the preset it shows | proposed |
+| [0065](0065-a-switch-acts-when-it-is-turned.md) | A switch on a card acts when it is turned; a form's text input may say its limit | proposed |

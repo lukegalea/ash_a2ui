@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.99.0",
+        "version": "3.101.0",
         "changelog": {
+          "3.101.0": "Additive: long text with a character limit, and a boolean drawn as a switch. TextField gains maxLength (the most characters it takes: the renderer stops the input there and draws a counter, \"120 / 500\"), counterLabel (the counter's words for a screen reader) and help (an info mark beside the label). CheckBox gains variant (switch draws it as a switch) and help. fieldDisplay gains switch (its field action turned with a switch drawing the value, which sends the action with value added to its context; actionVisible then binds whether the actor may turn it, /detail/<context>/_switch_<field>) and help. The basic kinds keep their basic definitions and add only these optional props, sent only under the admin catalog. Each is sent only when the surface declares it (widget :text_area or :switch, max_length, help), so every other payload is unchanged, except that an action argument's help, which a form drew only for files, is now the help of its form input. A renderer that ignores them draws a check box and an input without a limit, and the action still refuses what it must. The catalogId is unchanged.",
           "3.99.0": "Additive: editableDocument's check gains an optional failedMessage, the failure's own words when its submit fails for no value's error and every field-less message was written for the person to read (not a Forbidden, not an internal error). The submitFailed dialog shows it in place of its body; absent, the body as before. No component or prop changed; the catalogId is unchanged.",
           "3.98.0": "Additive, server-side only: a save_bar's saved_message_when chooses the outcome message after a save by the bar's record as saved (the first field: message pair whose boolean field is true on the record read again after the commit, else saved_message). The pairs' fields are read with the bar's record into /detail/<context>, like show_always. No component or prop changed, so every payload of a bar without the option is unchanged and a renderer needs no change. The catalogId is unchanged.",
           "3.97.0": "Additive: presetLabel on dataGrid, an optional DynamicString bound to the query state's tableLabel (/query/tableLabel, or /query/<table>/tableLabel): the name the selected preset gives the table (a preset's table_label). The renderer names the table (its accessible name, and a scrolling frame's) by presetLabel when it resolves to a non-empty string, and by label otherwise, so the name follows the chosen preset and a preset without a name keeps the table's own. label is unchanged, a literal. Sent only for a query whose presets declare table_label, so every other payload is unchanged. A renderer that does not know it names the table by label, as before. The catalogId is unchanged.",
@@ -1700,8 +1701,10 @@
         },
         "actionVisible": {
           "$ref": "common_types.json#/$defs/DataBinding",
-          "description": "Optional (3.2): binding to whether the record offers the field's action (/detail/<context>/_action_<field>, a boolean). The button shows only while it is true; the server re-checks every call."
+          "description": "Optional (3.2): binding to whether the record offers the field's action (/detail/<context>/_action_<field>, a boolean). The button shows only while it is true; the server re-checks every call. With switch (3.101) it binds /detail/<context>/_switch_<field>, whether the actor may turn it, and the switch is drawn disabled while it is not true."
         },
+        "switch": {"type": "boolean", "description": "3.101, optional: the field's action is turned with a switch drawing the value (a checkbox with role=\"switch\", checked while the value is true), in place of its button. Turning it sends the action's envelope with value, the boolean it was turned to, added to its context. While the call is in flight the switch shows that value and takes no other turn; once it settles it draws the bound value again, the record as read again after a success and as it was after a failure (the surface's feedback says why). The renderer never writes the value itself. Sent only for a field with widget :switch and a field_action."},
+        "help": {"type": "string", "description": "3.101, optional: a line of help about the field, drawn as an info mark after its label whose tooltip and accessible name it is. Translated."},
         "review": {
           "$ref": "common_types.json#/$defs/DataBinding",
           "description": "Optional (3.1): binding to a review field's review (/detail/<context>/_review_<field>), an object {state, stateLabel, page?, pageLabel?, href?, quote?} or null: state is pending (filled in automatically, not checked yet), reviewed (a person checked it), missing (looked for, not found) or (3.95) placed (written into the document by the application: drawn neutral, no review action, never counted), stateLabel the state in words (translated), page the source page the value came from (from 1), pageLabel its tag (translated), href an address opening the source at that place and quote the words the value was read from. When present a pending value is highlighted and the state is written out, not only coloured, beside the page tag (a link when href is present). From 3.4 it may carry boxes ([{page, x, y, width, height}], fractions of the page): where the value sits in a documentPane's document; its href then opens the pane there."
@@ -3061,7 +3064,10 @@
             },
             "weight": {
               "$ref": "#/$defs/Weight"
-            }
+            },
+            "maxLength": {"type": "integer", "minimum": 1, "description": "3.101, optional (admin only): the most characters the input takes. The renderer takes no more (maxlength) and draws a counter under the input, the characters used and the limit (\"120 / 500\"), which the input names as its description. The action stays the rule. Sent for a field or argument with a max_length, and for a longText one whose attribute or argument has a max_length constraint."},
+            "counterLabel": {"type": "string", "description": "3.101, optional (admin only), with maxLength: the counter's words for a screen reader, with %{count} and %{max} for the renderer to fill in (\"%{count} of %{max} characters\"). Translated."},
+            "help": {"type": "string", "description": "3.101, optional (admin only): a line of help about the value (the field's help, or its argument's), drawn as an info mark beside the label whose tooltip and accessible name it is. Translated."}
           },
           "required": [
             "component",
@@ -3093,7 +3099,9 @@
             },
             "weight": {
               "$ref": "#/$defs/Weight"
-            }
+            },
+            "variant": {"type": "string", "enum": ["checkBox", "switch"], "description": "3.101, optional (admin only): switch draws the box as a switch (a checkbox with role=\"switch\"), for a field or argument with widget :switch. Bound and sent as the check box is. Absent, checkBox."},
+            "help": {"type": "string", "description": "3.101, optional (admin only): a line of help about the value (the field's help, or its argument's), drawn as an info mark beside the label whose tooltip and accessible name it is. Translated."}
           },
           "required": [
             "component",

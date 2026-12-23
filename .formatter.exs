@@ -205,6 +205,7 @@ spark_locals_without_parens = [
   mark_words: 1,
   max_file_size: 1,
   max_files: 1,
+  max_length: 1,
   max_page_size: 1,
   message: 1,
   message_link: 0,

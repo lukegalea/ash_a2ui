@@ -54,6 +54,15 @@ msgstr ""
 msgid "1 to check"
 msgstr ""
 
+#: test/support/bulletin.ex:99
+msgid "A note for the subscribers"
+msgstr ""
+
+#: test/support/bulletin.ex:146
+#: test/support/bulletin.ex:99
+msgid "A reminder goes out every 3 days until it is answered."
+msgstr ""
+
 #: test/support/host_word.ex:143
 #: test/support/host_word.ex:222
 msgid "Account"
@@ -463,6 +472,10 @@ msgstr ""
 #: test/support/sort_only_ui.ex:1
 #: test/support/tabbed_presets_ui.ex:1
 msgid "Bulk task"
+msgstr ""
+
+#: test/support/bulletin.ex:146
+msgid "Bulletin"
 msgstr ""
 
 #: test/support/marked_matrix.ex:217
@@ -1207,6 +1220,10 @@ msgstr ""
 msgid "Due {date}"
 msgstr ""
 
+#: test/support/bulletin.ex:99
+msgid "Each subscriber gets an email."
+msgstr ""
+
 #: test/support/headed_visits_ui.ex:1
 msgid "Each visit for this owner. Details come from the latest."
 msgstr ""
@@ -1877,6 +1894,10 @@ msgctxt "enum:Elixir.AshA2ui.Test.Severity"
 msgid "Medium"
 msgstr ""
 
+#: test/support/bulletin.ex:99
+msgid "Message (optional)"
+msgstr ""
+
 #: test/support/metered_budget.ex:66
 msgid "Metered budget"
 msgstr ""
@@ -2080,6 +2101,7 @@ msgstr ""
 
 #: test/support/adoption.ex:243
 #: test/support/adoption.ex:356
+#: test/support/bulletin.ex:99
 #: test/support/docket.ex:57
 #: test/support/finding_fields_ui.ex:1
 #: test/support/grouped_bulk_tasks_ui.ex:1
@@ -2148,6 +2170,10 @@ msgstr ""
 
 #: test/support/agreement_document_ui.ex:75
 msgid "Notice period"
+msgstr ""
+
+#: test/support/bulletin.ex:99
+msgid "Notify"
 msgstr ""
 
 #: test/support/diagram_flow.ex:138
@@ -2454,6 +2480,7 @@ msgstr ""
 msgid "Person name"
 msgstr ""
 
+#: test/support/bulletin.ex:146
 #: test/support/manifest_note.ex:1
 msgid "Pinned"
 msgstr ""
@@ -2740,6 +2767,11 @@ msgstr ""
 
 #: test/support/grouped_bulk_tasks_ui.ex:1
 msgid "Remark"
+msgstr ""
+
+#: test/support/bulletin.ex:146
+#: test/support/bulletin.ex:99
+msgid "Remind every 3 days"
 msgstr ""
 
 #: test/support/parcel.ex:229
@@ -3121,6 +3153,10 @@ msgstr ""
 
 #: test/support/work_order_document.ex:152
 msgid "Service id"
+msgstr ""
+
+#: test/support/bulletin.ex:146
+msgid "Settings"
 msgstr ""
 
 #: test/support/board_task_ui.ex:110
@@ -3628,6 +3664,8 @@ msgstr ""
 #: test/support/bulk_cards_ui.ex:1
 #: test/support/bulk_presets_ui.ex:1
 #: test/support/bulk_tasks_ui.ex:1
+#: test/support/bulletin.ex:146
+#: test/support/bulletin.ex:99
 #: test/support/calendar_event.ex:121
 #: test/support/calendar_event.ex:151
 #: test/support/calendar_event.ex:180

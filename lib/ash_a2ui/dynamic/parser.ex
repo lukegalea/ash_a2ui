@@ -40,7 +40,7 @@ defmodule AshA2ui.Dynamic.Parser do
 
   # Every widget the encoder renders / format it applies. Arbitrary atoms
   # would silently fall back to TextField — reject them loudly instead.
-  @widgets ~w(text_field check_box choice_picker date_time_input)
+  @widgets ~w(text_field text_area check_box switch choice_picker date_time_input)
   @formats ~w(date)
   # Read from the value's own `<field>_<option>`; see own_mark/4.
   @own [:mark, :evidence, :assurance, :disagreement]
@@ -1116,6 +1116,8 @@ defmodule AshA2ui.Dynamic.Parser do
     "field_action" => :field_action,
     "field_action_visible" => :field_action_visible,
     "note" => :note,
+    "help" => :help,
+    "max_length" => {:max_length, {:integer, 1..100_000}},
     "hide_label" => :hide_label,
     "empty_text" => :empty_text,
     "badge_text" => :badge_text,

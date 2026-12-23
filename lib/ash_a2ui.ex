@@ -10,6 +10,14 @@ defmodule AshA2ui do
         label "Provider Name"
         widget :text_field
       end
+      """,
+      """
+      field :reminders_enabled do
+        label "Remind every 3 days"
+        help "A reminder goes out every 3 days until it is answered."
+        widget :switch
+        field_action :set_reminders
+      end
       """
     ],
     target: AshA2ui.Field,
@@ -37,8 +45,42 @@ defmodule AshA2ui do
       ],
       widget: [
         type: :atom,
-        doc:
-          "Widget override (e.g. `:text_field`, `:check_box`, `:choice_picker`, `:date_time_input`). Defaults via `AshA2ui.TypeMapper`; a form field over a file argument defaults to `:file_upload` (see `AshA2ui.Upload`)."
+        doc: """
+        Widget override (e.g. `:text_field`, `:check_box`, `:choice_picker`,
+        `:date_time_input`). Defaults via `AshA2ui.TypeMapper`; a form field
+        over a file argument defaults to `:file_upload` (see `AshA2ui.Upload`).
+
+        `:text_area` draws a text value as a multiline input (the basic
+        `TextField`'s `longText` variant); with a `max_length` (declared, or
+        the attribute's own `max_length` constraint) the admin catalog shows
+        how many characters are used of it and stops the input there (3.101).
+
+        `:switch` draws a boolean as a switch instead of a check box (admin
+        catalog 3.101: `CheckBox` with `variant: "switch"`; the basic catalog
+        draws its check box). On a `:detail` card, a switch with a
+        `field_action` runs that action as soon as it is turned (see
+        `field_action`).
+        """
+      ],
+      max_length: [
+        type: :pos_integer,
+        doc: """
+        The most characters a form's text input takes (admin catalog 3.101):
+        the input shows how many are used of it ("120 / 500") and takes no
+        more. A `:text_area` without one uses the attribute's `max_length`
+        constraint, when it has one. Only on a `:text_field` or `:text_area`,
+        and never above that constraint. The browser stops the typing; the
+        action stays the rule, and its errors land on the field.
+        """
+      ],
+      help: [
+        type: :string,
+        doc: """
+        A line of help about the value, drawn by the admin catalog as an info
+        mark beside the field's label whose tooltip is the text (3.101): on a
+        form's input, and on a `:detail` card. Translated in the metadata
+        domain.
+        """
       ],
       order: [
         type: :non_neg_integer,
@@ -456,6 +498,16 @@ defmodule AshA2ui do
         button is per item: the action runs for the item the person chose,
         its key as the `:item` argument, and only while the record offers
         it and the item does (see `pairs`).
+
+        A boolean field drawn as a `:switch` on a `:detail` card is the
+        action's control instead of a button (3.101): turning it runs the
+        action at once, with the value the person chose as the field's input
+        (the action accepts the attribute, or takes an argument of its name).
+        The switch is drawn disabled while the record does not offer the
+        action or `Ash.can?/3` says the actor may not run it with that value.
+        A failure is said in the surface's feedback and the switch shows the
+        stored value again; after a success it shows the record as read again.
+        Not on a table.
         """
       ],
       field_action_visible: [
@@ -559,7 +611,9 @@ defmodule AshA2ui do
       doc: """
       A line of help about the value. An editable document's value and
       rows column header show it as their tooltip; a form's upload field
-      shows it under its drop zone. Translated in the metadata domain.
+      shows it under its drop zone, and any other form input (admin catalog
+      3.101) as the tooltip of an info mark beside its label. Translated in
+      the metadata domain.
       """
     ],
     placeholder: [
@@ -620,6 +674,13 @@ defmodule AshA2ui do
       end
       """,
       """
+      argument :message do
+        label "Message (optional)"
+        widget :text_area
+        max_length 500
+      end
+      """,
+      """
       argument :lines do
         column :site_id, label: "Site"
         column :unit_price, label: "Price", placeholder: "0.00"
@@ -648,6 +709,25 @@ defmodule AshA2ui do
       ] ++
         @argument_texts ++
         [
+          widget: [
+            type: {:one_of, [:text_field, :text_area, :check_box, :switch]},
+            doc: """
+            How a form draws the argument (admin catalog 3.101), as a
+            field's `widget` does: `:text_area` a multiline input for a
+            string, `:switch` a switch for a boolean (`:text_field` and
+            `:check_box` the plain ones). Without one a form draws a text
+            input.
+            """
+          ],
+          max_length: [
+            type: :pos_integer,
+            doc: """
+            The most characters a form's text input for the argument takes,
+            as a field's `max_length` (admin catalog 3.101). A `:text_area`
+            without one uses the argument's `max_length` constraint, when
+            it has one.
+            """
+          ],
           accept: [
             type: {:list, :string},
             doc: """
@@ -6157,6 +6237,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyContexts,
     AshA2ui.Verifiers.VerifyFields,
     AshA2ui.Verifiers.VerifyArguments,
+    AshA2ui.Verifiers.VerifyInputs,
     AshA2ui.Verifiers.VerifyActions,
     AshA2ui.Verifiers.VerifyActionFeedback,
     AshA2ui.Verifiers.VerifyQueries,

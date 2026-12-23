@@ -125,8 +125,8 @@ defmodule AshA2ui.Manifest do
   whose conditions match no row renders no button anywhere.
 
   A **prompt field**'s `widget` is the input the prompt renders
-  (`:text_field`, `:choice_picker`, `:check_box`, `:date_time_input`, or
-  `:select` for a relationship); `options` lists `%{value:, label:}` for a
+  (`:text_field`, `:text_area`, `:choice_picker`, `:check_box`, `:switch`,
+  `:date_time_input`, or `:select` for a relationship); `options` lists `%{value:, label:}` for a
   `:choice_picker` and is `nil` otherwise (a `:select` loads its options
   for the actor at runtime, from `relationship`). `required` is true when
   the action refuses an empty value.
@@ -415,7 +415,14 @@ defmodule AshA2ui.Manifest do
           name: atom,
           label: String.t(),
           type: module,
-          widget: :text_field | :choice_picker | :check_box | :date_time_input | :select,
+          widget:
+            :text_field
+            | :text_area
+            | :choice_picker
+            | :check_box
+            | :switch
+            | :date_time_input
+            | :select,
           required: boolean,
           options: [%{value: String.t(), label: String.t()}] | nil,
           relationship: %{destination: module, option_value: atom, option_label: atom} | nil,
@@ -486,8 +493,10 @@ defmodule AshA2ui.Manifest do
           type: module | nil,
           widget:
             :text_field
+            | :text_area
             | :choice_picker
             | :check_box
+            | :switch
             | :date_time_input
             | :file_upload
             | :select,

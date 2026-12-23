@@ -8,6 +8,33 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: long text with a character limit, and a boolean drawn as a switch (admin catalog 3.101.0)
+
+- `widget :text_area` draws a form field as a multiline input (the basic `TextField`'s `longText` variant).
+  `max_length` (on `field` and on `argument`) is the most characters a form's text input takes; a `:text_area`
+  without one takes the attribute's or argument's `max_length` constraint. The admin `TextField` shows a counter
+  ("120 / 500") and the browser takes no more; the action stays the rule. See `AshA2ui.LongText`.
+- `widget :switch` draws a boolean as a switch instead of a check box. On a form it is the admin `CheckBox` with
+  `variant: "switch"`. On a `:detail` card a `:switch` with a `field_action` is the action's control in place of its
+  button: turning it sends `field_action` with `"value"`, the server runs the action on the record read again with the
+  value as the field's input, and the card's record is sent again. It is disabled while the record does not offer the
+  action, the surface is pinned to another moment, or `Ash.can?/3` refuses the actor; a failure is said in the feedback
+  and the switch shows the stored value again. See `AshA2ui.Switch` and ADR 0065.
+- `help` on `field` is a line of help drawn as an info mark beside the label, on a form's input and on a card. An
+  argument's `help` is now its form input's too (it was drawn only for files).
+- `argument` gains `widget` (`:text_field`, `:text_area`, `:check_box`, `:switch`) and `max_length`.
+- The verifier refuses a `:switch` that is not a boolean, a switch whose action does not take its value, a switch with
+  an action in a table, a `:text_area` that is not a string, `max_length` on a non-text input, and a `max_length` above
+  the constraint.
+- Admin catalog 3.101.0 adds the optional `maxLength`, `counterLabel` and `help` to `TextField`, `variant` and `help`
+  to `CheckBox`, and `switch` and `help` to `fieldDisplay`. Each is sent only when declared, so every other payload is
+  unchanged. Dynamic specs carry the new widgets, `help` and `max_length`.
+
+### Fixed: a field action's button stops being busy when its call is answered
+
+- The admin `fieldDisplay` had no `surface`, so the busy state of its field action's button never settled after the
+  first press. It reads its surface as the other elements do.
+
 ### Added: a failed submit's dialog says why (admin catalog 3.99.0)
 
 - When an editable document's submit fails for no value's error and every field-less message

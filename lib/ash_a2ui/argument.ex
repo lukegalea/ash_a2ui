@@ -12,7 +12,8 @@ defmodule AshA2ui.Argument do
 
   An `Ash.Type.File` argument (or a list of them) drawn as a form field
   takes files; `accept`, `max_file_size` and `max_files` are its limits
-  (see `AshA2ui.Upload`).
+  (see `AshA2ui.Upload`). `widget` and `max_length` say how a form draws
+  any other argument, as a field's do (admin catalog 3.101).
   """
 
   defstruct [
@@ -20,6 +21,8 @@ defmodule AshA2ui.Argument do
     :label,
     :help,
     :placeholder,
+    :widget,
+    :max_length,
     :accept,
     :max_file_size,
     :max_files,
@@ -32,6 +35,8 @@ defmodule AshA2ui.Argument do
           label: String.t() | nil,
           help: String.t() | nil,
           placeholder: String.t() | nil,
+          widget: :text_field | :text_area | :check_box | :switch | nil,
+          max_length: pos_integer | nil,
           accept: [String.t()] | nil,
           max_file_size: pos_integer | nil,
           max_files: pos_integer | nil,

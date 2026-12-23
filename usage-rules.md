@@ -284,6 +284,17 @@ end
   every entry is client-reachable (`ash_a2ui:queries`).
 - Trust the type→widget mapping first (`AshA2ui.TypeMapper`); override with
   `widget` only when the default is wrong for the specific field.
+- A message or other long text is `widget :text_area`; give it
+  `max_length` (or let the attribute's `max_length` constraint be its
+  limit) and the admin catalog shows a counter and stops the typing there
+  (3.101, `AshA2ui.LongText`). A boolean that turns something on or off is
+  `widget :switch`, with `help` for the line its info mark shows. On a
+  `:detail` card a `:switch` with a `field_action` runs that action as soon
+  as it is turned, with the value, and is disabled for an actor
+  `Ash.can?/3` refuses (`AshA2ui.Switch`): use it for a single setting of
+  the record, and an editable card with a save bar for changes saved
+  together. Declare these instead of a host-drawn counter, switch or
+  tooltip.
 - **Verifier errors are your friend.** Referenced fields and actions are
   checked at compile time; if compilation fails, fix the declaration — do
   not work around it with runtime indirection. A verifier failure means the
