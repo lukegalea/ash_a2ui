@@ -7,8 +7,8 @@ defmodule AshA2ui.Gettext do
   write it to `priv/gettext/ash_a2ui.pot`, the template shipped in the
   package (the same convention as `Ash.Gettext.error_message/1`). Hosts copy
   that template with `mix ash_a2ui.gen.gettext` and translate it with
-  ordinary Gettext tooling; see the "Localizing ash_a2ui" section of the
-  README.
+  ordinary Gettext tooling; see
+  "Localizing ash_a2ui" (`documentation/topics/localization.md`).
 
   Only a string literal is extracted. Placeholders use Gettext's `%{key}`
   form, and the bindings are passed when the message is translated

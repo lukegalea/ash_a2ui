@@ -17,29 +17,20 @@ Ash, start with
 
 ## Step 1: Install
 
-With [igniter](https://hexdocs.pm/igniter):
-
-```bash
-mix igniter.install ash_a2ui
-```
-
-This adds the dependency and configures your `.formatter.exs` (adds
-`:ash_a2ui` to `import_deps` and ensures the `Spark.Formatter` plugin), so
-`mix format` understands the DSL.
-
-Manual alternative — add to `mix.exs`:
+The package is not on Hex, so add it from its repository in `mix.exs`. It needs Elixir 1.20 or later:
 
 ```elixir
 def deps do
   [
-    {:ash_a2ui, "~> 0.1"},
+    {:ash_a2ui, github: "lukegalea/ash_a2ui"},
     # required for the LiveView transport used in this tutorial:
     {:phoenix_live_view, "~> 1.0"}
   ]
 end
 ```
 
-and to `.formatter.exs`:
+After `mix deps.get`, `mix ash_a2ui.install` (it needs [igniter](https://hexdocs.pm/igniter)) configures your
+formatter for you. By hand, add to `.formatter.exs`:
 
 ```elixir
 [

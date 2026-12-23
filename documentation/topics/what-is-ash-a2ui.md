@@ -82,8 +82,8 @@ See [Rendering Clients](rendering-clients.md) for both in detail.
   conformance suite; see [The A2UI 1.0 wire contract](a2ui-1-0.md).
 
 Everything else (overrides, custom catalogs, non-LiveView streaming
-transports…) is deliberately roadmap — see the
-[README](../../README.md) for the list.
+transports…) is deliberately roadmap — see
+[Coverage and roadmap](coverage-and-roadmap.md) for the list.
 
 ## When it pays off — and when it doesn't
 
@@ -125,8 +125,8 @@ The reference proof-of-concept replaces a hand-written admin LiveView
 (master–detail list, create/edit form, row action, flash feedback) weighing
 **437 lines** (179 LiveView + 258 HEEx) with an `a2ui` block plus a thin
 LiveView shell: **92 lines** (38 standalone UI module + 35 LiveView + 19
-JSON controller, moduledocs included; see the coverage matrix in the
-[README](../../README.md)).
+JSON controller, moduledocs included; see
+[Coverage and roadmap](coverage-and-roadmap.md)).
 
 One parity gap surfaced in the POC: the row action returns a secret into the
 client data model (`/ui/feedback/result`), but no catalog component displays

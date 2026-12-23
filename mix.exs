@@ -4,7 +4,8 @@ defmodule AshA2ui.MixProject do
   @version "0.1.0"
 
   @description """
-  An Ash extension that generates A2UI (Agent to UI) 1.0 payloads from Ash resources.
+  Declare a screen for an Ash resource and serve it to any A2UI 1.0 renderer. Tables and forms run your Ash
+  actions under your policies.
   """
 
   def project do
@@ -98,6 +99,11 @@ defmodule AshA2ui.MixProject do
         {"README.md", title: "Home"},
         "documentation/tutorials/getting-started-with-ash-a2ui.md",
         "documentation/topics/what-is-ash-a2ui.md",
+        "documentation/topics/dsl-tour.md",
+        "documentation/topics/tours.md",
+        "documentation/topics/localization.md",
+        "documentation/topics/coverage-and-roadmap.md",
+        "documentation/topics/development.md",
         "documentation/topics/a2ui-1-0.md",
         "documentation/topics/rendering-clients.md",
         "documentation/topics/external-transports.md",

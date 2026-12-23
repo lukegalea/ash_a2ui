@@ -36,7 +36,7 @@
  * `driver({...defaults, ...options, steps})`. The defaults are the words
  * (buttons, progress) in the tour's locale (en, fr) and `showProgress`.
  *
- * Wiring (see the README, "Tours"): load the hook lazily from `hooks.js`
+ * Wiring (see documentation/topics/tours.md): load the hook lazily from `hooks.js`
  * (`AshA2uiTour`, event "a2ui:tour") and push the event from the LiveView that
  * handles the `helpArticle` `showMe` action:
  *
