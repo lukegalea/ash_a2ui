@@ -8,6 +8,16 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: a failed submit's dialog says why (admin catalog 3.99.0)
+
+- When an editable document's submit fails for no value's error and every field-less message
+  of the failure was written for the person to read (a refusal, an invalid change, a bare
+  string; not a Forbidden, not an internal error shown as "The action failed."), the server
+  writes those words to the document's check as `failedMessage`, and the `submit_failed`
+  dialog shows them in place of its `body`. Every other failure shows `body`, as before.
+- Admin catalog 3.99.0 adds the optional `failedMessage` to the check; no component or prop
+  changed. A renderer that ignores it shows `body`.
+
 ### Fixed: a Markdown list in a Text keeps its numbers and bullets
 
 The merged catalog's Text draws in the light DOM, so a host's Tailwind

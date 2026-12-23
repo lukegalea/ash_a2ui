@@ -47,7 +47,10 @@ learns what was made, so a host that opens the new record has to guess which one
    document: `%{title}`, the title block as it stands). When the outcome is an error that is
    not the values' (its code is not `VALIDATION_FAILED`), `submit_failed` opens a dialog with
    a retry (the same submit, confirmed as it was) and a way back; every value is kept. The
-   server already codes each outcome, so no new state crosses the wire.
+   server already codes each outcome, so no new state crosses the wire. (Catalog 3.99: when
+   every field-less message of the failure was written for the person to read, the server
+   adds them to the check, `failedMessage`, and the dialog shows them in place of its body,
+   which stays the text for every other failure.)
 7. **The generic feedback for the values' errors is the host's to word or leave out.**
    `validation_message` replaces "Validation failed. Please review the field errors." where
    the library would write it, which is only when every error lands on a value. `false`

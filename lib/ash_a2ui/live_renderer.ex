@@ -1404,17 +1404,26 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       before = socket.assigns[:ash_a2ui_document_state] || %{}
       socket = socket |> change.() |> sync_document_state()
       now = socket.assigns.ash_a2ui_document_state
-      surface_id = AshA2ui.ResolvedView.surface_id(config.ui)
 
+      # A `:ui` that is not a Spark module (a host's own surface id) has no
+      # panes, and no surface id to resolve: asking for one would crash.
       messages =
-        for pane <- AshA2ui.DocumentPane.panes(config.ui),
-            name = Atom.to_string(pane.name),
-            Map.get(now, name, false) != Map.get(before, name, false) do
-          AshA2ui.Encoder.update_data_model(
-            surface_id,
-            AshA2ui.DocumentPane.ui_path(pane) <> "/shown",
-            Map.get(now, name, false)
-          )
+        case AshA2ui.DocumentPane.panes(config.ui) do
+          [] ->
+            []
+
+          panes ->
+            surface_id = AshA2ui.ResolvedView.surface_id(config.ui)
+
+            for pane <- panes,
+                name = Atom.to_string(pane.name),
+                Map.get(now, name, false) != Map.get(before, name, false) do
+              AshA2ui.Encoder.update_data_model(
+                surface_id,
+                AshA2ui.DocumentPane.ui_path(pane) <> "/shown",
+                Map.get(now, name, false)
+              )
+            end
         end
 
       push_messages(socket, messages)

@@ -690,6 +690,31 @@ defmodule AshA2ui.EditableDocumentTest do
       assert feedback["message"] =~ "unreachable"
     end
 
+    # Catalog 3.99: words written for the person are the failed dialog's body.
+    test "a failure in words the person may read puts them on the check" do
+      assert {:error, messages} =
+               submit_on(AgreementStatesUI, put_text(draft(), "client", "Unreachable"))
+
+      assert write(messages, "/ui/document_check/agreement")["failedMessage"] ==
+               "the agreement service is unreachable."
+    end
+
+    test "an internal error, a forbidden one and the values' errors put no words on the check" do
+      for client <- ["Crashed", "Forbidden", "Refused"] do
+        assert {:error, messages} =
+                 submit_on(AgreementStatesUI, put_text(draft(), "client", client))
+
+        check = write(messages, "/ui/document_check/agreement")
+        refute Map.has_key?(check, "failedMessage"), client
+        refute inspect(messages) =~ "9,000"
+      end
+    end
+
+    test "a success puts no words on the check" do
+      assert {:ok, messages} = submit_on(AgreementStatesUI, draft())
+      refute Map.has_key?(write(messages, "/ui/document_check/agreement"), "failedMessage")
+    end
+
     test "errors that all land on values read the document's own feedback" do
       assert {:error, messages} =
                submit_on(AgreementStatesUI, put_text(draft(), "client", "Refused"))

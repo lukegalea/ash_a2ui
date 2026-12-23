@@ -6289,6 +6289,14 @@ defmodule AshA2ui.ActionHandler do
         do: check,
         else: document_errors(document, check, draft, field_errors(view.l10n, error))
 
+    # Catalog 3.99: a failure in words the person may read is the failed
+    # dialog's body; absent, the dialog keeps the declared one.
+    check =
+      case failure_words(view, error) do
+        nil -> check
+        words -> Map.put(check, "failedMessage", words)
+      end
+
     {:error,
      [update_data_model(view, path, check) | upload_error_messages(view, uploads, error)] ++
        outcome}
@@ -6660,9 +6668,28 @@ defmodule AshA2ui.ActionHandler do
     error
     |> leaf_messages(view.l10n)
     |> Enum.map(fn
-      :concealed -> t(view, msg("The action failed."))
-      message -> message
+      {:concealed, leaf} ->
+        report_concealed(leaf)
+        t(view, msg("The action failed."))
+
+      message ->
+        message
     end)
+  end
+
+  # Catalog 3.99: the words of a document submit's failure that is no value's
+  # error, when every field-less leaf was written for the person to read (none
+  # concealed, not a Forbidden), as `general_messages/2` would show them; nil
+  # otherwise, and the element's dialog keeps its declared body.
+  defp failure_words(view, error) do
+    with false <- match?(%Ash.Error.Forbidden{}, error),
+         [] <- field_errors(view.l10n, error),
+         [_ | _] = leaves <- leaf_messages(error, view.l10n),
+         false <- Enum.any?(leaves, &match?({:concealed, _leaf}, &1)) do
+      error_status(view, [], leaves)
+    else
+      _not_readable -> nil
+    end
   end
 
   defp leaf_messages(%{errors: errors}, l10n) when is_list(errors),
@@ -6691,13 +6718,15 @@ defmodule AshA2ui.ActionHandler do
 
   defp leaf_messages(error, _l10n), do: concealed_message(error)
 
-  defp concealed_message(error) do
+  # Logged where it is shown as "The action failed." (`general_messages/2`),
+  # once, however often the leaves are read.
+  defp concealed_message(error), do: [{:concealed, error}]
+
+  defp report_concealed(error) do
     Logger.error(fn ->
       "AshA2ui.ActionHandler: an action failed with an error not shown to the user: " <>
         concealed_detail(error)
     end)
-
-    [:concealed]
   end
 
   defp concealed_detail(%UnknownError{error: message}), do: message

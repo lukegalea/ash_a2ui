@@ -1216,7 +1216,11 @@ defmodule AshA2ui do
       ],
       title: [type: :string, required: true, doc: "The dialog's title. Translated."],
       title_one: [type: :string, doc: "The title when one value waits. Translated."],
-      body: [type: :string, doc: "The dialog's text. Translated."],
+      body: [
+        type: :string,
+        doc:
+          "The dialog's text. Translated. A failure the server words for the person (an error with no field, written to be read: a refusal's, an invalid change's) shows its own words instead; this is the text otherwise."
+      ],
       body_one: [type: :string, doc: "The text when one value waits. Translated."],
       confirm_label: [
         type: :string,

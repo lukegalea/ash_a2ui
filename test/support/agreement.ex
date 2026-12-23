@@ -9,7 +9,7 @@ defmodule AshA2ui.Test.Agreement do
   and priced items, arguments only); `:draft` creates one with an
   `origin` argument. A client named "Refused" fails the
   action on the client field, and one named "Unreachable" fails it with
-  no field; a row priced 13 fails on its price. Each
+  no field ("Crashed" with an internal error, "Forbidden" forbidden); a row priced 13 fails on its price. Each
   key of `pending` (the values still waiting for review, as a document's
   `pending_argument` sends them) fails at its value, as a host refusing to
   generate while any waits would, unless `accept_unreviewed` (a document's
@@ -23,6 +23,8 @@ defmodule AshA2ui.Test.Agreement do
   use Ash.Resource,
     domain: AshA2ui.Test.Domain,
     data_layer: Ash.DataLayer.Ets
+
+  alias Ash.Error.Forbidden
 
   ets do
     private? true
@@ -135,6 +137,12 @@ defmodule AshA2ui.Test.Agreement do
 
           "Unreachable" ->
             Ash.Changeset.add_error(changeset, "the agreement service is unreachable")
+
+          "Crashed" ->
+            Ash.Changeset.add_error(changeset, %RuntimeError{message: "row 42 holds 9,000"})
+
+          "Forbidden" ->
+            Ash.Changeset.add_error(changeset, Forbidden.exception([]))
 
           _client ->
             changeset
