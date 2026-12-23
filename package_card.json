@@ -85,6 +85,32 @@
       "evidence": "lib/mix/tasks/ash_a2ui.install.ex"
     }
   ],
+  "journeys": [
+    {
+      "title": "Approve a waiting task",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/approve_a_waiting_task.md"
+    },
+    {
+      "title": "See why a control is breached",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/see_why_a_control_is_breached.md"
+    },
+    {
+      "title": "Check an agent's mission",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/check_an_agents_mission.md"
+    },
+    {
+      "title": "Work with the old system's people",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/work_with_the_old_systems_people.md"
+    },
+    {
+      "title": "Read an uncertain judgment",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/read_an_uncertain_judgment.md"
+    },
+    {
+      "title": "Acknowledge a policy",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/acknowledge_a_policy.md"
+    }
+  ],
   "figures": [
     {
       "path": "priv/js/probe/screenshots/adoption_admin.png",
