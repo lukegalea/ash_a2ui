@@ -783,6 +783,11 @@ defmodule AshA2ui.Dynamic.Importer do
     |> put_value("help_label", item.help_label)
   end
 
+  # The actions the header's buttons that a spec carries run: a link, and so an action
+  # it only leads to (3.102), is not carried.
+  defp header_runs(nil), do: []
+  defp header_runs(header), do: for(%{run: run} <- header.actions, run, do: run)
+
   defp header_action(act) do
     %{"name" => to_string(act.name), "run" => to_string(act.run)}
     |> put_value("label", act.label)
@@ -1046,7 +1051,7 @@ defmodule AshA2ui.Dynamic.Importer do
       components
       |> reachable_from_spec(resource)
       |> Enum.concat(VerifyComponents.field_actions(AshA2ui.Info.fields(module), components))
-      |> Enum.concat(VerifyComponents.header_actions(List.wrap(AshA2ui.Info.page_header(module))))
+      |> Enum.concat(header_runs(AshA2ui.Info.page_header(module)))
       |> MapSet.new()
 
     AshA2ui.Info.action_settings(module)

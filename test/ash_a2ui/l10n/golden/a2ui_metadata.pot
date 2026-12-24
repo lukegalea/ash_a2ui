@@ -456,6 +456,7 @@ msgstr ""
 #: test/support/host_word.ex:143
 #: test/support/parcel.ex:229
 #: test/support/parcel.ex:348
+#: test/support/parcel.ex:408
 #: test/support/worlds.ex:695
 msgid "Breadcrumb"
 msgstr ""
@@ -1415,6 +1416,7 @@ msgstr ""
 #: test/support/metered_budget.ex:66
 #: test/support/parcel.ex:229
 #: test/support/parcel.ex:348
+#: test/support/parcel.ex:408
 #: test/support/predicate_names.ex:48
 #: test/support/signed_value.ex:59
 #: test/support/statement_draft_ui.ex:1
@@ -2038,6 +2040,7 @@ msgstr ""
 #: test/support/parcel.ex:229
 #: test/support/parcel.ex:297
 #: test/support/parcel.ex:348
+#: test/support/parcel.ex:408
 #: test/support/predicate_names.ex:126
 #: test/support/predicate_names.ex:48
 #: test/support/promotion.ex:1
@@ -2451,6 +2454,7 @@ msgstr ""
 #: test/support/parcel.ex:229
 #: test/support/parcel.ex:297
 #: test/support/parcel.ex:348
+#: test/support/parcel.ex:408
 msgid "Parcel"
 msgstr ""
 
@@ -2745,6 +2749,7 @@ msgstr ""
 
 #: test/support/parcel.ex:229
 #: test/support/parcel.ex:297
+#: test/support/parcel.ex:408
 msgid "Recall"
 msgstr ""
 

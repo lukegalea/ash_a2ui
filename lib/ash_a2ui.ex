@@ -4578,9 +4578,12 @@ defmodule AshA2ui do
         `visible_when` of its `action` entity holds on the record and
         `Ash.can?/3` says the person may run it. While the action's
         `AshA2ui.Refusal` rule gives a reason, the link is drawn as not
-        available with the reasons as its tooltip, and is not followed. Its
-        words and tone default to the action's, as for `run`. Following the
-        link runs nothing: the action refuses on its own page with the same
+        available with the reasons as its tooltip (without an address too),
+        and is not followed. Only an update action has such a rule: a link
+        to a generic action is offered by its conditions and policies and
+        never drawn as refused. Its words and tone default to the action's,
+        as for `run`. Following the link runs nothing: where the page at its
+        address runs the action, the rule refuses it there with the same
         reasons. With `href` only.
         """
       ],

@@ -15,7 +15,8 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
   `Ash.can?/3`, at `_header_action_<name>` / `_pinned_act_<name>`), so an actor who may not run the action does not see
   it. While the action's `AshA2ui.Refusal` rule gives a reason, the link is drawn as a button that is not available with
   the reasons as its tooltip (as a refused button that runs the action is, 3.74), and is not followed; with nothing
-  against it, it is the link. Its words and tone default to the action's. Following it runs nothing. A surface pinned
+  against it, it is the link. Its words and tone default to the action's. A refused link needs no address. Only an update action has a rule, so a link
+  to a generic action is never drawn refused. Following it runs nothing. A surface pinned
   to an instant leaves it out. The verifier refuses `leads_to` with `run`, without `href`, and on an action that is not
   about the record. See ADR 0066.
 - `detail_value` on a `column` names the table field the renderer puts, as it is, in place of `{value}` in

@@ -372,7 +372,9 @@ end
     `href`. It is offered as a button that runs the action would be (policies
     and `visible_when` included), and while the rule gives a reason it is drawn
     as a button that is not available with the reasons as its tooltip, and is
-    not followed. The action refuses on its own page with the same words.
+    not followed (an empty address while it is refused is fine). Have the
+    page at the address run that action, so the rule refuses it there too.
+    Lead to an update action: a generic action has no rule to read.
   - The words are the reader's: compute them in the reader's language in the
     calculation ("3 fields still need review."). The library does not
     translate them.

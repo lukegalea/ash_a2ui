@@ -90,37 +90,58 @@ async function mountHeader(record) {
   return {hook, page, slot: () => page.renderRoot.querySelector("[data-a2ui-action='send']")};
 }
 
-test("a link whose action is refused is a button that is not available, with the reasons", async () => {
+test("a link whose action is refused is not available, has no address, and says why", async () => {
   const {hook, slot} = await mountHeader();
 
-  assert.equal(slot().querySelector("a"), null, "it is not a link while it is refused");
-  const button = slot().querySelector("button");
-  assert.equal(button.textContent.trim(), "Send for approval");
-  assert.equal(button.getAttribute("aria-disabled"), "true");
-  assert.equal(button.disabled, false, "it stays in the tab order");
+  const link = slot().querySelector("a");
+  assert.equal(link.textContent.trim(), "Send for approval");
+  assert.equal(link.hasAttribute("href"), false, "it leads nowhere while it is refused");
+  assert.equal(link.getAttribute("aria-disabled"), "true");
+  assert.equal(link.getAttribute("tabindex"), "0", "it stays in the tab order");
 
-  const words = slot().querySelector(`#${button.getAttribute("aria-describedby")}`);
-  assert.ok(words, "the button is described by its reasons");
+  const words = slot().querySelector(`#${link.getAttribute("aria-describedby")}`);
+  assert.ok(words, "the link is described by its reasons");
   assert.match(words.textContent, /3 fields still need review\./);
 
   const before = sent(hook).length;
-  button.click();
+  const click = new MouseEvent("click", {bubbles: true, cancelable: true});
+  link.dispatchEvent(click);
+  const enter = new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true});
+  link.dispatchEvent(enter);
   await settle();
+  assert.equal(click.defaultPrevented && enter.defaultPrevented, true, "a press follows nothing");
   assert.equal(sent(hook).length, before, "a press sends nothing");
 });
 
-test("a link whose action nothing speaks against is the link", async () => {
+test("a link whose action nothing speaks against is the link, and the same element when a reason comes", async () => {
   const {hook, slot} = await mountHeader({_refused_send: []});
   const link = slot().querySelector("a");
   assert.equal(link.getAttribute("href"), "/contracts/c1/send");
-  assert.equal(link.textContent.trim(), "Send for approval");
-  assert.equal(slot().querySelector("button"), null);
+  assert.equal(link.hasAttribute("aria-disabled"), false);
+  const click = new MouseEvent("click", {bubbles: true, cancelable: true});
+  link.addEventListener("click", (event) => event.preventDefault(), {once: true});
+  link.dispatchEvent(click);
 
-  // A reason that comes later turns it into the button that says it.
+  // A reason that comes later refuses it, and it is the element it was, so that it keeps the focus.
   write(hook, "/detail/contract/_refused_send", reasons);
   await settle();
-  assert.equal(slot().querySelector("a"), null);
-  assert.equal(slot().querySelector("button").getAttribute("aria-disabled"), "true");
+  assert.equal(slot().querySelector("a"), link);
+  assert.equal(link.getAttribute("aria-disabled"), "true");
+  assert.equal(link.hasAttribute("href"), false);
+
+  write(hook, "/detail/contract/_refused_send", []);
+  await settle();
+  assert.equal(slot().querySelector("a"), link);
+  assert.equal(link.getAttribute("href"), "/contracts/c1/send");
+});
+
+test("a refused link needs no address, and one that is not refused does", async () => {
+  const {hook, slot} = await mountHeader({send_url: ""});
+  assert.equal(slot().querySelector("a").getAttribute("aria-disabled"), "true");
+
+  write(hook, "/detail/contract/_refused_send", []);
+  await settle();
+  assert.equal(slot(), null, "no address, no link");
 });
 
 test("a link that is not offered is not drawn, refused or not", async () => {
@@ -130,8 +151,8 @@ test("a link that is not offered is not drawn, refused or not", async () => {
 
 test("a link whose record says nothing readable is refused as not known", async () => {
   const {slot} = await mountHeader({_refused_send: undefined});
-  const button = slot().querySelector("button");
-  const words = slot().querySelector(`#${button.getAttribute("aria-describedby")}`);
+  const link = slot().querySelector("a");
+  const words = slot().querySelector(`#${link.getAttribute("aria-describedby")}`);
   assert.match(words.textContent, /Whether this can be done now is not known\./);
 });
 

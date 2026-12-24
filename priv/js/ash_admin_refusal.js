@@ -250,5 +250,38 @@ export function refusals({html, css, nothing}) {
     >`;
   };
 
-  return {styles, renderRefusable};
+  /**
+   * 3.102: a link that leads to an act (`leads_to`), drawn with `renderRefusable`. It is one `<a>` whether or not
+   * something speaks against the act, so that it keeps the focus when its reasons come or go: while it is refused it
+   * has no address, stays in the tab order, is `aria-disabled` and described by the reasons, and a press (a click,
+   * Enter or Space) shows them and follows nothing.
+   *
+   *   entry.className, entry.href, entry.title, entry.shortcut, entry.content   how the link is drawn
+   */
+  const renderRefusableLink = ({refusal, record, id, href, className, title, shortcut, content}) =>
+    renderRefusable({refusal, record, id}, ({unavailable = false, describedBy, onClick}) => {
+      const pressed = (event) => {
+        if (!unavailable) return;
+        if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        onClick(event);
+      };
+      return html`<a
+        class=${className}
+        data-am-button
+        ?data-unavailable=${unavailable}
+        href=${unavailable || !href ? nothing : href}
+        role=${unavailable ? "link" : nothing}
+        tabindex=${unavailable ? "0" : nothing}
+        aria-disabled=${unavailable ? "true" : nothing}
+        aria-describedby=${describedBy || nothing}
+        aria-keyshortcuts=${shortcut ? shortcut.toUpperCase() : nothing}
+        title=${title || nothing}
+        @click=${pressed}
+        @keydown=${pressed}
+        >${content}</a
+      >`;
+    });
+
+  return {styles, renderRefusable, renderRefusableLink};
 }

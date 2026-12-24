@@ -19,7 +19,8 @@ column's caption takes its value (`{value}` in `caption_text`, 1.11); its detail
 ## Decision
 
 1. **A link names the act it leads to.** `leads_to :send_for_approval` on a `header_action` or an `act` with `href`.
-   The link runs nothing; the act's own page runs the action, which refuses with its rule as before.
+   The link runs nothing. Where the page at its address runs the action, the rule refuses it there as before; that
+   page is the host's, so the library cannot check that it does.
 2. **It is offered as the act is.** Its `visible`, the action's `visible_when` and `Ash.can?/3` for that action decide
    it, at `_header_action_<name>` (`_pinned_act_<name>`), as for a button that runs the action. An actor who may not run
    the act does not see the link.
@@ -37,6 +38,10 @@ column's caption takes its value (`{value}` in `caption_text`, 1.11); its detail
 
 ## Consequences
 
+- Only an update or destroy action carries an `AshA2ui.Refusal` rule, so a link that leads to a generic action is
+  offered by the action's conditions and policies and is never drawn as refused.
+- A refused link is drawn without its address, so one whose address is empty while the record is not ready is still
+  shown, with its reasons. It is one element with and without them, so it keeps the focus when they change.
 - A link that leads to an act is left out of a surface pinned to an instant, as a button that runs one is.
 - The words in a value and in a reason are the host's, in the reader's language: the library places them and does not
   translate them. `detail_text` itself is translated in the metadata domain, as before.

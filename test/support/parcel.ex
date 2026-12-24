@@ -404,3 +404,42 @@ defmodule AshA2ui.Test.LinkedParcelsUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.LinkOnlyParcelsUI do
+  @moduledoc """
+  Fixture surface: an action reached only by a link that leads to it (admin catalog
+  3.102), whose `action` entity a spec of the surface cannot carry.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Parcel
+    surface_id "link_only_parcels"
+
+    context :parcel do
+      resource AshA2ui.Test.Parcel
+      option_label :name
+      picker false
+    end
+
+    page_header do
+      context :parcel
+      title :name
+
+      header_action :recall_page do
+        href :name
+        leads_to :recall
+      end
+    end
+
+    component :detail, :facts do
+      context :parcel
+      fields [:name]
+    end
+
+    action :recall do
+      visible_when held: false
+    end
+  end
+end
