@@ -1722,8 +1722,12 @@ defmodule AshA2ui.Encoder do
         |> put_in(["action", "context", "place"], "pinned_acts")
         |> put_act_prompt(view.pinned_acts, act, view, "pinned_acts")
 
-      link ->
+      link when is_nil(act.leads_to) ->
         link
+
+      # 3.102: offered as its action is, under the bar's own key.
+      link ->
+        Map.put(link, "visible", AshA2ui.PinnedActs.key(act))
     end
   end
 
@@ -1798,7 +1802,7 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("helpLabel", item.help_label)
   end
 
-  defp header_action(%{run: nil} = action, _path, _view) do
+  defp header_action(%{run: nil} = action, _path, view) do
     %{
       "name" => to_string(action.name),
       "label" => action.label,
@@ -1806,7 +1810,7 @@ defmodule AshA2ui.Encoder do
     }
     |> put_tone(action.tone)
     |> maybe_put("href", action.href && to_string(action.href))
-    |> maybe_put("visible", action.visible && to_string(action.visible))
+    |> put_link_offer(action, view)
     |> maybe_put("title", action.title)
     |> maybe_put("key", action.key)
   end
@@ -1829,6 +1833,18 @@ defmodule AshA2ui.Encoder do
     |> put_tone(action.tone)
     |> maybe_put("title", action.title)
     |> maybe_put("key", action.key)
+  end
+
+  # Catalog 3.102: a link that leads to an action is offered as a button that runs
+  # it is (`_header_action_<name>`, which holds its `visible` field too) and says
+  # what refuses that action. Any other link shows by its own `visible` field.
+  defp put_link_offer(link, %{leads_to: nil} = action, _view),
+    do: maybe_put(link, "visible", action.visible && to_string(action.visible))
+
+  defp put_link_offer(link, action, view) do
+    link
+    |> Map.put("visible", "_header_action_#{action.name}")
+    |> put_refusal(action.leads_to, action.refusals, view)
   end
 
   # What a button sends of its record as the page shows it (`inputs`): each field is
@@ -2693,6 +2709,7 @@ defmodule AshA2ui.Encoder do
 
     %{"path" => "_detail_#{name}"}
     |> maybe_put("datePath", cells.detail_date && to_string(cells.detail_date))
+    |> maybe_put("valuePath", (value = Map.get(cells, :detail_value)) && to_string(value))
     |> maybe_put("iconPath", if(icons?, do: "_detail_icon_#{name}"))
     |> maybe_put("iconTonePath", if(icons?, do: "_detail_icon_tone_#{name}"))
     |> maybe_put("helpPath", if(Map.get(cells, :detail_help), do: "_detail_help_#{name}"))

@@ -295,6 +295,15 @@ end
   the record, and an editable card with a save bar for changes saved
   together. Declare these instead of a host-drawn counter, switch or
   tooltip.
+- A button that cannot be pressed yet, with a reason as its tooltip ("3
+  fields still need review."), is the action's own `AshA2ui.Refusal` rule:
+  a `header_action` that `run`s the action, or one that is a link to the
+  action's page with `leads_to` (3.102), is then drawn as not available
+  with the rule's reasons, and the action refuses on the server with the
+  same words. Policies still hide it from whoever may not run the action.
+  Never add a page-only "disabled when" condition. A column's detail line
+  takes a value from the row with `detail_value` and `{value}` in
+  `detail_text` ("{value} approved"), as `caption_text` does.
 - **Verifier errors are your friend.** Referenced fields and actions are
   checked at compile time; if compilation fails, fix the declaration — do
   not work around it with runtime indirection. A verifier failure means the

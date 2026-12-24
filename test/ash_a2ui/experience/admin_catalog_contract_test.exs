@@ -231,8 +231,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.101.0"
-    assert Experience.admin_catalog_version() == "3.101.0"
+    assert contract(catalog)["version"] == "3.102.0"
+    assert Experience.admin_catalog_version() == "3.102.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -259,7 +259,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.101.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.102.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -406,6 +406,20 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
     purposes = catalog["components"]["splitView"]["properties"]["columns"]["description"]
     for purpose <- AshA2ui.Layout.purposes(), do: assert(purposes =~ to_string(purpose))
+  end
+
+  test "catalog 3.102 is a detail line that takes its value, and a link that leads to an action" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.102.0"] =~ "Additive"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    columns = catalog["components"]["dataGrid"]["properties"]["columns"]["items"]["properties"]
+    assert columns["detail"]["properties"]["valuePath"]["type"] == "string"
+
+    header = catalog["components"]["entityPage"]["properties"]["header"]["properties"]
+    assert header["actions"]["description"] =~ "Since 3.102 a link that leads to an action"
+    assert catalog["components"]["pinnedActs"]["properties"]["actions"]["description"] =~ "3.102"
   end
 
   test "catalog 3.101 is long text with a character limit, and a boolean drawn as a switch" do

@@ -2,7 +2,9 @@ defmodule AshA2ui.PageHeader.Action do
   @moduledoc """
   Target struct for a `page_header`'s `header_action` entity: a header
   button, a link (`href`) or an action of the record (`run`): an update action, or a
-  generic action given the record's id as `record_id`.
+  generic action given the record's id as `record_id`. A link may name the action it
+  `leads_to` (admin catalog 3.102), which then offers and refuses it as it would a
+  button that runs it (`act/1`).
   `refusals`, `effects` and `visible_when` are not declared here: they are filled with the
   rules of that action (`AshA2ui.Refusal`), with the preview that its `action` declares
   (`AshA2ui.Effects`) and with the conditions on the record that its `action` shows under
@@ -14,6 +16,7 @@ defmodule AshA2ui.PageHeader.Action do
     :label,
     :run,
     :href,
+    :leads_to,
     :visible,
     :title,
     :tone,
@@ -31,6 +34,7 @@ defmodule AshA2ui.PageHeader.Action do
           label: String.t() | nil,
           run: atom | nil,
           href: atom | nil,
+          leads_to: atom | nil,
           visible: atom | nil,
           title: String.t() | nil,
           variant: :primary | :secondary | :quiet,
@@ -41,4 +45,12 @@ defmodule AshA2ui.PageHeader.Action do
           effects: atom | nil,
           key: String.t() | nil
         }
+
+  @doc """
+  The action that decides whether the button is offered and what refuses it: the one
+  it `run`s, or the one a link `leads_to`, or `nil` for a link that leads to none.
+  """
+  @spec act(t()) :: atom | nil
+  def act(%__MODULE__{run: run}) when not is_nil(run), do: run
+  def act(%__MODULE__{leads_to: leads_to}), do: leads_to
 end

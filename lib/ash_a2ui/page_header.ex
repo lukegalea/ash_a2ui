@@ -8,9 +8,10 @@ defmodule AshA2ui.PageHeader do
   The header's fields are read with that record into `/detail/<context>`,
   like a `:detail` card's, so every refresh of the record (a context
   change, a field action, a `page_action`) redraws the header too. Each
-  `header_action` that runs an action carries whether it is offered at
+  `header_action` that runs an action, or is a link that `leads_to` one
+  (admin catalog 3.102), carries whether it is offered at
   `/detail/<context>/_header_action_<name>`: its `visible` field holds and
-  `Ash.can?/3` lets the person run it. See `data/3`.
+  `Ash.can?/3` lets the person run that action. See `data/3`.
   """
 
   alias Ash.Resource.Info, as: ResourceInfo
@@ -118,30 +119,32 @@ defmodule AshA2ui.PageHeader do
 
   @doc """
   The header's computed data for `record`: `_header_action_<name>`, for
-  each `header_action` that runs an action, whether it is offered to the
-  person (`offered?/3`). Merged into `/detail/<context>`.
+  each `header_action` that runs an action or leads to one (`Action.act/1`),
+  whether it is offered to the person (`offered?/3`). Merged into
+  `/detail/<context>`.
   """
   @spec data(t() | nil, struct(), keyword) :: %{String.t() => boolean}
   def data(nil, _record, _opts), do: %{}
 
   def data(%__MODULE__{actions: actions}, record, opts) do
-    for %Action{run: run} = action <- actions, run, into: %{} do
+    for %Action{} = action <- actions, Action.act(action), into: %{} do
       {"_header_action_#{action.name}", offered?(action, record, opts)}
     end
   end
 
   @doc """
-  Whether a header action that runs an Ash action is offered on `record`:
-  its `visible` field (when declared) is `true`, the `visible_when`
-  conditions of its `action` entity hold on the record, and `Ash.can?/3`
-  says the actor may run it on that record with `inputs`, by default its
-  `inputs` read from the record (`maybe_is: false`: a check that cannot
-  decide is a no).
+  Whether a header action that runs an Ash action, or leads to one
+  (`Action.act/1`), is offered on `record`: its `visible` field (when
+  declared) is `true`, the `visible_when` conditions of its `action` entity
+  hold on the record, and `Ash.can?/3` says the actor may run it on that
+  record with `inputs`, by default its `inputs` read from the record
+  (`maybe_is: false`: a check that cannot decide is a no).
   """
   @spec offered?(Action.t(), struct(), keyword, map | nil) :: boolean
   def offered?(action, record, opts, inputs \\ nil)
 
-  def offered?(%Action{run: run} = action, %resource{} = record, opts, inputs) do
+  def offered?(%Action{} = action, %resource{} = record, opts, inputs) do
+    run = Action.act(action)
     inputs = inputs || inputs(action, Map.from_struct(record))
 
     visible?(action, record) and

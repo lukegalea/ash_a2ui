@@ -1458,6 +1458,12 @@ defmodule AshA2ui.Dynamic do
                   "description",
                   "Date field put in place of {date} in the detail text."
                 ),
+              "detail_value" =>
+                Map.put(
+                  name,
+                  "description",
+                  "Field put, as it is, in place of {value} in the detail text."
+                ),
               "detail_text" => %{
                 "type" => "object",
                 "additionalProperties" => %{"type" => "string"},

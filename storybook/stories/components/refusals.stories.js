@@ -275,3 +275,62 @@ export const Themed = {
     await waitFor(() => expect(getComputedStyle(button).backgroundColor).toBe("rgb(255, 244, 229)"));
   },
 };
+
+/** 3.102: the reasons drawn as the theme's tooltips: its ground, ink and edge, and the reasons alone. */
+export const ThemedTip = {
+  play: async ({canvasElement}) => {
+    const host = canvasElement.firstElementChild;
+    const tokens = {"tip-ground": "#1d2939", "tip-ink": "#ffffff", "tip-edge": "#1d2939", "tip-label": "none"};
+    for (const [name, value] of Object.entries(tokens)) host.style.setProperty(`--ash-admin-refused-${name}`, value);
+    const surface = await drawn(canvasElement);
+    const [button] = buttons(surface, "release");
+    await userEvent.click(button);
+    const [box] = shown(surface);
+    await waitFor(() => expect(getComputedStyle(box).backgroundColor).toBe("rgb(29, 41, 57)"));
+    expect(getComputedStyle(box).color).toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(box.querySelector("[data-label]")).display).toBe("none");
+    expect(reasons(box)).toEqual([UNPAID, UNCONFIRMED]);
+  },
+};
+
+// 3.102: a link of the header that leads to an action, as to the page where it is filled in and sent.
+const SEND = "send";
+const linked = {
+  ...page,
+  header: {
+    ...page.header,
+    actions: [
+      {name: SEND, label: "Send for approval", variant: "primary", href: "send_url", visible: `_header_action_${SEND}`, refusal: refusal(SEND)},
+    ],
+  },
+};
+const leading = (refused) => ({
+  wrap: [linked],
+  data: {
+    records: PARCELS,
+    query: {page: 1, sort: null},
+    detail: {parcel: {...chosen([]), send_url: "#send", [`_header_action_${SEND}`]: true, [`_refused_${SEND}`]: refused}},
+  },
+});
+
+/** While something speaks against the action, its link is a button that is not available and says why; then the link. */
+export const ALinkThatLeadsToIt = {
+  parameters: leading(["3 fields still need review."]),
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const [button] = buttons(surface, SEND);
+    await refuses(surface, button, ["3 fields still need review."]);
+    await userEvent.click(button);
+    expect(shown(surface)).toHaveLength(1);
+    expect(location.hash).not.toBe("#send");
+
+    feed(canvasElement, `/detail/parcel/_refused_${SEND}`, []);
+    const link = await waitFor(() => {
+      const found = deepElements(surface).find((each) => each.matches(`[data-a2ui-action="${SEND}"] a`));
+      expect(found).toBeTruthy();
+      return found;
+    });
+    await expect(link).toHaveAttribute("href", "#send");
+    expect(link.textContent.trim()).toBe("Send for approval");
+  },
+};
