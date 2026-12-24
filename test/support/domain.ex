@@ -69,6 +69,7 @@ defmodule AshA2ui.Test.Domain do
     resource AshA2ui.Test.Signup
     resource AshA2ui.Test.Docket
     resource AshA2ui.Test.Bulletin
+    resource AshA2ui.Test.Envelope
     resource AshA2ui.Test.Sending
     resource AshA2ui.Test.Worlds.Customer
     resource AshA2ui.Test.Worlds.Note

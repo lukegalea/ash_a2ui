@@ -4,7 +4,7 @@ defmodule AshA2ui.FormSubmit do
   a question before it is sent, a blocking dialog while it runs, a dialog
   with a retry when it fails, a way out of the form, an action bar pinned
   to the foot of the page, and a submit held while a field the action
-  requires is empty. The editable document's submit lifecycle (ADR 0014),
+  requires, or one the surface marks `required` (3.103), is empty. The editable document's submit lifecycle (ADR 0014),
   on a form (ADR 0064); the wire shapes are the document's.
 
       component :form do
@@ -92,19 +92,30 @@ defmodule AshA2ui.FormSubmit do
   @doc """
   The fields the form's submit waits on in `mode` (`:create` or `:edit`):
   with `submit_while_empty false`, the form's fields the action it runs in
-  that mode refuses empty (`AshA2ui.RequiredInput`); otherwise none.
+  that mode refuses empty (`AshA2ui.RequiredInput`), and those the surface
+  marks `required` (3.103) though the action takes them optional; otherwise
+  none. In the form's field order.
   """
   @spec required_fields(ResolvedView.t(), :create | :edit) :: [atom]
   def required_fields(view, mode) do
     case form(view) do
       %Component{submit_while_empty: false, fields: fields} ->
+        fields = fields || []
         action = if mode == :create, do: view.create_action, else: view.update_action
-        AshA2ui.RequiredInput.fields(view.resource, action, fields || [])
+        refused = AshA2ui.RequiredInput.fields(view.resource, action, fields)
+        Enum.filter(fields, &(&1 in refused or marked_required?(view, &1)))
 
       _submits_while_empty ->
         []
     end
   end
+
+  @doc """
+  Whether the surface marks the form field `name` required (`required true`
+  on its `field` or `argument` entity, admin catalog 3.103).
+  """
+  @spec marked_required?(ResolvedView.t(), atom) :: boolean
+  def marked_required?(view, name), do: match?(%{required: true}, view.fields[name])
 
   @doc """
   Whether the form declares `submit_while_empty false` (its panel state

@@ -66,7 +66,8 @@ defmodule AshA2ui.Verifiers.VerifyFields do
              :ok <- verify_steps(dsl_state, module),
              :ok <- verify_reviews(dsl_state, module, target, overridable),
              :ok <- verify_field_actions(dsl_state, module, target),
-             :ok <- verify_hide_empty(dsl_state, module) do
+             :ok <- verify_hide_empty(dsl_state, module),
+             :ok <- verify_default_from(dsl_state, module, known) do
           verify_no_record_text(dsl_state, module)
         end
     end
@@ -132,7 +133,7 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   end
 
   defp verify_component(component, target, module, known, exempt) do
-    exempt = MapSet.union(exempt, file_arguments(target, component))
+    exempt = MapSet.union(exempt, form_arguments(target, component))
 
     with :ok <- verify_known_fields(component, module, known, exempt) do
       verify_form_fields(component, target, module, exempt)
@@ -222,6 +223,33 @@ defmodule AshA2ui.Verifiers.VerifyFields do
     end
   end
 
+  # 3.103: an input starts from a field of the record its form edits.
+  defp verify_default_from(dsl_state, module, known) do
+    dsl_state
+    |> Verifier.get_entities([:a2ui])
+    |> Enum.filter(&(is_struct(&1, AshA2ui.Field) or is_struct(&1, AshA2ui.Argument)))
+    |> Enum.find(&(not is_nil(&1.default_from) and &1.default_from not in known))
+    |> case do
+      nil ->
+        :ok
+
+      entity ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, entity_name(entity), entity.name, :default_from],
+           message: """
+           #{entity_name(entity)} #{inspect(entity.name)} starts from \
+           #{inspect(entity.default_from)}, which is not a public attribute, calculation or \
+           aggregate of the resource. Available fields: #{inspect(MapSet.to_list(known))}
+           """
+         )}
+    end
+  end
+
+  defp entity_name(%AshA2ui.Argument{}), do: :argument
+  defp entity_name(_field), do: :field
+
   defp verify_field_overrides(dsl_state, module, known, exempt) do
     chart_names = chart_override_names(dsl_state, target_resource(dsl_state))
 
@@ -267,21 +295,22 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   # The accepts + argument names of the form's create/update action(s), or
   # `nil` when neither action resolves (VerifyActions reports missing/mistyped
   # actions).
-  # A form's field may be a file argument of its actions, which is no
-  # attribute (admin catalog 3.41, AshA2ui.Upload).
-  defp file_arguments(target, %AshA2ui.Component{name: :form} = component) do
+  # A form's field may be any argument of its actions, which is no attribute:
+  # a file (admin catalog 3.41, AshA2ui.Upload) or any other input the action
+  # takes (3.103; before it only a file argument was let through here, though
+  # `verify_form_fields_accepted/4` and the form itself took every argument).
+  defp form_arguments(target, %AshA2ui.Component{name: :form} = component) do
     for action <- [
           form_action(target, component.create_action, :create),
           form_action(target, component.update_action, :update)
         ],
         action,
         argument <- action.arguments,
-        AshA2ui.Upload.kind(argument.type),
         into: MapSet.new(),
         do: argument.name
   end
 
-  defp file_arguments(_target, _component), do: MapSet.new()
+  defp form_arguments(_target, _component), do: MapSet.new()
 
   defp form_inputs(target, component) do
     [
@@ -451,6 +480,16 @@ defmodule AshA2ui.Verifiers.VerifyFields do
     end
 
     Enum.find_value(entities, :ok, fn
+      %AshA2ui.Field{field_action: nil, field_action_when: [_ | _], name: name} ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :field, name, :field_action_when],
+           message:
+             "field #{inspect(name)} declares field_action_when but no field_action: the " <>
+               "button is field_action's, and a record no pair holds for runs it"
+         )}
+
       %AshA2ui.Field{field_action: action, name: name} = field when not is_nil(action) ->
         drawing =
           Enum.filter(
@@ -517,7 +556,7 @@ defmodule AshA2ui.Verifiers.VerifyFields do
             )
 
           true ->
-            nil
+            field_action_when_error(resource, field, module)
         end
 
       _other ->
@@ -525,6 +564,71 @@ defmodule AshA2ui.Verifiers.VerifyFields do
           "field_action names #{inspect(field.field_action)}, which is not an update action " <>
             "of #{inspect(resource)}"
         )
+    end
+  end
+
+  # 3.105: each `field_action_when` pair names a field of the record and an
+  # update action of it (taking the pairs item, on a pairs field); a switch
+  # turns one action only.
+  defp field_action_when_error(_resource, %AshA2ui.Field{field_action_when: []}, _module),
+    do: nil
+
+  defp field_action_when_error(resource, %AshA2ui.Field{name: name} = field, module) do
+    if AshA2ui.Switch.toggle?(field) do
+      {:error,
+       DslError.exception(
+         module: module,
+         path: [:a2ui, :field, name, :field_action_when],
+         message:
+           "field #{inspect(name)} is a :switch: turning it runs its field_action, so it " <>
+             "cannot choose another action per record (field_action_when)"
+       )}
+    else
+      Enum.find_value(
+        field.field_action_when,
+        &field_action_pair_error(resource, field, &1, module)
+      )
+    end
+  end
+
+  defp field_action_pair_error(resource, %AshA2ui.Field{name: name} = field, pair, module) do
+    message =
+      case pair do
+        {gate, action} when is_atom(gate) and is_atom(action) ->
+          field_action_pair_problem(resource, field, gate, action)
+
+        other ->
+          "expects `field: action` pairs, got #{inspect(other)}"
+      end
+
+    message &&
+      {:error,
+       DslError.exception(
+         module: module,
+         path: [:a2ui, :field, name, :field_action_when],
+         message: "field_action_when #{inspect([pair])} " <> message
+       )}
+  end
+
+  defp field_action_pair_problem(resource, field, gate, action) do
+    cond do
+      not MapSet.member?(known_field_names(resource), gate) ->
+        "names #{inspect(gate)}, which is not a public attribute, calculation or aggregate " <>
+          "of #{inspect(resource)}"
+
+      # A pair holds only on `true`: a gate of another type never would.
+      not boolean_field?(resource, gate) ->
+        "names #{inspect(gate)}, which is not a boolean field of #{inspect(resource)}"
+
+      not match?(%{type: :update}, Info.action(resource, action)) ->
+        "names #{inspect(action)}, which is not an update action of #{inspect(resource)}"
+
+      field.pairs && not Enum.any?(Info.action(resource, action).arguments, &(&1.name == :item)) ->
+        "names #{inspect(action)}, which declares no :item argument, which receives the key " <>
+          "of the pairs item it runs for"
+
+      true ->
+        nil
     end
   end
 
@@ -717,6 +821,25 @@ defmodule AshA2ui.Verifiers.VerifyFields do
         Code.ensure_loaded?(resource) and Info.resource?(resource),
         uniq: true,
         do: resource
+  end
+
+  defp boolean_field?(resource, name) do
+    type =
+      case Info.attribute(resource, name) || Info.calculation(resource, name) do
+        %{type: type} -> type
+        nil -> aggregate_type(resource, Info.aggregate(resource, name))
+      end
+
+    type != nil and Ash.Type.get_type(type) == Ash.Type.Boolean
+  end
+
+  defp aggregate_type(_resource, nil), do: nil
+
+  defp aggregate_type(resource, aggregate) do
+    case Info.aggregate_type(resource, aggregate) do
+      {:ok, type} -> type
+      _unresolved -> nil
+    end
   end
 
   defp known_field_names(target) do

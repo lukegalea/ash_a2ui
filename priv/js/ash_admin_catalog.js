@@ -727,7 +727,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.102.0";
+export const ADMIN_CATALOG_VERSION = "3.105.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1087,6 +1087,9 @@ export function buildSchemas(basicCatalog = null) {
       maxLength: Num.optional(),
       counterLabel: Str.optional(),
       help: Str.optional(),
+      // 3.103: the surface marks the field required though its action
+      // takes it optional: an asterisk after the label, aria-required.
+      required: Bool.optional(),
     });
   }
   // 3.101: CheckBox drawn as a switch, and a line of help.
@@ -2404,6 +2407,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       font-weight: var(--am-font-weight-medium);
       color: var(--am-text);
       width: fit-content;
+    }
+    /* 3.103: a field the surface marks required. */
+    .required-mark {
+      color: var(--am-error);
     }
     .control {
       font: inherit;
@@ -10967,6 +10974,16 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
     return html`<span class="label-line">${label}${renderHelpMark(help, id)}</span>`;
   }
 
+  /**
+   * 3.103: a field the surface marks required: an asterisk after its label,
+   * hidden from a screen reader (the input says it with aria-required).
+   */
+  function requiredMark(props) {
+    return props?.required === true
+      ? html`<span class="required-mark" aria-hidden="true" data-a2ui-required> *</span>`
+      : nothing;
+  }
+
   /** 3.101: the counter's words for a screen reader: `%{count}` and `%{max}` filled in. */
   function counterWords(label, count, max) {
     const words = str(label) || "%{count} / %{max}";
@@ -11020,7 +11037,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
         return html`
           <div class="field">
-            ${props.label ? withHelp(html`<label class="field-label" for=${inputId}>${props.label}</label>`, props.help, helpId) : nothing}
+            ${props.label ? withHelp(html`<label class="field-label" for=${inputId}>${props.label}${requiredMark(props)}</label>`, props.help, helpId) : nothing}
             ${props.variant === "longText"
               ? html`<textarea
                   id=${inputId}
@@ -11028,6 +11045,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                   placeholder=${props.placeholder ? str(props.placeholder) : nothing}
                   maxlength=${max ?? nothing}
                   .value=${props.value ?? ""}
+                  aria-required=${props.required === true ? "true" : nothing}
                   aria-invalid=${invalid ? "true" : "false"}
                   aria-describedby=${described}
                   @input=${(event) => props.setValue?.(event.target.value)}
@@ -11039,6 +11057,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                   placeholder=${props.placeholder ? str(props.placeholder) : nothing}
                   maxlength=${max ?? nothing}
                   .value=${props.value ?? ""}
+                  aria-required=${props.required === true ? "true" : nothing}
                   aria-invalid=${invalid ? "true" : "false"}
                   aria-describedby=${described}
                   @input=${(event) => props.setValue?.(event.target.value)}

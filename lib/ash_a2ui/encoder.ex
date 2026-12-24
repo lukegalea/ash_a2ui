@@ -3861,8 +3861,15 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("messageOne", confirm.message_one)
     |> maybe_put("thenLabel", confirm.then_action && confirm.then_label)
     |> maybe_put("then", if(confirm.then_action, do: true))
-    |> maybe_put("thenVisible", confirm.then_visible && to_string(confirm.then_visible))
+    |> maybe_put("thenVisible", then_visible(confirm))
   end
+
+  # 3.105: a confirm choosing its action per record names the record's
+  # computed offer, so a renderer reads it as a declared `then_visible`.
+  defp then_visible(%{then_action: action, then_action_when: [_ | _]}) when action != nil,
+    do: AshA2ui.SaveBar.then_offered_key()
+
+  defp then_visible(confirm), do: confirm.then_visible && to_string(confirm.then_visible)
 
   defp put_badge_bindings(display, %{name: field, badge_tones: tones, badge_help: help}, base) do
     display
@@ -8684,6 +8691,7 @@ defmodule AshA2ui.Encoder do
         |> maybe_put("placeholder", argument_placeholder(view, field_name))
         |> put_text_limit(view, field)
         |> put_input_help(view, field)
+        |> put_required(view, field)
 
       :file_upload ->
         file_upload(view, field_name, base)
@@ -8707,6 +8715,7 @@ defmodule AshA2ui.Encoder do
           |> maybe_put("placeholder", argument_placeholder(view, field_name))
           |> put_text_limit(view, field)
           |> put_input_help(view, field)
+          |> put_required(view, field)
 
         if numeric?(view.resource, field_name) do
           Map.put(text_field, "variant", "number")
@@ -8715,6 +8724,15 @@ defmodule AshA2ui.Encoder do
         end
     end
   end
+
+  # Catalog 3.103: a text field the surface marks `required` says so on its
+  # input (the admin TextField marks its label); sent only when declared, and
+  # only on a TextField, the one input whose admin schema has the prop. Any
+  # other input marked required is held for by the actionBar all the same.
+  defp put_required(component, view, %{required: true}),
+    do: put_admin(component, view, "required", true)
+
+  defp put_required(component, _view, _field), do: component
 
   # Catalog 3.101: a prop only the admin catalog declares (the basic
   # inputs' schemas are strict).

@@ -1016,6 +1016,8 @@ defmodule AshA2ui.Dynamic.Importer do
       |> put_value("help", field.help)
       |> put_value("max_length", field.max_length)
       |> put_value("hide_label", field.hide_label)
+      |> put_value("required", field.required)
+      |> put_opt("default_from", field.default_from)
       |> put_value("empty_text", if(is_binary(field.empty_text), do: field.empty_text))
       |> put_keyword("badge_text", field.badge_text, :raw)
       |> put_keyword("badge_tones", field.badge_tones, :name)
@@ -1050,7 +1052,9 @@ defmodule AshA2ui.Dynamic.Importer do
     reachable =
       components
       |> reachable_from_spec(resource)
-      |> Enum.concat(VerifyComponents.field_actions(AshA2ui.Info.fields(module), components))
+      |> Enum.concat(
+        VerifyComponents.field_actions(AshA2ui.Info.fields(module), components, false)
+      )
       |> Enum.concat(header_runs(AshA2ui.Info.page_header(module)))
       |> MapSet.new()
 
@@ -1083,7 +1087,8 @@ defmodule AshA2ui.Dynamic.Importer do
                path,
                to_string(action.name),
                "action #{inspect(action.name)} is only reachable through what the spec does " <>
-                 "not carry (an editable block, bulk actions) — the action's metadata is " <>
+                 "not carry (an editable block, bulk actions, a field's field_action_when) — " <>
+                 "the action's metadata is " <>
                  "rejected with it, or the spec would not resolve"
              )
            ]}

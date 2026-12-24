@@ -253,7 +253,9 @@ defmodule AshA2ui.MultiTableTest do
       refute "/records/done_items" in paths(messages)
 
       # the standard form/errors/ui follow-ups are unaffected by refreshes
-      assert value_at(messages, "/form") == %{}
+      # the form starts again from its start values (3.103: the create
+      # action's count defaults to 0)
+      assert value_at(messages, "/form") == %{"count" => 0}
       assert value_at(messages, "/errors") == %{}
       assert value_at(messages, "/ui/feedback")["message"] == "Approve completed."
     end

@@ -308,7 +308,7 @@ defmodule AshA2ui.Experience do
   button that runs it (`leads_to`).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.102.0"
+  def admin_catalog_version, do: "3.105.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders
