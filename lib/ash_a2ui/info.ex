@@ -829,6 +829,7 @@ defmodule AshA2ui.Info do
           [stored: ResolvedView.stored_fields(details)] ++ opts
         )
         |> Map.merge(ResolvedView.detail_badge_data(resolved_view, record, fields))
+        |> Map.merge(ResolvedView.detail_record_data(resolved_view, record, fields, context_name))
         |> Map.merge(ResolvedView.detail_steps_data(resolved_view, record, fields))
         |> Map.merge(ResolvedView.detail_review_data(resolved_view, record, fields, context_name))
         |> Map.merge(ResolvedView.detail_field_action_data(resolved_view, record, fields))

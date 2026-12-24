@@ -108,6 +108,7 @@ for the resource named by `for_resource`).
    * column
  * [action](#a2ui-action)
    * prompt_options
+   * confirmation
 
 
 ### Examples
@@ -947,7 +948,9 @@ nav_item component
 
 One entry of the section nav: the section a component heads, its words
 and the `#anchor` that reaches it (a link anywhere on the page to
-`#<anchor>` goes there too).
+`#<anchor>` goes there too). The entry follows its section (admin
+catalog 3.104): while a section whose components are all
+`hide_when_empty` is left out, so is its entry.
 
 
 
@@ -2542,7 +2545,7 @@ end
 | [`select_row`](#a2ui-component-select_row){: #a2ui-component-select_row } | `boolean` | `false` | `:table` components only (admin catalog 3.37): one row at a time can be selected, by its "Select" button or the row itself, and chosen again to clear it. The client keeps the selected row at `/ui/selected/<table>`; a `step_bar` action reads it through its `selection`. Not with `select_context` or `primary_action`. |
 | [`select_context`](#a2ui-component-select_context){: #a2ui-component-select_context } | `atom` |  | A declared context (over the same resource as this table) the table's per-row "Select <context>" button selects into — the master/detail pattern: the button sends `"context_select"` with the row's record id, and the detail panels and related tables bound to the context follow. On a board (`display :board`) every card carries the button; other sectioned tables do not take `select_context`. |
 | [`row_opens`](#a2ui-component-row_opens){: #a2ui-component-row_opens } | `atom` |  | The row click and its primary button follow the row's link for this field (the record's own page) instead of selecting a context or opening View (admin catalog 3.89): the click dispatches the `open_surface` envelope the linked cell already builds, and the transport navigates — no read, no selection. The field must declare a `link`; not with `select_context`. |
-| [`hide_when_empty`](#a2ui-component-hide_when_empty){: #a2ui-component-hide_when_empty } | `boolean` | `false` | `:table` components only: leave the table out of the surface while its read returns no rows, its own headings (`heading`, `description`, and the basic catalog's heading from `label`) and empty state included, instead of showing "No … records yet."; it comes back when a re-read returns rows. For optional parts of a page (a record's attachments, its notes). The table's root children sit in a zero-or-one `List` over the `_rows_visible<suffix>` sentinel, so every catalog and swap draws it. A `section` heading the table shares with other components stays. Not with `display :board` or `:calendar`, a `sections` block, or a `query` with search, filters or presets (a search with no results would hide its own box). |
+| [`hide_when_empty`](#a2ui-component-hide_when_empty){: #a2ui-component-hide_when_empty } | `boolean` | `false` | On a `:table`: leave the table out of the surface while its read returns no rows, its own headings (`heading`, `description`, and the basic catalog's heading from `label`) and empty state included, instead of showing "No … records yet."; it comes back when a re-read returns rows. For optional parts of a page (a record's attachments, its notes). The table's root children sit in a zero-or-one `List` over the `_rows_visible<suffix>` sentinel, so every catalog and swap draws it. A `section` heading the table shares with components that are always drawn stays. Not with `display :board` or `:calendar`, a `sections` block, or a `query` with search, filters or presets (a search with no results would hide its own box). On a `:detail` card (admin catalog 3.104): leave the card out while its context has no record (nothing chosen, or a record the reader may not read), instead of drawing its fields empty; it comes back when a record is chosen. The card sits in a zero-or-one `List` over its record's `_record_shown`, so every catalog leaves it out. Not with `lead` (which has `visible`), `no_record_text` or `world :live`. A `section` whose components all declare it is left out by the admin page while every one of them is, its heading included, and so is its entry in the `section_nav` (3.104). The basic catalog keeps the heading. |
 | [`hide_empty`](#a2ui-component-hide_empty){: #a2ui-component-hide_empty } | `list(atom)` | `[]` | Fields that are left out while the record has no value for them (`nil`, `""` or an empty list), instead of showing a blank, a dash or the field's `empty_text`: "Cancelled by" on an order that was never cancelled. On a `:detail` card the field's row is left out (`fieldDisplay`'s `hideWhenEmpty`). On a `:table` (admin catalog 3.87, the column's `hideEmpty`) a row drawn as a card or a list row leaves out the field and its caption, and a table's cell stays blank. Not the table's `row_layout` title, and not with `display` `:board`, `:calendar`, `:timeline` or `:matrix`. A field with a mark has something to say without a value, and is never left out. Admin catalog only; the basic catalog shows the field. |
 | [`no_record_text`](#a2ui-component-no_record_text){: #a2ui-component-no_record_text } | `:default \| String.t` |  | `:detail` components only: what the card says in place of its fields while its context has no record ("Choose a delivery to see it here."), translated in the metadata domain. `:default` is the library's own "Nothing is chosen." The card keeps its heading, opens when a record is chosen, and a screen reader hears which. Without it the card draws every field with its empty value. A record whose fields are empty is drawn as before. Not with `alert` or `visible`. Admin catalog 3.85; the basic catalog draws the fields. |
 | [`context`](#a2ui-component-context){: #a2ui-component-context } | `atom` |  | The declared context a `:detail` component renders: its selected record's fields are written to `/detail/<context>` and displayed as a read-only label/value grid. Required on `:detail` components. On a `:receipt`, the context whose selection is the address of the value the receipt is of. Required there too. On a `:log_tail`, the context that selects whose log it is: the source is asked only while something is selected. On a `:tree`, the context that choosing an entry selects it in. Required there too. On a `:diff`, the context that selects what is compared. Required there too. On a `:graph`, the context that choosing a node selects it in. Required there too. On a `:form`, the context whose record the form edits (a page about one record): the form is open in edit mode, filled from the selected record, whenever the context has one, with no table row's Edit and no Cancel. Its submit runs `update_action` on the context's record, read again as the actor through the context's read, never on an id the client sends; after a success the form is filled again from the record and the context's `:detail` components read it again. The context must be over the surface's resource, and the form declares `update_action`, no `create_action` and no steps. Its `label` is the form's heading. |
@@ -2753,7 +2756,8 @@ end
 | [`badge`](#a2ui-component-row_layout-badge){: #a2ui-component-row_layout-badge } | `atom` |  | A field rendered as a status badge in the card header. Its display text is served per row at the reserved `_badge_<field>` row key: the `badge_text` mapping when the value matches, else the humanized value. |
 | [`badge_text`](#a2ui-component-row_layout-badge_text){: #a2ui-component-row_layout-badge_text } | `keyword` | `[]` | Display text per badge value, matched against atom (including boolean) values — e.g. `badge_text true: "Active", false: "Inactive"`. Unmatched values fall back to the humanized value. |
 | [`badge_tones`](#a2ui-component-row_layout-badge_tones){: #a2ui-component-row_layout-badge_tones } | `keyword` | `[]` | Semantic tone per badge value, matched like `badge_text` — e.g. `badge_tones true: :success, false: :neutral`. Tones are `:neutral`, `:info`, `:success`, `:warning`, `:danger` and `:accent`; renderers map them onto theme tokens. Unmatched values render `:neutral`. Served per row at the reserved `_badge_tone_<field>` key (the admin catalog's badge column binds it as `tonePath`). |
-| [`badge_help`](#a2ui-component-row_layout-badge_help){: #a2ui-component-row_layout-badge_help } | `keyword` | `[]` | A one-line explanation per badge value, shown as the badge's tooltip, matched like `badge_text` — e.g. `badge_help active: "Account is currently active"`. Translated as display metadata. Served per row at the reserved `_badge_help_<field>` key (`""` when unmatched; the admin catalog's badge column binds it as `helpPath`). |
+| [`badge_help`](#a2ui-component-row_layout-badge_help){: #a2ui-component-row_layout-badge_help } | `keyword` | `[]` | A one-line explanation per badge value, shown as the badge's tooltip, matched like `badge_text` — e.g. `badge_help active: "Account is currently active"`. Translated as display metadata. Served per row at the reserved `_badge_help_<field>` key (`""` when unmatched; the admin catalog's badge column binds it as `helpPath`). A `{name}` in it is filled from the row through `badge_help_values`. |
+| [`badge_help_values`](#a2ui-component-row_layout-badge_help_values){: #a2ui-component-row_layout-badge_help_values } | `keyword` | `[]` | The row's own values in its badge's help (admin catalog 3.104), by name: `badge_help_values who: :decided_by, when: :decided_on_text` fills `{who}` and `{when}` in `badge_help signed: "Signed by {who} on {when}"`. Each names a public attribute, calculation or aggregate of the table's resource, read with the row whether or not it is one of the table's fields, and put in as text, as it is (format a date with a calculation). The words are translated first, the values are not. A help whose value is missing (`nil`, or a value the reader may not see) is left out for that row. Every name needs a `{name}` in a `badge_help` text, and every `{name}` a value. |
 | [`meta`](#a2ui-component-row_layout-meta){: #a2ui-component-row_layout-meta } | `list(atom)` |  | The fields rendered in the card's labeled metadata grid, in order. Defaults to the table's fields minus `title`, `badge`, `leading`, `trailing`, `expand`, `group_by` and `group_subtitle`. |
 | [`trailing`](#a2ui-component-row_layout-trailing){: #a2ui-component-row_layout-trailing } | `list(atom)` | `[]` | Fields drawn at the end of the row, right-aligned: an amount over its unit, a due date. The admin dataGrid's columns for them carry `"placement": "trailing"`; the basic card shows them in its metadata grid. |
 | [`expand`](#a2ui-component-row_layout-expand){: #a2ui-component-row_layout-expand } | `list(atom)` | `[]` | Fields shown only when the row is opened: an item's notes, a message's full text. Declaring any makes each row a disclosure that opens below itself (rows start closed and open independently). The admin dataGrid's columns for them carry `"placement": "expand"`; renderers that do not draw disclosures show them as columns, and the basic card shows them in its metadata grid. |
@@ -3737,7 +3741,8 @@ end
 | [`empty_text`](#a2ui-field-empty_text){: #a2ui-field-empty_text } | `String.t \| {:calc, atom}` |  | What a `:detail` card shows for this field when the record has no value (`nil` or `""`), instead of a blank: "Not stated", "None". Shown muted by the admin catalog (`fieldDisplay`'s `emptyText`); the basic catalog shows the blank. A table's admin dataGrid column carries it too (catalog 1.14), for list rows ("No scope of work stated"). Translated in the metadata domain. `{:calc, :name}` reads the words from the record, so that a value that does not apply ("Does not apply") is told from one that is missing. `:name` is another public field of the record, a text. Where it is `nil` or may not be seen, the value is drawn as missing. Admin catalog 3.82: on cards, in every row and in the cells of a table. The words are those of the record, and are not translated. |
 | [`badge_text`](#a2ui-field-badge_text){: #a2ui-field-badge_text } | `keyword` | `[]` | Draws this field as a badge on `:detail` cards, with the display text per value, matched like a `row_layout`'s `badge_text` (atom and boolean values). Unmatched values show their humanized value, an enumerated value its choice label. Declaring any of `badge_text`, `badge_tones` or `badge_help` makes the field a badge; its text, tone and help are served at `/detail/<context>/_badge_<field>`, `_badge_tone_<field>` and `_badge_help_<field>`, the same keys a row layout's badge uses. |
 | [`badge_tones`](#a2ui-field-badge_tones){: #a2ui-field-badge_tones } | `keyword` | `[]` | The tone per value of a `:detail` badge (see `badge_text`), from the row layout badge tones (`AshA2ui.RowLayout.tones/0`). Unmatched values are `:neutral`. |
-| [`badge_help`](#a2ui-field-badge_help){: #a2ui-field-badge_help } | `keyword` | `[]` | A short explanation per value of a `:detail` badge (see `badge_text`), shown as its tooltip by the admin catalog. Translated in the metadata domain. |
+| [`badge_help`](#a2ui-field-badge_help){: #a2ui-field-badge_help } | `keyword` | `[]` | A short explanation per value of a `:detail` badge (see `badge_text`), shown as its tooltip by the admin catalog. Translated in the metadata domain. A `{name}` in it is filled from the record through `badge_help_values`. |
+| [`badge_help_values`](#a2ui-field-badge_help_values){: #a2ui-field-badge_help_values } | `keyword` | `[]` | The record's own values in a `:detail` badge's help (admin catalog 3.104), by name, as a `row_layout`'s `badge_help_values`: `badge_help_values who: :decided_by` fills `{who}` in its `badge_help` texts. |
 
 
 
@@ -3888,6 +3893,7 @@ host-delegated dispatch (`via`).
 
 ### Nested DSLs
  * [prompt_options](#a2ui-action-prompt_options)
+ * [confirmation](#a2ui-action-confirmation)
 
 
 ### Examples
@@ -3970,6 +3976,21 @@ end
 ```
 
 ```
+action :send_reminder do
+  label "Send reminder now"
+  # A text link; asks first, naming the row; says whom it reached.
+  style :link
+  success_message "Reminder sent to %{name}."
+
+  confirmation do
+    title "Send a reminder to %{name} now?"
+    confirm_label "Send reminder"
+  end
+end
+
+```
+
+```
 action :fork_world do
   # The surface's own button: a new world from the one shown (AshA2ui.World).
   label "Plan from here"
@@ -3992,12 +4013,14 @@ end
 | [`on_failure`](#a2ui-action-on_failure){: #a2ui-action-on_failure } | `:restore` |  | Required with `optimistic`: `:restore` drops the overlay when the call fails — the row returns — and the error is shown next to the row. |
 | [`label`](#a2ui-action-label){: #a2ui-action-label } | `String.t` |  | The text of this action's buttons — its row button, bulk toolbar button, admin `rowActions` entry and (unless `prompt_title` is set) its prompt heading — and the name in its bulk status line and its success status ("<label>: done."). A plain string, so a host can pass translated text. Defaults to the humanized action name. |
 | [`icon`](#a2ui-action-icon){: #a2ui-action-icon } | `String.t` |  | An icon name a renderer may draw this action's button as, its label becoming the button's accessible name and tooltip ("check"). Carried by field actions (a field's `field_action`, admin catalog 3.2); other buttons draw the label. |
+| [`style`](#a2ui-action-style){: #a2ui-action-style } | `:button \| :link` |  | `:link` draws this action's row button, or its field action's button, as a text link: its label in the link colour, no frame and no icon (admin catalog 3.104). A field action's link sits on its own line under the value. It is still a button for a screen reader and the keyboard, and runs as the button does. `:button` (the default) is the button. The basic catalog draws a button. |
+| [`success_message`](#a2ui-action-success_message){: #a2ui-action-success_message } | `String.t` |  | What the surface says once a row action or a field action has run on one record, in place of the library's "<label>: done." (admin catalog 3.104): `success_message "Reminder sent to %{name}."`. `%{field}` names a public attribute, calculation or aggregate of the record the action ran on, filled with its value as text as the record was read before the action ran. Translated. A bulk run keeps its own count. |
 | [`tone`](#a2ui-action-tone){: #a2ui-action-tone } | `:danger` |  | `:danger` draws this action's buttons as ones that refuse, remove or stop: red words, or a red face where the button is a primary one. It covers the row button, the prompt's button and its Confirm, the bulk toolbar button, a field's `field_action`, the form's submit, and the `header_action` or `step_action` that `run`s the action. Colour only: the label still has to say what the button does, and nothing is asked before the action runs. `confirm :destructive` is the option that asks; the two are independent, and an action may declare both. The form has one submit button for creating and editing, so it is red only when every action it runs declares the tone. See "Tone" in `usage-rules/actions.md`. |
 | [`refreshes`](#a2ui-action-refreshes){: #a2ui-action-refreshes } | `list(atom \| {atom, list(atom \| String.t)})` |  | The table components refreshed after this action succeeds, by component name (`refreshes [:new_items]`; the unnamed table is `:table`). On a table whose `sections` have no `source`, name the sections the action touches (`refreshes board: [:open, :claimed]`): only their tables are read, in every swimlane. `[]` refreshes no table. Omitted (and for actions without an `action` entity) every table is refreshed (the default). |
 | [`prompt_fields`](#a2ui-action-prompt_fields){: #a2ui-action-prompt_fields } | `list(atom)` | `[]` | Arguments/accepts of the Ash action collected from the user in a Modal prompt before the action is invoked: a row action's prompt is pre-filled from its row, a bulk action's opens empty, and a `header_action`'s or an `act`'s of `pinned_acts` that `run`s the action is pre-filled from the record of its context (admin catalog 3.91). Clicking the button opens the Modal instead of invoking directly; its confirm button sends `invoke` (or the button's `page_action`) with a `"values"` map. A relationship prompt field lists every option the actor can read unless a `prompt_options` entity scopes it to the row. |
 | [`prompt_title`](#a2ui-action-prompt_title){: #a2ui-action-prompt_title } | `String.t` |  | Heading shown inside the prompt Modal. Defaults to the action's `label`, else the humanized action name. |
 | [`visible_when`](#a2ui-action-visible_when){: #a2ui-action-visible_when } | `keyword` | `[]` | Per-record conditions gating this row action, ANDed together (`visible_when status: :pending`). Keys are public attributes or public expression calculations; `nil` values mean `is_nil`, list values mean membership, anything else is equality. Enforced server-side on every invoke; rendering hides the button per row. A bulk action applies the same check to each selected record and counts the records that fail it as skipped. |
-| [`confirm`](#a2ui-action-confirm){: #a2ui-action-confirm } | `:destructive` |  | `:destructive` makes the admin catalog's grid ask for confirmation through its ConfirmDialog before invoking this row action, as it does for every destroy: the row button opens the dialog, and its confirm control (labelled with the action's `label`) sends the unchanged `invoke`. For an action whose effect is drastic without being a destroy (deactivating a person). Unlike a destroy's, the dialog does not say the action cannot be undone. Row actions only, and not with `prompt_fields`, whose prompt is the confirmation. The basic catalog has no confirmation dialog and invokes on click, as it does for a destroy. To colour a button without asking, declare `tone :danger` instead. |
+| [`confirm`](#a2ui-action-confirm){: #a2ui-action-confirm } | `:destructive` |  | `:destructive` makes the admin catalog's grid ask for confirmation through its ConfirmDialog before invoking this row action, as it does for every destroy: the row button opens the dialog, and its confirm control (labelled with the action's `label`) sends the unchanged `invoke`. For an action whose effect is drastic without being a destroy (deactivating a person). Unlike a destroy's, the dialog does not say the action cannot be undone. Row actions only, and not with `prompt_fields`, whose prompt is the confirmation. The basic catalog has no confirmation dialog and invokes on click, as it does for a destroy. To colour a button without asking, declare `tone :danger` instead. To ask in the host's own words, naming the row, declare a `confirmation`; with `confirm :destructive` too, its confirm button is red. |
 | [`effects`](#a2ui-action-effects){: #a2ui-action-effects } | `atom` |  | A calculation of the resource that says what running this action on a record will do, as a list of sentences. Every row action, `header_action` and `act` of `pinned_acts` that runs the action then asks first, in the admin catalog's dialog, which shows the list. Only an empty list says that there is nothing more: a preview that fails, is hidden from the reader or is no list is said to be not known. Not with `prompt_fields`, whose prompt is the confirmation. See `AshA2ui.Effects`. |
 | [`key`](#a2ui-action-key){: #a2ui-action-key } | `String.t` |  | A letter from a to z that presses this button of the row that has the focus (admin catalog 3.78). It does what the button does, and works only while that is shown and can be pressed, not while the person types or has a dialog open. The page then lists its keys under `?`, where they can be turned off. Two acts of a surface cannot have the same key. See `AshA2ui.Keys`. |
 | [`via`](#a2ui-action-via){: #a2ui-action-via } | `mfa` |  | Delegate this row action to a host-provided function instead of running the mapped Ash action directly (`via {MyApp.Tasks, :check_in, ["board"]}`). The framework knows nothing about the host's engine: at click time the handler fetches the row's record (with any `visible_when` condition calculations loaded, enforced as always) and calls     apply(module, function, [context \| extra_args]) where `context` is a map carrying the dispatch state:   * `:record` — the row's record, loaded as the surface loads it   * `:actor` — the actor the host passed to the handler (`nil` when none)   * `:tenant` — the tenant the host passed to the handler   * `:action` — the row-action name (atom)   * `:surface_id` — the surface's id   * `:selected` — the surface's context selections (see     `AshA2ui.ContextRunner.selected/2`; `%{}` without contexts) The MFA returns the same shape the direct path does — `:ok` \| `{:ok, term}` \| `{:error, Ash.Error.t()}` (any Ash error class or exception; mapped exactly like a direct invocation's failure: `Ash.Error.Forbidden` to a not-authorized status, validation errors to `/errors/<field>`) — and the result renders through the standard success/error channels unchanged: success refreshes the tables (honoring `refreshes`) and reports the action's status text; errors go to the typed `/ui/feedback` error. The client is unaware `via` exists: the emitted button is the ordinary `invoke` row action, addressed by the same action name. The named Ash action must still exist (it remains the row-action allowlist entry and the button's label source); `via` only reroutes the dispatch. Mutually exclusive with `prompt_fields` (the prompt exists to collect values cast against the direct Ash action). Row and bulk actions only; a bulk action calls the MFA once per selected record. |
@@ -4064,6 +4087,55 @@ end
 ### Introspection
 
 Target: `AshA2ui.PromptOptions`
+
+### a2ui.action.confirmation
+
+
+The question a row action, or a field action's button, asks before it
+runs (admin catalog 3.104): a dialog with the host's words, whose cancel
+(with Escape and the backdrop) sends nothing, and whose confirm sends
+the call the button would have sent. `title` and `body` may hold
+`%{field}` for a public attribute, calculation or aggregate of the
+record the action runs on: the server fills it with that record's value
+as text, per row, so the dialog names the row. The words are those of
+`:form`'s `confirm_submit`. See `AshA2ui.ActionConfirmation`.
+
+
+
+
+### Examples
+```
+action :send_reminder do
+  label "Send reminder now"
+
+  confirmation do
+    title "Send a reminder to %{name} now?"
+    body "%{name} (%{company}) will get a reminder email now."
+    confirm_label "Send reminder"
+  end
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`title`](#a2ui-action-confirmation-title){: #a2ui-action-confirmation-title .spark-required} | `String.t` |  | The dialog's title, with `%{field}`. Translated. |
+| [`body`](#a2ui-action-confirmation-body){: #a2ui-action-confirmation-body } | `String.t` |  | The dialog's text, with `%{field}`. Translated. |
+| [`confirm_label`](#a2ui-action-confirmation-confirm_label){: #a2ui-action-confirmation-confirm_label } | `String.t` |  | The choice that runs the action. Translated. Defaults to the action's label. |
+| [`cancel_label`](#a2ui-action-confirmation-cancel_label){: #a2ui-action-confirmation-cancel_label } | `String.t` |  | The choice that sends nothing. Translated. Defaults to the library's "Cancel". |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.FormSubmit.Confirm`
 
 
 

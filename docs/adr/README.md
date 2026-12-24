@@ -72,3 +72,4 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0063](0063-a-table-is-named-after-its-preset.md) | A table is named after the preset it shows | proposed |
 | [0064](0064-a-form-submits-as-a-document-does.md) | A form submits as a document does: it may ask first, show it working, and offer a retry | proposed |
 | [0065](0065-a-switch-acts-when-it-is-turned.md) | A switch on a card acts when it is turned; a form's text input may say its limit | proposed |
+| [0068](0068-an-action-asks-in-its-records-words.md) | A row's action asks first in its record's words; a card, a section and its nav entry follow their record | proposed |

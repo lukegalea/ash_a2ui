@@ -50,6 +50,7 @@ defmodule AshA2ui.Field do
     badge_text: [],
     badge_tones: [],
     badge_help: [],
+    badge_help_values: [],
     mark_words: [],
     assurance_steps: [],
     hidden: false,
@@ -101,6 +102,7 @@ defmodule AshA2ui.Field do
           badge_text: keyword(String.t()),
           badge_tones: keyword(atom),
           badge_help: keyword(String.t()),
+          badge_help_values: keyword(atom),
           mark_words: AshA2ui.Mark.words(),
           order: non_neg_integer,
           hidden: boolean

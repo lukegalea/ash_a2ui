@@ -427,6 +427,17 @@ export function createAdminStyles(css) {
         text-decoration-line: var(--ash-admin-button-quiet-decoration, none);
       }
     }
+    /* 3.104: a button drawn as a text link: the quiet button's words, with no
+     * frame, ground or room round them. */
+    .am-btn-quiet.am-btn-link {
+      padding: 0;
+      min-height: 0;
+      background: transparent;
+      border-color: transparent;
+    }
+    .am-btn-quiet.am-btn-link:hover:not([disabled]) {
+      background: transparent;
+    }
     .am-btn-quiet[role="menuitem"] {
       text-decoration-line: var(--ash-admin-button-quiet-decoration, none);
     }
