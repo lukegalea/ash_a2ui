@@ -309,6 +309,19 @@ end
   and edit is the explicit `start_edit` transition onto the form buffer —
   rejected without a declared `update_action`. The feedback line sits right
   under the panel, above the tables.
+- A form's submit can go as an editable document's does (admin catalog
+  3.100, `AshA2ui.FormSubmit`): `confirm_submit` asks before it is sent
+  (its `title`/`body` may name any field of the form as `%{field}`, filled
+  in from `/form`), `submit_working` holds a blocking dialog while it runs,
+  `submit_failed` offers a retry when it fails for no field's error (the
+  failure's own words replace `body` when every field-less message was
+  written for the person), `cancel_link` (`href` and/or `page`, `live`) is
+  the way out, `pin_action_bar true` keeps the bar at the foot of the
+  window, and `submit_while_empty false` holds the submit while a field the
+  action refuses empty (`allow_nil? false` argument, required attribute) is
+  empty. Declare them instead of a host-drawn dialog or a custom submit
+  button. Only the admin `actionBar` draws them; the basic form submits at
+  once. Not on a form with `nested_forms` or `step`s (compile error).
 - `config :ash_a2ui, :experience_version, ...` no longer exists; drop it
   from host config (it is ignored). The `select_row` action and the
   `/ui/status` path are gone: bind outcomes to `/ui/feedback`.

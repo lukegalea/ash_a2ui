@@ -99,6 +99,10 @@ for the resource named by `for_resource`).
    * alert
      * message_link
    * review_summary
+   * confirm_submit
+   * submit_working
+   * submit_failed
+   * cancel_link
  * [field](#a2ui-field)
  * [argument](#a2ui-argument)
    * column
@@ -1504,7 +1508,7 @@ end
 | [`argument`](#a2ui-editable_document-confirm_pending-argument){: #a2ui-editable_document-confirm_pending-argument .spark-required} | `atom` |  | A boolean argument of the document's action, set to `true` on the confirmed submit only. Not a field or rows entity of the document. |
 | [`title`](#a2ui-editable_document-confirm_pending-title){: #a2ui-editable_document-confirm_pending-title .spark-required} | `String.t` |  | The dialog's title. Translated. |
 | [`title_one`](#a2ui-editable_document-confirm_pending-title_one){: #a2ui-editable_document-confirm_pending-title_one } | `String.t` |  | The title when one value waits. Translated. |
-| [`body`](#a2ui-editable_document-confirm_pending-body){: #a2ui-editable_document-confirm_pending-body } | `String.t` |  | The dialog's text. Translated. A failure the server words for the person (an error with no field, written to be read: a refusal's, an invalid change's) shows its own words instead; this is the text otherwise. |
+| [`body`](#a2ui-editable_document-confirm_pending-body){: #a2ui-editable_document-confirm_pending-body } | `String.t` |  | The dialog's text. Translated. |
 | [`body_one`](#a2ui-editable_document-confirm_pending-body_one){: #a2ui-editable_document-confirm_pending-body_one } | `String.t` |  | The text when one value waits. Translated. |
 | [`confirm_label`](#a2ui-editable_document-confirm_pending-confirm_label){: #a2ui-editable_document-confirm_pending-confirm_label } | `String.t` |  | The choice that submits. Translated. Defaults to the document's submit label. |
 | [`cancel_label`](#a2ui-editable_document-confirm_pending-cancel_label){: #a2ui-editable_document-confirm_pending-cancel_label } | `String.t` |  | The choice back to the document. Translated. Defaults to the library's "Cancel". |
@@ -1586,7 +1590,7 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`title`](#a2ui-editable_document-submit_failed-title){: #a2ui-editable_document-submit_failed-title .spark-required} | `String.t` |  | The dialog's title. Translated. |
-| [`body`](#a2ui-editable_document-submit_failed-body){: #a2ui-editable_document-submit_failed-body } | `String.t` |  | The dialog's text. Translated. |
+| [`body`](#a2ui-editable_document-submit_failed-body){: #a2ui-editable_document-submit_failed-body } | `String.t` |  | The dialog's text. Translated. A failure the server words for the person (an error with no field, written to be read: a refusal's, an invalid change's) shows its own words instead; this is the text otherwise. |
 | [`retry_label`](#a2ui-editable_document-submit_failed-retry_label){: #a2ui-editable_document-submit_failed-retry_label } | `String.t` |  | The retry. Translated. Defaults to the library's "Try again". |
 | [`back_label`](#a2ui-editable_document-submit_failed-back_label){: #a2ui-editable_document-submit_failed-back_label } | `String.t` |  | The way back. Translated. Defaults to the library's "Back to the document". |
 
@@ -2420,6 +2424,10 @@ declare several `:table`, `:detail`, `:report`, `:chart`, `:tape`,
  * [alert](#a2ui-component-alert)
    * message_link
  * [review_summary](#a2ui-component-review_summary)
+ * [confirm_submit](#a2ui-component-confirm_submit)
+ * [submit_working](#a2ui-component-submit_working)
+ * [submit_failed](#a2ui-component-submit_failed)
+ * [cancel_link](#a2ui-component-cancel_link)
 
 
 ### Examples
@@ -2506,6 +2514,8 @@ end
 | [`submit_label`](#a2ui-component-submit_label){: #a2ui-component-submit_label } | `String.t` |  | The words of a `:form`'s submit button, in place of "Create <resource>" and "Save changes" (`submit_label "Attach copy"`). Translated in the metadata domain like a field's `label`. |
 | [`success_from`](#a2ui-component-success_from){: #a2ui-component-success_from } | `atom` |  | A `:form`'s success words read from its result: a key of the `__metadata__` of the record its action returns (`success_from :outcome`), whose value picks one of `success_messages`. A value with no entry, or no value, keeps the stock "Created successfully." / "Updated successfully.". Needs `success_messages`. |
 | [`success_messages`](#a2ui-component-success_messages){: #a2ui-component-success_messages } | `keyword` |  | The words of a `:form`'s success, one per value of its `success_from` key (`success_messages applied: "The copy is attached.", kept: "This copy is kept with the record."`). The value matches the key by name (an atom or a string). Translated in the metadata domain like a field's `label`. |
+| [`submit_while_empty`](#a2ui-component-submit_while_empty){: #a2ui-component-submit_while_empty } | `boolean` | `true` | Whether a `:form`'s submit can be pressed while a field the action refuses empty is empty (admin catalog 3.100). `false` holds it, disabled, until each such field has a value: an argument with `allow_nil? false`, or an attribute the action requires (`AshA2ui.RequiredInput`). The renderer reads the form's own values, so the hold costs no round trip; the action is still the rule, and its errors land on their fields. The form must have such a field. See `AshA2ui.FormSubmit`. |
+| [`pin_action_bar`](#a2ui-component-pin_action_bar){: #a2ui-component-pin_action_bar } | `boolean` | `false` | Whether a `:form`'s action bar (its submit and its `cancel_link`) stays at the foot of the window while the form scrolls, above any pinned acts (admin catalog 3.100). See `AshA2ui.FormSubmit`. |
 | [`row_actions`](#a2ui-component-row_actions){: #a2ui-component-row_actions } | `list(atom)` | `[]` | Actions rendered as per-row buttons (tables). |
 | [`bulk_actions`](#a2ui-component-bulk_actions){: #a2ui-component-bulk_actions } | `list(atom)` | `[]` | Update, destroy or generic actions run over a row selection (tables). Each row gets a CheckBox bound to its reserved `_selected` key, and a toolbar above the list carries one button per bulk action plus "Select page" and "Clear". The server re-reads the selected ids through the table's read under its active query preset, with its scope, as the actor, and runs the action once per record; `visible_when`, `via` and `refreshes` on the action's `action` entity apply per record. A generic bulk action must declare a `:record_id` argument. No `prompt_fields`; not on related tables. See the Bulk Actions topic. |
 | [`bulk_selection`](#a2ui-component-bulk_selection){: #a2ui-component-bulk_selection } | `:list \| :grid` | `:list` | What the rows of a table with `bulk_actions` are ticked in on an admin surface. `:list` (default) draws them from basic components, each in a card with a CheckBox. `:grid` draws the dataGrid that the table would have without `bulk_actions`, with its columns, its cards on a narrow screen, its sorting, its `display` and its footer, and a checkbox at the start of each row (admin catalog 3.84). The buttons over the rows, what they send and what the server does are the same. Not with `sections`, `editable`, `select_row` or a `display` that is no dataGrid. The basic catalog draws the list. |
@@ -3456,6 +3466,185 @@ end
 ### Introspection
 
 Target: `AshA2ui.ReviewSummary`
+
+### a2ui.component.confirm_submit
+
+
+The question a `:form` asks before it submits (admin catalog 3.100): a
+dialog with the host's words, whose cancel (with Escape and the
+backdrop) returns to the form with nothing sent, and whose confirm
+sends the submit the button would have sent. Every press of the submit
+asks. `title` and `body` may hold `%{field}` for any field of the form,
+the field's value as it stands. See `AshA2ui.FormSubmit`.
+
+
+
+
+### Examples
+```
+confirm_submit do
+  title "Send for signature?"
+  body "%{vendor_signer_name} and %{pmc_signer_name} will each get an email to sign the contract."
+  confirm_label "Send for signature"
+  cancel_label "Cancel"
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`title`](#a2ui-component-confirm_submit-title){: #a2ui-component-confirm_submit-title .spark-required} | `String.t` |  | The dialog's title, with `%{field}`. Translated. |
+| [`body`](#a2ui-component-confirm_submit-body){: #a2ui-component-confirm_submit-body } | `String.t` |  | The dialog's text, with `%{field}`. Translated. |
+| [`confirm_label`](#a2ui-component-confirm_submit-confirm_label){: #a2ui-component-confirm_submit-confirm_label } | `String.t` |  | The choice that submits. Translated. Defaults to the form's submit label. |
+| [`cancel_label`](#a2ui-component-confirm_submit-cancel_label){: #a2ui-component-confirm_submit-cancel_label } | `String.t` |  | The choice back to the form. Translated. Defaults to the library's "Cancel". |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.FormSubmit.Confirm`
+
+### a2ui.component.submit_working
+
+
+What a `:form` shows while its submit runs (admin catalog 3.100): a
+blocking dialog, with no close, until the outcome arrives. Without it
+the submit button shows its own busy state. `title` and `body` may hold
+`%{field}` for any field of the form. See `AshA2ui.FormSubmit`.
+
+
+
+
+### Examples
+```
+submit_working do
+  title "Sending for signature"
+  body "Sending the contract to %{vendor_signer_name} and %{pmc_signer_name}…"
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`title`](#a2ui-component-submit_working-title){: #a2ui-component-submit_working-title .spark-required} | `String.t` |  | The dialog's title. Translated. |
+| [`body`](#a2ui-component-submit_working-body){: #a2ui-component-submit_working-body } | `String.t` |  | The dialog's text, with `%{field}`. Translated. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.FormSubmit.Working`
+
+### a2ui.component.submit_failed
+
+
+What a `:form` shows when its submit fails for a reason that is not a
+field's error (admin catalog 3.100): a dialog with a retry, which sends
+the same submit again, and a way back to the form. Every value is kept.
+Errors that land on fields show there, without the dialog. When every
+field-less message of the failure was written for the person to read
+(a refusal, an invalid change; not a Forbidden, not an internal error),
+the dialog shows those words in place of `body`. Without it the failure
+reads only in the surface's feedback. See `AshA2ui.FormSubmit`.
+
+
+
+
+### Examples
+```
+submit_failed do
+  title "Couldn't send for signature"
+  body "Nothing was sent. Your signers and message are still here."
+  retry_label "Try again"
+  back_label "Cancel"
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`title`](#a2ui-component-submit_failed-title){: #a2ui-component-submit_failed-title .spark-required} | `String.t` |  | The dialog's title. Translated. |
+| [`body`](#a2ui-component-submit_failed-body){: #a2ui-component-submit_failed-body } | `String.t` |  | The dialog's text, with `%{field}`. Translated. A failure the server words for the person shows its own words instead. |
+| [`retry_label`](#a2ui-component-submit_failed-retry_label){: #a2ui-component-submit_failed-retry_label } | `String.t` |  | The retry. Translated. Defaults to the library's "Try again". |
+| [`back_label`](#a2ui-component-submit_failed-back_label){: #a2ui-component-submit_failed-back_label } | `String.t` |  | The way back to the form. Translated. Defaults to the library's "Cancel". |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.FormSubmit.Failed`
+
+### a2ui.component.cancel_link
+
+
+The way out of a `:form` (admin catalog 3.100): a link in its action
+bar, before the submit, addressed as an editable document's
+`secondary_action` is: `href`, or `page`, a value the host page writes
+at `/page/<key>`, which replaces `href` when set; `live` follows it
+inside the LiveView. On a form that is not bound to a context it
+replaces the stock Cancel button, which only closes the panel. See
+`AshA2ui.FormSubmit`.
+
+
+
+
+### Examples
+```
+cancel_link do
+  label "Cancel"
+  page :contract
+  live :navigate
+end
+
+```
+
+```
+cancel_link do
+  href "/contracts"
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`label`](#a2ui-component-cancel_link-label){: #a2ui-component-cancel_link-label } | `String.t` |  | The link's words. Translated. Defaults to the library's "Cancel". |
+| [`href`](#a2ui-component-cancel_link-href){: #a2ui-component-cancel_link-href } | `String.t` |  | The link's address. |
+| [`page`](#a2ui-component-cancel_link-page){: #a2ui-component-cancel_link-page } | `atom` |  | A key of the host page's values (`/page/<key>`, see `AshA2ui.Info.build_surface/2`'s `:page`): its value, when present, is the address instead of `href`. |
+| [`live`](#a2ui-component-cancel_link-live){: #a2ui-component-cancel_link-live } | `:navigate \| :patch` |  | Follow it inside the LiveView: `:navigate` as `push_navigate`, `:patch` as `push_patch`, as a breadcrumb step's `live`. |
+
+
+
+
+
+### Introspection
+
+Target: `AshA2ui.FormSubmit.CancelLink`
 
 
 

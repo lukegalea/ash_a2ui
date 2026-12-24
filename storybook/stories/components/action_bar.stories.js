@@ -100,3 +100,67 @@ export const Narrow = {
   args: SeveralSecondaries.args,
   parameters: {...SeveralSecondaries.parameters, width: 360},
 };
+
+// --- 3.100: a form's submit as the person goes through it ----------------------
+
+const signers = {
+  form: {id: "contract-42", vendor_signer_name: "Tom Becker", vendor_signer_email: "tom@clearview.ca", pmc_signer_name: "Marcus Chen"},
+  page: {contract: "/contracts/42"},
+  ui: {panel: {required: ["/form/vendor_signer_name", "/form/vendor_signer_email", "/form/pmc_signer_name"]}},
+};
+
+const send = {
+  primaryLabel: "Send for signature",
+  busy: false,
+  action: submit,
+  children: [],
+  confirm: {
+    title: "Send for signature?",
+    body: "%{vendor_signer_name} and %{pmc_signer_name} will each get an email to sign the contract.",
+    cancelLabel: "Cancel",
+  },
+  submitWorking: {title: "Sending for signature", body: "Sending the contract to %{vendor_signer_name} and %{pmc_signer_name}…"},
+  submitFailed: {
+    title: "Couldn't send for signature",
+    body: "Nothing was sent. Your signers and message are still here.",
+    retryLabel: "Try again",
+    backLabel: "Cancel",
+    messagePath: "/ui/panel/failed_message",
+  },
+  cancel: {label: "Cancel", href: "/contracts", pagePath: "/page/contract", live: "navigate"},
+  pinned: true,
+  required: at("/ui/panel/required"),
+};
+
+/** The send screen's bar: pinned, its way out first; a press asks first, naming the signers, and sends nothing until confirmed. */
+export const ConfirmBeforeSubmit = {
+  args: send,
+  parameters: {data: signers},
+  play: async ({canvasElement, args}) => {
+    const surface = await drawn(canvasElement);
+    const cancel = await find(surface, "[data-a2ui-form-cancel]");
+    await expect(cancel).toHaveAttribute("href", "/contracts/42");
+    const button = await find(surface, "[data-a2ui-action=submit_form] button");
+    await expect(button).toBeEnabled();
+    button.click();
+    const dialog = await find(surface, "ash-admin-confirm-dialog");
+    await expect(dialog.body).toBe("Tom Becker and Marcus Chen will each get an email to sign the contract.");
+    await expect(args.onAction).not.toHaveBeenCalled();
+  },
+};
+
+/** A field the action requires is empty: the submit is held. */
+export const HeldWhileEmpty = {
+  args: send,
+  parameters: {data: {...signers, form: {...signers.form, pmc_signer_name: ""}}},
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const button = await find(surface, "[data-a2ui-action=submit_form] button");
+    await expect(button).toBeDisabled();
+  },
+};
+
+export const PinnedNarrow = {
+  args: send,
+  parameters: {data: signers, width: 360},
+};

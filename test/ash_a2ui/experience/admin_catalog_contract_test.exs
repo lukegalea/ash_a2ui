@@ -221,8 +221,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.99.0"
-    assert Experience.admin_catalog_version() == "3.99.0"
+    assert contract(catalog)["version"] == "3.100.0"
+    assert Experience.admin_catalog_version() == "3.100.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -246,7 +246,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.99.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.100.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -393,6 +393,28 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
 
     purposes = catalog["components"]["splitView"]["properties"]["columns"]["description"]
     for purpose <- AshA2ui.Layout.purposes(), do: assert(purposes =~ to_string(purpose))
+  end
+
+  test "catalog 3.100 is a form's submit as the person goes through it, on actionBar" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+    bar = catalog["components"]["actionBar"]["properties"]
+
+    assert changelog(catalog)["3.100.0"] =~ "Additive"
+
+    for prop <- ~w(confirm submitWorking submitFailed cancel pinned required),
+        do: assert(Map.has_key?(bar, prop), "actionBar does not declare #{prop}")
+
+    # the dialogs take the editable document's wire shapes
+    document = catalog["components"]["editableDocument"]["properties"]
+    assert bar["submitWorking"]["properties"] == document["submitWorking"]["properties"]
+
+    assert Map.delete(bar["submitFailed"]["properties"], "messagePath") ==
+             document["submitFailed"]["properties"]
+
+    assert catalog["components"]["actionBar"]["required"] ==
+             ~w(component primaryLabel busy action children)
+
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
   end
 
   test "catalog 3.99 is a failed submit's own words on the check, with no component or prop changed" do

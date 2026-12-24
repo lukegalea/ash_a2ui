@@ -38,6 +38,10 @@ msgstr ""
 msgid "%{title} · Click any value to edit it"
 msgstr ""
 
+#: test/support/sending.ex:89
+msgid "%{vendor_signer_name} and %{pmc_signer_name} will each get an email to sign the contract."
+msgstr ""
+
 #: test/support/agreement_document_ui.ex:279
 msgid "0.00"
 msgstr ""
@@ -904,6 +908,10 @@ msgstr ""
 
 #: test/support/agreement_document_ui.ex:199
 msgid "Couldn't generate"
+msgstr ""
+
+#: test/support/sending.ex:89
+msgid "Couldn't send for signature"
 msgstr ""
 
 #: test/support/kitchen_sink.ex:1
@@ -1877,6 +1885,10 @@ msgctxt "enum:Elixir.AshA2ui.Test.Severity"
 msgid "Medium"
 msgstr ""
 
+#: test/support/sending.ex:89
+msgid "Message"
+msgstr ""
+
 #: test/support/metered_budget.ex:66
 msgid "Metered budget"
 msgstr ""
@@ -2123,6 +2135,10 @@ msgstr ""
 
 #: test/support/agreement_document_ui.ex:199
 msgid "Nothing was saved."
+msgstr ""
+
+#: test/support/sending.ex:89
+msgid "Nothing was sent. Your signers and message are still here."
 msgstr ""
 
 #: test/support/lease_edit_ui.ex:1
@@ -2494,6 +2510,10 @@ msgstr ""
 #: test/support/board_counts.ex:180
 msgctxt "one_of:role"
 msgid "Planner"
+msgstr ""
+
+#: test/support/sending.ex:89
+msgid "Pmc signer name"
 msgstr ""
 
 #: test/support/post.ex:1
@@ -3100,6 +3120,26 @@ msgstr ""
 #: test/support/leave_requests_ui.ex:1
 #: test/support/leave_requests_ui.ex:65
 msgid "Send back for another date"
+msgstr ""
+
+#: test/support/sending.ex:89
+msgid "Send for signature"
+msgstr ""
+
+#: test/support/sending.ex:89
+msgid "Send for signature?"
+msgstr ""
+
+#: test/support/sending.ex:89
+msgid "Sending"
+msgstr ""
+
+#: test/support/sending.ex:89
+msgid "Sending for signature"
+msgstr ""
+
+#: test/support/sending.ex:89
+msgid "Sending the contract to %{vendor_signer_name} and %{pmc_signer_name}…"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:134
@@ -3845,6 +3885,14 @@ msgstr ""
 msgid "Vendor"
 msgstr ""
 
+#: test/support/sending.ex:89
+msgid "Vendor signer email"
+msgstr ""
+
+#: test/support/sending.ex:89
+msgid "Vendor signer name"
+msgstr ""
+
 #: test/support/hub_ui.ex:1
 msgid "Verified"
 msgstr ""
@@ -3963,6 +4011,10 @@ msgstr ""
 
 #: test/support/dossier_page_ui.ex:1
 msgid "Who looks after it"
+msgstr ""
+
+#: test/support/sending.ex:89
+msgid "Who needs to sign this contract?"
 msgstr ""
 
 #: test/support/diff.ex:65
