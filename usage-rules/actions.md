@@ -263,7 +263,7 @@ end
   actions, or on none; the compiler refuses one of two.
 - The save bar, inline edits and a click on a row have no tone.
 
-## Asking first in the record's words, a success message, a link (catalog 3.104)
+## Asking first in the record's words, a success message, a link (catalog 3.106)
 
 ```elixir
 action :send_reminder do

@@ -659,7 +659,7 @@ defmodule AshA2ui do
         default: [],
         doc: """
         The record's own values in a `:detail` badge's help (admin catalog
-        3.104), by name, as a `row_layout`'s `badge_help_values`:
+        3.106), by name, as a `row_layout`'s `badge_help_values`:
         `badge_help_values who: :decided_by` fills `{who}` in its
         `badge_help` texts.
         """
@@ -3056,7 +3056,7 @@ defmodule AshA2ui do
         type: :keyword_list,
         default: [],
         doc: """
-        The row's own values in its badge's help (admin catalog 3.104), by
+        The row's own values in its badge's help (admin catalog 3.106), by
         name: `badge_help_values who: :decided_by, when: :decided_on_text`
         fills `{who}` and `{when}` in `badge_help signed: "Signed by {who}
         on {when}"`. Each names a public attribute, calculation or aggregate
@@ -4973,7 +4973,7 @@ defmodule AshA2ui do
     One entry of the section nav: the section a component heads, its words
     and the `#anchor` that reaches it (a link anywhere on the page to
     `#<anchor>` goes there too). The entry follows its section (admin
-    catalog 3.104): while a section whose components are all
+    catalog 3.106): while a section whose components are all
     `hide_when_empty` is left out, so is its entry.
     """,
     examples: [
@@ -6074,7 +6074,7 @@ defmodule AshA2ui do
         `sections` block, or a `query` with search, filters or presets (a
         search with no results would hide its own box).
 
-        On a `:detail` card (admin catalog 3.104): leave the card out while
+        On a `:detail` card (admin catalog 3.106): leave the card out while
         its context has no record (nothing chosen, or a record the reader
         may not read), instead of drawing its fields empty; it comes back
         when a record is chosen. The card sits in a zero-or-one `List` over
@@ -6084,7 +6084,7 @@ defmodule AshA2ui do
 
         A `section` whose components all declare it is left out by the
         admin page while every one of them is, its heading included, and so
-        is its entry in the `section_nav` (3.104). The basic catalog keeps
+        is its entry in the `section_nav` (3.106). The basic catalog keeps
         the heading.
         """
       ],
@@ -6230,7 +6230,7 @@ defmodule AshA2ui do
     name: :confirmation,
     describe: """
     The question a row action, or a field action's button, asks before it
-    runs (admin catalog 3.104): a dialog with the host's words, whose cancel
+    runs (admin catalog 3.106): a dialog with the host's words, whose cancel
     (with Escape and the backdrop) sends nothing, and whose confirm sends
     the call the button would have sent. `title` and `body` may hold
     `%{field}` for a public attribute, calculation or aggregate of the
@@ -6415,7 +6415,7 @@ defmodule AshA2ui do
         doc: """
         `:link` draws this action's row button, or its field action's button,
         as a text link: its label in the link colour, no frame and no icon
-        (admin catalog 3.104). A field action's link sits on its own line
+        (admin catalog 3.106). A field action's link sits on its own line
         under the value. It is still a button for a screen reader and the
         keyboard, and runs as the button does. `:button` (the default) is
         the button. The basic catalog draws a button.
@@ -6426,7 +6426,7 @@ defmodule AshA2ui do
         doc: """
         What the surface says once a row action or a field action has run on
         one record, in place of the library's "<label>: done." (admin catalog
-        3.104): `success_message "Reminder sent to %{name}."`. `%{field}`
+        3.106): `success_message "Reminder sent to %{name}."`. `%{field}`
         names a public attribute, calculation or aggregate of the record the
         action ran on, filled with its value as text as the record was read
         before the action ran. Translated. A bulk run keeps its own count.

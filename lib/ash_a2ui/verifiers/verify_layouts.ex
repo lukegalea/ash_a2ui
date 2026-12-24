@@ -29,7 +29,7 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
     * `hide_when_empty` appears only on `:table` components that are not a
       board or a calendar, declare no `sections` block, and read through no
       `query` with search, filters or presets (an empty search result would
-      hide its own search box), and on `:detail` components (3.104) that are
+      hide its own search box), and on `:detail` components (3.106) that are
       not `lead` (a lead card has `visible`), do not say there is no record
       (`no_record_text`) and are not `world :live`.
 

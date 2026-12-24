@@ -11,7 +11,7 @@ defmodule AshA2ui.FormSubmit.Confirm do
   (`"%{vendor_signer_name} and %{pmc_signer_name} will each get an
   email."`). See `AshA2ui.FormSubmit`.
 
-  An `action`'s `confirmation` (admin catalog 3.104) is the same question
+  An `action`'s `confirmation` (admin catalog 3.106) is the same question
   before a row action or a field action's button runs: there `%{field}`
   names a field of the record the action runs on, filled in by the server
   for each record (`AshA2ui.ActionConfirmation`).

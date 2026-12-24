@@ -332,7 +332,7 @@ topics for the full contracts.
   the admin grid draws it as the pill's tooltip. Translated as display
   metadata; rows carry it at `_badge_help_<field>` (`""` unmatched) and the
   badge column binds it as `helpPath` (catalog 1.11).
-- A help may hold the row's values (3.104): `badge_help signed: "Signed by
+- A help may hold the row's values (3.106): `badge_help signed: "Signed by
   {who} on {when}"` with `badge_help_values who: :signed_by, when:
   :signed_on_text` (on the `row_layout`, or on a card field beside its
   `badge_help`). Filled by the server; a help with a value missing is `""`.
@@ -1507,13 +1507,13 @@ end
 - Not with `display :board` or `:calendar`, a `sections` block, or a
   `query` with search, filters or presets: a search with no results would
   hide its own box. Those do not compile.
-- A `:detail` card takes it too (3.104): it is drawn only while its context
+- A `:detail` card takes it too (3.106): it is drawn only while its context
   has a record, in a zero-or-one `List` (`detail_gate_<name>`) over
   `/detail/<context>/_record_shown`. Not with `lead true`, `no_record_text`
   or `world :live`.
 - A section whose components all declare it, one of them a card, leaves with them, heading
   included, and so does its `section_nav` entry: the admin `entityPage`
-  gets `sectionGates` and the nav item `gates` (3.104). The basic catalog
+  gets `sectionGates` and the nav item `gates` (3.106). The basic catalog
   keeps the heading.
 
 ## Table columns

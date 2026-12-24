@@ -1,6 +1,6 @@
 defmodule AshA2ui.Test.DossierApproversUI do
   @moduledoc """
-  Standalone UI fixture for admin catalog 3.104: a dossier's approvers in a
+  Standalone UI fixture for admin catalog 3.106: a dossier's approvers in a
   related table, each with a "Send reminder now" link that asks first and
   names the approver, a status badge whose help says who decided and when,
   and a card for one approver that is left out while none is chosen. The

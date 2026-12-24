@@ -135,7 +135,7 @@ export const LongText = {
 
 export const Narrow = {...gridStory(LONG, {width: 360}), play: LongText.play};
 
-// 3.104: a row action that asks in its row's own words (`ask`), drawn as a link. The row carries its question.
+// 3.106: a row action that asks in its row's own words (`ask`), drawn as a link. The row carries its question.
 const ASKING = {
   label: "Send reminder now",
   destructive: false,

@@ -874,7 +874,7 @@ defmodule AshA2ui.ResolvedView do
 
   @doc """
   What a `:detail` record of `context` carries beside its fields (catalog
-  3.104): the questions of its fields' actions
+  3.106): the questions of its fields' actions
   (`AshA2ui.ActionConfirmation.data/3`), and, when a card of the context is
   `hide_when_empty`, `_record_shown`, a one-item list the card is templated
   over (a context with no record is written as `%{}`, which has none, so the
@@ -1924,7 +1924,7 @@ defmodule AshA2ui.ResolvedView do
     end)
   end
 
-  # Catalog 3.104: the values a `:detail` badge's help names
+  # Catalog 3.106: the values a `:detail` badge's help names
   # (`badge_help_values`) are loaded with the card's record.
   defp detail_badge_loads(resource, detail_fields, fields) do
     for name <- detail_fields,

@@ -357,7 +357,7 @@ end
   once. Not on a form with `nested_forms` or `step`s (compile error).
 - A row's or a card's action can ask first in its record's words
   (`confirmation` with `%{field}`s), say whom it reached (`success_message`)
-  and be drawn as a link (`style :link`), admin catalog 3.104; see
+  and be drawn as a link (`style :link`), admin catalog 3.106; see
   usage-rules/actions.md. A `:detail` card with `hide_when_empty` is drawn
   only while its context has a record, and a section of such parts leaves
   with them, nav entry included.

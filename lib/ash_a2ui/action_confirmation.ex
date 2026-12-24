@@ -1,6 +1,6 @@
 defmodule AshA2ui.ActionConfirmation do
   @moduledoc """
-  An action's words that name the record it runs on (admin catalog 3.104):
+  An action's words that name the record it runs on (admin catalog 3.106):
   the question its row button, or its field action's button, asks first
   (the `action`'s `confirmation`) and what the surface says once it has run
   (`success_message`).

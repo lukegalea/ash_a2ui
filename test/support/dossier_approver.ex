@@ -2,7 +2,7 @@ defmodule AshA2ui.Test.DossierApprover do
   @moduledoc """
   Fixture resource for row actions that ask first and say whom they reached,
   link-style buttons and badge helps with the row's values (admin catalog
-  3.104): a person who approves a dossier. `:remind` counts a reminder,
+  3.106): a person who approves a dossier. `:remind` counts a reminder,
   offered while they have not decided (`remindable`); `display_name` is a
   calculation, so the words that name it load it; `decided_by` and
   `decided_on` fill the status badge's help.

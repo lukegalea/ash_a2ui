@@ -189,7 +189,7 @@ export const SectionNav = {
   },
 };
 
-/** 3.104: a section whose components are all gated is left out while no gate is open, with its nav entry. */
+/** 3.106: a section whose components are all gated is left out while no gate is open, with its nav entry. */
 export const GatedSection = {
   args: {
     title: "Case 1042",

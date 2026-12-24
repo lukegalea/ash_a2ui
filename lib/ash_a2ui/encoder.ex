@@ -1914,7 +1914,7 @@ defmodule AshA2ui.Encoder do
 
   # Catalog 3.5: the section nav (`section_nav`), each entry naming the
   # section wrapper it reaches (`section_<component>`) and its #anchor.
-  # 3.104: an entry whose section is gated carries its `gates`: it is shown
+  # 3.106: an entry whose section is gated carries its `gates`: it is shown
   # while the section is.
   defp put_section_nav(root, %{section_nav: nil}, _runs), do: root
 
@@ -2853,7 +2853,7 @@ defmodule AshA2ui.Encoder do
 
   defp select_entries(view, table), do: select_context_entries(view, table)
 
-  # Catalog 3.104: the question a button asks first, in the host's words
+  # Catalog 3.106: the question a button asks first, in the host's words
   # naming its record: `path` is where the record carries it (row-relative
   # in a table, under `base` on a card), with the dialog's choices.
   defp put_ask(entry, view, action, base) do
@@ -2869,7 +2869,7 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  # Catalog 3.104: a button drawn as a text link.
+  # Catalog 3.106: a button drawn as a text link.
   defp put_style(entry, %AshA2ui.Action{style: :link}), do: Map.put(entry, "style", "link")
   defp put_style(entry, _setting), do: entry
 
@@ -4052,7 +4052,7 @@ defmodule AshA2ui.Encoder do
 
   defp component_root_children(_view, _form), do: []
 
-  # Catalog 3.104: a `hide_when_empty` card sits in a zero-or-one List over
+  # Catalog 3.106: a `hide_when_empty` card sits in a zero-or-one List over
   # its record's `_record_shown`, so it leaves the surface while its context
   # has no record, in every catalog, as a table's gate does.
   defp detail_root_id(%{hide_when_empty: true} = component),
@@ -4078,7 +4078,7 @@ defmodule AshA2ui.Encoder do
   defp detail_gate_path(detail),
     do: "#{detail.detail_path}/#{ResolvedView.record_shown_key()}"
 
-  # Catalog 3.104: the path a component's gate is templated over, or nil
+  # Catalog 3.106: the path a component's gate is templated over, or nil
   # for a component that is always drawn.
   defp gate_path(view, %{name: :table, hide_when_empty: true} = component) do
     case Enum.find(view.tables, &(&1.component == component)) do
@@ -4096,7 +4096,7 @@ defmodule AshA2ui.Encoder do
 
   defp gate_path(_view, _component), do: nil
 
-  # Catalog 3.104: a run of components that share a section (or one without
+  # Catalog 3.106: a run of components that share a section (or one without
   # a section), and the gates of its components when every one of them has
   # one and one of them is a card: the section is shown while any is open. `nil` for a run with a
   # component that is always drawn.
@@ -4117,7 +4117,7 @@ defmodule AshA2ui.Encoder do
     end)
   end
 
-  # Only a run with a card that follows its record (3.104) is gated, so a
+  # Only a run with a card that follows its record (3.106) is gated, so a
   # section of tables declaring `hide_when_empty` keeps its heading as it
   # did before.
   defp gates(view, components) do

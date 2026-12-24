@@ -20,25 +20,7 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
   compiling for the same reasons a plain rule would (a `where`, reasons that are no calculation of the resource, or
   words another record's policy can hide).
 
-### Added: a field's button and a save bar's then choice run the action the record chooses (admin catalog 3.105.0)
-
-- `field_action_when` on `field` and `then_action_when` on a save bar's `confirm`: `field: action` pairs, as an
-  editable card's `update_action_when`. On a record where a pair's field is `true` (the first that is wins), the button
-  or the then choice is offered whatever `field_action_visible` or `then_visible` says, and runs that pair's update
-  action instead of `field_action` or `then_action`, under its own validations and policies. The field's name still
-  goes as `:field` (and a pairs item as `:item`) when the chosen action declares it; the chosen action's own `action`
-  entity, when declared, says what it refreshes and how its outcome reads. For records whose review of a value is not
-  the same write. See ADR 0069.
-- On the wire nothing changes for a renderer: a row's or a card's `_action_<field>` already says whether the record
-  offers the button, and a confirm that chooses per record names the bar's record's computed `_then_offered` as its
-  `thenVisible`.
-- The verifier refuses a pair that names no public field or no update action of the record, a `field_action_when` on
-  a `:switch` (turning it runs one action), a pairs field's chosen action without an `:item` argument, and a
-  `then_action_when` without a `then_action`. Dynamic specs do not carry either option, as they do not carry
-  `update_action_when`.
-- Admin catalog 3.105.0. 3.104.0 is claimed by an unmerged change; this one takes the next number.
-
-### Added: a row's action that asks first in its record's words, a link, and parts that follow their record (admin catalog 3.104.0)
+### Added: a row's action that asks first in its record's words, a link, and parts that follow their record (admin catalog 3.106.0)
 
 - `action` gains a `confirmation` entity (`title`, `body`, `confirm_label`, `cancel_label`) and `success_message`. Their
   `%{field}`s are any public attribute, calculation or aggregate of the record the action runs on, filled by the server
@@ -59,9 +41,28 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
   `badge_help_values` name with no `{name}` in a help (or the other way round), a row action that asks or is a link on
   a table that draws plain buttons (`display :board`, `:calendar`, `:timeline` or `:matrix`, `sections`, `editable`),
   and a card's `hide_when_empty` with `lead`, `no_record_text` or `world :live`.
-- Admin catalog 3.104.0 adds the optional `ask` and `style` to a `dataGrid` row action, a column's `action` and
+- Admin catalog 3.106.0 adds the optional `ask` and `style` to a `dataGrid` row action, a column's `action` and
   `pairAction`, and `fieldDisplay`'s `action`; `sectionGates` to `entityPage`; and `gates` to its nav items. Each is
   sent only when declared, so every other payload is unchanged.
+- Admin catalog 3.106.0. It was 3.104.0 while unmerged; 3.105.0 merged first, so this takes the next number.
+
+### Added: a field's button and a save bar's then choice run the action the record chooses (admin catalog 3.105.0)
+
+- `field_action_when` on `field` and `then_action_when` on a save bar's `confirm`: `field: action` pairs, as an
+  editable card's `update_action_when`. On a record where a pair's field is `true` (the first that is wins), the button
+  or the then choice is offered whatever `field_action_visible` or `then_visible` says, and runs that pair's update
+  action instead of `field_action` or `then_action`, under its own validations and policies. The field's name still
+  goes as `:field` (and a pairs item as `:item`) when the chosen action declares it; the chosen action's own `action`
+  entity, when declared, says what it refreshes and how its outcome reads. For records whose review of a value is not
+  the same write. See ADR 0069.
+- On the wire nothing changes for a renderer: a row's or a card's `_action_<field>` already says whether the record
+  offers the button, and a confirm that chooses per record names the bar's record's computed `_then_offered` as its
+  `thenVisible`.
+- The verifier refuses a pair that names no public field or no update action of the record, a `field_action_when` on
+  a `:switch` (turning it runs one action), a pairs field's chosen action without an `:item` argument, and a
+  `then_action_when` without a `then_action`. Dynamic specs do not carry either option, as they do not carry
+  `update_action_when`.
+- Admin catalog 3.105.0. 3.104.0 is claimed by an unmerged change; this one takes the next number.
 
 ### Added: a form's inputs start with what they will send, and a form may mark a field required (admin catalog 3.103.0)
 

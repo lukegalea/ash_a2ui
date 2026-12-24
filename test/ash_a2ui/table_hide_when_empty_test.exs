@@ -116,7 +116,7 @@ defmodule AshA2ui.TableHideWhenEmptyTest do
   end
 
   describe "compile-time checks" do
-    # 3.104: a :detail card takes it (action_confirmation_test.exs); a lead card does not.
+    # 3.106: a :detail card takes it (action_confirmation_test.exs); a lead card does not.
     test "on a lead detail card" do
       assert Warnings.capture(fn ->
                defmodule HideWhenEmptyOnDetail do

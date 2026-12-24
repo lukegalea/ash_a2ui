@@ -1,7 +1,7 @@
 defmodule AshA2ui.Verifiers.VerifyActionConfirmation do
   @moduledoc """
   Verifies at compile time an action's words that name its record and a
-  badge help's values (admin catalog 3.104, `AshA2ui.ActionConfirmation`):
+  badge help's values (admin catalog 3.106, `AshA2ui.ActionConfirmation`):
 
     * an `action` with a `confirmation`, a `success_message` or `style` is
       run by a button that draws them: one of a table's `row_actions`, or a

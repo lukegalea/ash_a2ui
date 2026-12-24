@@ -132,7 +132,7 @@ defmodule AshA2ui.Gettext.Metadata do
         do: Label.translate(view.l10n, help)
   end
 
-  # Catalog 3.104: an action's question and success message are filled per
+  # Catalog 3.106: an action's question and success message are filled per
   # record, so no record-less render says them.
   defp collect_action_words(view) do
     for {_name, setting} <- Enum.sort(view.actions) do

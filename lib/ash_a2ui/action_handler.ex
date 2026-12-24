@@ -2718,7 +2718,7 @@ defmodule AshA2ui.ActionHandler do
         |> Map.put(:shown_fields, [])
 
       params = put_item(params, item)
-      # 3.104 + 3.105: the words are read from the record before the write,
+      # 3.106 + 3.105: the words are read from the record before the write,
       # under the action whose entity says how its outcome reads.
       text = done_text(view, setting, record)
       result = update_record(record, action, params, env.ash_opts)
@@ -3994,7 +3994,7 @@ defmodule AshA2ui.ActionHandler do
   end
 
   # The record a single-row invoke runs on, and what it says once done. An
-  # action whose `success_message` names its record (catalog 3.104) reads it
+  # action whose `success_message` names its record (catalog 3.106) reads it
   # once, before the call, and the call runs on that same read; any other
   # reads it when it runs, as before.
   defp fetch_and_done_text(view, action_name, record_id, ash_opts) do
@@ -4015,7 +4015,7 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  # Catalog 3.104: an action's `success_message`, filled from `record` as read
+  # Catalog 3.106: an action's `success_message`, filled from `record` as read
   # before the action ran (AshA2ui.ActionConfirmation), else the library's
   # words. The read that gave `record` loaded what the message names: a
   # table's or a card's loads carry it, and `done_loads/2` for the others.
