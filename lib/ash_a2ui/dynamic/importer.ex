@@ -1044,7 +1044,9 @@ defmodule AshA2ui.Dynamic.Importer do
     reachable =
       components
       |> reachable_from_spec(resource)
-      |> Enum.concat(VerifyComponents.field_actions(AshA2ui.Info.fields(module), components))
+      |> Enum.concat(
+        VerifyComponents.field_actions(AshA2ui.Info.fields(module), components, false)
+      )
       |> Enum.concat(VerifyComponents.header_actions(List.wrap(AshA2ui.Info.page_header(module))))
       |> MapSet.new()
 
@@ -1077,7 +1079,8 @@ defmodule AshA2ui.Dynamic.Importer do
                path,
                to_string(action.name),
                "action #{inspect(action.name)} is only reachable through what the spec does " <>
-                 "not carry (an editable block, bulk actions) — the action's metadata is " <>
+                 "not carry (an editable block, bulk actions, a field's field_action_when) — " <>
+                 "the action's metadata is " <>
                  "rejected with it, or the spec would not resolve"
              )
            ]}

@@ -1066,6 +1066,7 @@ defmodule AshA2ui.ResolvedView do
     |> Map.merge(AshA2ui.ReviewSummary.data(view, context, record, opts))
     |> Map.merge(record_name_data(view, context, record))
     |> Map.merge(AshA2ui.Switch.data(view, context, record, opts))
+    |> Map.merge(AshA2ui.SaveBar.then_data(view.save_bar, context, record))
   end
 
   @doc """
@@ -1210,14 +1211,59 @@ defmodule AshA2ui.ResolvedView do
   end
 
   @doc """
-  Whether a field's `field_action` is offered on `record`: always without a
-  `field_action_visible`, else only when that field of the record is `true`.
+  Whether a field's `field_action` is offered on `record`: when a field of
+  its `field_action_when` is `true` on the record (3.105); else always
+  without a `field_action_visible`, and only when that field of the record
+  is `true` with one.
   """
   @spec field_action_offered?(AshA2ui.Field.t(), struct()) :: boolean
-  def field_action_offered?(%AshA2ui.Field{field_action_visible: nil}, _record), do: true
+  def field_action_offered?(%AshA2ui.Field{} = field, record),
+    do: field_action_alternative(field, record) != nil or field_action_visible?(field, record)
 
-  def field_action_offered?(%AshA2ui.Field{field_action_visible: visible}, record),
+  defp field_action_visible?(%AshA2ui.Field{field_action_visible: nil}, _record), do: true
+
+  defp field_action_visible?(%AshA2ui.Field{field_action_visible: visible}, record),
     do: Map.get(record, visible) == true
+
+  @doc """
+  The update action a field's button runs on `record` (3.105): the action
+  of the first `field_action_when` pair whose field is `true` on the record,
+  else its `field_action`.
+  """
+  @spec field_action_for(AshA2ui.Field.t(), struct()) :: atom | nil
+  def field_action_for(%AshA2ui.Field{} = field, record),
+    do: field_action_alternative(field, record) || field.field_action
+
+  defp field_action_alternative(%AshA2ui.Field{field_action_when: pairs}, record)
+       when is_list(pairs),
+       do: first_true(pairs, record)
+
+  defp field_action_alternative(_field, _record), do: nil
+
+  @doc """
+  The update action a save bar confirm's `then` choice runs on `record`, or
+  `nil` when the record does not offer it (3.105): the action of the first
+  `then_action_when` pair whose field is `true` on the record; else its
+  `then_action`, always without a `then_visible` and only when that field
+  of the record is `true` with one.
+  """
+  @spec then_action_for(AshA2ui.SaveBar.Confirm.t(), struct() | map) :: atom | nil
+  def then_action_for(%AshA2ui.SaveBar.Confirm{then_action: nil}, _record), do: nil
+
+  def then_action_for(%AshA2ui.SaveBar.Confirm{} = confirm, record) do
+    cond do
+      action = first_true(confirm.then_action_when || [], record) -> action
+      is_nil(confirm.then_visible) -> confirm.then_action
+      Map.get(record, confirm.then_visible) == true -> confirm.then_action
+      true -> nil
+    end
+  end
+
+  defp first_true(pairs, record) do
+    Enum.find_value(pairs, fn {field, action} ->
+      if Map.get(record, field) == true, do: action
+    end)
+  end
 
   # `source` fields read through the loaded relationship path (nil-safe: a nil
   # or unloaded relationship is ""), plain fields the record's own key. A
@@ -1980,14 +2026,17 @@ defmodule AshA2ui.ResolvedView do
   # Catalog 3.11: a save bar's confirm reads whether its then_action is
   # offered with the bar's record, as a page header reads its fields; 3.14:
   # so does the field gating `show_while_waiting`, 3.93 the one gating
-  # `show_always`, and 3.98 the fields choosing the message after a save.
+  # `show_always`, 3.98 the fields choosing the message after a save, and
+  # 3.105 those choosing the `then` choice's action.
   defp resolve_save_bar_reads(%AshA2ui.SaveBar{context: context} = bar, contexts, fields) do
     reads =
       ([
          bar.confirm && bar.confirm.then_visible,
          AshA2ui.SaveBar.show_field(bar),
          AshA2ui.SaveBar.always_field(bar)
-       ] ++ AshA2ui.SaveBar.saved_fields(bar))
+       ] ++
+         AshA2ui.SaveBar.saved_fields(bar) ++
+         AshA2ui.SaveBar.then_fields(bar))
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq()
 
@@ -2546,12 +2595,17 @@ defmodule AshA2ui.ResolvedView do
           calculation_or_aggregate?(resource, review),
           do: review
 
-    # A field action's per-record gate is loaded with the record it gates.
+    # A field action's per-record gates (its `field_action_visible`, and the
+    # fields choosing another action, 3.105) are loaded with the record they
+    # gate.
     action_loads =
       for name <- field_names,
-          %{field_action_visible: visible} when not is_nil(visible) <- [fields[name]],
-          calculation_or_aggregate?(resource, visible),
-          do: visible
+          %AshA2ui.Field{} = field <- [fields[name]],
+          gate <- [field.field_action_visible | Keyword.keys(field.field_action_when || [])],
+          not is_nil(gate),
+          calculation_or_aggregate?(resource, gate),
+          uniq: true,
+          do: gate
 
     receipt_loads =
       for {_field, source} <- AshA2ui.Receipt.sources(fields, field_names, layout),
