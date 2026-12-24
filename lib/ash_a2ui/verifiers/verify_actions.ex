@@ -244,7 +244,8 @@ defmodule AshA2ui.Verifiers.VerifyActions do
   defp page_act_runs(dsl_state) do
     for %place{actions: acts} <- Verifier.get_entities(dsl_state, [:a2ui]),
         place in [AshA2ui.PageHeader, AshA2ui.PinnedActs],
-        %{run: run} <- acts,
+        act <- acts,
+        run = AshA2ui.PageHeader.Action.act(act),
         run,
         into: MapSet.new(),
         do: run

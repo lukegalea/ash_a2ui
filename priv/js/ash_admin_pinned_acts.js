@@ -277,7 +277,19 @@ export function definePinnedActsElement({A2uiLitElement, A2uiController, apis, t
               ...opts,
             }),
           )
-        : html`<a class=${buttonLinkClass(primary, act.danger)} href=${act.href} aria-keyshortcuts=${shortcut?.toUpperCase() ?? nothing}>${act.label}${shortcut ? renderKey(shortcut) : nothing}</a>`;
+        : renderRefusable({refusal: act.refusal, record: act.record, id: act.name}, (opts) =>
+            // 3.102: a link that leads to an action is refused as a button that runs it.
+            opts.unavailable
+              ? renderActionButton({
+                  label: act.label,
+                  tone: primary ? "primary" : act.variant === "quiet" ? "quiet" : "default",
+                  destructive: act.danger,
+                  shortcut,
+                  showShortcut: true,
+                  ...opts,
+                })
+              : html`<a class=${buttonLinkClass(primary, act.danger)} href=${act.href} aria-keyshortcuts=${shortcut?.toUpperCase() ?? nothing}>${act.label}${shortcut ? renderKey(shortcut) : nothing}</a>`,
+          );
       return html`<span data-a2ui-action=${act.name} data-a2ui-key=${act.key ?? nothing} title=${act.title || nothing}>${body}</span>`;
     }
 

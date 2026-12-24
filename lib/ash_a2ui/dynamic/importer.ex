@@ -230,6 +230,8 @@ defmodule AshA2ui.Dynamic.Importer do
       "the host says which actions refuse, remove or stop — " <> @host_word,
     {:header_action, :href} =>
       "a button that is a link has no spec vocabulary — keep it in the declared surface",
+    {:header_action, :leads_to} =>
+      "a button that is a link has no spec vocabulary — keep it in the declared surface",
     {:document_pane, :url_param} =>
       "the address of a page is the host's, so a spec's pane uses its own name"
   }
@@ -842,6 +844,7 @@ defmodule AshA2ui.Dynamic.Importer do
         |> put_opt("more", column.more)
         |> put_opt("detail", column.detail)
         |> put_opt("detail_date", column.detail_date)
+        |> put_opt("detail_value", column.detail_value)
         |> put_keyword("detail_text", column.detail_text, :raw)
         |> put_keyword("detail_icon_names", column.detail_icon_names, :name)
         |> put_keyword("detail_icon_tones", column.detail_icon_tones, :name)

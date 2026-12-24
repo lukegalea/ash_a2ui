@@ -367,6 +367,15 @@ end
     for them. To let them run it, read the field in the calculation with
     `context.actor`, and return `:withheld` for a reason that names it.
   - No `where` on the rule, and none on an action that a table runs with `via`.
+  - A header's or pinned act's link to the page where the action is filled in
+    and sent says the same (admin catalog 3.102): `leads_to :send` beside its
+    `href`. It is offered as a button that runs the action would be (policies
+    and `visible_when` included), and while the rule gives a reason it is drawn
+    as a button that is not available with the reasons as its tooltip, and is
+    not followed. The action refuses on its own page with the same words.
+  - The words are the reader's: compute them in the reader's language in the
+    calculation ("3 fields still need review."). The library does not
+    translate them.
 - An action that does more than its name says shows it before it is confirmed
   (admin catalog 3.75): `effects :release_effects` on its `action`, a
   calculation that returns complete sentences. Its row, header and pinned

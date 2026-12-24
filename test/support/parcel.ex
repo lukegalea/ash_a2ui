@@ -344,3 +344,63 @@ defmodule AshA2ui.Test.KeyedParcelsUI do
     end
   end
 end
+
+defmodule AshA2ui.Test.LinkedParcelsUI do
+  @moduledoc """
+  Fixture surface: links that lead to an action (admin catalog 3.102), in the
+  header and the bar, beside a link that leads to none.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Parcel
+    surface_id "linked_parcels"
+
+    context :parcel do
+      resource AshA2ui.Test.Parcel
+      option_label :name
+      picker false
+    end
+
+    page_header do
+      context :parcel
+      title :name
+
+      header_action :release_page do
+        href :name
+        leads_to :release
+        variant :primary
+      end
+
+      header_action :about do
+        label "About"
+        href :name
+      end
+    end
+
+    pinned_acts do
+      context :parcel
+      label :name
+
+      act :release_page do
+        href :name
+        leads_to :release
+      end
+    end
+
+    component :table do
+      fields [:name]
+      row_actions [:release]
+    end
+
+    component :detail, :facts do
+      context :parcel
+      fields [:name]
+    end
+
+    action :release do
+      visible_when held: true
+    end
+  end
+end

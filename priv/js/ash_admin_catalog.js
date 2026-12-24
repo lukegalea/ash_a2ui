@@ -724,7 +724,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.101.0";
+export const ADMIN_CATALOG_VERSION = "3.102.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -3348,7 +3348,28 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           ${model.actions.length > 0
             ? html`<div class="page-actions">
                 ${model.actions.map((action) =>
-                  action.href
+                  action.href && action.refusal
+                    ? // 3.102: a link that leads to an action is refused as a button that runs it.
+                      html`<span data-a2ui-action=${action.name}
+                        >${renderRefusable(
+                          {refusal: action.refusal, record: action.record, id: action.name},
+                          (opts) =>
+                            opts.unavailable
+                              ? renderActionButton({
+                                  label: action.label,
+                                  tone: action.variant === "secondary" ? "default" : action.variant,
+                                  destructive: action.danger,
+                                  ...opts,
+                                })
+                              : html`<a
+                                  class=${buttonLinkClass(action.variant === "primary", action.danger)}
+                                  href=${action.href}
+                                  title=${action.title || nothing}
+                                  >${action.label}</a
+                                >`,
+                        )}</span
+                      >`
+                    : action.href
                     ? html`<a
                         class=${buttonLinkClass(action.variant === "primary", action.danger)}
                         data-a2ui-action=${action.name}
@@ -5924,8 +5945,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             : null;
         const revealed = revealKey !== null && this._amRevealed?.has(revealKey) === true;
         const subtitle = at(column.subtitle);
+        const dateOf = (binding) => (binding.datePath ? getByPath(row, binding.datePath) : null);
         const detail = column.detail
-          ? detailText(at(column.detail), column.detail.datePath ? getByPath(row, column.detail.datePath) : null)
+          ? column.detail.valuePath
+            ? // 3.102: {value} filled from the row, as the caption's is.
+              detailText(at(column.detail), dateOf(column.detail), getByPath(row, column.detail.valuePath))
+            : detailText(at(column.detail), dateOf(column.detail))
           : "";
         const detailIcon =
           detail && typeof column.detail.iconPath === "string"
@@ -5941,7 +5966,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           captionValue === null || captionValue === undefined || captionValue === ""
             ? ""
             : typeof column.caption.text === "string" && column.caption.text !== ""
-              ? detailText(column.caption.text.replaceAll("{value}", str(captionValue)), captionValue)
+              ? detailText(column.caption.text, captionValue, str(captionValue))
               : str(captionValue);
         // 1.10: a detail line's explanation, an info mark with a tooltip.
         const detailHelp =

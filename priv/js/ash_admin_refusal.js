@@ -203,11 +203,12 @@ export function refusals({html, css, nothing}) {
       max-height: calc(100vh - 16px);
       overflow: auto;
       padding: var(--am-space-s) var(--am-space-m);
-      border: var(--am-border-width) solid var(--am-border);
+      /* 3.102: a theme may draw the words as its tooltips are drawn. */
+      border: var(--am-border-width) solid var(--ash-admin-refused-tip-edge, var(--am-border));
       border-radius: var(--am-radius-m);
-      background: var(--am-surface, #fff);
-      color: var(--am-text);
-      box-shadow: var(--am-shadow-2);
+      background: var(--ash-admin-refused-tip-ground, var(--am-surface, #fff));
+      color: var(--ash-admin-refused-tip-ink, var(--am-text));
+      box-shadow: var(--ash-admin-refused-tip-shadow, var(--am-shadow-2));
       font-size: var(--am-font-size-s);
       font-weight: var(--am-font-weight-regular);
       line-height: 1.45;
@@ -221,6 +222,10 @@ export function refusals({html, css, nothing}) {
     }
     .am-why > [data-label] {
       font-weight: var(--am-font-weight-semibold);
+    }
+    /* 3.102: a theme whose tooltips say the reason alone leaves out the line over it. */
+    .am-why > [data-label] {
+      display: var(--ash-admin-refused-tip-label, block);
     }
     .am-why > span + span {
       margin-block-start: var(--am-space-2xs);

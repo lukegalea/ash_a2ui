@@ -320,6 +320,33 @@ export const RichCells = {
 };
 
 /** A heading and description make the grid one card; a pagination child sits in its footer. */
+/** 3.102: a status with a detail line that takes its value from the row, as "1 of 2 approved" under it. */
+export const DetailWithItsValue = {
+  args: {
+    columns: [
+      {label: "Case", path: "title"},
+      {
+        label: "Status",
+        path: "status",
+        badge: {path: "_badge_status", tonePath: "_badge_tone_status"},
+        detail: {path: "_detail_status", valuePath: "approvals"},
+      },
+    ],
+  },
+  parameters: {
+    data: data([
+      {...CASES[0], status: "open", _badge_status: "Circulating", _badge_tone_status: "info", _detail_status: "{value} approved", approvals: "1 of 2"},
+      {...CASES[1], _detail_status: "{value} approved", approvals: ""},
+      {...CASES[2], _detail_status: ""},
+    ]),
+  },
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const details = deepElements(surface).filter((each) => each.matches(".am-cell-detail") && each.checkVisibility());
+    expect(details.map((each) => textOf(each).trim())).toEqual(["1 of 2 approved"]);
+  },
+};
+
 export const WithHeadingAndPager = {
   args: {
     heading: "Open cases",
