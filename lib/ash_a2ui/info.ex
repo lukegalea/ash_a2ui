@@ -389,7 +389,10 @@ defmodule AshA2ui.Info do
 
     header =
       view.page_header &&
-        %{view.page_header | actions: Enum.reject(view.page_header.actions, & &1.run)}
+        %{
+          view.page_header
+          | actions: Enum.reject(view.page_header.actions, &AshA2ui.PageHeader.Action.act/1)
+        }
 
     %{
       view

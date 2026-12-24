@@ -292,10 +292,12 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
   end
 
   @doc false
-  # The actions a page header's buttons run (catalog 3.5), and the pinned acts (3.73).
+  # The actions a page header's buttons run (catalog 3.5), and the pinned acts (3.73),
+  # or that a link of them leads to (3.102).
   def header_actions(entities) do
     for %kind{actions: actions} when kind in [AshA2ui.PageHeader, AshA2ui.PinnedActs] <- entities,
-        %{run: run} <- actions,
+        act <- actions,
+        run = AshA2ui.PageHeader.Action.act(act),
         run,
         do: run
   end

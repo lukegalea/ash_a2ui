@@ -68,6 +68,10 @@ msgstr ""
 msgid "A reminder goes out every 3 days until it is answered."
 msgstr ""
 
+#: test/support/parcel.ex:348
+msgid "About"
+msgstr ""
+
 #: test/support/host_word.ex:143
 #: test/support/host_word.ex:222
 msgid "Account"
@@ -198,6 +202,10 @@ msgstr ""
 msgid "Appointment detail"
 msgstr ""
 
+#: test/support/column_approval.ex:1
+msgid "Approvals"
+msgstr ""
+
 #: test/support/bucket_words_ui.ex:1
 #: test/support/bulk_tasks_ui.ex:1
 #: test/support/grouped_bulk_tasks_ui.ex:1
@@ -219,6 +227,11 @@ msgid "Approve!"
 msgstr ""
 
 #: test/support/bulk_presets_ui.ex:1
+msgid "Approved"
+msgstr ""
+
+#: test/support/column_approval.ex:1
+msgctxt "one_of:stage"
 msgid "Approved"
 msgstr ""
 
@@ -245,6 +258,14 @@ msgstr ""
 #: test/support/tabbed_presets_ui.ex:1
 msgctxt "one_of:status"
 msgid "Approved"
+msgstr ""
+
+#: test/support/column_approval.ex:1
+msgid "Approved on"
+msgstr ""
+
+#: test/support/column_approval.ex:1
+msgid "Approved {date}"
 msgstr ""
 
 #: test/support/bill_payee_edit_ui.ex:1
@@ -437,6 +458,8 @@ msgstr ""
 #: test/support/dossier_page_ui.ex:1
 #: test/support/host_word.ex:143
 #: test/support/parcel.ex:229
+#: test/support/parcel.ex:348
+#: test/support/parcel.ex:408
 #: test/support/worlds.ex:695
 msgid "Breadcrumb"
 msgstr ""
@@ -651,6 +674,11 @@ msgstr ""
 msgid "Chosen"
 msgstr ""
 
+#: test/support/column_approval.ex:1
+msgctxt "one_of:stage"
+msgid "Circulating"
+msgstr ""
+
 #: test/support/adoption.ex:243
 #: test/support/adoption.ex:295
 #: test/support/adoption.ex:315
@@ -809,6 +837,10 @@ msgstr ""
 
 #: test/support/referral.ex:1
 msgid "Code"
+msgstr ""
+
+#: test/support/column_approval.ex:1
+msgid "Column approval"
 msgstr ""
 
 #: test/support/column_task.ex:1
@@ -1194,6 +1226,7 @@ msgstr ""
 msgid "Draft"
 msgstr ""
 
+#: test/support/column_approval.ex:1
 #: test/support/manifest_note.ex:1
 msgctxt "one_of:stage"
 msgid "Draft"
@@ -1396,6 +1429,8 @@ msgstr ""
 #: test/support/measure_reason.ex:55
 #: test/support/metered_budget.ex:66
 #: test/support/parcel.ex:229
+#: test/support/parcel.ex:348
+#: test/support/parcel.ex:408
 #: test/support/predicate_names.ex:48
 #: test/support/signed_value.ex:59
 #: test/support/statement_draft_ui.ex:1
@@ -2025,6 +2060,8 @@ msgstr ""
 #: test/support/paginated.ex:1
 #: test/support/parcel.ex:229
 #: test/support/parcel.ex:297
+#: test/support/parcel.ex:348
+#: test/support/parcel.ex:408
 #: test/support/predicate_names.ex:126
 #: test/support/predicate_names.ex:48
 #: test/support/promotion.ex:1
@@ -2437,6 +2474,8 @@ msgstr ""
 
 #: test/support/parcel.ex:229
 #: test/support/parcel.ex:297
+#: test/support/parcel.ex:348
+#: test/support/parcel.ex:408
 msgid "Parcel"
 msgstr ""
 
@@ -2731,6 +2770,7 @@ msgstr ""
 
 #: test/support/parcel.ex:229
 #: test/support/parcel.ex:297
+#: test/support/parcel.ex:408
 msgid "Recall"
 msgstr ""
 
@@ -2798,6 +2838,7 @@ msgstr ""
 
 #: test/support/parcel.ex:229
 #: test/support/parcel.ex:297
+#: test/support/parcel.ex:348
 msgid "Release"
 msgstr ""
 
@@ -3333,6 +3374,7 @@ msgstr ""
 #: test/support/board_counts.ex:132
 #: test/support/board_counts.ex:180
 #: test/support/board_counts.ex:224
+#: test/support/column_approval.ex:1
 #: test/support/enum_types.ex:15
 #: test/support/manifest_note.ex:1
 msgid "Stage"
@@ -3744,6 +3786,7 @@ msgstr ""
 #: test/support/calendar_event.ex:80
 #: test/support/captioned_task.ex:1
 #: test/support/card_visits_ui.ex:1
+#: test/support/column_approval.ex:1
 #: test/support/column_task.ex:1
 #: test/support/desk.ex:135
 #: test/support/desk.ex:180
@@ -4176,6 +4219,10 @@ msgstr ""
 
 #: test/support/hub_ui.ex:1
 msgid "properties"
+msgstr ""
+
+#: test/support/column_approval.ex:1
+msgid "{value} approved"
 msgstr ""
 
 #: test/support/agreement_document_ui.ex:427

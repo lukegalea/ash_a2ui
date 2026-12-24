@@ -1057,8 +1057,8 @@ defmodule AshA2ui.ResolvedView do
 
     refusals =
       for %{context: ^context, actions: acts} <- [view.page_header, view.pinned_acts],
-          %{run: run, refusals: rules} <- acts,
-          do: {run, rules}
+          %{refusals: rules} = act <- acts,
+          do: {AshA2ui.PageHeader.Action.act(act), rules}
 
     header
     |> Map.merge(pinned)
@@ -2209,18 +2209,20 @@ defmodule AshA2ui.ResolvedView do
 
   # The buttons of the page header or of the pinned acts, each with the rules that
   # refuse its action on the record of the context, and the conditions on that record its
-  # `action` entity shows under.
+  # `action` entity shows under. A link that leads to an action (3.102) takes that
+  # action's, and no preview of it: following the link runs nothing.
   defp page_acts(%{context: context, actions: acts}, actions, contexts, l10n) do
     resource = Enum.find_value(contexts, &(&1.name == context && &1.resource))
 
     for act <- acts do
-      refusals = if resource, do: AshA2ui.Refusal.rules(resource, act.run), else: []
-      setting = act.run && actions[act.run]
+      name = AshA2ui.PageHeader.Action.act(act)
+      refusals = if resource, do: AshA2ui.Refusal.rules(resource, name), else: []
+      setting = name && actions[name]
 
       %{
         translate_header_action(act, actions, l10n)
         | refusals: refusals,
-          effects: setting && setting.effects,
+          effects: act.run && setting && setting.effects,
           visible_when: (setting && setting.visible_when) || []
       }
     end
@@ -2246,7 +2248,9 @@ defmodule AshA2ui.ResolvedView do
   defp header_action_label(%{label: label}, _actions, l10n) when is_binary(label),
     do: Label.translate(l10n, label)
 
-  defp header_action_label(%{run: run, name: name}, actions, l10n) do
+  defp header_action_label(%{name: name} = action, actions, l10n) do
+    run = AshA2ui.PageHeader.Action.act(action)
+
     case run && Map.get(actions, run) do
       %{label: label} when is_binary(label) -> Label.translate(l10n, label)
       _none -> Label.resolve(l10n, nil, run || name)
@@ -2254,8 +2258,8 @@ defmodule AshA2ui.ResolvedView do
   end
 
   # Catalog 3.59: a button that runs an action is drawn in its tone.
-  defp header_action_tone(%{run: run}, actions) do
-    case run && Map.get(actions, run) do
+  defp header_action_tone(action, actions) do
+    case (run = AshA2ui.PageHeader.Action.act(action)) && Map.get(actions, run) do
       %{tone: tone} -> tone
       _none -> nil
     end

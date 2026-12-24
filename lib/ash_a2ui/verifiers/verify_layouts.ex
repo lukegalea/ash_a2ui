@@ -15,9 +15,11 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
       `group_by`,
     * `column` entities appear only on `:table` components, with unique
       names that are table fields, `subtitle`/`icon`/`more`/`detail`/
-      `detail_date`/`caption` referencing table fields that are not columns
-      of their own, the icon options only alongside an `icon`, the detail
-      options only alongside a `detail` and `caption_text` only alongside a
+      `detail_date`/`detail_value`/`caption` referencing table fields that
+      are not columns of their own, the icon options only alongside an
+      `icon`, the detail options only alongside a `detail`, a `{value}` in
+      `detail_text` only with a `detail_value` (and a `detail_value` only
+      with a `{value}`), and `caption_text` only alongside a
       `caption`, `icon_names` drawn from
       `AshA2ui.Column.icons/0`, `icon_tones`/`tag_tones` from
       `AshA2ui.RowLayout.tones/0`, and `icon_labels`/`tag_labels`/
@@ -406,7 +408,7 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
   defp verify_column_options(component, column, module) do
     path = column_path(component, column.name)
 
-    case Enum.find(orphaned_column_options(column), &elem(&1, 0)) do
+    case Enum.find(orphaned_column_options(column) ++ detail_value_options(column), &elem(&1, 0)) do
       nil ->
         verify_column_mappings(column, path, module)
 
@@ -424,7 +426,7 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
          [column.icon_names, column.icon_tones, column.icon_labels] != [[], [], []],
        "icon_names, icon_tones or icon_labels without an icon field"},
       {is_nil(column.detail) and detail_options?(column),
-       "detail_text, detail_date or detail icons without a detail field"},
+       "detail_text, detail_date, detail_value or detail icons without a detail field"},
       {is_nil(column.more) and not is_nil(Map.get(column, :more_values)),
        "more_values without a more field"},
       {is_nil(column.detail) and not is_nil(Map.get(column, :detail_help)),
@@ -438,8 +440,29 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
     ]
   end
 
+  # 3.102: `{value}` in a detail line is filled from `detail_value`, so each
+  # needs the other (without a `detail` the orphan check above already says so).
+  defp detail_value_options(%{detail: nil}), do: []
+
+  defp detail_value_options(column) do
+    placeholder? = value_placeholder?(column)
+    value? = not is_nil(Map.get(column, :detail_value))
+
+    [
+      {placeholder? and not value?, "a {value} in detail_text without a detail_value field"},
+      {value? and not placeholder?, "detail_value without a {value} in any detail_text"}
+    ]
+  end
+
+  defp value_placeholder?(column) do
+    Enum.any?(column.detail_text, fn {_value, text} ->
+      is_binary(text) and String.contains?(text, "{value}")
+    end)
+  end
+
   defp detail_options?(column) do
     column.detail_text != [] or not is_nil(column.detail_date) or
+      not is_nil(Map.get(column, :detail_value)) or
       column.detail_icon_names != [] or column.detail_icon_tones != []
   end
 

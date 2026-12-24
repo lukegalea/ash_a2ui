@@ -230,6 +230,8 @@ defmodule AshA2ui.Dynamic.Importer do
       "the host says which actions refuse, remove or stop — " <> @host_word,
     {:header_action, :href} =>
       "a button that is a link has no spec vocabulary — keep it in the declared surface",
+    {:header_action, :leads_to} =>
+      "a button that is a link has no spec vocabulary — keep it in the declared surface",
     {:document_pane, :url_param} =>
       "the address of a page is the host's, so a spec's pane uses its own name"
   }
@@ -781,6 +783,11 @@ defmodule AshA2ui.Dynamic.Importer do
     |> put_value("help_label", item.help_label)
   end
 
+  # The actions the header's buttons that a spec carries run: a link, and so an action
+  # it only leads to (3.102), is not carried.
+  defp header_runs(nil), do: []
+  defp header_runs(header), do: for(%{run: run} <- header.actions, run, do: run)
+
   defp header_action(act) do
     %{"name" => to_string(act.name), "run" => to_string(act.run)}
     |> put_value("label", act.label)
@@ -842,6 +849,7 @@ defmodule AshA2ui.Dynamic.Importer do
         |> put_opt("more", column.more)
         |> put_opt("detail", column.detail)
         |> put_opt("detail_date", column.detail_date)
+        |> put_opt("detail_value", column.detail_value)
         |> put_keyword("detail_text", column.detail_text, :raw)
         |> put_keyword("detail_icon_names", column.detail_icon_names, :name)
         |> put_keyword("detail_icon_tones", column.detail_icon_tones, :name)
@@ -1047,7 +1055,7 @@ defmodule AshA2ui.Dynamic.Importer do
       |> Enum.concat(
         VerifyComponents.field_actions(AshA2ui.Info.fields(module), components, false)
       )
-      |> Enum.concat(VerifyComponents.header_actions(List.wrap(AshA2ui.Info.page_header(module))))
+      |> Enum.concat(header_runs(AshA2ui.Info.page_header(module)))
       |> MapSet.new()
 
     AshA2ui.Info.action_settings(module)

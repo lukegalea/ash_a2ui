@@ -300,9 +300,12 @@ defmodule AshA2ui.Experience do
   (`failedMessage` on its check); 3.100 a form's submit as the person
   goes through it (`AshA2ui.FormSubmit`: the actionBar's `confirm`,
   `submitWorking`, `submitFailed`, `cancel`, `pinned` and `required`);
-  and 3.101 long text with a character limit and a boolean drawn as a
+  3.101 long text with a character limit and a boolean drawn as a
   switch, on a form and, running its field action, on a card
-  (`AshA2ui.LongText`, `AshA2ui.Switch`).
+  (`AshA2ui.LongText`, `AshA2ui.Switch`); and 3.102 a column's detail line
+  that takes its value (`valuePath`, from `detail_value`) and a header's or
+  pinned act's link that leads to an action, offered and refused as a
+  button that runs it (`leads_to`).
   """
   @spec admin_catalog_version() :: String.t()
   def admin_catalog_version, do: "3.105.0"

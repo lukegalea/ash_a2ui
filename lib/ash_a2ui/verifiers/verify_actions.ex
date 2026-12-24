@@ -175,8 +175,7 @@ defmodule AshA2ui.Verifiers.VerifyActions do
 
     # A header_action or an act of pinned_acts that runs the action asks for
     # its prompt_fields as a row asks.
-    prompted =
-      MapSet.union(per_record_names, MapSet.new(VerifyComponents.header_actions(entities)))
+    prompted = MapSet.union(per_record_names, page_act_runs(dsl_state, :run))
 
     toned =
       for %AshA2ui.Action{tone: tone, name: name} <- entities,
@@ -241,10 +240,14 @@ defmodule AshA2ui.Verifiers.VerifyActions do
     end
   end
 
-  defp page_act_runs(dsl_state) do
+  # The actions the buttons of the page header and the pinned acts run, and with `:act`
+  # those a link of them leads to (3.102), which is offered by its conditions too but
+  # asks for nothing: only a button that runs the action prompts.
+  defp page_act_runs(dsl_state, which \\ :act) do
     for %place{actions: acts} <- Verifier.get_entities(dsl_state, [:a2ui]),
         place in [AshA2ui.PageHeader, AshA2ui.PinnedActs],
-        %{run: run} <- acts,
+        act <- acts,
+        run = if(which == :run, do: act.run, else: AshA2ui.PageHeader.Action.act(act)),
         run,
         into: MapSet.new(),
         do: run

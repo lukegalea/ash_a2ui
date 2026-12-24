@@ -295,6 +295,15 @@ end
   the record, and an editable card with a save bar for changes saved
   together. Declare these instead of a host-drawn counter, switch or
   tooltip.
+- A button that cannot be pressed yet, with a reason as its tooltip ("3
+  fields still need review."), is the action's own `AshA2ui.Refusal` rule:
+  a `header_action` that `run`s the action, or one that is a link to the
+  action's page with `leads_to` (3.102), is then drawn as not available
+  with the rule's reasons, and the action refuses on the server with the
+  same words. Policies still hide it from whoever may not run the action.
+  Never add a page-only "disabled when" condition. A column's detail line
+  takes a value from the row with `detail_value` and `{value}` in
+  `detail_text` ("{value} approved"), as `caption_text` does.
 - A form may name any argument of its create/update actions as a field,
   not only a file one. Each input starts with a value (3.103,
   `AshA2ui.StartValue`): `default_from` (a public field of the record an

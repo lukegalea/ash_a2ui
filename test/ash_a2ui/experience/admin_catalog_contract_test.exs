@@ -411,6 +411,20 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     for purpose <- AshA2ui.Layout.purposes(), do: assert(purposes =~ to_string(purpose))
   end
 
+  test "catalog 3.102 is a detail line that takes its value, and a link that leads to an action" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.102.0"] =~ "Additive"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    columns = catalog["components"]["dataGrid"]["properties"]["columns"]["items"]["properties"]
+    assert columns["detail"]["properties"]["valuePath"]["type"] == "string"
+
+    header = catalog["components"]["entityPage"]["properties"]["header"]["properties"]
+    assert header["actions"]["description"] =~ "Since 3.102 a link that leads to an action"
+    assert catalog["components"]["pinnedActs"]["properties"]["actions"]["description"] =~ "3.102"
+  end
+
   test "catalog 3.105 chooses a field's and a save bar's action per record, on the server" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 
