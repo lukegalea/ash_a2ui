@@ -3673,6 +3673,16 @@ end
 
 ```
 
+```
+field :reminders_enabled do
+  label "Remind every 3 days"
+  help "A reminder goes out every 3 days until it is answered."
+  widget :switch
+  field_action :set_reminders
+end
+
+```
+
 
 
 ### Arguments
@@ -3685,7 +3695,9 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-field-label){: #a2ui-field-label } | `String.t` |  | Human-readable label. Defaults to a humanized version of the field name. When the field names a `:report` component's param or row key, the label reaches the param input, the row cell caption, the export column and the CSV header; `widget`, `hidden` and `order` apply to tables and forms only. |
-| [`widget`](#a2ui-field-widget){: #a2ui-field-widget } | `atom` |  | Widget override (e.g. `:text_field`, `:check_box`, `:choice_picker`, `:date_time_input`). Defaults via `AshA2ui.TypeMapper`; a form field over a file argument defaults to `:file_upload` (see `AshA2ui.Upload`). |
+| [`widget`](#a2ui-field-widget){: #a2ui-field-widget } | `atom` |  | Widget override (e.g. `:text_field`, `:check_box`, `:choice_picker`, `:date_time_input`). Defaults via `AshA2ui.TypeMapper`; a form field over a file argument defaults to `:file_upload` (see `AshA2ui.Upload`). `:text_area` draws a text value as a multiline input (the basic `TextField`'s `longText` variant); with a `max_length` (declared, or the attribute's own `max_length` constraint) the admin catalog shows how many characters are used of it and stops the input there (3.101). `:switch` draws a boolean as a switch instead of a check box (admin catalog 3.101: `CheckBox` with `variant: "switch"`; the basic catalog draws its check box). On a `:detail` card, a switch with a `field_action` runs that action as soon as it is turned (see `field_action`). |
+| [`max_length`](#a2ui-field-max_length){: #a2ui-field-max_length } | `pos_integer` |  | The most characters a form's text input takes (admin catalog 3.101): the input shows how many are used of it ("120 / 500") and takes no more. A `:text_area` without one uses the attribute's `max_length` constraint, when it has one. Only on a `:text_field` or `:text_area`, and never above that constraint. The browser stops the typing; the action stays the rule, and its errors land on the field. |
+| [`help`](#a2ui-field-help){: #a2ui-field-help } | `String.t` |  | A line of help about the value, drawn by the admin catalog as an info mark beside the field's label whose tooltip is the text (3.101): on a form's input, and on a `:detail` card. Translated in the metadata domain. |
 | [`order`](#a2ui-field-order){: #a2ui-field-order } | `non_neg_integer` | `0` | Sort order of the field within components. Lower comes first. |
 | [`hidden`](#a2ui-field-hidden){: #a2ui-field-hidden } | `boolean` | `false` | Hide this field from all components. |
 | [`format`](#a2ui-field-format){: #a2ui-field-format } | `atom` |  | Named formatter hint (e.g. `:date`) applied when rendering values. |
@@ -3719,7 +3731,7 @@ end
 | [`disagreement_empty_text`](#a2ui-field-disagreement_empty_text){: #a2ui-field-disagreement_empty_text } | `{:calc, atom}` |  | What the record says of a `disagreement` that it does not have: `{:calc, :name}`, another public field of the record, a text such as "No candidates yet". Where the number is `nil` the words follow "not known", which stays. Where there are none, or the reader may not see them, it says that alone. Not translated. See `AshA2ui.Gauge`. |
 | [`meter`](#a2ui-field-meter){: #a2ui-field-meter } | `[maximum: {:calc, atom}, unlimited: {:calc, atom}, tone: :neutral \| :info \| :success \| :warning \| :danger \| :accent \| :pending \| :gray \| {:calc, atom}]` |  | Draws this field's number against its limit, as spent of a budget: a bar under the value, with words ("of 5,000", "over 5,000 by 1,250"). `maximum: {:calc, :name}` is the public field of the record that holds the limit. A limit that is `nil` is not known, and is not "no limit": a record has none when the field that `unlimited: {:calc, :name}` names is `true`. `tone` is a badge tone or `{:calc, :name}`; without one a value over its limit is `:danger`. See `AshA2ui.Meter`. Admin catalog 3.67. |
 | [`claims`](#a2ui-field-claims){: #a2ui-field-claims } | `{:calc, atom}` |  | What each source says of this field's value, drawn in the place of it while its `mark` or `evidence` is `:conflicting`: `{:calc, :name}`, another public field of the record that returns a list of `%{value:, source:, at:}`, with `:withheld` for a claim that the reader may not read. The record's own value is not shown then. See `AshA2ui.Claims`. Admin catalog 3.71. |
-| [`field_action`](#a2ui-field-field_action){: #a2ui-field-field_action } | `atom` |  | An update action of the record a `:detail` card shows, offered as a button beside this field (admin catalog 3.2), or of the row a table draws it in, offered in each row (3.9): choosing it runs the action on that record, as the actor, with the field's name (a string) as its `:field` argument when the action declares one (an action that marks the whole record needs none). The record is re-read first, as an authorized read: through the card's context, or through the table's own read and its context filters. Afterwards the card's record is re-read and re-sent; for a row, the records of the contexts its table is filtered by are (a review summary counting the table's rows reads them). The `action` entity of the same name gives the button its `label` (default: the humanized action name), its `icon` and the tables it `refreshes`; its `visible_when` gates row actions only. Several fields may share one action. The basic catalog draws no button. On a `pairs` field (3.10, tables only) the button is per item: the action runs for the item the person chose, its key as the `:item` argument, and only while the record offers it and the item does (see `pairs`). |
+| [`field_action`](#a2ui-field-field_action){: #a2ui-field-field_action } | `atom` |  | An update action of the record a `:detail` card shows, offered as a button beside this field (admin catalog 3.2), or of the row a table draws it in, offered in each row (3.9): choosing it runs the action on that record, as the actor, with the field's name (a string) as its `:field` argument when the action declares one (an action that marks the whole record needs none). The record is re-read first, as an authorized read: through the card's context, or through the table's own read and its context filters. Afterwards the card's record is re-read and re-sent; for a row, the records of the contexts its table is filtered by are (a review summary counting the table's rows reads them). The `action` entity of the same name gives the button its `label` (default: the humanized action name), its `icon` and the tables it `refreshes`; its `visible_when` gates row actions only. Several fields may share one action. The basic catalog draws no button. On a `pairs` field (3.10, tables only) the button is per item: the action runs for the item the person chose, its key as the `:item` argument, and only while the record offers it and the item does (see `pairs`). A boolean field drawn as a `:switch` on a `:detail` card is the action's control instead of a button (3.101): turning it runs the action at once, with the value the person chose as the field's input (the action accepts the attribute, or takes an argument of its name). The switch is drawn disabled while the record does not offer the action or `Ash.can?/3` says the actor may not run it with that value. A failure is said in the surface's feedback and the switch shows the stored value again; after a success it shows the record as read again. Not on a table. |
 | [`field_action_visible`](#a2ui-field-field_action_visible){: #a2ui-field-field_action_visible } | `atom` |  | A public attribute, calculation or aggregate of the same resource that says, per record, whether this field's `field_action` is offered: `true` offers it, anything else hides it. Enforced on the server too: the action is refused for a record it does not offer it on. Without it the action is offered on every record. |
 | [`edit`](#a2ui-field-edit){: #a2ui-field-edit } | `atom \| list(atom)` |  | The attribute a person edits for this field on an editable `:detail` card (admin catalog 3.11), when the field shown is not the stored value itself: a display calculation (`:total_text`, a formatted amount) is edited as the attribute behind it (`:total`). The input starts from the attribute's value and its type picks the input (text, number, date, or a choice of an atom's `one_of` values). Defaults to the field itself. The card's `editable` `update_action` must accept it. A value kept on a related record is edited through its relationship: `[:term, :ends_on]` names an attribute of the record a `belongs_to` or `has_one` relationship leads to. The input starts from, and is typed by, that record's attribute (empty while there is no related record). A save sends it to the card's `update_action` as the relationship's argument: a map of the edited attributes and the related record's primary key (`%{"term" => %{"id" => ..., "ends_on" => "2027-06-30"}}`), the input `manage_relationship` takes, so the action updates the related record through an action of its own (`on_match: {:update, :correct}`). The `update_action` must take an argument named after the relationship. |
 | [`empty_text`](#a2ui-field-empty_text){: #a2ui-field-empty_text } | `String.t \| {:calc, atom}` |  | What a `:detail` card shows for this field when the record has no value (`nil` or `""`), instead of a blank: "Not stated", "None". Shown muted by the admin catalog (`fieldDisplay`'s `emptyText`); the basic catalog shows the blank. A table's admin dataGrid column carries it too (catalog 1.14), for list rows ("No scope of work stated"). Translated in the metadata domain. `{:calc, :name}` reads the words from the record, so that a value that does not apply ("Does not apply") is told from one that is missing. `:name` is another public field of the record, a text. Where it is `nil` or may not be seen, the value is drawn as missing. Admin catalog 3.82: on cards, in every row and in the cells of a table. The words are those of the record, and are not translated. |
@@ -3766,6 +3778,15 @@ end
 ```
 
 ```
+argument :message do
+  label "Message (optional)"
+  widget :text_area
+  max_length 500
+end
+
+```
+
+```
 argument :lines do
   column :site_id, label: "Site"
   column :unit_price, label: "Price", placeholder: "0.00"
@@ -3796,8 +3817,10 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-argument-label){: #a2ui-argument-label } | `String.t` |  | Human-readable label. Defaults to the `field` override of the same name, else the humanized name. Translated in the metadata domain. |
-| [`help`](#a2ui-argument-help){: #a2ui-argument-help } | `String.t` |  | A line of help about the value. An editable document's value and rows column header show it as their tooltip; a form's upload field shows it under its drop zone. Translated in the metadata domain. |
+| [`help`](#a2ui-argument-help){: #a2ui-argument-help } | `String.t` |  | A line of help about the value. An editable document's value and rows column header show it as their tooltip; a form's upload field shows it under its drop zone, and any other form input (admin catalog 3.101) as the tooltip of an info mark beside its label. Translated in the metadata domain. |
 | [`placeholder`](#a2ui-argument-placeholder){: #a2ui-argument-placeholder } | `String.t` |  | The text an empty input shows: a form's text field, an editable document's empty value in place of its label in brackets, and a form's upload field's call to choose files. Translated in the metadata domain. |
+| [`widget`](#a2ui-argument-widget){: #a2ui-argument-widget } | `:text_field \| :text_area \| :check_box \| :switch` |  | How a form draws the argument (admin catalog 3.101), as a field's `widget` does: `:text_area` a multiline input for a string, `:switch` a switch for a boolean (`:text_field` and `:check_box` the plain ones). Without one a form draws a text input. |
+| [`max_length`](#a2ui-argument-max_length){: #a2ui-argument-max_length } | `pos_integer` |  | The most characters a form's text input for the argument takes, as a field's `max_length` (admin catalog 3.101). A `:text_area` without one uses the argument's `max_length` constraint, when it has one. |
 | [`accept`](#a2ui-argument-accept){: #a2ui-argument-accept } | `list(String.t)` |  | For an `Ash.Type.File` argument (or a list of them) drawn as a form field: the files it takes, as file extensions (`".pdf"`) and MIME types (`"application/pdf"`, `"image/*"`). Every file when not declared. Checked in the browser as each file is chosen, and again by LiveView when it arrives (see `AshA2ui.Upload`). |
 | [`max_file_size`](#a2ui-argument-max_file_size){: #a2ui-argument-max_file_size } | `pos_integer` |  | For a file argument: the largest file it takes, in bytes. Defaults to 8000000 (LiveView's default). |
 | [`max_files`](#a2ui-argument-max_files){: #a2ui-argument-max_files } | `pos_integer` |  | For a list of files: how many it takes. Defaults to 10. A single-file argument takes one. |
@@ -3833,7 +3856,7 @@ column :site_id, label: "Site"
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#a2ui-argument-column-label){: #a2ui-argument-column-label } | `String.t` |  | Human-readable label. Defaults to the `field` override of the same name, else the humanized name. Translated in the metadata domain. |
-| [`help`](#a2ui-argument-column-help){: #a2ui-argument-column-help } | `String.t` |  | A line of help about the value. An editable document's value and rows column header show it as their tooltip; a form's upload field shows it under its drop zone. Translated in the metadata domain. |
+| [`help`](#a2ui-argument-column-help){: #a2ui-argument-column-help } | `String.t` |  | A line of help about the value. An editable document's value and rows column header show it as their tooltip; a form's upload field shows it under its drop zone, and any other form input (admin catalog 3.101) as the tooltip of an info mark beside its label. Translated in the metadata domain. |
 | [`placeholder`](#a2ui-argument-column-placeholder){: #a2ui-argument-column-placeholder } | `String.t` |  | The text an empty input shows: a form's text field, an editable document's empty value in place of its label in brackets, and a form's upload field's call to choose files. Translated in the metadata domain. |
 
 

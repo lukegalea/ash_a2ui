@@ -297,12 +297,15 @@ defmodule AshA2ui.Experience do
   from a preset's `table_label`); 3.98 a save bar's message after a save
   chosen by its record as saved (`saved_message_when`, server-side only: no
   component or prop changed); 3.99 a failed document submit's own words
-  (`failedMessage` on its check); and 3.100 a form's submit as the person
+  (`failedMessage` on its check); 3.100 a form's submit as the person
   goes through it (`AshA2ui.FormSubmit`: the actionBar's `confirm`,
-  `submitWorking`, `submitFailed`, `cancel`, `pinned` and `required`).
+  `submitWorking`, `submitFailed`, `cancel`, `pinned` and `required`);
+  and 3.101 long text with a character limit and a boolean drawn as a
+  switch, on a form and, running its field action, on a card
+  (`AshA2ui.LongText`, `AshA2ui.Switch`).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.100.0"
+  def admin_catalog_version, do: "3.101.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

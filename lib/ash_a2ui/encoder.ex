@@ -3276,7 +3276,7 @@ defmodule AshA2ui.Encoder do
 
     cond do
       AshA2ui.Links.link_field?(declared) and not resource_field?(resource, field) -> nil
-      declared && declared.widget == :check_box -> "boolean"
+      declared && declared.widget in [:check_box, :switch] -> "boolean"
       declared && declared.widget == :date_time_input -> "datetime"
       true -> type_format(attribute_type(resource, field))
     end
@@ -3346,6 +3346,7 @@ defmodule AshA2ui.Encoder do
         |> put_mark_unsaved(view)
         |> put_empty_text(view, field, "@path", "#{detail.detail_path}/")
         |> put_field_note(view, field)
+        |> put_field_help(view, field)
         |> put_hidden_label(view, field)
         |> maybe_put("hideWhenEmpty", hide_when_empty?(detail, field, marks) || nil)
       end)
@@ -3519,12 +3520,26 @@ defmodule AshA2ui.Encoder do
           |> put_tone(setting && setting.tone)
           |> maybe_put("icon", setting && setting.icon)
 
-        display
-        |> Map.put("action", entry)
-        |> Map.put("actionVisible", %{"@path" => "#{base}/_action_#{field}"})
+        put_field_action_control(display, view.fields[field], entry, base, field)
 
       _other ->
         display
+    end
+  end
+
+  # Catalog 3.101: a switch's action is turned with the switch, which may be
+  # turned while `_switch_<field>` (AshA2ui.Switch) says so; any other field
+  # action is a button, offered while `_action_<field>` does.
+  defp put_field_action_control(display, declared, entry, base, field) do
+    if AshA2ui.Switch.toggle?(declared) do
+      display
+      |> Map.put("action", entry)
+      |> Map.put("switch", true)
+      |> Map.put("actionVisible", %{"@path" => "#{base}/#{AshA2ui.Switch.key(field)}"})
+    else
+      display
+      |> Map.put("action", entry)
+      |> Map.put("actionVisible", %{"@path" => "#{base}/_action_#{field}"})
     end
   end
 
@@ -3837,6 +3852,18 @@ defmodule AshA2ui.Encoder do
     |> Map.put("badge", %{"@path" => "#{base}_badge_#{field}"})
     |> maybe_put("badgeTone", if(tones != [], do: %{"@path" => "#{base}_badge_tone_#{field}"}))
     |> maybe_put("badgeHelp", if(help != [], do: %{"@path" => "#{base}_badge_help_#{field}"}))
+  end
+
+  # Catalog 3.101: the field's help, an info mark beside its label. An
+  # argument's help is its form input's, never a card's.
+  defp put_field_help(display, view, field) do
+    case view.fields[field] do
+      %{help: help} when is_binary(help) and not is_map_key(view.arguments, field) ->
+        Map.put(display, "help", Label.translate(view.l10n, help))
+
+      _none ->
+        display
+    end
   end
 
   defp put_field_note(display, view, field) do
@@ -6492,8 +6519,13 @@ defmodule AshA2ui.Encoder do
 
         [choice_picker(props, options)]
 
-      :check_box ->
+      # Catalog 3.101: a prompt draws a switch as its check box, and long
+      # text as the multiline input.
+      widget when widget in [:check_box, :switch] ->
         [Map.put(props, "component", "CheckBox")]
+
+      :text_area ->
+        [props |> Map.put("component", "TextField") |> Map.put("variant", "longText")]
 
       :date_time_input ->
         [
@@ -8616,7 +8648,25 @@ defmodule AshA2ui.Encoder do
 
     case field.widget do
       :check_box ->
-        Map.put(base, "component", "CheckBox")
+        base
+        |> Map.put("component", "CheckBox")
+        |> put_input_help(view, field)
+
+      # Catalog 3.101: a boolean drawn as a switch; the basic catalog keeps
+      # its check box.
+      :switch ->
+        base
+        |> Map.put("component", "CheckBox")
+        |> put_admin(view, "variant", "switch")
+        |> put_input_help(view, field)
+
+      :text_area ->
+        base
+        |> Map.put("component", "TextField")
+        |> Map.put("variant", "longText")
+        |> maybe_put("placeholder", argument_placeholder(view, field_name))
+        |> put_text_limit(view, field)
+        |> put_input_help(view, field)
 
       :file_upload ->
         file_upload(view, field_name, base)
@@ -8638,6 +8688,8 @@ defmodule AshA2ui.Encoder do
           base
           |> Map.put("component", "TextField")
           |> maybe_put("placeholder", argument_placeholder(view, field_name))
+          |> put_text_limit(view, field)
+          |> put_input_help(view, field)
 
         if numeric?(view.resource, field_name) do
           Map.put(text_field, "variant", "number")
@@ -8646,6 +8698,33 @@ defmodule AshA2ui.Encoder do
         end
     end
   end
+
+  # Catalog 3.101: a prop only the admin catalog declares (the basic
+  # inputs' schemas are strict).
+  defp put_admin(component, view, key, value) do
+    if Experience.admin?(view), do: Map.put(component, key, value), else: component
+  end
+
+  # Catalog 3.101: a text input's character limit (AshA2ui.LongText), with
+  # the counter's words for a screen reader.
+  defp put_text_limit(component, view, field) do
+    max =
+      AshA2ui.LongText.max_length(field, view.resource, [view.create_action, view.update_action])
+
+    if Experience.admin?(view) do
+      counter = t(view, msg("%{count} of %{max} characters"), count: "%{count}", max: "%{max}")
+      Map.merge(component, AshA2ui.LongText.props(max, counter))
+    else
+      component
+    end
+  end
+
+  # Catalog 3.101: the field's help (or its argument's), an info mark
+  # beside the input's label.
+  defp put_input_help(component, view, %{help: help}) when is_binary(help),
+    do: put_admin(component, view, "help", Label.translate(view.l10n, help))
+
+  defp put_input_help(component, _view, _field), do: component
 
   # Catalog 3.41: a form field that takes files (AshA2ui.Upload). The
   # admin fileUpload binds the files' descriptions at /form/<field> (and,

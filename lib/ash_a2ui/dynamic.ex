@@ -1746,7 +1746,14 @@ defmodule AshA2ui.Dynamic do
         "label" => %{"type" => "string", "maxLength" => 120},
         "widget" => %{
           "type" => "string",
-          "enum" => ["text_field", "check_box", "choice_picker", "date_time_input"]
+          "enum" => [
+            "text_field",
+            "text_area",
+            "check_box",
+            "switch",
+            "choice_picker",
+            "date_time_input"
+          ]
         },
         "format" => %{"type" => "string", "enum" => ["date"]},
         "order" => %{"type" => "integer", "minimum" => 0, "maximum" => 1000},
@@ -1875,6 +1882,18 @@ defmodule AshA2ui.Dynamic do
             "Public field that says, per record, whether field_action is offered."
           ),
         "note" => text("Details: a few words beside the label, how the value came to be."),
+        "help" =>
+          text(
+            "A line of help beside the label (admin catalog): on a form's input and on a card.",
+            500
+          ),
+        "max_length" => %{
+          "type" => "integer",
+          "minimum" => 1,
+          "maximum" => 100_000,
+          "description" =>
+            "Forms: the most characters a text_field or text_area takes, shown as a counter."
+        },
         "hide_label" => %{
           "type" => "boolean",
           "description" =>

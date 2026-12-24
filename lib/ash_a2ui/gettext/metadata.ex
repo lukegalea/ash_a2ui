@@ -97,6 +97,7 @@ defmodule AshA2ui.Gettext.Metadata do
       Enum.each(view.editable_documents, &collect_editable_document(&1, view))
       collect_mark_words(view)
       collect_value_words(view)
+      collect_field_help(view)
       collect_form(view)
       collect_flow_progress(view.flow_progress, view.l10n)
       collect_step_bar(view.step_bar, view.l10n)
@@ -120,6 +121,14 @@ defmodule AshA2ui.Gettext.Metadata do
         {_mark, said} <- words,
         word <- if(is_list(said), do: Keyword.values(said), else: [said]),
         do: Label.translate(view.l10n, word)
+  end
+
+  # A field's help (3.101) is drawn by the admin catalog only, on a form's
+  # input and on a card.
+  defp collect_field_help(view) do
+    for {_name, %{help: help}} <- Enum.sort(view.fields),
+        is_binary(help),
+        do: Label.translate(view.l10n, help)
   end
 
   # So are the names of the steps of an assurance, and the words of a matrix's signs.

@@ -50,3 +50,26 @@ export const Toggle = {
 };
 
 export const Narrow = {args: LongText.args, parameters: {...LongText.parameters, width: 360}};
+
+/** 3.101: a boolean drawn as a switch, with a line of help beside it. */
+export const Switch = {
+  args: {
+    label: "Send a reminder every 3 days until they sign or decline",
+    value: at("/form/remind"),
+    variant: "switch",
+    help: "A reminder goes out every 3 days until it is answered.",
+  },
+  parameters: {data: form({remind: true})},
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const toggle = await find(surface, "input[role=switch]");
+    await expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    await expect(toggle).not.toBeChecked();
+    await expect(surface.surface.dataModel.get("/form/remind")).toBe(false);
+  },
+};
+
+export const SwitchOff = {args: {...Switch.args, help: undefined}, parameters: {data: form({remind: false})}};
+
+export const NarrowSwitch = {args: Switch.args, parameters: {data: form({remind: true}), width: 360}};

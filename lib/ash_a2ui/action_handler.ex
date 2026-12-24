@@ -168,7 +168,10 @@ defmodule AshA2ui.ActionHandler do
       field (catalog 3.10) the context also carries `"item"`, the key of
       the item chosen: it is refused unless the row's items hold it and it
       offers the action, and the update receives it as its `:item`
-      argument.
+      argument. A field drawn as a `:switch` (catalog 3.101, see
+      `AshA2ui.Switch`) carries `"value"`, the boolean the person turned it
+      to: the update receives it as the field's input, and a call without
+      one is refused.
 
     * `"page_action"` — context `%{"action" => name, "recordId" => id,
       "contexts" => selections}`. Runs a page header button that runs an
@@ -2697,7 +2700,8 @@ defmodule AshA2ui.ActionHandler do
     with {:ok, target, field} <- field_action_target(view, context),
          {:ok, record_id} <- field_action_record_id(view, context),
          {:ok, record} <- field_action_record(view, target, field, record_id, env),
-         {:ok, item} <- field_action_item(view, field, record, context) do
+         {:ok, item} <- field_action_item(view, field, record, context),
+         {:ok, params} <- field_action_input(view, field, record, context) do
       action = field.field_action
 
       env =
@@ -2706,7 +2710,7 @@ defmodule AshA2ui.ActionHandler do
         |> Map.put(:setting, Map.get(view.actions, action))
         |> Map.put(:shown_fields, [])
 
-      params = record |> field_action_params(action, field) |> put_item(item)
+      params = put_item(params, item)
       result = update_record(record, action, params, env.ash_opts)
 
       text = completed_text(view, action)
@@ -2714,6 +2718,24 @@ defmodule AshA2ui.ActionHandler do
 
       with {:ok, messages} <- after_write(result, env, text),
            do: followed_by(env, text, messages, card)
+    end
+  end
+
+  # Catalog 3.101: a switch runs its action with the value the person
+  # turned it to (AshA2ui.Switch); any other field action with the field's
+  # name alone.
+  defp field_action_input(view, field, record, context) do
+    if AshA2ui.Switch.toggle?(field) do
+      case AshA2ui.Switch.value(context) do
+        {:ok, value} ->
+          {:ok, AshA2ui.Switch.inputs(field, record.__struct__, value)}
+
+        :error ->
+          {:error,
+           [status(view, ~s(Malformed field_action: a switch's call carries no boolean "value".))]}
+      end
+    else
+      {:ok, field_action_params(record, field.field_action, field)}
     end
   end
 

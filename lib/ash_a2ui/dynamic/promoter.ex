@@ -207,6 +207,8 @@ defmodule AshA2ui.Dynamic.Promoter do
     field_action: :name,
     field_action_visible: :name,
     note: :raw,
+    help: :raw,
+    max_length: :raw,
     hide_label: :raw,
     empty_text: :raw,
     badge_text: :string_keyword,
