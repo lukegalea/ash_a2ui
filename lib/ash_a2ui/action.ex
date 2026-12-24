@@ -30,6 +30,15 @@ defmodule AshA2ui.Action do
     nothing.
   * `key` is the letter that presses the action's button on the row that has the
     focus (`AshA2ui.Keys`); `nil` (the default) gives it none.
+  * `confirmation` is the question the row action, or the field action's
+    button, asks before it runs, in the host's words, which may name the
+    record's fields (`AshA2ui.ActionConfirmation`); `nil` (the default)
+    asks for nothing beyond `confirm` and `effects`.
+  * `style` is `:link` when the action's row or field-action button is drawn
+    as a text link; `nil` or `:button` draws a button.
+  * `success_message` is what the surface says once the action has run on
+    one record, which may name its fields; `nil` (the default) says
+    "<label>: done.".
   * `via` delegates a row action to a host-provided function instead of
     running the mapped Ash action directly: the row button still emits the
     ordinary `invoke` event, but the handler calls
@@ -52,6 +61,9 @@ defmodule AshA2ui.Action do
     :key,
     :optimistic,
     :on_failure,
+    :confirmation,
+    :style,
+    :success_message,
     prompt_fields: [],
     prompt_options: [],
     visible_when: [],
@@ -73,7 +85,10 @@ defmodule AshA2ui.Action do
           effects: atom | nil,
           key: String.t() | nil,
           optimistic: :remove | {:set, atom, [{:from, atom}]} | nil,
-          on_failure: :restore | nil
+          on_failure: :restore | nil,
+          confirmation: AshA2ui.FormSubmit.Confirm.t() | nil,
+          style: :button | :link | nil,
+          success_message: String.t() | nil
         }
 
   # The Spark type cast for `optimistic`: `:remove`, or `{:set, field,

@@ -1151,7 +1151,9 @@ defmodule AshA2ui.Encoder do
       end)
       |> Kernel.++(board_components(view))
 
-    detail_sections = Enum.flat_map(view.details, &detail_components(view, &1))
+    detail_sections =
+      Enum.flat_map(view.details, &(detail_components(view, &1) ++ detail_gate_components(&1)))
+
     report_sections = Enum.flat_map(view.reports, &report_components(view, &1))
     diagram_sections = Enum.flat_map(view.diagrams, &basic_diagram_components(view, &1))
     tape_sections = Enum.flat_map(view.tapes, &basic_tape_components(view, &1))
@@ -1251,7 +1253,12 @@ defmodule AshA2ui.Encoder do
     {section_children, section_wrappers} = group_sections(pairs, view)
     roots = component_roots(pairs)
 
-    detail_sections = Enum.flat_map(view.details, &admin_detail_components(view, &1))
+    detail_sections =
+      Enum.flat_map(
+        view.details,
+        &(admin_detail_components(view, &1) ++ detail_gate_components(&1))
+      )
+
     report_sections = Enum.flat_map(view.reports, &report_components(view, &1))
     chart_sections = Enum.flat_map(view.charts, &chart_components(view, &1))
     tape_sections = Enum.map(view.tapes, &tape_component(view, &1))
@@ -1310,7 +1317,8 @@ defmodule AshA2ui.Encoder do
       |> maybe_put("descriptions", AshA2ui.Description.variants(view.description))
       |> put_page_header(view)
       |> put_lead(view, lead)
-      |> put_section_nav(view)
+      |> put_section_gates(section_runs(pairs, view))
+      |> put_section_nav(view, section_runs(pairs, view))
       |> maybe_put("pinned", view.pinned_acts && "pinned_acts")
       |> put_flow_frame(view)
       |> put_page_flow(view)
@@ -1906,9 +1914,11 @@ defmodule AshA2ui.Encoder do
 
   # Catalog 3.5: the section nav (`section_nav`), each entry naming the
   # section wrapper it reaches (`section_<component>`) and its #anchor.
-  defp put_section_nav(root, %{section_nav: nil}), do: root
+  # 3.104: an entry whose section is gated carries its `gates`: it is shown
+  # while the section is.
+  defp put_section_nav(root, %{section_nav: nil}, _runs), do: root
 
-  defp put_section_nav(root, %{section_nav: nav}) do
+  defp put_section_nav(root, %{section_nav: nav}, runs) do
     items =
       Enum.map(nav.items, fn item ->
         %{
@@ -1917,9 +1927,16 @@ defmodule AshA2ui.Encoder do
           "target" => "section_#{item.component}"
         }
         |> maybe_put("id", item.id)
+        |> maybe_put("gates", nav_gates(runs, item.component))
       end)
 
     Map.put(root, "nav", %{"label" => nav.label, "items" => items} |> maybe_put("id", nav.id))
+  end
+
+  defp nav_gates(runs, component) do
+    Enum.find_value(runs, fn {components, _wrapper, gates} ->
+      if Enum.any?(components, &(AshA2ui.Component.key(&1) == component)), do: gates
+    end)
   end
 
   # The root children of the surface's sections. `component_order :kind` (the
@@ -2002,8 +2019,7 @@ defmodule AshA2ui.Encoder do
     end)
   end
 
-  defp card_children(%{name: :detail} = component),
-    do: ["detail_#{AshA2ui.Component.key(component)}"]
+  defp card_children(%{name: :detail} = component), do: [detail_root_id(component)]
 
   defp card_children(%{name: :report} = component),
     do: ["report_#{AshA2ui.Component.key(component)}"]
@@ -2381,6 +2397,8 @@ defmodule AshA2ui.Encoder do
           }
           |> put_tone(setting && setting.tone)
           |> maybe_put("icon", setting && setting.icon)
+          |> put_ask(view, action, nil)
+          |> put_style(setting)
 
         if view.fields[field].pairs do
           Map.put(column, "pairAction", entry)
@@ -2821,6 +2839,8 @@ defmodule AshA2ui.Encoder do
         |> maybe_put("key", setting && setting.key)
         |> put_optimistic(setting)
         |> put_admin_prompt(view, table, action, setting, sfx)
+        |> put_ask(view, action, nil)
+        |> put_style(setting)
       end)
 
     view_entries ++ select_entries(view, table) ++ edit_entries ++ declared_entries
@@ -2832,6 +2852,26 @@ defmodule AshA2ui.Encoder do
        do: []
 
   defp select_entries(view, table), do: select_context_entries(view, table)
+
+  # Catalog 3.104: the question a button asks first, in the host's words
+  # naming its record: `path` is where the record carries it (row-relative
+  # in a table, under `base` on a card), with the dialog's choices.
+  defp put_ask(entry, view, action, base) do
+    case AshA2ui.ActionConfirmation.wire(view, action) do
+      nil ->
+        entry
+
+      %{"path" => path} = ask when is_binary(base) ->
+        Map.put(entry, "ask", %{ask | "path" => "#{base}/#{path}"})
+
+      ask ->
+        Map.put(entry, "ask", ask)
+    end
+  end
+
+  # Catalog 3.104: a button drawn as a text link.
+  defp put_style(entry, %AshA2ui.Action{style: :link}), do: Map.put(entry, "style", "link")
+  defp put_style(entry, _setting), do: entry
 
   # Catalog 3.86: an optimistic row action carries what the browser shows
   # the moment it dispatches — the overlay the answer replaces.
@@ -3537,6 +3577,11 @@ defmodule AshA2ui.Encoder do
           |> put_tone(setting && setting.tone)
           |> maybe_put("icon", setting && setting.icon)
 
+        entry =
+          if AshA2ui.Switch.toggle?(view.fields[field]),
+            do: entry,
+            else: entry |> put_ask(view, action, base) |> put_style(setting)
+
         put_field_action_control(display, view.fields[field], entry, base, field)
 
       _other ->
@@ -3987,7 +4032,7 @@ defmodule AshA2ui.Encoder do
   end
 
   defp component_root_children(_view, %{name: :detail} = component),
-    do: ["detail_#{AshA2ui.Component.key(component)}"]
+    do: [detail_root_id(component)]
 
   defp component_root_children(_view, %{name: :report} = component),
     do: ["report_#{AshA2ui.Component.key(component)}"]
@@ -4006,6 +4051,93 @@ defmodule AshA2ui.Encoder do
   defp component_root_children(_view, %{name: :graph} = component), do: [graph_id(component)]
 
   defp component_root_children(_view, _form), do: []
+
+  # Catalog 3.104: a `hide_when_empty` card sits in a zero-or-one List over
+  # its record's `_record_shown`, so it leaves the surface while its context
+  # has no record, in every catalog, as a table's gate does.
+  defp detail_root_id(%{hide_when_empty: true} = component),
+    do: "detail_gate_#{AshA2ui.Component.key(component)}"
+
+  defp detail_root_id(component), do: "detail_#{AshA2ui.Component.key(component)}"
+
+  defp detail_gate_components(%{component: %{hide_when_empty: true} = component} = detail) do
+    [
+      %{
+        "id" => detail_root_id(component),
+        "component" => "List",
+        "children" => %{
+          "componentId" => "detail_#{detail.name}",
+          "path" => detail_gate_path(detail)
+        }
+      }
+    ]
+  end
+
+  defp detail_gate_components(_detail), do: []
+
+  defp detail_gate_path(detail),
+    do: "#{detail.detail_path}/#{ResolvedView.record_shown_key()}"
+
+  # Catalog 3.104: the path a component's gate is templated over, or nil
+  # for a component that is always drawn.
+  defp gate_path(view, %{name: :table, hide_when_empty: true} = component) do
+    case Enum.find(view.tables, &(&1.component == component)) do
+      nil -> nil
+      table -> Experience.rows_visible_path(view, table)
+    end
+  end
+
+  defp gate_path(view, %{name: :detail, hide_when_empty: true} = component) do
+    case Enum.find(view.details, &(&1.component == component)) do
+      nil -> nil
+      detail -> detail_gate_path(detail)
+    end
+  end
+
+  defp gate_path(_view, _component), do: nil
+
+  # Catalog 3.104: a run of components that share a section (or one without
+  # a section), and the gates of its components when every one of them has
+  # one and one of them is a card: the section is shown while any is open. `nil` for a run with a
+  # component that is always drawn.
+  defp section_runs(pairs, view) do
+    pairs
+    |> Enum.reject(fn {_component, ids} -> ids == [] end)
+    |> Enum.chunk_by(fn {component, _ids} -> Map.get(component, :section) end)
+    |> Enum.flat_map(fn [{first, _ids} | _rest] = run ->
+      components = Enum.map(run, &elem(&1, 0))
+
+      case Map.get(first, :section) do
+        nil ->
+          Enum.map(components, &{[&1], nil, gates(view, [&1])})
+
+        _section ->
+          [{components, "section_#{AshA2ui.Component.key(first)}", gates(view, components)}]
+      end
+    end)
+  end
+
+  # Only a run with a card that follows its record (3.104) is gated, so a
+  # section of tables declaring `hide_when_empty` keeps its heading as it
+  # did before.
+  defp gates(view, components) do
+    paths = Enum.map(components, &gate_path(view, &1))
+
+    if Enum.all?(paths, &is_binary/1) and Enum.any?(components, &(&1.name == :detail)),
+      do: Enum.uniq(paths)
+  end
+
+  # The entityPage's `sectionGates`: each section wrapper whose components
+  # are all gated, with their gates.
+  defp put_section_gates(root, runs) do
+    gates =
+      for {_components, wrapper, [_ | _] = paths} <- runs,
+          is_binary(wrapper),
+          into: %{},
+          do: {wrapper, paths}
+
+    if gates == %{}, do: root, else: Map.put(root, "sectionGates", gates)
+  end
 
   defp table_root_ids(view, %{component: component} = table, sfx) do
     [heading_id(table, sfx)] ++
@@ -9187,6 +9319,17 @@ defmodule AshA2ui.Encoder do
     |> Map.merge(row_link_data(table, record))
     |> Map.merge(review_row_data(view, field_names, record))
     |> Map.merge(ResolvedView.detail_field_action_data(view, record, field_names))
+    |> Map.merge(
+      AshA2ui.ActionConfirmation.data(
+        view,
+        record,
+        AshA2ui.ActionConfirmation.record_actions(
+          view.fields,
+          table.row_actions,
+          field_names
+        )
+      )
+    )
     |> Map.merge(ResolvedView.pairs_data(view, record, field_names))
     |> Map.merge(ResolvedView.receipt_data(view, record, field_names, beside(table)))
     |> ResolvedView.put_marks(view, record, field_names, beside(table))

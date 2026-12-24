@@ -482,6 +482,7 @@ defmodule AshA2ui.ActionHandler do
   alias Ash.Error.Query.NotFound
   alias Ash.Error.Unknown.UnknownError
   alias Ash.Resource.Info, as: ResourceInfo
+  alias AshA2ui.ActionConfirmation
   alias AshA2ui.Board.Counts
   alias AshA2ui.Bulk
   alias AshA2ui.Chart
@@ -2493,6 +2494,7 @@ defmodule AshA2ui.ActionHandler do
                [stored: ResolvedView.stored_fields(details)] ++ ash_opts
              )
              |> Map.merge(ResolvedView.detail_badge_data(view, record, fields))
+             |> Map.merge(ResolvedView.detail_record_data(view, record, fields, context_name))
              |> Map.merge(ResolvedView.detail_steps_data(view, record, fields))
              |> Map.merge(ResolvedView.detail_review_data(view, record, fields, context_name))
              |> Map.merge(ResolvedView.detail_field_action_data(view, record, fields))
@@ -2716,9 +2718,10 @@ defmodule AshA2ui.ActionHandler do
         |> Map.put(:shown_fields, [])
 
       params = put_item(params, item)
+      # 3.104 + 3.105: the words are read from the record before the write,
+      # under the action whose entity says how its outcome reads.
+      text = done_text(view, setting, record)
       result = update_record(record, action, params, env.ash_opts)
-
-      text = completed_text(view, setting)
       card = fn -> field_action_detail(view, target, record_id, env) end
 
       with {:ok, messages} <- after_write(result, env, text),
@@ -3970,8 +3973,7 @@ defmodule AshA2ui.ActionHandler do
   # with bulk runs), then renders writes through after_write and generic
   # results through generic_result.
   defp dispatch_by_action_type(view, action_name, record_id, params, %{ash_opts: ash_opts} = env) do
-    fetch = fn -> fetch_record(view, record_id, ash_opts) end
-    completed = completed_text(view, action_name)
+    {fetch, completed} = fetch_and_done_text(view, action_name, record_id, ash_opts)
 
     case run_direct(view, action_name, record_id, fetch, params, ash_opts) do
       {:write, result} ->
@@ -3990,6 +3992,45 @@ defmodule AshA2ui.ActionHandler do
          ]}
     end
   end
+
+  # The record a single-row invoke runs on, and what it says once done. An
+  # action whose `success_message` names its record (catalog 3.104) reads it
+  # once, before the call, and the call runs on that same read; any other
+  # reads it when it runs, as before.
+  defp fetch_and_done_text(view, action_name, record_id, ash_opts) do
+    fetch = fn -> fetch_record(view, record_id, ash_opts) end
+
+    case Map.get(view.actions, action_name) do
+      %{success_message: message} when is_binary(message) and not is_nil(record_id) ->
+        case fetch_record(view, record_id, ash_opts, done_loads(view, action_name)) do
+          {:ok, record} = fetched ->
+            {fn -> fetched end, done_text(view, action_name, record)}
+
+          failed ->
+            {fn -> failed end, completed_text(view, action_name)}
+        end
+
+      _no_message ->
+        {fetch, completed_text(view, action_name)}
+    end
+  end
+
+  # Catalog 3.104: an action's `success_message`, filled from `record` as read
+  # before the action ran (AshA2ui.ActionConfirmation), else the library's
+  # words. The read that gave `record` loaded what the message names: a
+  # table's or a card's loads carry it, and `done_loads/2` for the others.
+  defp done_text(view, action_name, record) do
+    case Map.get(view.actions, action_name) do
+      %{success_message: message} when is_binary(message) ->
+        ActionConfirmation.success_text(view, action_name, record)
+
+      _no_message ->
+        completed_text(view, action_name)
+    end
+  end
+
+  defp done_loads(view, action_name),
+    do: ActionConfirmation.loads(view.resource, view.actions, [action_name])
 
   # One direct (non-`via`) call of `action_name`, shared by a single-row
   # invoke and each record of a bulk run so both dispatch identically:
@@ -4047,8 +4088,10 @@ defmodule AshA2ui.ActionHandler do
          record_id,
          %{view: view, ash_opts: ash_opts} = env
        ) do
-    case fetch_record(view, record_id, ash_opts) do
+    case fetch_record(view, record_id, ash_opts, done_loads(view, env.invoked)) do
       {:ok, record} ->
+        env = Map.put(env, :done_text, done_text(view, env.invoked, record))
+
         module
         |> call_via(function, extra_args, record, env)
         |> via_result(env)
@@ -4078,10 +4121,10 @@ defmodule AshA2ui.ActionHandler do
   end
 
   defp via_result(:ok, %{view: view, invoked: action_name} = env),
-    do: after_write(:ok, env, completed_text(view, action_name))
+    do: after_write(:ok, env, env[:done_text] || completed_text(view, action_name))
 
   defp via_result({:ok, _result}, %{view: view, invoked: action_name} = env),
-    do: after_write(:ok, env, completed_text(view, action_name))
+    do: after_write(:ok, env, env[:done_text] || completed_text(view, action_name))
 
   defp via_result({:error, error}, env),
     do: after_write({:error, error}, env, "")

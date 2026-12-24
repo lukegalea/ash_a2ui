@@ -216,6 +216,8 @@ import {readRefusal, refusals} from "./ash_admin_refusal.js";
 const refusedLink = (act) => !act.entry && act.refusal != null && readRefusal(act.refusal, act.record) !== null;
 // 3.75: what an act will do, before it is confirmed.
 import {createAsk} from "./ash_admin_effects.js";
+// 3.104: the question a button asks first, in the host's words naming its record.
+import {askTexts, createConfirm} from "./ash_admin_ask.js";
 // 1.2 and 3.91: the prompt dialog of an action that declares prompt_fields.
 import {createPrompt, hasPrompt, promptStyles} from "./ash_admin_prompt.js";
 // 3.72: how a page uses its window.
@@ -1120,6 +1122,11 @@ export function buildSchemas(basicCatalog = null) {
       lead: ChildListSchema.optional(),
       leadVisible: RecordAny.optional(),
       nav: RecordAny.optional(),
+      // 3.104: the sections whose components are all gated, by wrapper id,
+      // each with its gates' paths (static: the element reads them itself).
+      // A section is drawn while any of them holds a non-empty list, and so
+      // is a nav entry that carries `gates`.
+      sectionGates: RecordAny.optional(),
       // 3.29: a flow's top bar ({progress, back?}: static, the element reads
       // a back link's page value itself) and the eyebrow over the title.
       topBar: RecordAny.optional(),
@@ -1293,6 +1300,11 @@ export function buildSchemas(basicCatalog = null) {
           // (ash_admin_effects.js).
           effects: RecordAny.optional(),
           prompt: RecordAny.optional(),
+          // 3.104: asks first in the host's words, read from the row at
+          // `ask.path` ({title, body?}): {path, confirmLabel, cancelLabel}
+          // (ash_admin_ask.js); and "link" draws the button as a text link.
+          ask: RecordAny.optional(),
+          style: Str.optional(),
         }),
       ).optional(),
       // 1.1: the row's primary action envelope (same flat shape as a
@@ -2158,7 +2170,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       : nothing;
     const classes = ["am-btn"];
     if (tone === "primary") classes.push(destructive ? "am-btn-destructive" : "am-btn-primary");
-    if (tone === "quiet") classes.push("am-btn-quiet");
+    if (tone === "quiet" || tone === "link") classes.push("am-btn-quiet");
+    // 3.104: a button drawn as a text link.
+    if (tone === "link") classes.push("am-btn-link");
     if (size === "sm") classes.push("am-btn-sm");
     if (tone !== "primary" && destructive) classes.push("am-btn-danger");
     if (alone) classes.push("am-btn-icon-only");
@@ -3052,6 +3066,10 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             background: var(--am-hover-tint);
             font-weight: var(--am-font-weight-medium);
           }
+          /* 3.104: an entry whose section is left out. */
+          [data-a2ui-nav-item][hidden] {
+            display: none;
+          }
         `,
         pageFlowStyles(css),
       ];
@@ -3074,6 +3092,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         super.updated?.(changedProperties);
         if (this.controller?.props?.nav && !this._amNavStarted) this.startNav();
         this.markSections();
+        this.hideNavEntries();
         this._amFit ||= createPageFit(this);
         this._amFit.update(this.flow());
         actPrompt.focus(this);
@@ -3131,6 +3150,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         if (props?.header || props?.topBar?.back?.pagePath || props?.descriptionPagePath) paths.push("/page");
         for (const path of Object.values(props?.leadVisible || {})) {
           if (typeof path === "string") paths.push(path);
+        }
+        for (const gates of [...Object.values(props?.sectionGates || {}), ...(props?.nav?.items || []).map((item) => item?.gates)]) {
+          if (Array.isArray(gates)) paths.push(...gates.filter((path) => typeof path === "string"));
         }
         for (const ref of childRefs(props?.children)) paths.push(...this.blankPaths(ref.id));
         return [...new Set(paths)];
@@ -3441,7 +3463,34 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
        * host that draws the body itself filters through this too.
        */
       shownChildren(props) {
-        return childRefs(props?.children).filter((ref) => !this.blankChild(ref.id));
+        return childRefs(props?.children).filter((ref) => !this.blankChild(ref.id) && this.sectionShown(ref.id, props));
+      }
+
+      /** 3.104: whether one of `gates` (data-model paths) is open: it holds a non-empty list. */
+      gateOpen(gates) {
+        if (!Array.isArray(gates)) return true;
+        return gates.some((path) => {
+          const value = typeof path === "string" ? this.read(path) : undefined;
+          return Array.isArray(value) && value.length > 0;
+        });
+      }
+
+      /** 3.104: whether a body child is drawn: a section whose components are all gated is, while one is open. */
+      sectionShown(id, props = this.controller?.props) {
+        return this.gateOpen(props?.sectionGates?.[id]);
+      }
+
+      /** 3.104: whether a nav entry is shown: it follows its section. */
+      navItemShown(item) {
+        return this.gateOpen(item?.gates);
+      }
+
+      /** 3.104: a host's own nav entries follow their sections too, by their `data-a2ui-nav-item`. */
+      hideNavEntries() {
+        for (const entry of this.navEntries) {
+          const item = this.navItem(Number(entry.getAttribute("data-a2ui-nav-item")));
+          entry.hidden = !this.navItemShown(item);
+        }
       }
 
       /** A component as the surface holds it, or null. */
@@ -3500,6 +3549,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           href=${`#${item.anchor}`}
           id=${item.id || nothing}
           data-a2ui-nav-item=${index}
+          ?hidden=${!this.navItemShown(item)}
           data-section=${item.target}
           @click=${(event) => this.onNavClick(event, index)}
           >${str(item.label)}</a
@@ -3752,12 +3802,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const line = window.innerHeight / 3;
         const page = document.scrollingElement;
         if (page && page.scrollTop > 0 && page.scrollTop + page.clientHeight >= page.scrollHeight - 1) {
-          return items.length - 1;
+          // 3.104: the last entry that is shown.
+          for (let i = items.length - 1; i > 0; i--) if (this.navItemShown(items[i])) return i;
+          return 0;
         }
         let index = 0;
-        items.forEach((_item, i) => {
+        items.forEach((item, i) => {
           const section = this.section(i);
-          if (section && section.getBoundingClientRect().top <= line) index = i;
+          if (this.navItemShown(item) && section && section.getBoundingClientRect().top <= line) index = i;
         });
         return index;
       }
@@ -4693,6 +4745,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           }
           .grid-table tbody .am-cell-action {
             display: inline-flex;
+          }
+          /* 3.104: a field action drawn as a link sits on its own line under the value. */
+          .am-cell-action[data-style="link"],
+          .grid-table tbody .am-cell-action[data-style="link"] {
+            display: flex;
+            margin-block-start: var(--am-space-2xs);
           }
           .grid-table tbody tr:last-child td,
           .grid-table tbody tr:last-child th {
@@ -5788,10 +5846,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const rowIdentity = this.rowIdentity(row, index);
         const label = str(entry.label);
         const busy = this.busyRowAction(rowIdentity, label);
-        return html`<span class="am-cell-action" data-a2ui-action="field_action">${renderActionButton({
+        // 3.104: a link sits on its own line under the value.
+        const link = entry.style === "link";
+        return html`<span class="am-cell-action" data-a2ui-action="field_action" data-style=${link ? "link" : nothing}>${renderActionButton({
           label,
-          icon: typeof entry.icon === "string" && entry.icon !== "" ? entry.icon : undefined,
-          tone: "quiet",
+          icon: !link && typeof entry.icon === "string" && entry.icon !== "" ? entry.icon : undefined,
+          tone: link ? "link" : "quiet",
           size: "sm",
           destructive: isDanger(entry),
           busy,
@@ -5806,6 +5866,19 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       onCellAction(entry, index) {
         const spec = adminActionSpec(entry);
         if (!spec || index < 0 || this.rowActionInFlight()) return;
+        if (entry.ask) {
+          // 3.104: asks first, then runs on the row it asked about.
+          const row = (this.controller?.props?.rows || [])[index];
+          const identity = this.rowIdentity(row, index);
+          const basePath = this.rowBasePath(index);
+          const recordId = recordIdOf(spec, row);
+          this.askFirst(entry, row, () => {
+            if (this.rowActionInFlight()) return;
+            this.markRowActionBusyByIdentity(entry, identity);
+            this.dispatchRowAction(spec, basePath, recordId);
+          });
+          return;
+        }
         this.markRowActionBusy(entry, index);
         this.dispatchRowAction(spec, this.rowBasePath(index));
       }
@@ -5888,8 +5961,15 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const spec = adminActionSpec(entry);
         if (!spec) return;
         const rows = this.controller?.props?.rows || [];
-        this.markRowActionBusyByIdentity(entry, `${this.rowIdentity(rows[index], index)}#${item.key}`);
-        this.dispatchRowAction(spec, this.rowBasePath(index));
+        const identity = `${this.rowIdentity(rows[index], index)}#${item.key}`;
+        const basePath = this.rowBasePath(index);
+        const send = () => {
+          this.markRowActionBusyByIdentity(entry, identity);
+          this.dispatchRowAction(spec, basePath, recordIdOf(spec, rows[index]));
+        };
+        // 3.104: asks first, as a row's field action does.
+        if (entry.ask) this.askFirst(entry, rows[index], send);
+        else send();
       }
 
       /**
@@ -6652,7 +6732,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
                 this.onRowAction(action, index);
               },
             },
-            (opts) => renderActionButton({label, tone: "quiet", size: "sm", destructive, busy, menuItem, shortcut: shownKey(action) ?? undefined, ...opts}),
+            (opts) => renderActionButton({label, tone: !menuItem && action?.style === "link" ? "link" : "quiet", size: "sm", destructive, busy, menuItem, shortcut: shownKey(action) ?? undefined, ...opts}),
           )}</span
         >`;
       }
@@ -6904,6 +6984,20 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           return;
         }
 
+        if (action.ask) {
+          // 3.104: asks first in the host's words, read from the row; confirming
+          // dispatches this exact envelope, for the record it was asked about.
+          const row = (this.controller?.props?.rows || [])[index];
+          const rowIdentity = this.rowIdentity(row, index);
+          const basePath = this.rowBasePath(index);
+          const recordId = recordIdOf(envelope, row);
+          this.askFirst(action, row, () => {
+            this.markRowActionBusyByIdentity(action, rowIdentity, scope);
+            this.dispatchRowAction(envelope, basePath, recordId);
+          });
+          return;
+        }
+
         if (action.destructive === true) {
           // Destructive actions gate behind the ConfirmDialog; confirming
           // dispatches this exact envelope, for the record it was asked about.
@@ -6925,6 +7019,14 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
         this.markRowActionBusy(action, index, scope);
         this.dispatchRowAction(envelope, this.rowBasePath(index));
+      }
+
+      /** 3.104: opens the question `entry` asks about `row`, then `run`s. */
+      askFirst(entry, row, run) {
+        const texts = askTexts(entry.ask, (path) => getByPath(row, path), str(entry.label));
+        if (!texts) return run();
+        this._amConfirm ??= createConfirm(this, {tag: TAGS.confirmDialog});
+        this._amConfirm.open({...texts, destructive: entry.destructive === true || isDanger(entry), run});
       }
 
       /** Zero jank: the clicked button acknowledges at 0 RTT; the data
@@ -7988,10 +8090,27 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       onFieldAction(entry) {
         const spec = adminActionSpec(entry);
         if (!spec || this._amFieldActionBusy || !this.context?.componentModel) return;
+        // 3.104: asks first, in the words its record carries.
+        const texts = askTexts(entry.ask, (path) => this.surface?.dataModel?.get?.(path), str(entry.label));
+        if (texts) {
+          this._amConfirm ??= createConfirm(this, {tag: TAGS.confirmDialog});
+          // The record asked about, read now: a rewrite of the card while
+          // the dialog is open does not send for another record.
+          const asked = resolveEventContext(spec.context || {}, this.surface?.dataModel, "/")?.recordId;
+          const pin = (context) => (asked === undefined ? context : {...context, recordId: asked});
+          this._amConfirm.open({...texts, destructive: isDanger(entry), run: () => this.runFieldAction(spec, pin)});
+          return;
+        }
+        this.runFieldAction(spec);
+      }
+
+      /** Sends the field's action and holds the button busy until the outcome. */
+      runFieldAction(spec, update) {
+        if (this._amFieldActionBusy || !this.context?.componentModel) return;
         this._amFieldActionBusy = true;
         markActionBusy(this, componentCallScope(this, spec));
         this.requestUpdate();
-        dispatchActionSpec(this.context, spec);
+        dispatchActionSpec(this.context, spec, update ? {update} : {});
       }
 
       onActionSettled() {
@@ -8387,10 +8506,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       renderFieldAction(props) {
         if (!this.fieldActionOffered(props)) return nothing;
         const entry = props.action;
-        return html`<dd class="field-action" data-a2ui-action="field_action">${renderActionButton({
+        // 3.104: a link, on its own line under the value.
+        const link = entry.style === "link";
+        return html`<dd class="field-action" data-a2ui-action="field_action" data-style=${link ? "link" : nothing}>${renderActionButton({
           label: str(entry.label),
-          icon: typeof entry.icon === "string" && entry.icon !== "" ? entry.icon : undefined,
-          tone: "quiet",
+          icon: !link && typeof entry.icon === "string" && entry.icon !== "" ? entry.icon : undefined,
+          tone: link ? "link" : "quiet",
           size: "sm",
           destructive: isDanger(entry),
           busy: Boolean(this._amFieldActionBusy),

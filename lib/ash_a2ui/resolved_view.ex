@@ -570,7 +570,7 @@ defmodule AshA2ui.ResolvedView do
     page_header = resolve_page_header(resource_or_ui_module, actions, contexts, l10n)
     pinned_acts = resolve_pinned_acts(resource_or_ui_module, actions, contexts, l10n)
     description = resolve_description(resource_or_ui_module, l10n)
-    details = resolve_details(components, contexts, fields)
+    details = resolve_details(components, contexts, fields, actions)
 
     %__MODULE__{
       resource: resource,
@@ -864,12 +864,49 @@ defmodule AshA2ui.ResolvedView do
           badge: name,
           badge_text: field.badge_text,
           badge_tones: field.badge_tones,
-          badge_help: field.badge_help
+          badge_help: field.badge_help,
+          badge_help_values: field.badge_help_values
         }
 
         Map.merge(acc, AshA2ui.RowLayout.badge_data(layout, record, view.l10n))
     end
   end
+
+  @doc """
+  What a `:detail` record of `context` carries beside its fields (catalog
+  3.104): the questions of its fields' actions
+  (`AshA2ui.ActionConfirmation.data/3`), and, when a card of the context is
+  `hide_when_empty`, `_record_shown`, a one-item list the card is templated
+  over (a context with no record is written as `%{}`, which has none, so the
+  card is left out). Shared by the initial render and the context
+  refreshes.
+  """
+  @spec detail_record_data(t(), struct(), [atom], atom) :: map
+  def detail_record_data(%__MODULE__{} = view, record, fields, context) do
+    data =
+      AshA2ui.ActionConfirmation.data(
+        view,
+        record,
+        AshA2ui.ActionConfirmation.record_actions(view.fields, [], fields)
+      )
+
+    if hidden_without_record?(view, context),
+      do: Map.put(data, record_shown_key(), [%{"id" => "shown"}]),
+      else: data
+  end
+
+  @doc "Whether a `:detail` card of `context` is left out while it has no record."
+  @spec hidden_without_record?(t(), atom) :: boolean
+  def hidden_without_record?(%__MODULE__{components: components}, context),
+    do:
+      Enum.any?(
+        components,
+        &match?(%{name: :detail, hide_when_empty: true, context: ^context}, &1)
+      )
+
+  @doc "The reserved `:detail` record key a `hide_when_empty` card is templated over."
+  @spec record_shown_key() :: String.t()
+  def record_shown_key, do: "_record_shown"
 
   @doc """
   The steps data a `:detail` record carries for its `steps` fields:
@@ -1539,7 +1576,17 @@ defmodule AshA2ui.ResolvedView do
               AshA2ui.Refusal.loads(resource, Enum.flat_map(refusals, &elem(&1, 1))) ++
               primary_action_loads(resource, component) ++
               row_link_loads(resource, component) ++
-              step_bar_loads(resource_or_ui_module, resource, name)
+              step_bar_loads(resource_or_ui_module, resource, name) ++
+              AshA2ui.RowLayout.loads(resource, component.row_layout) ++
+              AshA2ui.ActionConfirmation.loads(
+                resource,
+                actions,
+                AshA2ui.ActionConfirmation.record_actions(
+                  fields,
+                  component.row_actions,
+                  component.fields
+                )
+              )
           ),
         row_actions: component.row_actions,
         refusals: refusals,
@@ -1837,7 +1884,7 @@ defmodule AshA2ui.ResolvedView do
   # Detail loads are computed against the CONTEXT's resource (details may
   # render a different resource than the surface's), reusing the table
   # loads logic for source paths and calculations/aggregates.
-  defp resolve_details(components, contexts, fields) do
+  defp resolve_details(components, contexts, fields, actions) do
     by_name = Map.new(contexts, &{&1.name, &1})
 
     components
@@ -1863,12 +1910,29 @@ defmodule AshA2ui.ResolvedView do
           Enum.uniq(
             field_loads(context.resource, detail_fields, fields) ++
               field_loads(context.resource, said_name(component, context), %{}) ++
-              editable_loads(context.resource, editable)
+              editable_loads(context.resource, editable) ++
+              detail_badge_loads(context.resource, detail_fields, fields) ++
+              AshA2ui.ActionConfirmation.loads(
+                context.resource,
+                actions,
+                AshA2ui.ActionConfirmation.record_actions(fields, [], detail_fields)
+              )
           ),
         detail_path: detail_path(component, context.name),
         editable: editable
       }
     end)
+  end
+
+  # Catalog 3.104: the values a `:detail` badge's help names
+  # (`badge_help_values`) are loaded with the card's record.
+  defp detail_badge_loads(resource, detail_fields, fields) do
+    for name <- detail_fields,
+        %{badge_help_values: [_ | _] = values} <- [fields[name]],
+        {_name, field} <- values,
+        calculation_or_aggregate?(resource, field),
+        uniq: true,
+        do: field
   end
 
   # What a card with `no_record_text` calls its record, which it says.

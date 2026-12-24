@@ -355,6 +355,12 @@ end
   empty. Declare them instead of a host-drawn dialog or a custom submit
   button. Only the admin `actionBar` draws them; the basic form submits at
   once. Not on a form with `nested_forms` or `step`s (compile error).
+- A row's or a card's action can ask first in its record's words
+  (`confirmation` with `%{field}`s), say whom it reached (`success_message`)
+  and be drawn as a link (`style :link`), admin catalog 3.104; see
+  usage-rules/actions.md. A `:detail` card with `hide_when_empty` is drawn
+  only while its context has a record, and a section of such parts leaves
+  with them, nav entry included.
 - `config :ash_a2ui, :experience_version, ...` no longer exists; drop it
   from host config (it is ignored). The `select_row` action and the
   `/ui/status` path are gone: bind outcomes to `/ui/feedback`.

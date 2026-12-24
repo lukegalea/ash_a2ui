@@ -116,7 +116,8 @@ defmodule AshA2ui.TableHideWhenEmptyTest do
   end
 
   describe "compile-time checks" do
-    test "on a detail card" do
+    # 3.104: a :detail card takes it (action_confirmation_test.exs); a lead card does not.
+    test "on a lead detail card" do
       assert Warnings.capture(fn ->
                defmodule HideWhenEmptyOnDetail do
                  @moduledoc false
@@ -133,11 +134,12 @@ defmodule AshA2ui.TableHideWhenEmptyTest do
                    component :detail, :card do
                      context :owner
                      fields [:name]
+                     lead true
                      hide_when_empty true
                    end
                  end
                end
-             end) =~ ~r/hide_when_empty but it is only valid on :table components/
+             end) =~ ~r/hide_when_empty with lead true/
     end
 
     test "with a query that searches" do

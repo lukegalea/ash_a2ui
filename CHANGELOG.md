@@ -26,6 +26,31 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
   `update_action_when`.
 - Admin catalog 3.105.0. 3.104.0 is claimed by an unmerged change; this one takes the next number.
 
+### Added: a row's action that asks first in its record's words, a link, and parts that follow their record (admin catalog 3.104.0)
+
+- `action` gains a `confirmation` entity (`title`, `body`, `confirm_label`, `cancel_label`) and `success_message`. Their
+  `%{field}`s are any public attribute, calculation or aggregate of the record the action runs on, filled by the server
+  per row (`_ask_<action>`) or per card (`/detail/<context>/_ask_<action>`), so the question can name a field the table
+  does not draw. The admin grid and card open the confirm dialog with those words before a `row_actions` entry or a
+  column's or card's `field_action` runs; cancel sends nothing. `success_message` replaces "<label>: done." in the
+  feedback, filled from the record as read before the action ran. See `AshA2ui.ActionConfirmation` and ADR 0068.
+- `style :link` on an `action` draws its row or field button as a text link (no icon; a field action's on its own line
+  under the value). A host's `renderActionButton` gets `tone: "link"`.
+- `badge_help_values` (on `row_layout`, and on `field` for a card's badge) fills `{name}` in `badge_help` from the
+  row's fields. A help with a value missing is `""`, so it is not shown with a hole.
+- `hide_when_empty true` on a `:detail` card draws it only while its context has a record, in a zero-or-one basic
+  `List` over `/detail/<context>/_record_shown`. A section whose components all declare `hide_when_empty` leaves with
+  them, heading included, and so does its `section_nav` entry (admin `entityPage` only). A section of tables alone
+  keeps its heading as before.
+- The verifier refuses these options on an action no row or field button runs, a blank confirmation title, a
+  confirmation with `prompt_fields`, `effects` or `optimistic`, a `%{field}` that is no public field of the record, a
+  `badge_help_values` name with no `{name}` in a help (or the other way round), a row action that asks or is a link on
+  a table that draws plain buttons (`display :board`, `:calendar`, `:timeline` or `:matrix`, `sections`, `editable`),
+  and a card's `hide_when_empty` with `lead`, `no_record_text` or `world :live`.
+- Admin catalog 3.104.0 adds the optional `ask` and `style` to a `dataGrid` row action, a column's `action` and
+  `pairAction`, and `fieldDisplay`'s `action`; `sectionGates` to `entityPage`; and `gates` to its nav items. Each is
+  sent only when declared, so every other payload is unchanged.
+
 ### Added: a form's inputs start with what they will send, and a form may mark a field required (admin catalog 3.103.0)
 
 - A form's input starts with a value (`AshA2ui.StartValue`): `default_from`, a public field of the record an edit form
@@ -51,6 +76,7 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 - The verifier refused a `:form` field that is a plain argument of its create or update action ("references unknown
   field"); only file arguments were let through, though the form drew any argument and the action took it.
+
 ### Added: a link to an act is offered and refused as the act, and a column's detail line takes its value (admin catalog 3.102.0)
 
 - `leads_to` on a `header_action` or an `act` of `pinned_acts` that is a link (`href`) names the action the link's page

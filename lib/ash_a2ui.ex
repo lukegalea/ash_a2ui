@@ -650,7 +650,18 @@ defmodule AshA2ui do
         doc: """
         A short explanation per value of a `:detail` badge (see `badge_text`),
         shown as its tooltip by the admin catalog. Translated in the metadata
-        domain.
+        domain. A `{name}` in it is filled from the record through
+        `badge_help_values`.
+        """
+      ],
+      badge_help_values: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        The record's own values in a `:detail` badge's help (admin catalog
+        3.104), by name, as a `row_layout`'s `badge_help_values`:
+        `badge_help_values who: :decided_by` fills `{who}` in its
+        `badge_help` texts.
         """
       ]
     ]
@@ -3037,7 +3048,24 @@ defmodule AshA2ui do
         `badge_help active: "Account is currently active"`. Translated as
         display metadata. Served per row at the reserved
         `_badge_help_<field>` key (`""` when unmatched; the admin catalog's
-        badge column binds it as `helpPath`).
+        badge column binds it as `helpPath`). A `{name}` in it is filled from
+        the row through `badge_help_values`.
+        """
+      ],
+      badge_help_values: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        The row's own values in its badge's help (admin catalog 3.104), by
+        name: `badge_help_values who: :decided_by, when: :decided_on_text`
+        fills `{who}` and `{when}` in `badge_help signed: "Signed by {who}
+        on {when}"`. Each names a public attribute, calculation or aggregate
+        of the table's resource, read with the row whether or not it is one
+        of the table's fields, and put in as text, as it is (format a date
+        with a calculation). The words are translated first, the values are
+        not. A help whose value is missing (`nil`, or a value the reader may
+        not see) is left out for that row. Every name needs a `{name}` in a
+        `badge_help` text, and every `{name}` a value.
         """
       ],
       meta: [
@@ -4944,7 +4972,9 @@ defmodule AshA2ui do
     describe: """
     One entry of the section nav: the section a component heads, its words
     and the `#anchor` that reaches it (a link anywhere on the page to
-    `#<anchor>` goes there too).
+    `#<anchor>` goes there too). The entry follows its section (admin
+    catalog 3.104): while a section whose components are all
+    `hide_when_empty` is left out, so is its entry.
     """,
     examples: [
       ~s(nav_item :order_lines, label: "Items", anchor: "items")
@@ -6031,7 +6061,7 @@ defmodule AshA2ui do
         type: :boolean,
         default: false,
         doc: """
-        `:table` components only: leave the table out of the surface while
+        On a `:table`: leave the table out of the surface while
         its read returns no rows, its own headings (`heading`,
         `description`, and the basic catalog's heading from `label`) and
         empty state included, instead of showing "No … records yet."; it
@@ -6039,10 +6069,23 @@ defmodule AshA2ui do
         page (a record's attachments, its notes). The table's root
         children sit in a zero-or-one `List` over the
         `_rows_visible<suffix>` sentinel, so every catalog and swap draws
-        it. A `section` heading the table shares with other components
-        stays. Not with `display :board` or `:calendar`, a `sections` block,
-        or a `query` with search, filters or presets (a search with no
-        results would hide its own box).
+        it. A `section` heading the table shares with components that are
+        always drawn stays. Not with `display :board` or `:calendar`, a
+        `sections` block, or a `query` with search, filters or presets (a
+        search with no results would hide its own box).
+
+        On a `:detail` card (admin catalog 3.104): leave the card out while
+        its context has no record (nothing chosen, or a record the reader
+        may not read), instead of drawing its fields empty; it comes back
+        when a record is chosen. The card sits in a zero-or-one `List` over
+        its record's `_record_shown`, so every catalog leaves it out. Not
+        with `lead` (which has `visible`), `no_record_text` or `world
+        :live`.
+
+        A `section` whose components all declare it is left out by the
+        admin page while every one of them is, its heading included, and so
+        is its entry in the `section_nav` (3.104). The basic catalog keeps
+        the heading.
         """
       ],
       hide_empty: [
@@ -6183,6 +6226,50 @@ defmodule AshA2ui do
     ]
   }
 
+  @action_confirmation %Spark.Dsl.Entity{
+    name: :confirmation,
+    describe: """
+    The question a row action, or a field action's button, asks before it
+    runs (admin catalog 3.104): a dialog with the host's words, whose cancel
+    (with Escape and the backdrop) sends nothing, and whose confirm sends
+    the call the button would have sent. `title` and `body` may hold
+    `%{field}` for a public attribute, calculation or aggregate of the
+    record the action runs on: the server fills it with that record's value
+    as text, per row, so the dialog names the row. The words are those of
+    `:form`'s `confirm_submit`. See `AshA2ui.ActionConfirmation`.
+    """,
+    examples: [
+      """
+      action :send_reminder do
+        label "Send reminder now"
+
+        confirmation do
+          title "Send a reminder to %{name} now?"
+          body "%{name} (%{company}) will get a reminder email now."
+          confirm_label "Send reminder"
+        end
+      end
+      """
+    ],
+    target: AshA2ui.FormSubmit.Confirm,
+    schema: [
+      title: [
+        type: :string,
+        required: true,
+        doc: "The dialog's title, with `%{field}`. Translated."
+      ],
+      body: [type: :string, doc: "The dialog's text, with `%{field}`. Translated."],
+      confirm_label: [
+        type: :string,
+        doc: "The choice that runs the action. Translated. Defaults to the action's label."
+      ],
+      cancel_label: [
+        type: :string,
+        doc: ~s(The choice that sends nothing. Translated. Defaults to the library's "Cancel".)
+      ]
+    ]
+  }
+
   @action %Spark.Dsl.Entity{
     name: :action,
     describe: """
@@ -6253,6 +6340,19 @@ defmodule AshA2ui do
       end
       """,
       """
+      action :send_reminder do
+        label "Send reminder now"
+        # A text link; asks first, naming the row; says whom it reached.
+        style :link
+        success_message "Reminder sent to %{name}."
+
+        confirmation do
+          title "Send a reminder to %{name} now?"
+          confirm_label "Send reminder"
+        end
+      end
+      """,
+      """
       action :fork_world do
         # The surface's own button: a new world from the one shown (AshA2ui.World).
         label "Plan from here"
@@ -6261,7 +6361,8 @@ defmodule AshA2ui do
     ],
     target: AshA2ui.Action,
     args: [:name],
-    entities: [prompt_options: [@prompt_options]],
+    entities: [prompt_options: [@prompt_options], confirmation: [@action_confirmation]],
+    singleton_entity_keys: [:confirmation],
     schema: [
       name: [
         type: :atom,
@@ -6307,6 +6408,28 @@ defmodule AshA2ui do
         label becoming the button's accessible name and tooltip ("check").
         Carried by field actions (a field's `field_action`, admin catalog
         3.2); other buttons draw the label.
+        """
+      ],
+      style: [
+        type: {:in, [:button, :link]},
+        doc: """
+        `:link` draws this action's row button, or its field action's button,
+        as a text link: its label in the link colour, no frame and no icon
+        (admin catalog 3.104). A field action's link sits on its own line
+        under the value. It is still a button for a screen reader and the
+        keyboard, and runs as the button does. `:button` (the default) is
+        the button. The basic catalog draws a button.
+        """
+      ],
+      success_message: [
+        type: :string,
+        doc: """
+        What the surface says once a row action or a field action has run on
+        one record, in place of the library's "<label>: done." (admin catalog
+        3.104): `success_message "Reminder sent to %{name}."`. `%{field}`
+        names a public attribute, calculation or aggregate of the record the
+        action ran on, filled with its value as text as the record was read
+        before the action ran. Translated. A bulk run keeps its own count.
         """
       ],
       tone: [
@@ -6386,7 +6509,9 @@ defmodule AshA2ui do
         and not with `prompt_fields`, whose prompt is the confirmation. The
         basic catalog has no confirmation dialog and invokes on click, as it
         does for a destroy. To colour a button without asking, declare
-        `tone :danger` instead.
+        `tone :danger` instead. To ask in the host's own words, naming the
+        row, declare a `confirmation`; with `confirm :destructive` too, its
+        confirm button is red.
         """
       ],
       effects: [
@@ -6617,6 +6742,7 @@ defmodule AshA2ui do
     AshA2ui.Verifiers.VerifyMarks,
     AshA2ui.Verifiers.VerifyRefusals,
     AshA2ui.Verifiers.VerifyEffects,
+    AshA2ui.Verifiers.VerifyActionConfirmation,
     AshA2ui.Verifiers.VerifyActKeys
   ]
 
