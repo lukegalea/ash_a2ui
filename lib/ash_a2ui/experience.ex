@@ -305,7 +305,7 @@ defmodule AshA2ui.Experience do
   (`AshA2ui.LongText`, `AshA2ui.Switch`).
   """
   @spec admin_catalog_version() :: String.t()
-  def admin_catalog_version, do: "3.101.0"
+  def admin_catalog_version, do: "3.103.0"
 
   @doc """
   The basic-catalog component kinds the admin catalog declares and renders

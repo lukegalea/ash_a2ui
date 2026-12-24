@@ -98,3 +98,21 @@ export const AtLimit = {
 };
 
 export const NarrowWithLimit = {args: WithLimit.args, parameters: {data: form({message: ""}), width: 360}};
+
+/** 3.103: a field the form marks required: an asterisk after its label, and aria-required on the input. */
+export const Required = {
+  args: {
+    label: "Full name",
+    value: at("/form/signer_name"),
+    placeholder: "Enter their full name",
+    required: true,
+  },
+  parameters: {data: form({signer_name: ""})},
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const input = await find(surface, "input");
+    await expect(input).toHaveAttribute("aria-required", "true");
+    const mark = await find(surface, "[data-a2ui-required]");
+    await expect(mark).toHaveAttribute("aria-hidden", "true");
+  },
+};

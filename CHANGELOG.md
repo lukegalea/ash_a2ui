@@ -8,6 +8,29 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: a form's inputs start with what they will send, and a form may mark a field required (admin catalog 3.103.0)
+
+- A form's input starts with a value (`AshA2ui.StartValue`): `default_from`, a public field of the record an edit form
+  edits (a calculation suggesting a value); a declared `default` on `field` or `argument`; or the default of the
+  form's action argument (on a create form, of the attribute) when it is a value. A switch over an argument that
+  defaults to `true` is drawn on, so an untouched submit sends what it shows. On an edit form a field whose attribute
+  holds a value keeps it. The values go out in `/form`, as before; no new wire prop. A create form whose attributes
+  have value defaults now starts with them (a check box defaulting to `false` starts unticked and is sent `false`, a
+  status starts on its default), and so does the form after a success. The anchors pin, the wizard baselines and the
+  probe recordings are recorded again for that; each differs only in `/form`.
+- `required true` on `field` or `argument` marks a form field required though its action takes it optional: with
+  `submit_while_empty false` the actionBar's `required` paths include it, and the admin `TextField` gains the optional
+  `required` prop (an asterisk after the label, hidden from a screen reader, and `aria-required`). The action stays
+  the rule. The manifest reports the field as required. See ADR 0067.
+- Dynamic specs carry `required` and `default_from` on a field.
+- Admin catalog 3.103.0. 3.102.0 is claimed by an unmerged change (header_action disabled with a reason); this one
+  takes the next number.
+
+### Fixed: a form may name any argument of its actions
+
+- The verifier refused a `:form` field that is a plain argument of its create or update action ("references unknown
+  field"); only file arguments were let through, though the form drew any argument and the action took it.
+
 ### Added: long text with a character limit, and a boolean drawn as a switch (admin catalog 3.101.0)
 
 - `widget :text_area` draws a form field as a multiline input (the basic `TextField`'s `longText` variant).

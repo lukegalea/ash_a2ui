@@ -295,6 +295,19 @@ end
   the record, and an editable card with a save bar for changes saved
   together. Declare these instead of a host-drawn counter, switch or
   tooltip.
+- A form may name any argument of its create/update actions as a field,
+  not only a file one. Each input starts with a value (3.103,
+  `AshA2ui.StartValue`): `default_from` (a public field of the record an
+  edit form edits, e.g. a calculation suggesting the signer's email), a
+  declared `default`, or the action's own default when it is a value, so a
+  switch over `argument :reminders, :boolean, default: true` is drawn on
+  and an untouched submit sends `true`. Prefill from these, never from a
+  host assign or a hook that writes `/form`.
+- `required true` on a form's `field` or `argument` marks it required when
+  the action keeps it optional (asking again needs no signer, say): the
+  admin `TextField` marks its label, and with `submit_while_empty false`
+  the submit waits for it (3.103). It is the form's hold, not a rule: the
+  action still decides what it takes.
 - **Verifier errors are your friend.** Referenced fields and actions are
   checked at compile time; if compilation fails, fix the declaration — do
   not work around it with runtime indirection. A verifier failure means the

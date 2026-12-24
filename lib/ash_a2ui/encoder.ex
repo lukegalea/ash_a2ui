@@ -8644,7 +8644,9 @@ defmodule AshA2ui.Encoder do
     field = view.fields[field_name]
     binding = %{"@path" => "/form/#{field_name}"}
 
-    base = %{"id" => "form_input_#{field_name}", "label" => field.label, "value" => binding}
+    base =
+      %{"id" => "form_input_#{field_name}", "label" => field.label, "value" => binding}
+      |> put_required(view, field)
 
     case field.widget do
       :check_box ->
@@ -8698,6 +8700,13 @@ defmodule AshA2ui.Encoder do
         end
     end
   end
+
+  # Catalog 3.103: a field the surface marks `required` says so on its
+  # input (the admin TextField marks its label); sent only when declared.
+  defp put_required(component, view, %{required: true}),
+    do: put_admin(component, view, "required", true)
+
+  defp put_required(component, _view, _field), do: component
 
   # Catalog 3.101: a prop only the admin catalog declares (the basic
   # inputs' schemas are strict).

@@ -82,6 +82,40 @@ defmodule AshA2ui do
         domain.
         """
       ],
+      default: [
+        type: :any,
+        doc: """
+        The value a form's input starts with (admin catalog 3.103): on a
+        create form, and on an edit form for an action argument, which the
+        record does not hold. Without one the input starts with the default
+        of the form's action argument (or, on a create form, of the
+        attribute) when that default is a value rather than a function, and
+        empty otherwise. Sent in the form's own shape (`/form/<field>`), so
+        a switch shows what an untouched submit sends. See
+        `AshA2ui.StartValue`.
+        """
+      ],
+      default_from: [
+        type: :atom,
+        doc: """
+        A public field of the record an edit form edits (a context form's
+        record, or the row being edited) whose value the input starts with
+        (admin catalog 3.103), for an action argument the record does not
+        hold: a calculation that works out a suggestion, for one. Read with
+        the record, as the actor. Wins over `default` when the record has a
+        value for it. See `AshA2ui.StartValue`.
+        """
+      ],
+      required: [
+        type: :boolean,
+        doc: """
+        The form treats the input as required (admin catalog 3.103) even
+        though its action takes it optional: the admin `TextField` marks its
+        label, and with `submit_while_empty false` the submit is held while
+        it is empty. The action stays the rule; the server refuses or takes
+        an empty value as the action says. See `AshA2ui.FormSubmit`.
+        """
+      ],
       order: [
         type: :non_neg_integer,
         default: 0,
@@ -726,6 +760,40 @@ defmodule AshA2ui do
             as a field's `max_length` (admin catalog 3.101). A `:text_area`
             without one uses the argument's `max_length` constraint, when
             it has one.
+            """
+          ],
+          default: [
+            type: :any,
+            doc: """
+            The value a form's input starts with (admin catalog 3.103): on a
+            create form, and on an edit form for an action argument, which the
+            record does not hold. Without one the input starts with the default
+            of the form's action argument (or, on a create form, of the
+            attribute) when that default is a value rather than a function, and
+            empty otherwise. Sent in the form's own shape (`/form/<field>`), so
+            a switch shows what an untouched submit sends. See
+            `AshA2ui.StartValue`.
+            """
+          ],
+          default_from: [
+            type: :atom,
+            doc: """
+            A public field of the record an edit form edits (a context form's
+            record, or the row being edited) whose value the input starts with
+            (admin catalog 3.103), for an action argument the record does not
+            hold: a calculation that works out a suggestion, for one. Read with
+            the record, as the actor. Wins over `default` when the record has a
+            value for it. See `AshA2ui.StartValue`.
+            """
+          ],
+          required: [
+            type: :boolean,
+            doc: """
+            The form treats the input as required (admin catalog 3.103) even
+            though its action takes it optional: the admin `TextField` marks its
+            label, and with `submit_while_empty false` the submit is held while
+            it is empty. The action stays the rule; the server refuses or takes
+            an empty value as the action says. See `AshA2ui.FormSubmit`.
             """
           ],
           accept: [

@@ -138,7 +138,8 @@ defmodule AshA2ui.QueryActionHandlerTest do
       # 8 records after the create; page 2 of 5 sorted by name: Item 6, Item 7, Zed
       assert Enum.map(values["/records"], & &1["name"]) == ["Item 6", "Item 7", "Zed"]
       assert %{"page" => 2, "totalCount" => 8, "hasMore" => false} = values["/query"]
-      assert values["/form"] == %{}
+      # the form starts again from its start values (3.103)
+      assert values["/form"] == %{"category" => "bug", "status" => "open"}
       assert values["/ui/feedback"]["message"] == "Created successfully."
     end
 

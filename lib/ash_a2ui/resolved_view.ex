@@ -1357,14 +1357,20 @@ defmodule AshA2ui.ResolvedView do
   end
 
   @doc """
-  The initial (and post-success) `/form` value: empty, except nested-form
-  arguments start as stable empty row arrays so their List templates and
-  `"rows"` context bindings always have a value, and so does every upload
-  field (its chosen files' descriptions).
+  The initial (and post-success) `/form` value: each field's start value
+  (admin catalog 3.103, `AshA2ui.StartValue`: a declared `default`, else the
+  action's own default when it is a value), and otherwise empty, except
+  nested-form arguments start as stable empty row arrays so their List
+  templates and `"rows"` context bindings always have a value, and so does
+  every upload field (its chosen files' descriptions).
   """
   @spec initial_form(t()) :: map
   def initial_form(%__MODULE__{} = view) do
-    Map.new(view.nested_forms, fn {name, _nested} -> {to_string(name), []} end)
+    mode = if view.create_action, do: :create, else: :edit
+
+    view
+    |> AshA2ui.StartValue.values(mode)
+    |> Map.merge(Map.new(view.nested_forms, fn {name, _nested} -> {to_string(name), []} end))
     |> Map.merge(Map.new(view.uploads, fn {name, _upload} -> {to_string(name), []} end))
   end
 
@@ -1383,7 +1389,8 @@ defmodule AshA2ui.ResolvedView do
     nested_loads =
       for {_name, %{relationship: relationship}} <- view.nested_forms, do: relationship
 
-    Enum.uniq(select_loads ++ nested_loads)
+    # 3.103: the fields an argument's input starts from (`default_from`).
+    Enum.uniq(select_loads ++ nested_loads ++ AshA2ui.StartValue.loads(view))
   end
 
   # --- nested forms -------------------------------------------------------------
@@ -2695,7 +2702,10 @@ defmodule AshA2ui.ResolvedView do
           label: argument.label,
           widget: argument.widget,
           max_length: argument.max_length,
-          help: argument.help
+          help: argument.help,
+          default: argument.default,
+          default_from: argument.default_from,
+          required: argument.required
         }
 
       _undeclared ->

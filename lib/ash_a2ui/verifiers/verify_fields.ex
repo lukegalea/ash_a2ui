@@ -66,7 +66,8 @@ defmodule AshA2ui.Verifiers.VerifyFields do
              :ok <- verify_steps(dsl_state, module),
              :ok <- verify_reviews(dsl_state, module, target, overridable),
              :ok <- verify_field_actions(dsl_state, module, target),
-             :ok <- verify_hide_empty(dsl_state, module) do
+             :ok <- verify_hide_empty(dsl_state, module),
+             :ok <- verify_default_from(dsl_state, module, known) do
           verify_no_record_text(dsl_state, module)
         end
     end
@@ -132,7 +133,7 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   end
 
   defp verify_component(component, target, module, known, exempt) do
-    exempt = MapSet.union(exempt, file_arguments(target, component))
+    exempt = MapSet.union(exempt, form_arguments(target, component))
 
     with :ok <- verify_known_fields(component, module, known, exempt) do
       verify_form_fields(component, target, module, exempt)
@@ -222,6 +223,33 @@ defmodule AshA2ui.Verifiers.VerifyFields do
     end
   end
 
+  # 3.103: an input starts from a field of the record its form edits.
+  defp verify_default_from(dsl_state, module, known) do
+    dsl_state
+    |> Verifier.get_entities([:a2ui])
+    |> Enum.filter(&(is_struct(&1, AshA2ui.Field) or is_struct(&1, AshA2ui.Argument)))
+    |> Enum.find(&(not is_nil(&1.default_from) and &1.default_from not in known))
+    |> case do
+      nil ->
+        :ok
+
+      entity ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, entity_name(entity), entity.name, :default_from],
+           message: """
+           #{entity_name(entity)} #{inspect(entity.name)} starts from \
+           #{inspect(entity.default_from)}, which is not a public attribute, calculation or \
+           aggregate of the resource. Available fields: #{inspect(MapSet.to_list(known))}
+           """
+         )}
+    end
+  end
+
+  defp entity_name(%AshA2ui.Argument{}), do: :argument
+  defp entity_name(_field), do: :field
+
   defp verify_field_overrides(dsl_state, module, known, exempt) do
     chart_names = chart_override_names(dsl_state, target_resource(dsl_state))
 
@@ -267,21 +295,22 @@ defmodule AshA2ui.Verifiers.VerifyFields do
   # The accepts + argument names of the form's create/update action(s), or
   # `nil` when neither action resolves (VerifyActions reports missing/mistyped
   # actions).
-  # A form's field may be a file argument of its actions, which is no
-  # attribute (admin catalog 3.41, AshA2ui.Upload).
-  defp file_arguments(target, %AshA2ui.Component{name: :form} = component) do
+  # A form's field may be any argument of its actions, which is no attribute:
+  # a file (admin catalog 3.41, AshA2ui.Upload) or any other input the action
+  # takes (3.103; before it only a file argument was let through here, though
+  # `verify_form_fields_accepted/4` and the form itself took every argument).
+  defp form_arguments(target, %AshA2ui.Component{name: :form} = component) do
     for action <- [
           form_action(target, component.create_action, :create),
           form_action(target, component.update_action, :update)
         ],
         action,
         argument <- action.arguments,
-        AshA2ui.Upload.kind(argument.type),
         into: MapSet.new(),
         do: argument.name
   end
 
-  defp file_arguments(_target, _component), do: MapSet.new()
+  defp form_arguments(_target, _component), do: MapSet.new()
 
   defp form_inputs(target, component) do
     [

@@ -4851,6 +4851,9 @@ defmodule AshA2ui.ActionHandler do
     form =
       view
       |> record_values(record, form_fields(view), &WireValue.input/2)
+      # 3.103: an action argument the record does not hold starts with its
+      # start value (AshA2ui.StartValue).
+      |> Map.merge(AshA2ui.StartValue.values(view, :edit, record))
       |> Map.merge(nested_row_values(view, record))
       |> Map.merge(Map.new(view.uploads, fn {name, _upload} -> {to_string(name), []} end))
 

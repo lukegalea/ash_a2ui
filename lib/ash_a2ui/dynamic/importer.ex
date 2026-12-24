@@ -1008,6 +1008,8 @@ defmodule AshA2ui.Dynamic.Importer do
       |> put_value("help", field.help)
       |> put_value("max_length", field.max_length)
       |> put_value("hide_label", field.hide_label)
+      |> put_value("required", field.required)
+      |> put_opt("default_from", field.default_from)
       |> put_value("empty_text", if(is_binary(field.empty_text), do: field.empty_text))
       |> put_keyword("badge_text", field.badge_text, :raw)
       |> put_keyword("badge_tones", field.badge_tones, :name)

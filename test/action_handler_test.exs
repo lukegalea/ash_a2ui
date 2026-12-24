@@ -60,7 +60,9 @@ defmodule AshA2ui.ActionHandlerTest do
       assert row["name"] == "Widget"
       assert row["count"] == 2
 
-      assert value_at(messages, "/form") == %{}
+      # the form starts again from its start values (3.103: the attributes'
+      # defaults)
+      assert value_at(messages, "/form") == %{"active" => false, "status" => "draft"}
       assert value_at(messages, "/errors") == %{}
       assert value_at(messages, "/ui/feedback")["message"] =~ ~r/creat/i
     end

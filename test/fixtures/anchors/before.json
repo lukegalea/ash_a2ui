@@ -17,7 +17,7 @@
   },
   "AshA2ui.Test.Paginated/admin_v1": {
     "manifest": "c1e19462a641e2943c4964f95bb15b532df8e3265828d7e6f6ad4813483214ff",
-    "payload": "eabe49bdf9550a0683fe4bf6b36af9f485af989924c34a11b54414f6e5f302a3"
+    "payload": "dfe5d15b167d37d9850784a35a6cfbe8f67cc7b6a89e6733d1e71d061a579cc8"
   },
   "AshA2ui.Test.SecureLeasesUI/admin_v1": {
     "manifest": "5c8afe0b70dbe7eb7244a6006f8be00fbe3ab03446f6719c00d9ea3f6a26abd5",
@@ -41,7 +41,7 @@
   },
   "AshA2ui.Test.KitchenSinkV1UI/admin_v1": {
     "manifest": "80c0e29f2c8419b037f6fa84d3edbbf2119f37ec4d79e906acfc699227f92d36",
-    "payload": "63f66f658a07f38fd88dcccd449f6f761e06dd4094d429bd0685d35f2d63f151"
+    "payload": "e53387925ef21e8d802f24ad6818ff1f34266d98d15768f0cd3c203b7437361e"
   },
   "AshA2ui.Test.Post/admin_v1": {
     "manifest": "d9af20915a85fdd6607f27f7a2ded1e4a270b88d36430ac8fda4cdce30a22c62",
@@ -53,7 +53,7 @@
   },
   "AshA2ui.Test.ManifestNote/basic": {
     "manifest": "47c4b4eb353e7e9f07fff78e848e01adf6a7c53a2839734421d18a68e2bd7b98",
-    "payload": "9885d252fe626520cf16c905a2d46e34d06853ddce1671811a0ecccf559b7dc2"
+    "payload": "3c6af9809503d3c55978a0eca1541175576e004433e728d893c65153bcb04b0d"
   },
   "AshA2ui.Test.Links.NotesUI/admin_v1": {
     "manifest": "559419c4e6e42e01a3e069c594a7ee063547f3664984bab04173dddbe5c6545e",
@@ -93,7 +93,7 @@
   },
   "AshA2ui.Test.Article/basic": {
     "manifest": "85b600af9f4a64de9c04af53793824e36813d3bf8cb995fc292548a92cc476de",
-    "payload": "72a86bf146cfa6e88215dc1800eb174281b2da71672449da9b37ef6dc1665b11"
+    "payload": "678deeee5940e9394bece79253eea83e57d7eba6a24c260390c0ebca270b0f4b"
   },
   "AshA2ui.Test.Diagram.MalformedUI/basic": {
     "manifest": "31ecdcadcaf501e0c4866e4556385e5618da63cf9336d7e60f1e204a7bb61c4b",
@@ -133,7 +133,7 @@
   },
   "AshA2ui.Test.Submission/basic": {
     "manifest": "8768494864032d58f19b0f0ffa403c0bdae0f148ad113c3797ca4b5d7e593151",
-    "payload": "422bc4df40e373a8e148ad649da273afe7e7e25c749ff030ec34002c0af51325"
+    "payload": "af14ea942087045b154873b816fa908e9888fbc3997593acc60ef83ed8f3b7bb"
   },
   "AshA2ui.Test.SwimlaneBoardUnqueriedUI/basic": {
     "manifest": "29a592dafadc99ab5c079ae79ea4c46c549ecb59d20462de82e68b988e155468",
@@ -301,7 +301,7 @@
   },
   "AshA2ui.Test.ManifestNote/admin_v1": {
     "manifest": "11b48bb697b5726371a62a02a1f9e83d9f85e2a0f9c9aa6f6a6ad2670289fd66",
-    "payload": "345c1c32f93993231b9fa7b95dd732a24ad3e736d403a7e04a553f00babe0718"
+    "payload": "9686de2ded75c2791240879bae5b591d0588f93a3103f713f0ff84c3a833bd42"
   },
   "AshA2ui.Test.LiveFiltersUI/admin_v1": {
     "manifest": "7b15f8674396c7f3bc2585917f83835809c6e08f4decc13b3ea1229fb12f7b9f",
@@ -377,7 +377,7 @@
   },
   "AshA2ui.Test.Promotion/admin_v1": {
     "manifest": "050f77642dc9cbe47c2a0e9becae7d332511cc2ee63f81bb937657868e7f0c8b",
-    "payload": "a7e80a0b7edd047e6f265e664aee22218f6bd6eecceec83b742a0bdd0fceb7d9"
+    "payload": "568f21ee134845adce6b5d750bc6a06ccdb391bb48757efc3cbbb9e98b7d0178"
   },
   "AshA2ui.Test.HeadedVisitsUI/admin_v1": {
     "manifest": "2cce125af7c356aaa485a89f3b1835ff3a40aa3c752fb5469a8b1869717fabf3",
@@ -389,7 +389,7 @@
   },
   "AshA2ui.Test.Promotion/basic": {
     "manifest": "23e484a7aa10a27683f5b61f214d58f4734396e7f3a966e4ec36c3c0f35902ba",
-    "payload": "26fa6f00caada6b2ed5710c6e127f3bfd368074fb3b4832e6bfa69d51b2ed4ca"
+    "payload": "e51d96dc69cb5c0f18435ad1952d3020f97c47cbc4f4f03cbae2999d2bf7736c"
   },
   "AshA2ui.Test.AppointmentsUI/admin_v1": {
     "manifest": "4afc6bb0802404cec97444832e4b442790175c4ac25f8fee5c297ebedc39cb29",
@@ -449,7 +449,7 @@
   },
   "AshA2ui.Test.Paginated/basic": {
     "manifest": "bace394f6173e6dd883f81b1c3c87dd2c3319295f98d4fe501e20fa0ec290f69",
-    "payload": "0355770d0b1b7b428e2f7eb533cab31cfe777a17f7ff65f22750f8414171aecb"
+    "payload": "9e8bda06f9816979e06407a31e16f67d8b6c63d13235c405deee21a80f93b435"
   },
   "AshA2ui.Test.BulkTasksUI/basic": {
     "manifest": "935e8a483b52e9206908eff0a40fd75e9c362c7609de38bdd0cdcdfaae1f8316",
@@ -717,7 +717,7 @@
   },
   "AshA2ui.Test.KitchenSink/admin_v1": {
     "manifest": "15783ce37aa45146f346b5ca9a1b60585008fe6f3e56836c2b3c2bb67b540034",
-    "payload": "55bc54157da43061f4ae53aecbdb1f8eb66d4b585247947407497023e41589ff"
+    "payload": "20f114e76c9444bf423af9eef2e5326d4c899b47d50ce2772a38abdeb8430c82"
   },
   "AshA2ui.Test.Experience.ReadOnly/basic": {
     "manifest": "97cee981b9a16357e8d7f1527a796bb3810bac5040e83845bb5d9e14d37fa6f3",
@@ -761,7 +761,7 @@
   },
   "AshA2ui.Test.KitchenSink/basic": {
     "manifest": "132f4aa2c4224cbb9e0ef8c9521e63ef8a86bcc4e18c77660d5f908666819d9f",
-    "payload": "5a3913c33184de4339ffe8635692b5a8b30bf38803057d262f99369b949803f0"
+    "payload": "adc86cf140dc62c58cbd7fb5e1d0ff0956f5fbe622a23d7438d4bbbfccaafa3e"
   },
   "AshA2ui.Test.LinkedVisitsUI/admin_v1": {
     "manifest": "8ef859ae8f2948ecfe6259340e8a131dfdbd6aaf6935174f0780a6df0d5cb6ce",
@@ -809,7 +809,7 @@
   },
   "AshA2ui.Test.Submission/admin_v1": {
     "manifest": "6340f094ee616f5d098a942391c86826591461762f42e0ea921a4e052d166206",
-    "payload": "df838f263a72fce302ae1fb424622078339414ea367f1cf04a2803baca08fb3a"
+    "payload": "69c0f125a96e0a33f85ee1a1fcace0918a7a59f8b370944e5e54e74ae564fbba"
   },
   "AshA2ui.Test.StatementEditUI/basic": {
     "manifest": "832532dd42e58929197c376d28b91ff58507e55c523f74233b9fdec06ae0bf1d",
@@ -905,7 +905,7 @@
   },
   "AshA2ui.Test.KitchenSinkV1UI/basic": {
     "manifest": "fd92c289d8903371560e74d0b5ea66d5ed9b6d20758cac2f99b96ec6a47f1bad",
-    "payload": "5db70013cd25ec571dbc73c038e5669943b13810fa13a08d08ecf60538987844"
+    "payload": "400d83b8a274a403db47ad8fe75d24c17cccd963fa0de9b8ff6611e8447c7b87"
   },
   "AshA2ui.Test.Adoption.LeakyJobsUI/admin_v1": {
     "manifest": "f15f89990467de7e4fb1d15583e7d791cd32cbd878237247035a68aef25d9386",
@@ -925,7 +925,7 @@
   },
   "AshA2ui.Test.Article/admin_v1": {
     "manifest": "1e7157d6c45620dbf4845920c5efaf048531f6b190943b761b2e542e939797f4",
-    "payload": "41d8c4355899fd71d3aa504ed0eccb706408fa9f099e7b33a25d7cac3eb44f16"
+    "payload": "5234214e0fe876de074e45d41d3d690c1c6fb23f2cd9f6fef4f5ffbad84d7a7c"
   },
   "AshA2ui.Test.LabelledReportUI/basic": {
     "manifest": "6d4477a1ec8885f07f3faa6ba6b042cc89a28703bc24424bebeffed1f8914a6b",
