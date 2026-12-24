@@ -117,6 +117,41 @@ defmodule AshA2ui.SaveBar do
   def saved_fields(_bar), do: []
 
   @doc """
+  The fields of the bar's record its confirm's `then_action_when` pairs
+  read (admin catalog 3.105), in the order declared.
+  """
+  @spec then_fields(t() | nil) :: [atom]
+  def then_fields(%__MODULE__{confirm: %{then_action_when: [_ | _] = pairs}}),
+    do: pairs |> Keyword.keys() |> Enum.uniq()
+
+  def then_fields(_bar), do: []
+
+  @doc """
+  The key of the bar's record saying whether its confirm's `then` choice is
+  offered there, written only when the confirm chooses its action per
+  record (`then_action_when`, admin catalog 3.105). The encoder names it as
+  the confirm's `thenVisible`, so a renderer reads it as it reads a
+  declared `then_visible`.
+  """
+  @spec then_offered_key() :: String.t()
+  def then_offered_key, do: "_then_offered"
+
+  @doc """
+  The data the bar's record carries for its confirm (3.105):
+  `%{"_then_offered" => boolean}` when the bar reads `context` and its
+  confirm declares `then_action_when`, else `%{}`.
+  """
+  @spec then_data(t() | nil, atom, struct() | map) :: %{String.t() => boolean}
+  def then_data(
+        %__MODULE__{context: context, confirm: %{then_action_when: [_ | _]} = confirm},
+        context,
+        record
+      ),
+      do: %{then_offered_key() => AshA2ui.ResolvedView.then_action_for(confirm, record) != nil}
+
+  def then_data(_bar, _context, _record), do: %{}
+
+  @doc """
   The message after a save chosen by the bar's record as saved (admin
   catalog 3.98): the first `saved_message_when` pair whose field is `true`
   in `value`, the record's values as written to `/detail/<context>`, or

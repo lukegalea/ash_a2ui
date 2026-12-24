@@ -82,6 +82,44 @@ defmodule AshA2ui do
         domain.
         """
       ],
+      default: [
+        type: :any,
+        doc: """
+        The value a form's input starts with (admin catalog 3.103): on a
+        create form, and on an edit form for an action argument or an
+        attribute the record holds no value for (a value it holds is never
+        replaced). Without one the input starts with the default
+        of the form's action argument (or, on a create form, of the
+        attribute) when that default is a value rather than a function, and
+        empty otherwise. Sent in the form's own shape (`/form/<field>`), so
+        a switch shows what an untouched submit sends. See
+        `AshA2ui.StartValue`.
+        """
+      ],
+      default_from: [
+        type: :atom,
+        doc: """
+        A public field of the record an edit form edits (a context form's
+        record, or the row being edited) whose value the input starts with
+        (admin catalog 3.103), for an action argument the record does not
+        hold: a calculation that works out a suggestion, for one. Read with
+        the record, as the actor. Wins over `default` when the record has a
+        value for it. Edit forms only (a create form has no record); never
+        over a value the record holds. See `AshA2ui.StartValue`.
+        """
+      ],
+      required: [
+        type: :boolean,
+        doc: """
+        A form treats the input as required (admin catalog 3.103) even
+        though its action takes it optional: with `submit_while_empty false`
+        the submit is held while it is empty, and a text input (the admin
+        `TextField`) marks its label. A check box or switch always holds a
+        value, so it is never held for. The action stays the rule; the server
+        refuses or takes an empty value as the action says. Forms only. See
+        `AshA2ui.FormSubmit`.
+        """
+      ],
       order: [
         type: :non_neg_integer,
         default: 0,
@@ -520,6 +558,26 @@ defmodule AshA2ui do
         it on. Without it the action is offered on every record.
         """
       ],
+      field_action_when: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        Records whose button runs another update action, as `field: action`
+        pairs (admin catalog 3.105, as an editable card's
+        `update_action_when`). On a record where `field` (a public boolean
+        attribute, calculation or aggregate) is `true`, the button is offered
+        whatever `field_action_visible` says, and choosing it runs `action`
+        instead of `field_action`; the first pair that holds wins. The button
+        is the same (`field_action`'s `action` entity gives its label and
+        icon); the chosen action's own `action` entity, when declared, gives
+        what it `refreshes` and the words of its outcome. `action` takes the
+        field's name as `:field` when it declares that argument, and a
+        `pairs` field's item as `:item`. The chosen action's policies and
+        validations decide, as for `field_action`. For records whose review
+        of a value is not the same write: a value an AI read on some, one a
+        template filled on others. Not on a `:switch`.
+        """
+      ],
       edit: [
         type: {:or, [:atom, {:list, :atom}]},
         doc: """
@@ -726,6 +784,44 @@ defmodule AshA2ui do
             as a field's `max_length` (admin catalog 3.101). A `:text_area`
             without one uses the argument's `max_length` constraint, when
             it has one.
+            """
+          ],
+          default: [
+            type: :any,
+            doc: """
+            The value a form's input starts with (admin catalog 3.103): on a
+            create form, and on an edit form for an action argument or an
+            attribute the record holds no value for (a value it holds is never
+            replaced). Without one the input starts with the default
+            of the form's action argument (or, on a create form, of the
+            attribute) when that default is a value rather than a function, and
+            empty otherwise. Sent in the form's own shape (`/form/<field>`), so
+            a switch shows what an untouched submit sends. See
+            `AshA2ui.StartValue`.
+            """
+          ],
+          default_from: [
+            type: :atom,
+            doc: """
+            A public field of the record an edit form edits (a context form's
+            record, or the row being edited) whose value the input starts with
+            (admin catalog 3.103), for an action argument the record does not
+            hold: a calculation that works out a suggestion, for one. Read with
+            the record, as the actor. Wins over `default` when the record has a
+            value for it. Edit forms only (a create form has no record); never
+            over a value the record holds. See `AshA2ui.StartValue`.
+            """
+          ],
+          required: [
+            type: :boolean,
+            doc: """
+            A form treats the input as required (admin catalog 3.103) even
+            though its action takes it optional: with `submit_while_empty false`
+            the submit is held while it is empty, and a text input (the admin
+            `TextField`) marks its label. A check box or switch always holds a
+            value, so it is never held for. The action stays the rule; the server
+            refuses or takes an empty value as the action says. Forms only. See
+            `AshA2ui.FormSubmit`.
             """
           ],
           accept: [
@@ -3495,6 +3591,20 @@ defmodule AshA2ui do
         A public attribute, calculation or aggregate of the bar's record
         saying whether `then_action` is offered on it: `true` offers it.
         Enforced on the server too. Without it it is always offered.
+        """
+      ],
+      then_action_when: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        Records on which the `then` choice runs another update action, as
+        `field: action` pairs (admin catalog 3.105, as an editable card's
+        `update_action_when`). On a record where `field` (a public boolean
+        attribute, calculation or aggregate of the bar's record) is `true`,
+        the choice is offered whatever `then_visible` says, and it runs
+        `action` instead of `then_action`, with no input, in the same
+        transaction; the first pair that holds wins. The choice's words stay
+        `then_label` and `then_saved_message`. Needs a `then_action`.
         """
       ],
       then_saved_message: [

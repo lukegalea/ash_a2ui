@@ -493,7 +493,10 @@
           }
         ],
         "errors": {},
-        "form": {},
+        "form": {
+          "active": false,
+          "status": "draft"
+        },
         "options": {},
         "records": [],
         "ui": {

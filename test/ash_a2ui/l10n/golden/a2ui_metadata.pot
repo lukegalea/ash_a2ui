@@ -23,6 +23,7 @@ msgstr ""
 #: test/support/dossier_lines_save_bar_ui.ex:1
 #: test/support/filled_agreement_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 msgid "%{count} to check"
 msgstr ""
 
@@ -165,11 +166,13 @@ msgstr ""
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_lines_save_bar_ui.ex:1
 #: test/support/finding_fields_ui.ex:1
+#: test/support/finding_fields_when_ui.ex:1
 #: test/support/links.ex:135
 #: test/support/links.ex:230
 #: test/support/links.ex:267
 #: test/support/links.ex:333
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 #: test/support/worlds.ex:368
 msgid "Amount"
@@ -943,6 +946,10 @@ msgstr ""
 msgid "Contracts you add show here."
 msgstr ""
 
+#: test/support/envelope.ex:186
+msgid "Copies"
+msgstr ""
+
 #: test/support/docket.ex:57
 msgid "Copy"
 msgstr ""
@@ -1276,6 +1283,7 @@ msgstr ""
 #: test/support/appointments_ui.ex:1
 #: test/support/enrollment.ex:1
 #: test/support/enrollment.ex:79
+#: test/support/envelope.ex:107
 #: test/support/owner_overview_ui.ex:1
 #: test/support/record_page_ui.ex:1
 msgid "Email"
@@ -1323,6 +1331,11 @@ msgstr ""
 
 #: test/support/enum_types.ex:15
 msgid "Enum record"
+msgstr ""
+
+#: test/support/envelope.ex:107
+#: test/support/envelope.ex:158
+msgid "Envelope"
 msgstr ""
 
 #: test/support/adoption.ex:243
@@ -1409,6 +1422,7 @@ msgstr ""
 #: test/support/dossier_review_ui.ex:1
 #: test/support/empty_reason.ex:54
 #: test/support/finding_fields_ui.ex:1
+#: test/support/finding_fields_when_ui.ex:1
 #: test/support/listing_edit_ui.ex:1
 #: test/support/marked_value.ex:235
 #: test/support/marked_value.ex:93
@@ -1421,6 +1435,7 @@ msgstr ""
 #: test/support/signed_value.ex:59
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 msgid "Facts"
 msgstr ""
@@ -1486,6 +1501,7 @@ msgid "Filling \"%{title}\"…"
 msgstr ""
 
 #: test/support/finding_fields_ui.ex:1
+#: test/support/finding_fields_when_ui.ex:1
 msgid "Finding"
 msgstr ""
 
@@ -1519,6 +1535,10 @@ msgstr ""
 #: test/support/worlds.ex:496
 #: test/support/worlds.ex:559
 msgid "Flow"
+msgstr ""
+
+#: test/support/envelope.ex:107
+msgid "Full name"
 msgstr ""
 
 #: test/support/action_handler_fixtures.ex:67
@@ -1937,6 +1957,7 @@ msgctxt "enum:Elixir.AshA2ui.Test.Severity"
 msgid "Medium"
 msgstr ""
 
+#: test/support/envelope.ex:107
 #: test/support/sending.ex:89
 msgid "Message"
 msgstr ""
@@ -2835,6 +2856,10 @@ msgstr ""
 msgid "Remind every 3 days"
 msgstr ""
 
+#: test/support/envelope.ex:107
+msgid "Reminders"
+msgstr ""
+
 #: test/support/parcel.ex:229
 #: test/support/parcel.ex:297
 #: test/support/worlds.ex:695
@@ -2968,6 +2993,7 @@ msgid "Runs?"
 msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 msgid "Save and finish"
 msgstr ""
@@ -2977,10 +3003,12 @@ msgid "Save and finish?"
 msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 msgid "Save progress"
 msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 msgid "Save with %{count} values unchecked?"
 msgstr ""
 
@@ -2989,6 +3017,7 @@ msgid "Save with 1 value unchecked?"
 msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 msgid "Saved and finished."
 msgstr ""
 
@@ -3356,6 +3385,7 @@ msgid "Stage?"
 msgstr ""
 
 #: test/support/bulk_presets_ui.ex:1
+#: test/support/envelope.ex:186
 msgid "Stamp"
 msgstr ""
 
@@ -3429,6 +3459,7 @@ msgstr ""
 
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 #: test/support/statement_term_edit_ui.ex:1
 msgid "Statement"
@@ -3764,8 +3795,11 @@ msgstr ""
 #: test/support/docket.ex:57
 #: test/support/document_visits_ui.ex:1
 #: test/support/dossier_notes_review_ui.ex:1
+#: test/support/envelope.ex:158
+#: test/support/envelope.ex:186
 #: test/support/filled_draft_ui.ex:1
 #: test/support/finding_fields_ui.ex:1
+#: test/support/finding_fields_when_ui.ex:1
 #: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/grouped_visits_ui.ex:1
 #: test/support/headed_visits_ui.ex:1
@@ -3802,6 +3836,7 @@ msgstr ""
 #: test/support/sort_only_ui.ex:1
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 #: test/support/statement_term_edit_ui.ex:1
 #: test/support/submission.ex:1
@@ -4160,6 +4195,7 @@ msgstr ""
 #: test/support/filled_agreement_ui.ex:1
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 msgid "You have unsaved changes"
 msgstr ""

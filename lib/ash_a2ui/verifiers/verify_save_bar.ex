@@ -190,8 +190,9 @@ defmodule AshA2ui.Verifiers.VerifySaveBar do
 
   defp verify_confirm(confirm, resource, module) do
     if resolvable?(resource) do
-      with :ok <- verify_then_action(confirm, resource, module) do
-        verify_then_visible(confirm, resource, module)
+      with :ok <- verify_then_action(confirm, resource, module),
+           :ok <- verify_then_visible(confirm, resource, module) do
+        verify_then_action_when(confirm, resource, module)
       end
     else
       :ok
@@ -216,6 +217,60 @@ defmodule AshA2ui.Verifiers.VerifySaveBar do
          )}
     end
   end
+
+  # 3.105: each `then_action_when` pair names a field of the bar's record and
+  # an update action of it; the choice needs a `then_action` to fall back on.
+  defp verify_then_action_when(%{then_action_when: []}, _resource, _module), do: :ok
+
+  defp verify_then_action_when(%{then_action: nil}, _resource, module),
+    do:
+      {:error,
+       DslError.exception(
+         module: module,
+         path: [:a2ui, :save_bar, :confirm, :then_action_when],
+         message:
+           "save_bar confirm then_action_when needs a then_action: it chooses another " <>
+             "action on some records, and the then_action on the rest"
+       )}
+
+  defp verify_then_action_when(%{then_action_when: pairs}, resource, module) do
+    Enum.reduce_while(pairs, :ok, fn pair, :ok ->
+      case then_pair_problem(pair, resource) do
+        nil ->
+          {:cont, :ok}
+
+        message ->
+          {:halt,
+           {:error,
+            DslError.exception(
+              module: module,
+              path: [:a2ui, :save_bar, :confirm, :then_action_when],
+              message: "save_bar confirm then_action_when #{inspect([pair])} " <> message
+            )}}
+      end
+    end)
+  end
+
+  # The gate is read with the bar's record and its value sent to the client
+  # (`_then_offered` is computed from it), and the pair holds only on `true`:
+  # a public boolean, as `saved_message_when`'s.
+  defp then_pair_problem({field, action}, resource) when is_atom(field) and is_atom(action) do
+    gate_problem = saved_field_problem(field, field?(resource, field), resource)
+
+    cond do
+      gate_problem ->
+        "names a field that is unfit: " <> gate_problem
+
+      not match?(%{type: :update}, ResourceInfo.action(resource, action)) ->
+        "names #{inspect(action)}, which is not an update action of #{inspect(resource)}"
+
+      true ->
+        nil
+    end
+  end
+
+  defp then_pair_problem(other, _resource),
+    do: "expects `field: action` pairs, got #{inspect(other)}"
 
   defp verify_then_visible(%{then_visible: nil}, _resource, _module), do: :ok
 

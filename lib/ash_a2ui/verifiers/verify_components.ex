@@ -282,9 +282,13 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
     |> MapSet.new()
   end
 
-  # The action a save bar's confirm runs after a save (catalog 3.11).
+  # The actions a save bar's confirm runs after a save (catalog 3.11), and
+  # those it chooses per record (3.105).
   defp save_bar_actions(entities) do
-    for %AshA2ui.SaveBar{confirm: %{then_action: action}} <- entities, action, do: action
+    for %AshA2ui.SaveBar{confirm: %{then_action: action} = confirm} <- entities,
+        action,
+        chosen <- [action | Keyword.values(confirm.then_action_when || [])],
+        do: chosen
   end
 
   @doc false
@@ -301,16 +305,22 @@ defmodule AshA2ui.Verifiers.VerifyComponents do
   @doc false
   # The field actions of the fields a `:detail` card (catalog 3.2) or a
   # table's rows (3.9) show.
-  def field_actions(entities, components) do
+  # `alternatives?: false` leaves out the actions a field chooses per record
+  # (`field_action_when`, 3.105), which a dynamic spec does not carry.
+  def field_actions(entities, components, alternatives? \\ true) do
     shown =
       for %Component{name: name, fields: fields} when name in [:detail, :table] <- components,
           field <- fields || [],
           into: MapSet.new(),
           do: field
 
-    for %AshA2ui.Field{field_action: action, name: name} <- entities,
+    for %AshA2ui.Field{field_action: action, name: name} = field <- entities,
         action && MapSet.member?(shown, name),
-        do: action
+        chosen <- [
+          action | if(alternatives?, do: Keyword.values(field.field_action_when || []), else: [])
+        ],
+        uniq: true,
+        do: chosen
   end
 
   # The update actions editable blocks commit through (declared, or the

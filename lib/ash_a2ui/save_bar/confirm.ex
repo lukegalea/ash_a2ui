@@ -18,6 +18,7 @@ defmodule AshA2ui.SaveBar.Confirm do
     :cancel_label,
     :save_label,
     then_when_clear: false,
+    then_action_when: [],
     __spark_metadata__: nil
   ]
 
@@ -32,6 +33,7 @@ defmodule AshA2ui.SaveBar.Confirm do
           then_saved_message: String.t() | nil,
           cancel_label: String.t() | nil,
           save_label: String.t() | nil,
-          then_when_clear: boolean
+          then_when_clear: boolean,
+          then_action_when: [{atom, atom}]
         }
 end
