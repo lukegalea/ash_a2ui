@@ -271,7 +271,7 @@ msgstr ""
 msgid "A node that could not be read"
 msgstr ""
 
-#: lib/ash_a2ui/refusal.ex:227
+#: lib/ash_a2ui/refusal.ex:244
 msgid "A reason is withheld. You do not have access to it."
 msgstr ""
 
@@ -686,7 +686,7 @@ msgstr ""
 msgid "Integrity"
 msgstr ""
 
-#: lib/ash_a2ui/refusal.ex:232
+#: lib/ash_a2ui/refusal.ex:249
 msgid "It depends on something that you do not have access to."
 msgstr ""
 
@@ -875,7 +875,7 @@ msgstr ""
 msgid "Nodes: %{nodes}, connections: %{edges}, not resolved: %{unresolved}"
 msgstr ""
 
-#: lib/ash_a2ui/refusal.ex:266
+#: lib/ash_a2ui/refusal.ex:283
 msgid "Not available now:"
 msgstr ""
 
@@ -1434,7 +1434,7 @@ msgstr ""
 msgid "There are no differences."
 msgstr ""
 
-#: lib/ash_a2ui/refusal.ex:229
+#: lib/ash_a2ui/refusal.ex:246
 msgid "There is a reason that could not be read."
 msgstr ""
 
@@ -1764,7 +1764,7 @@ msgstr ""
 msgid "Where this line came from"
 msgstr ""
 
-#: lib/ash_a2ui/refusal.ex:236
+#: lib/ash_a2ui/refusal.ex:253
 msgid "Whether this can be done now is not known."
 msgstr ""
 

@@ -473,6 +473,7 @@ msgstr ""
 #: test/support/parcel.ex:348
 #: test/support/parcel.ex:408
 #: test/support/worlds.ex:695
+#: test/support/wrapped_crate.ex:138
 msgid "Breadcrumb"
 msgstr ""
 
@@ -1010,6 +1011,10 @@ msgstr ""
 msgid "Cover"
 msgstr ""
 
+#: test/support/wrapped_crate.ex:138
+msgid "Crate"
+msgstr ""
+
 #: test/support/canvas.ex:172
 #: test/support/masked_canvas.ex:59
 msgid "Create"
@@ -1467,6 +1472,7 @@ msgstr ""
 #: test/support/statement_edit_ui.ex:1
 #: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
+#: test/support/wrapped_crate.ex:138
 msgid "Facts"
 msgstr ""
 
@@ -2123,6 +2129,7 @@ msgstr ""
 #: test/support/value_receipt.ex:137
 #: test/support/value_receipt.ex:75
 #: test/support/world_links.ex:191
+#: test/support/wrapped_crate.ex:138
 msgid "Name"
 msgstr ""
 
@@ -3348,6 +3355,14 @@ msgstr ""
 
 #: test/support/stock.ex:129
 msgid "Shelf"
+msgstr ""
+
+#: test/support/wrapped_crate.ex:138
+msgid "Ship"
+msgstr ""
+
+#: test/support/wrapped_crate.ex:138
+msgid "Ship…"
 msgstr ""
 
 #: test/support/word_report_ui.ex:100
