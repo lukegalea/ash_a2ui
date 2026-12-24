@@ -8,6 +8,18 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Fixed: a refusal rule that an extension wrapped is still read
+
+- `AshA2ui.Refusal` found an action's rule only as a validation. An extension that wraps every validation of an
+  action in a change that runs it (AshEvents does, for each action it tracks: a change whose options carry the
+  validation as `validation:`) hid the rule from the surface: the action was still refused, but anything that offers
+  it (a header button or pinned act that runs it, a link that `leads_to` it, a row action) carried no `refusal`, so it
+  was drawn available. The rule is now read through such a change too, with the change's `where` and its own. The wire
+  is unchanged.
+- The verifier now checks such a rule as it checks one declared plainly, so a surface that offers the action may stop
+  compiling for the same reasons a plain rule would (a `where`, reasons that are no calculation of the resource, or
+  words another record's policy can hide).
+
 ### Added: a row's action that asks first in its record's words, a link, and parts that follow their record (admin catalog 3.106.0)
 
 - `action` gains a `confirmation` entity (`title`, `body`, `confirm_label`, `cancel_label`) and `success_message`. Their

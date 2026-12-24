@@ -162,19 +162,36 @@ defmodule AshA2ui.Refusal do
   end
 
   @doc false
-  # {where, opts} of each, for the verifier.
+  # {where, opts} of each, for the verifier. A rule may come wrapped in a change that runs
+  # it, as an extension that wraps every validation of an action does (AshEvents'
+  # replay wrapper): a change whose options carry the validation as `validation:`. Its
+  # `where` is then the change's and the validation's together: either gates the run.
   @spec validations(module | Spark.Dsl.t(), atom) :: [{[term], keyword}]
   def validations(resource, name) do
     case ResourceInfo.action(resource, name) do
       %{type: type, changes: changes} when type in [:update, :destroy] ->
-        for %Ash.Resource.Validation{validation: {__MODULE__, opts}} = rule <-
-              changes ++ ResourceInfo.validations(resource, type),
-            do: {rule.where, opts}
+        for declared <- changes ++ ResourceInfo.validations(resource, type),
+            %Ash.Resource.Validation{validation: {__MODULE__, opts}} = validation <- [
+              unwrap(declared)
+            ],
+            do: {validation.where || [], opts}
 
       _no_record ->
         []
     end
   end
+
+  defp unwrap(%Ash.Resource.Change{change: {_wrapper, opts}} = change) when is_list(opts) do
+    case Keyword.get(opts, :validation) do
+      %Ash.Resource.Validation{} = validation ->
+        %{validation | where: Enum.uniq((change.where || []) ++ (validation.where || []))}
+
+      _not_a_validation ->
+        change
+    end
+  end
+
+  defp unwrap(rule), do: rule
 
   @doc "What a read loads for `rules`: `reasons/2` then tells what its reader may not see."
   @spec loads(module, [rule]) :: [atom]
