@@ -983,7 +983,11 @@ end
   action. On a record where a pair's field is `true` (the first that is
   wins) the choice is offered whatever `then_visible` says and runs that
   action, with no input, in the same transaction; elsewhere it is the
-  `then_action`, gated by `then_visible`. It needs a `then_action`. The
+  `then_action`, gated by `then_visible`. The choice is made on the record
+  as it was offered, before the cards save, so a save that changes a gate
+  (marking the last value reviewed closes a review) does not change the
+  action the person chose. It needs a `then_action`. A pair's field is a
+  public boolean, as `saved_message_when`'s. The
   record carries `_then_offered`, whether the choice is offered there, and
   the confirm names it as its `thenVisible`, so a renderer needs nothing
   new.

@@ -480,6 +480,16 @@ defmodule AshA2ui.Verifiers.VerifyFields do
     end
 
     Enum.find_value(entities, :ok, fn
+      %AshA2ui.Field{field_action: nil, field_action_when: [_ | _], name: name} ->
+        {:error,
+         DslError.exception(
+           module: module,
+           path: [:a2ui, :field, name, :field_action_when],
+           message:
+             "field #{inspect(name)} declares field_action_when but no field_action: the " <>
+               "button is field_action's, and a record no pair holds for runs it"
+         )}
+
       %AshA2ui.Field{field_action: action, name: name} = field when not is_nil(action) ->
         drawing =
           Enum.filter(
@@ -605,6 +615,10 @@ defmodule AshA2ui.Verifiers.VerifyFields do
       not MapSet.member?(known_field_names(resource), gate) ->
         "names #{inspect(gate)}, which is not a public attribute, calculation or aggregate " <>
           "of #{inspect(resource)}"
+
+      # A pair holds only on `true`: a gate of another type never would.
+      not boolean_field?(resource, gate) ->
+        "names #{inspect(gate)}, which is not a boolean field of #{inspect(resource)}"
 
       not match?(%{type: :update}, Info.action(resource, action)) ->
         "names #{inspect(action)}, which is not an update action of #{inspect(resource)}"
@@ -807,6 +821,25 @@ defmodule AshA2ui.Verifiers.VerifyFields do
         Code.ensure_loaded?(resource) and Info.resource?(resource),
         uniq: true,
         do: resource
+  end
+
+  defp boolean_field?(resource, name) do
+    type =
+      case Info.attribute(resource, name) || Info.calculation(resource, name) do
+        %{type: type} -> type
+        nil -> aggregate_type(resource, Info.aggregate(resource, name))
+      end
+
+    type != nil and Ash.Type.get_type(type) == Ash.Type.Boolean
+  end
+
+  defp aggregate_type(_resource, nil), do: nil
+
+  defp aggregate_type(resource, aggregate) do
+    case Info.aggregate_type(resource, aggregate) do
+      {:ok, type} -> type
+      _unresolved -> nil
+    end
   end
 
   defp known_field_names(target) do

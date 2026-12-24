@@ -2711,6 +2711,7 @@ defmodule AshA2ui.ActionHandler do
       env =
         env
         |> Map.put(:invoked, action)
+        |> Map.put(:refresh_as, setting)
         |> Map.put(:setting, Map.get(view.actions, setting))
         |> Map.put(:shown_fields, [])
 
@@ -3245,12 +3246,16 @@ defmodule AshA2ui.ActionHandler do
           nil ->
             {:error, unavailable}
 
+          # Chosen on the record as the person was offered it, before the
+          # save: what the save writes may change a gate (marking the last
+          # value reviewed closes a review), and the choice they made stands.
           action ->
             {:ok,
              %{
                resource: context.resource,
                record_id: record_id,
                action: action,
+               declared: confirm.then_action,
                context: context,
                loads: loads
              }}
@@ -3425,15 +3430,25 @@ defmodule AshA2ui.ActionHandler do
       Map.get(edited, to_string(first))
   end
 
+  # 3.105: a then action chosen per record without its own `action` entity
+  # refreshes and reads as the declared then_action's.
+  defp saved_setting(_view, nil, action), do: action
+
+  defp saved_setting(view, then, action),
+    do: if(Map.has_key?(view.actions, action), do: action, else: then.declared)
+
   defp saved(view, bar, saves, then, env) do
     action =
       (then && then.action) ||
         (List.first(saves) && List.first(saves).action)
 
+    setting = saved_setting(view, then, action)
+
     env =
       env
       |> Map.put(:invoked, action)
-      |> Map.put(:setting, action && Map.get(view.actions, action))
+      |> Map.put(:refresh_as, setting)
+      |> Map.put(:setting, setting && Map.get(view.actions, setting))
       |> Map.put(:shown_fields, [])
 
     contexts =
@@ -5832,7 +5847,8 @@ defmodule AshA2ui.ActionHandler do
   end
 
   defp refresh_messages(%{view: view} = env),
-    do: tables_messages(refresh_targets(view, env[:invoked]), env.selected, env)
+    do:
+      tables_messages(refresh_targets(view, env[:refresh_as] || env[:invoked]), env.selected, env)
 
   # Re-reads `tables` under `selected`. A board's `counts_source` is asked
   # once for all of them (see AshA2ui.Board.Counts). Reading some cells of a

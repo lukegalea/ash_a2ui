@@ -251,11 +251,15 @@ defmodule AshA2ui.Verifiers.VerifySaveBar do
     end)
   end
 
+  # The gate is read with the bar's record and its value sent to the client
+  # (`_then_offered` is computed from it), and the pair holds only on `true`:
+  # a public boolean, as `saved_message_when`'s.
   defp then_pair_problem({field, action}, resource) when is_atom(field) and is_atom(action) do
+    gate_problem = saved_field_problem(field, field?(resource, field), resource)
+
     cond do
-      !field?(resource, field) ->
-        "names #{inspect(field)}, which is not an attribute, calculation or aggregate of " <>
-          inspect(resource)
+      gate_problem ->
+        "names a field that is unfit: " <> gate_problem
 
       not match?(%{type: :update}, ResourceInfo.action(resource, action)) ->
         "names #{inspect(action)}, which is not an update action of #{inspect(resource)}"

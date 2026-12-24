@@ -124,6 +124,14 @@ defmodule AshA2ui.ActionWhenTest do
       assert Messages.response(messages)["value"]["kind"] == "success"
     end
 
+    test "runs the pair's action where field_action_visible does not hold" do
+      # Checked already, so field_action is not offered: only the pair lets it through.
+      filled = finding(%{template_filled: true, checked_fields: [:title]})
+
+      assert {:ok, _messages} = field_action(filled, "title")
+      assert Ash.get!(Finding, filled.id, authorize?: false).confirmed_fields == [:title]
+    end
+
     test "runs field_action on a record where no pair holds" do
       plain = finding(%{})
 
@@ -178,6 +186,67 @@ defmodule AshA2ui.ActionWhenTest do
         end)
 
       assert result =~ ~r/field_action_when \[nowhere: :confirm_field\] names :nowhere/
+    end
+
+    test "a pair's field is a boolean" do
+      result =
+        Warnings.capture(fn ->
+          defmodule WhenNotBoolean do
+            @moduledoc false
+            use AshA2ui.Standalone
+
+            a2ui do
+              for_resource AshA2ui.Test.Finding
+
+              context :finding do
+                resource AshA2ui.Test.Finding
+                picker false
+              end
+
+              component :detail, :facts do
+                context :finding
+                fields [:title]
+              end
+
+              field :title do
+                field_action :check_field
+                field_action_when checked_fields: :confirm_field
+              end
+            end
+          end
+        end)
+
+      assert result =~ ~r/names :checked_fields, which is not a boolean field/
+    end
+
+    test "needs a field_action" do
+      result =
+        Warnings.capture(fn ->
+          defmodule WhenNoFieldAction do
+            @moduledoc false
+            use AshA2ui.Standalone
+
+            a2ui do
+              for_resource AshA2ui.Test.Finding
+
+              context :finding do
+                resource AshA2ui.Test.Finding
+                picker false
+              end
+
+              component :detail, :facts do
+                context :finding
+                fields [:title]
+              end
+
+              field :title do
+                field_action_when title_to_confirm: :confirm_field
+              end
+            end
+          end
+        end)
+
+      assert result =~ ~r/declares field_action_when but no field_action/
     end
 
     test "a pair names an update action of the record" do
@@ -240,6 +309,17 @@ defmodule AshA2ui.ActionWhenTest do
       assert read.title == "Yearly fee"
       assert read.filled_finished
       refute read.reviewed
+    end
+
+    test "then runs the pair's action where then_visible does not hold" do
+      # Reviewed already, so then_action is not offered: only the pair lets it through.
+      filled = statement(%{filled: true, reviewed: true})
+
+      assert {:ok, _messages} = save(filled, %{"title" => "Yearly fee"}, "then")
+
+      read = Ash.get!(Statement, filled.id, authorize?: false)
+      assert read.title == "Yearly fee"
+      assert read.filled_finished
     end
 
     test "then runs then_action on a record where no pair holds" do
@@ -339,6 +419,47 @@ defmodule AshA2ui.ActionWhenTest do
         end)
 
       assert result =~ ~r/then_action_when \[filled_open: :finish\] names :finish/
+    end
+
+    test "a pair's field is a boolean of the bar's record" do
+      result =
+        Warnings.capture(fn ->
+          defmodule ThenWhenNotBoolean do
+            @moduledoc false
+            use AshA2ui.Standalone
+
+            a2ui do
+              for_resource AshA2ui.Test.Statement
+
+              context :statement do
+                resource AshA2ui.Test.Statement
+                picker false
+              end
+
+              component :detail, :facts do
+                context :statement
+                fields [:title]
+
+                editable do
+                  fields [:title]
+                  update_action :correct
+                end
+              end
+
+              save_bar do
+                context :statement
+
+                confirm do
+                  title "Sure?"
+                  then_action :review
+                  then_action_when title: :finish_filled
+                end
+              end
+            end
+          end
+        end)
+
+      assert result =~ ~r/names a field that is unfit: :title is not a boolean field/
     end
   end
 end
