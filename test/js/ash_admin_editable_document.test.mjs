@@ -349,6 +349,57 @@ test("the confirmation's words count the values waiting, and only while some do"
 });
 
 const submitButton = (root) => [...root.querySelectorAll("[data-am-button]")].find((b) => b.textContent.includes("Generate"));
+// --- 3.107: a rows field counted as one value waiting ------------------------------
+
+const reviewRow = (draft, key) => {
+  for (const cell of Object.values(draft.rows.lines.find((row) => row.key === key).cells)) {
+    if (["filled", "missing"].includes(cell.state)) cell.state = "reviewed";
+  }
+  return draft;
+};
+
+test("a rows field in pendingAsOne counts one while any of its cells waits, none when none does", () => {
+  // the start date, the client, the missing renewal, and the two rows' six cells as one
+  assert.equal(pendingCount(documentOf(), draftOf(), ["lines"]), 4);
+  assert.equal(pendingCount(documentOf(), draftOf(), []), 9, "absent: every cell counts, as before");
+  assert.equal(pendingCount(documentOf(), draftOf(), ["other"]), 9, "a name that is no rows field changes nothing");
+  assert.equal(pendingCount(documentOf(), draftOf(), ["client"]), 9, "a field is not a rows field");
+
+  // one row reviewed, the other still waits: still one
+  assert.equal(pendingCount(documentOf(), reviewRow(draftOf(), "r0"), ["lines"]), 4);
+  // a single cell waiting (missing, say) is enough
+  const one = reviewRow(reviewRow(draftOf(), "r0"), "r1");
+  one.rows.lines[1].cells.price = {text: "", state: "missing"};
+  assert.equal(pendingCount(documentOf(), one, ["lines"]), 4);
+  // every cell reviewed: none
+  assert.equal(pendingCount(documentOf(), reviewRow(reviewRow(draftOf(), "r0"), "r1"), ["lines"]), 3);
+});
+
+test("pendingAsOne changes the status and the confirmation's count, not what waits", () => {
+  const props = {
+    ...fixture.component,
+    pendingAsOne: ["lines"],
+    confirmPending,
+    document: documentOf(),
+    draft: draftOf(),
+    check: fixture.dataModel.ui.document_check.agreement,
+  };
+  const view = documentView(props);
+  assert.equal(view.pending, 4);
+  assert.equal(view.pendingText, fixture.component.pendingStatus.replaceAll("%{count}", "4"));
+  assert.equal(view.pendingConfirm.title, "Generate with 4 values not reviewed?");
+
+  // the cells still wait one by one, and the submit still waits for each
+  const rows = view.pages.flat().find((block) => block.kind === "rows").rows;
+  assert.ok(rows.rows.every((row) => row.cells.every((cell) => cell.state === "filled")));
+  const onlyCells = reviewedDraft();
+  onlyCells.rows.lines[0].cells.site.state = "filled";
+  const waiting = documentView({...props, submitWhilePending: false, draft: onlyCells});
+  assert.equal(waiting.pending, 1);
+  assert.equal(waiting.submitDisabled, true);
+  assert.deepEqual(firstPending(documentOf(), onlyCells), {rows: "lines", key: "r0", column: "site"});
+});
+
 const dialogOf = (root) => root.querySelector("ash-admin-confirm-dialog");
 
 test("with values waiting the submit asks first; cancel sends nothing", async () => {
@@ -373,6 +424,14 @@ test("with values waiting the submit asks first; cancel sends nothing", async ()
   assert.equal(element.dialog(), null);
   assert.equal(sent(hook).length, before);
   assert.equal(element.busy(), false);
+});
+
+test("3.107: the confirmation counts a rows field in pendingAsOne as one", async () => {
+  const {root} = await mount({...fixture.component, confirmPending, pendingAsOne: ["lines"]});
+  submitButton(root).click();
+  await settle();
+  assert.equal(dialogOf(root).title, "Generate with 4 values not reviewed?");
+  assert.equal(dialogOf(root).body, "4 values still wait.");
 });
 
 test("confirming submits once, with confirmed: true", async () => {

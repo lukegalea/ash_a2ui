@@ -21,6 +21,7 @@ defmodule AshA2ui.EditableDocumentTest do
     AgreementCarriedFilesUI,
     AgreementCarriedUI,
     AgreementConfirmedUI,
+    AgreementCountedUI,
     AgreementDocumentUI,
     AgreementFromStartUI,
     AgreementGuardedUI,
@@ -624,6 +625,43 @@ defmodule AshA2ui.EditableDocumentTest do
                })
 
       assert_received {:accept_unreviewed, nil}
+    end
+  end
+
+  describe "a table counted as one value waiting (catalog 3.107)" do
+    test "pendingAsOne is on the wire only when declared, and validates" do
+      {message, surface} = build(AgreementCountedUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+      assert component(surface)["pendingAsOne"] == ["lines"]
+
+      {_message, surface} = build(AgreementConfirmedUI)
+      refute Map.has_key?(component(surface), "pendingAsOne")
+
+      {_message, surface} = build()
+      refute Map.has_key?(component(surface), "pendingAsOne")
+    end
+
+    test "the action is still handed every cell waiting, each at its own key" do
+      {_message, surface} = build(AgreementCountedUI)
+      draft = surface["dataModel"]["ui"]["document"]["agreement"]
+
+      assert {:error, messages} =
+               handle_on(AgreementCountedUI, "document_submit", %{
+                 "document" => "agreement",
+                 "draft" => draft
+               })
+
+      assert_received {:accept_unreviewed, nil}
+
+      waiting = %{
+        "site" => "is pending review",
+        "service" => "is pending review",
+        "price" => "is pending review"
+      }
+
+      # counted as one on the client, the cells are still the action's each
+      assert write(messages, "/ui/document_check/agreement")["rowErrors"]["lines"] ==
+               [waiting, waiting]
     end
   end
 

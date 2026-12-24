@@ -76,3 +76,4 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0067](0067-a-form-input-starts-with-what-it-will-send.md) | A form's input starts with what it will send, and a form may mark a field required | proposed |
 | [0068](0068-an-action-asks-in-its-records-words.md) | A row's action asks first in its record's words; a card, a section and its nav entry follow their record | proposed |
 | [0069](0069-a-button-runs-the-action-its-record-chooses.md) | A field's button and a save bar's then choice run the action their record chooses | proposed |
+| [0070](0070-a-table-counts-as-one-value-waiting.md) | An editable document may count a table as one value waiting | proposed |

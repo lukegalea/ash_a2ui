@@ -220,6 +220,28 @@ export const ConfirmPending = {
   },
 };
 
+/** 3.107: the rows count as one value waiting (`pendingAsOne`): the status and the confirmation say 4, not 9. */
+export const RowsCountAsOne = {
+  args: {
+    ...PROPS,
+    pendingAsOne: ["lines"],
+    confirmPending: {
+      title: "Generate with %{count} values not reviewed?",
+      titleOne: "Generate with 1 value not reviewed?",
+      confirmLabel: "Generate anyway",
+      cancelLabel: "Cancel",
+    },
+  },
+  parameters: {data: model()},
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    await waitFor(() => expect(textOf(surface)).toContain("4 pending review"));
+    button(surface, "Generate").click();
+    const dialog = await find(surface, "ash-admin-confirm-dialog");
+    await waitFor(() => expect(textOf(dialog)).toContain("Generate with 4 values not reviewed?"));
+  },
+};
+
 export const LongText = {
   args: {
     ...PROPS,

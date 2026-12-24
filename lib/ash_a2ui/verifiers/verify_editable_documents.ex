@@ -24,6 +24,8 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
     * a `pending_argument` is a list argument of the action that is neither
       a field nor a rows entity, and `submit_while_pending false` comes with
       one (a disabled button alone is not a rule).
+    * every `pending_as_one` entry (3.107) names a `rows` entity of the
+      document, not a field and not an unknown name.
     * a `confirm_pending` names a boolean argument of the action that is
       not a field, a rows entity or the `pending_argument`, and does not
       come with `submit_while_pending false` (the submit must be pressable
@@ -151,6 +153,7 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
       fn -> kinds_error(document.kinds, document.fields, "field") end,
       fn -> overlap_error(document) end,
       fn -> pending_error(document) end,
+      fn -> pending_as_one_error(document) end,
       fn -> confirm_error(document) end,
       fn -> secondary_error(document.secondary_action) end,
       fn -> next_error(document.next_step) end,
@@ -218,6 +221,22 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
   defp pending_error(%{pending_argument: argument} = document) do
     if argument in document.fields or Enum.any?(document.rows, &(&1.name == argument)),
       do: "pending_argument #{inspect(argument)} is also a field or a rows entity"
+  end
+
+  defp pending_as_one_error(document) do
+    Enum.find_value(document.pending_as_one, fn name ->
+      cond do
+        Enum.any?(document.rows, &(&1.name == name)) ->
+          nil
+
+        name in document.fields ->
+          "pending_as_one #{inspect(name)} is a field, not a rows entity: " <>
+            "only a rows entity's cells count as one"
+
+        true ->
+          "pending_as_one #{inspect(name)} is no rows entity of it"
+      end
+    end)
   end
 
   defp secondary_error(%{href: nil, page: nil, label: label}),

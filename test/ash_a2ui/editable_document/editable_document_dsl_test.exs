@@ -113,6 +113,12 @@ defmodule AshA2ui.EditableDocumentDslTest do
          "action :generate\nfields [:client]\npending_argument :pending\n" <>
            "submit_while_pending false\n" <> confirm(":accept_unreviewed")
        ), ~r/it cannot be declared with submit_while_pending false/},
+      {document("action :generate\nfields [:client]\npending_as_one [:client]"),
+       ~r/pending_as_one :client is a field, not a rows entity/},
+      {document(
+         "action :generate\nfields [:client]\npending_as_one [:nope]\n" <>
+           "rows :lines do\ncolumns [:site]\nend"
+       ), ~r/pending_as_one :nope is no rows entity of it/},
       {document("action :generate\nfields [:client]\nsecondary_action \"Back\""),
        ~r/secondary_action "Back" needs an address: href or page/},
       {document("action :generate\nfields [:client]\nnext_step \"Next\""),
@@ -143,6 +149,13 @@ defmodule AshA2ui.EditableDocumentDslTest do
 
   test "a sound document compiles" do
     assert compile_ui(document("action :generate\nfields [:client, :starts_on]")) == ""
+
+    assert compile_ui(
+             document(
+               "action :generate\nfields [:client]\npending_as_one [:lines]\n" <>
+                 "rows :lines do\ncolumns [:site]\nend"
+             )
+           ) == ""
 
     assert compile_ui(
              document(

@@ -234,8 +234,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.106.0"
-    assert Experience.admin_catalog_version() == "3.106.0"
+    assert contract(catalog)["version"] == "3.107.0"
+    assert Experience.admin_catalog_version() == "3.107.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -262,7 +262,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.106.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.107.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -444,6 +444,15 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     [_checkable, text] = catalog["components"]["TextField"]["allOf"]
     assert text["properties"]["required"]["type"] == "boolean"
     assert text["required"] == ~w(component label value)
+  end
+
+  test "catalog 3.107 counts a rows field as one value waiting" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+    assert changelog(catalog)["3.107.0"] =~ "Additive"
+
+    document = catalog["components"]["editableDocument"]
+    assert document["properties"]["pendingAsOne"]["items"]["type"] == "string"
+    refute "pendingAsOne" in document["required"]
   end
 
   test "catalog 3.106 is an action that asks first in its record's words, drawn as a link, and gated sections" do
