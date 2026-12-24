@@ -118,7 +118,7 @@ defmodule AshA2ui.EditableDocumentDslTest do
       {document(
          "action :generate\nfields [:client]\npending_as_one [:nope]\n" <>
            "rows :lines do\ncolumns [:site]\nend"
-       ), ~r/pending_as_one :nope is no rows entity of it/},
+       ), ~r/pending_as_one :nope names no rows entity of the document/},
       {document("action :generate\nfields [:client]\nsecondary_action \"Back\""),
        ~r/secondary_action "Back" needs an address: href or page/},
       {document("action :generate\nfields [:client]\nnext_step \"Next\""),

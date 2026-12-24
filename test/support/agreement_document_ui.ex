@@ -494,7 +494,8 @@ defmodule AshA2ui.Test.AgreementStepUI do
   @moduledoc """
   The agreement's document as a step of a flow (admin catalog 3.40): its
   Next carries the drafts to a later page, `AshA2ui.Test.AgreementCarriedUI`,
-  whose submit runs `:generate`, confirmed while values wait.
+  whose submit runs `:generate`, confirmed while values wait. Its rows count
+  as one value waiting (3.107).
   """
 
   use AshA2ui.Standalone
@@ -510,6 +511,8 @@ defmodule AshA2ui.Test.AgreementStepUI do
       kinds fee: :money
       submit_label "Generate"
       pending_argument :pending
+      # 3.107: a carried page counts as its document declares.
+      pending_as_one [:lines]
 
       confirm_pending do
         argument :accept_unreviewed

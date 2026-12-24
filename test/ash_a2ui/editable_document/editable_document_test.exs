@@ -641,6 +641,16 @@ defmodule AshA2ui.EditableDocumentTest do
       refute Map.has_key?(component(surface), "pendingAsOne")
     end
 
+    test "a carried page counts as its document declares" do
+      {_message, step} = build(AgreementStepUI)
+      assert component(step)["pendingAsOne"] == ["lines"]
+
+      {message, carried} = build(AgreementCarriedUI)
+      SchemaHelper.assert_valid_agent_message(message, catalogs: SchemaHelper.admin_catalogs())
+      assert component(carried)["carried"] == true
+      assert component(carried)["pendingAsOne"] == ["lines"]
+    end
+
     test "the action is still handed every cell waiting, each at its own key" do
       {_message, surface} = build(AgreementCountedUI)
       draft = surface["dataModel"]["ui"]["document"]["agreement"]

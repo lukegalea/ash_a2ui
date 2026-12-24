@@ -234,7 +234,7 @@ defmodule AshA2ui.Verifiers.VerifyEditableDocuments do
             "only a rows entity's cells count as one"
 
         true ->
-          "pending_as_one #{inspect(name)} is no rows entity of it"
+          "pending_as_one #{inspect(name)} names no rows entity of the document"
       end
     end)
   end

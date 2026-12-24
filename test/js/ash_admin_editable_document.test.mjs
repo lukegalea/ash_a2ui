@@ -392,10 +392,13 @@ test("pendingAsOne changes the status and the confirmation's count, not what wai
   // the cells still wait one by one, and the submit still waits for each
   const rows = view.pages.flat().find((block) => block.kind === "rows").rows;
   assert.ok(rows.rows.every((row) => row.cells.every((cell) => cell.state === "filled")));
+  // only cells waiting, in both rows: counted as one, and the submit still waits for each
   const onlyCells = reviewedDraft();
   onlyCells.rows.lines[0].cells.site.state = "filled";
+  onlyCells.rows.lines[1].cells.price.state = "missing";
   const waiting = documentView({...props, submitWhilePending: false, draft: onlyCells});
   assert.equal(waiting.pending, 1);
+  assert.equal(documentView({...props, pendingAsOne: undefined, draft: onlyCells}).pending, 2);
   assert.equal(waiting.submitDisabled, true);
   assert.deepEqual(firstPending(documentOf(), onlyCells), {rows: "lines", key: "r0", column: "site"});
 });

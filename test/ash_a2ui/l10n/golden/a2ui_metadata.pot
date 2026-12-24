@@ -369,7 +369,7 @@ msgstr ""
 msgid "Attach the signed copy"
 msgstr ""
 
-#: test/support/agreement_document_ui.ex:558
+#: test/support/agreement_document_ui.ex:561
 #: test/support/packet.ex:92
 msgid "Attachments"
 msgstr ""
@@ -743,7 +743,7 @@ msgstr ""
 msgid "Click any highlighted or underlined value to edit it."
 msgstr ""
 
-#: test/support/agreement_document_ui.ex:558
+#: test/support/agreement_document_ui.ex:561
 msgid "Click to upload files"
 msgstr ""
 
@@ -2503,7 +2503,7 @@ msgstr ""
 msgid "PDF or text, up to 1 KB each"
 msgstr ""
 
-#: test/support/agreement_document_ui.ex:558
+#: test/support/agreement_document_ui.ex:561
 msgid "PDF, up to 1 KB each"
 msgstr ""
 
@@ -4341,8 +4341,8 @@ msgstr ""
 msgid "‹ Previous"
 msgstr ""
 
-#: test/support/agreement_document_ui.ex:535
-#: test/support/agreement_document_ui.ex:558
+#: test/support/agreement_document_ui.ex:538
+#: test/support/agreement_document_ui.ex:561
 msgid "‹ Previous: Check details"
 msgstr ""
 
