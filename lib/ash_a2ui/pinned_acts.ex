@@ -76,14 +76,14 @@ defmodule AshA2ui.PinnedActs do
 
   @doc """
   What the record carries for the bar, merged into `/detail/<context>`:
-  `_pinned_act_<name>` for each act that runs an action, whether it is offered
-  (`AshA2ui.PageHeader.offered?/3`).
+  `_pinned_act_<name>` for each act that runs an action or leads to one
+  (`Action.act/1`), whether it is offered (`AshA2ui.PageHeader.offered?/3`).
   """
   @spec data(t() | nil, struct(), keyword) :: %{String.t() => boolean}
   def data(nil, _record, _opts), do: %{}
 
   def data(%__MODULE__{actions: actions}, record, opts) do
-    for %Action{run: run} = act <- actions, run, into: %{} do
+    for %Action{} = act <- actions, Action.act(act), into: %{} do
       {key(act), PageHeader.offered?(act, record, opts)}
     end
   end
@@ -93,14 +93,14 @@ defmodule AshA2ui.PinnedActs do
   def key(%Action{name: name}), do: "_pinned_act_#{name}"
 
   @doc """
-  The bar of a surface that is read and not acted on: its links, or `nil` where it
-  has none.
+  The bar of a surface that is read and not acted on: its links that lead to no
+  action, or `nil` where it has none.
   """
   @spec view_only(t() | nil) :: t() | nil
   def view_only(nil), do: nil
 
   def view_only(%__MODULE__{} = bar) do
-    case Enum.reject(bar.actions, & &1.run) do
+    case Enum.reject(bar.actions, &Action.act/1) do
       [] -> nil
       links -> %{bar | actions: links}
     end

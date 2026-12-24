@@ -10,6 +10,7 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
       exactly one of `run` (an update action of that resource) and `href`,
       under a name unique in the header, and `inputs` only with `run`, each
       named once and an argument of that action or an attribute it accepts;
+      `leads_to` (3.102) only on a link, naming an action as `run` would;
     * `pinned_acts` (3.73) is declared once, reads a declared context, has an
       `act`, and its `label` and its acts follow the same rules;
     * a `section_nav` entry names a component that starts a `section` (the
@@ -201,11 +202,30 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
     )
   end
 
+  defp header_action_error(%{run: run, leads_to: leads_to} = action, kind, _resource, error)
+       when not is_nil(run) and not is_nil(leads_to) do
+    error.(
+      [kind, action.name, :leads_to],
+      "#{kind} #{inspect(action.name)} declares `leads_to` with `run`: a button that runs " <>
+        "an action is offered and refused by that one"
+    )
+  end
+
+  # 3.102: a link that leads to an action is about its record as a button that runs it.
+  defp header_action_error(%{run: nil, leads_to: leads_to} = action, kind, resource, error)
+       when not is_nil(leads_to),
+       do: act_error(action, :leads_to, kind, resource, error)
+
   defp header_action_error(%{run: nil}, _kind, _resource, _error), do: nil
+
+  defp header_action_error(action, kind, resource, error),
+    do: act_error(action, :run, kind, resource, error)
 
   # An update action of the record, or a generic action that takes the record's id as
   # `record_id`, as a row action's generic action does: either way the act is about its record.
-  defp header_action_error(%{run: run} = action, kind, resource, error) do
+  defp act_error(action, option, kind, resource, error) do
+    run = Map.fetch!(action, option)
+
     case Info.action(resource, run) do
       %{type: :update} = update ->
         inputs_error(action, update, kind, resource, error)
@@ -215,14 +235,14 @@ defmodule AshA2ui.Verifiers.VerifyPageLayout do
           do: nil,
           else:
             error.(
-              [kind, action.name, :run],
+              [kind, action.name, option],
               "#{inspect(run)} is a generic action of #{inspect(resource)} that takes no " <>
                 "`record_id` argument, so it cannot be run on the act's record"
             )
 
       _other ->
         error.(
-          [kind, action.name, :run],
+          [kind, action.name, option],
           "#{inspect(run)} is not an update action of #{inspect(resource)}, nor a generic " <>
             "action of it that takes the record's id as `record_id`"
         )

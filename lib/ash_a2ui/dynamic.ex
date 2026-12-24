@@ -1458,6 +1458,12 @@ defmodule AshA2ui.Dynamic do
                   "description",
                   "Date field put in place of {date} in the detail text."
                 ),
+              "detail_value" =>
+                Map.put(
+                  name,
+                  "description",
+                  "Field put, as it is, in place of {value} in the detail text."
+                ),
               "detail_text" => %{
                 "type" => "object",
                 "additionalProperties" => %{"type" => "string"},
@@ -1894,6 +1900,18 @@ defmodule AshA2ui.Dynamic do
           "description" =>
             "Forms: the most characters a text_field or text_area takes, shown as a counter."
         },
+        "required" => %{
+          "type" => "boolean",
+          "description" =>
+            "Forms: true marks the input required though its action takes it optional " <>
+              "(admin catalog); with submit_while_empty false the submit waits for it."
+        },
+        "default_from" =>
+          Map.put(
+            name,
+            "description",
+            "Edit forms: a public field of the record whose value the input starts with."
+          ),
         "hide_label" => %{
           "type" => "boolean",
           "description" =>

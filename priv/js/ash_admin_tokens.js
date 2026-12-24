@@ -136,6 +136,10 @@
  *              (3.74) refused-ink text-muted · refused-ground transparent ·
  *              refused-edge border-strong, for a button whose act is refused
  *              now. Its words are read, so the ink keeps a contrast of 4.5:1.
+ *              (3.102) refused-tip-ground surface · refused-tip-ink text ·
+ *              refused-tip-edge border · refused-tip-shadow shadow-2, the
+ *              reasons it shows on hover and focus; refused-tip-label block
+ *              (none leaves out the "Not available now:" line over them).
  *              (3.75) effects-edge border-strong · effects-unknown-edge
  *              warning, the line beside what an act will do, in the dialog
  *              that asks, and beside "not known" in its place.
@@ -427,7 +431,7 @@ export function createAdminStyles(css) {
         text-decoration-line: var(--ash-admin-button-quiet-decoration, none);
       }
     }
-    /* 3.104: a button drawn as a text link: the quiet button's words, with no
+    /* 3.106: a button drawn as a text link: the quiet button's words, with no
      * frame, ground or room round them. */
     .am-btn-quiet.am-btn-link {
       padding: 0;
@@ -866,9 +870,20 @@ export function moreCount(count) {
 
 /** A row's detail line: the served text (`_detail_<column>`) with
  * `{date}` replaced by the date formatted for the reader, or "" when the
- * row has no detail. A missing date leaves no dangling placeholder. */
-export function detailText(text, date) {
+ * row has no detail. A missing date leaves no dangling placeholder.
+ *
+ * `{value}` is replaced by `value` as it is: a column's caption (1.11)
+ * and, since 3.102, its detail line (`valuePath`). A line whose `{value}`
+ * has nothing to say is not drawn (""), as a caption without its value
+ * is not, so that "{value} signed" never reads "signed". Without a
+ * `value` argument the placeholder is left as served. */
+export function detailText(text, date, value) {
   if (typeof text !== "string" || text === "") return "";
+  if (arguments.length > 2 && text.includes("{value}")) {
+    const said = value === null || value === undefined ? "" : String(value);
+    if (said === "") return "";
+    text = text.replaceAll("{value}", said);
+  }
   if (!text.includes("{date}")) return text;
   const formatted = date === null || date === undefined || date === "" ? "" : formatDisplayValue(date, "datetime");
   return text.replaceAll("{date}", formatted).replace(/[\s·:,-]+$/u, "").trim();

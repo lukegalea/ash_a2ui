@@ -8,7 +8,7 @@ defmodule AshA2ui.Column do
   (`caption`).
 
   The fields a column reads from (`subtitle`, `icon`, `tag`, `more`,
-  `detail`, `detail_date`, `caption`) are table fields, so rows carry them; the data
+  `detail`, `detail_date`, `detail_value`, `caption`) are table fields, so rows carry them; the data
   grid draws them inside the column rather than as columns of their own.
   """
 
@@ -25,6 +25,7 @@ defmodule AshA2ui.Column do
     :more,
     :detail,
     :detail_date,
+    :detail_value,
     :detail_help,
     :help_title,
     :help,
@@ -59,6 +60,7 @@ defmodule AshA2ui.Column do
           more: atom | nil,
           detail: atom | nil,
           detail_date: atom | nil,
+          detail_value: atom | nil,
           detail_text: keyword(String.t()),
           detail_icon_names: keyword(atom),
           detail_icon_tones: keyword(atom),
@@ -90,7 +92,8 @@ defmodule AshA2ui.Column do
 
   @doc """
   The fields a column reads from besides its own: its subtitle, icon,
-  count, detail, detail date, detail help, values, caption and tag fields,
+  count, detail, detail date, detail value, detail help, values, caption
+  and tag fields,
   in that order.
   """
   @spec source_fields(t()) :: [atom]
@@ -102,6 +105,7 @@ defmodule AshA2ui.Column do
         column.more,
         column.detail,
         column.detail_date,
+        Map.get(column, :detail_value),
         Map.get(column, :detail_help),
         Map.get(column, :more_values),
         Map.get(column, :caption),
@@ -147,7 +151,8 @@ defmodule AshA2ui.Column do
   entry, else the humanized value; `""` for a nil or `""` value) and
   `"_tag_tone_<column>"` (the `tag_tones` entry, `"neutral"` when
   unmatched); a column with a `detail` adds `"_detail_<column>"` (the
-  `detail_text` entry, with any `{date}` left for the renderer to fill)
+  `detail_text` entry, with any `{date}` and `{value}` left for the
+  renderer to fill)
   and, when it declares `detail_icon_names`, `"_detail_icon_<column>"` and
   `"_detail_icon_tone_<column>"` (the icon and tone for the line, picked
   by the same value). A nil or unmatched value serializes as `""`: no

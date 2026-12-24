@@ -122,6 +122,7 @@ defmodule AshA2ui.Dynamic.Promoter do
     more: :name,
     detail: :name,
     detail_date: :name,
+    detail_value: :name,
     detail_text: :string_keyword,
     detail_icon_names: :name_keyword,
     detail_icon_tones: :name_keyword
@@ -210,6 +211,8 @@ defmodule AshA2ui.Dynamic.Promoter do
     help: :raw,
     max_length: :raw,
     hide_label: :raw,
+    required: :raw,
+    default_from: :name,
     empty_text: :raw,
     badge_text: :string_keyword,
     badge_tones: :name_keyword,

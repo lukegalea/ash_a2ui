@@ -82,6 +82,44 @@ defmodule AshA2ui do
         domain.
         """
       ],
+      default: [
+        type: :any,
+        doc: """
+        The value a form's input starts with (admin catalog 3.103): on a
+        create form, and on an edit form for an action argument or an
+        attribute the record holds no value for (a value it holds is never
+        replaced). Without one the input starts with the default
+        of the form's action argument (or, on a create form, of the
+        attribute) when that default is a value rather than a function, and
+        empty otherwise. Sent in the form's own shape (`/form/<field>`), so
+        a switch shows what an untouched submit sends. See
+        `AshA2ui.StartValue`.
+        """
+      ],
+      default_from: [
+        type: :atom,
+        doc: """
+        A public field of the record an edit form edits (a context form's
+        record, or the row being edited) whose value the input starts with
+        (admin catalog 3.103), for an action argument the record does not
+        hold: a calculation that works out a suggestion, for one. Read with
+        the record, as the actor. Wins over `default` when the record has a
+        value for it. Edit forms only (a create form has no record); never
+        over a value the record holds. See `AshA2ui.StartValue`.
+        """
+      ],
+      required: [
+        type: :boolean,
+        doc: """
+        A form treats the input as required (admin catalog 3.103) even
+        though its action takes it optional: with `submit_while_empty false`
+        the submit is held while it is empty, and a text input (the admin
+        `TextField`) marks its label. A check box or switch always holds a
+        value, so it is never held for. The action stays the rule; the server
+        refuses or takes an empty value as the action says. Forms only. See
+        `AshA2ui.FormSubmit`.
+        """
+      ],
       order: [
         type: :non_neg_integer,
         default: 0,
@@ -520,6 +558,26 @@ defmodule AshA2ui do
         it on. Without it the action is offered on every record.
         """
       ],
+      field_action_when: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        Records whose button runs another update action, as `field: action`
+        pairs (admin catalog 3.105, as an editable card's
+        `update_action_when`). On a record where `field` (a public boolean
+        attribute, calculation or aggregate) is `true`, the button is offered
+        whatever `field_action_visible` says, and choosing it runs `action`
+        instead of `field_action`; the first pair that holds wins. The button
+        is the same (`field_action`'s `action` entity gives its label and
+        icon); the chosen action's own `action` entity, when declared, gives
+        what it `refreshes` and the words of its outcome. `action` takes the
+        field's name as `:field` when it declares that argument, and a
+        `pairs` field's item as `:item`. The chosen action's policies and
+        validations decide, as for `field_action`. For records whose review
+        of a value is not the same write: a value an AI read on some, one a
+        template filled on others. Not on a `:switch`.
+        """
+      ],
       edit: [
         type: {:or, [:atom, {:list, :atom}]},
         doc: """
@@ -601,7 +659,7 @@ defmodule AshA2ui do
         default: [],
         doc: """
         The record's own values in a `:detail` badge's help (admin catalog
-        3.104), by name, as a `row_layout`'s `badge_help_values`:
+        3.106), by name, as a `row_layout`'s `badge_help_values`:
         `badge_help_values who: :decided_by` fills `{who}` in its
         `badge_help` texts.
         """
@@ -737,6 +795,44 @@ defmodule AshA2ui do
             as a field's `max_length` (admin catalog 3.101). A `:text_area`
             without one uses the argument's `max_length` constraint, when
             it has one.
+            """
+          ],
+          default: [
+            type: :any,
+            doc: """
+            The value a form's input starts with (admin catalog 3.103): on a
+            create form, and on an edit form for an action argument or an
+            attribute the record holds no value for (a value it holds is never
+            replaced). Without one the input starts with the default
+            of the form's action argument (or, on a create form, of the
+            attribute) when that default is a value rather than a function, and
+            empty otherwise. Sent in the form's own shape (`/form/<field>`), so
+            a switch shows what an untouched submit sends. See
+            `AshA2ui.StartValue`.
+            """
+          ],
+          default_from: [
+            type: :atom,
+            doc: """
+            A public field of the record an edit form edits (a context form's
+            record, or the row being edited) whose value the input starts with
+            (admin catalog 3.103), for an action argument the record does not
+            hold: a calculation that works out a suggestion, for one. Read with
+            the record, as the actor. Wins over `default` when the record has a
+            value for it. Edit forms only (a create form has no record); never
+            over a value the record holds. See `AshA2ui.StartValue`.
+            """
+          ],
+          required: [
+            type: :boolean,
+            doc: """
+            A form treats the input as required (admin catalog 3.103) even
+            though its action takes it optional: with `submit_while_empty false`
+            the submit is held while it is empty, and a text input (the admin
+            `TextField`) marks its label. A check box or switch always holds a
+            value, so it is never held for. The action stays the rule; the server
+            refuses or takes an empty value as the action says. Forms only. See
+            `AshA2ui.FormSubmit`.
             """
           ],
           accept: [
@@ -2647,6 +2743,13 @@ defmodule AshA2ui do
       end
       """,
       """
+      column :status do
+        detail :status
+        detail_value :signed_summary
+        detail_text sent: "{value} signed"
+      end
+      """,
+      """
       column :title do
         tag :status
         tag_labels awarded: "Awarded", open: "Open", closed: "Closed"
@@ -2763,13 +2866,24 @@ defmodule AshA2ui do
         `{date}` in the detail text, formatted in the reader's locale.
         """
       ],
+      detail_value: [
+        type: :atom,
+        doc: """
+        A table field whose value the renderer puts, as it is, in place of
+        `{value}` in the detail text, as `caption_text` does with its
+        caption (admin catalog 3.102), e.g. `detail_value :signed_summary`
+        with `detail_text sent: "{value} signed"`. The column's detail
+        carries `"valuePath"`. Needs a `{value}` in a `detail_text` entry.
+        """
+      ],
       detail_text: [
         type: :keyword_list,
         default: [],
         doc: """
         The detail text per `detail` value, e.g.
         `detail_text overdue: "Overdue since {date}"`. A value without an
-        entry gets no detail line.
+        entry gets no detail line. `{date}` is filled from `detail_date` and
+        `{value}` from `detail_value`, which a `{value}` needs.
         """
       ],
       detail_icon_names: [
@@ -2942,7 +3056,7 @@ defmodule AshA2ui do
         type: :keyword_list,
         default: [],
         doc: """
-        The row's own values in its badge's help (admin catalog 3.104), by
+        The row's own values in its badge's help (admin catalog 3.106), by
         name: `badge_help_values who: :decided_by, when: :decided_on_text`
         fills `{who}` and `{when}` in `badge_help signed: "Signed by {who}
         on {when}"`. Each names a public attribute, calculation or aggregate
@@ -3505,6 +3619,20 @@ defmodule AshA2ui do
         A public attribute, calculation or aggregate of the bar's record
         saying whether `then_action` is offered on it: `true` offers it.
         Enforced on the server too. Without it it is always offered.
+        """
+      ],
+      then_action_when: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        Records on which the `then` choice runs another update action, as
+        `field: action` pairs (admin catalog 3.105, as an editable card's
+        `update_action_when`). On a record where `field` (a public boolean
+        attribute, calculation or aggregate of the bar's record) is `true`,
+        the choice is offered whatever `then_visible` says, and it runs
+        `action` instead of `then_action`, with no input, in the same
+        transaction; the first pair that holds wins. The choice's words stay
+        `then_label` and `then_saved_message`. Needs a `then_action`.
         """
       ],
       then_saved_message: [
@@ -4509,6 +4637,13 @@ defmodule AshA2ui do
     on the server when chosen (the `page_action` handler action). When that
     action's `action` entity declares `prompt_fields`, the button asks for
     them first, in the prompt a row action opens (admin catalog 3.91).
+
+    A button that `run`s an action whose rule says something against it now
+    (`AshA2ui.Refusal`) stays in its place, drawn as not available with the
+    rule's reasons as its tooltip, and pressing it only shows them. A link
+    that `leads_to` an action, such as one to the page where it is filled in
+    and sent, is offered and refused as a button that runs it would be
+    (admin catalog 3.102).
     """,
     examples: [
       """
@@ -4522,6 +4657,13 @@ defmodule AshA2ui do
       header_action :invoice do
         label "Open invoice"
         href :invoice_url
+      end
+      """,
+      """
+      header_action :send do
+        href :send_url
+        leads_to :send_for_approval
+        variant :primary
       end
       """
     ],
@@ -4563,6 +4705,25 @@ defmodule AshA2ui do
       href: [
         type: :atom,
         doc: "A field of the record holding the link's address."
+      ],
+      leads_to: [
+        type: :atom,
+        doc: """
+        The action of the record that the link's address is the place of: an
+        update action, or a generic action that takes the record's id as
+        `record_id`, as for `run` (admin catalog 3.102). The link is then
+        offered as a button that runs it would be: while `visible` holds, the
+        `visible_when` of its `action` entity holds on the record and
+        `Ash.can?/3` says the person may run it. While the action's
+        `AshA2ui.Refusal` rule gives a reason, the link is drawn as not
+        available with the reasons as its tooltip (without an address too),
+        and is not followed. Only an update action has such a rule: a link
+        to a generic action is offered by its conditions and policies and
+        never drawn as refused. Its words and tone default to the action's,
+        as for `run`. Following the link runs nothing: where the page at its
+        address runs the action, the rule refuses it there with the same
+        reasons. With `href` only.
+        """
       ],
       visible: [
         type: :atom,
@@ -4812,7 +4973,7 @@ defmodule AshA2ui do
     One entry of the section nav: the section a component heads, its words
     and the `#anchor` that reaches it (a link anywhere on the page to
     `#<anchor>` goes there too). The entry follows its section (admin
-    catalog 3.104): while a section whose components are all
+    catalog 3.106): while a section whose components are all
     `hide_when_empty` is left out, so is its entry.
     """,
     examples: [
@@ -5913,7 +6074,7 @@ defmodule AshA2ui do
         `sections` block, or a `query` with search, filters or presets (a
         search with no results would hide its own box).
 
-        On a `:detail` card (admin catalog 3.104): leave the card out while
+        On a `:detail` card (admin catalog 3.106): leave the card out while
         its context has no record (nothing chosen, or a record the reader
         may not read), instead of drawing its fields empty; it comes back
         when a record is chosen. The card sits in a zero-or-one `List` over
@@ -5923,7 +6084,7 @@ defmodule AshA2ui do
 
         A `section` whose components all declare it is left out by the
         admin page while every one of them is, its heading included, and so
-        is its entry in the `section_nav` (3.104). The basic catalog keeps
+        is its entry in the `section_nav` (3.106). The basic catalog keeps
         the heading.
         """
       ],
@@ -6069,7 +6230,7 @@ defmodule AshA2ui do
     name: :confirmation,
     describe: """
     The question a row action, or a field action's button, asks before it
-    runs (admin catalog 3.104): a dialog with the host's words, whose cancel
+    runs (admin catalog 3.106): a dialog with the host's words, whose cancel
     (with Escape and the backdrop) sends nothing, and whose confirm sends
     the call the button would have sent. `title` and `body` may hold
     `%{field}` for a public attribute, calculation or aggregate of the
@@ -6254,7 +6415,7 @@ defmodule AshA2ui do
         doc: """
         `:link` draws this action's row button, or its field action's button,
         as a text link: its label in the link colour, no frame and no icon
-        (admin catalog 3.104). A field action's link sits on its own line
+        (admin catalog 3.106). A field action's link sits on its own line
         under the value. It is still a button for a screen reader and the
         keyboard, and runs as the button does. `:button` (the default) is
         the button. The basic catalog draws a button.
@@ -6265,7 +6426,7 @@ defmodule AshA2ui do
         doc: """
         What the surface says once a row action or a field action has run on
         one record, in place of the library's "<label>: done." (admin catalog
-        3.104): `success_message "Reminder sent to %{name}."`. `%{field}`
+        3.106): `success_message "Reminder sent to %{name}."`. `%{field}`
         names a public attribute, calculation or aggregate of the record the
         action ran on, filled with its value as text as the record was read
         before the action ran. Translated. A bulk run keeps its own count.

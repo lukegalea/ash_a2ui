@@ -182,6 +182,8 @@ defmodule AshA2ui.Dynamic.ImportTest do
         }
       ],
       "fields" => [
+        # 3.103: a form's field marked required, starting from a field of the record.
+        %{"name" => "subject", "required" => true, "default_from" => "subject"},
         %{
           "name" => "author_id",
           "relationship" => "author",

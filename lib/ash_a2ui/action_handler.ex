@@ -2703,17 +2703,24 @@ defmodule AshA2ui.ActionHandler do
          {:ok, record_id} <- field_action_record_id(view, context),
          {:ok, record} <- field_action_record(view, target, field, record_id, env),
          {:ok, item} <- field_action_item(view, field, record, context),
-         {:ok, params} <- field_action_input(view, field, record, context) do
-      action = field.field_action
+         action = ResolvedView.field_action_for(field, record),
+         {:ok, params} <- field_action_input(view, field, action, record, context) do
+      # 3.105: the action chosen for this record (`field_action_when`); its
+      # own `action` entity, when declared, says what it refreshes and how
+      # its outcome reads, else the button's does.
+      setting = if Map.has_key?(view.actions, action), do: action, else: field.field_action
 
       env =
         env
         |> Map.put(:invoked, action)
-        |> Map.put(:setting, Map.get(view.actions, action))
+        |> Map.put(:refresh_as, setting)
+        |> Map.put(:setting, Map.get(view.actions, setting))
         |> Map.put(:shown_fields, [])
 
       params = put_item(params, item)
-      text = done_text(view, action, record)
+      # 3.106 + 3.105: the words are read from the record before the write,
+      # under the action whose entity says how its outcome reads.
+      text = done_text(view, setting, record)
       result = update_record(record, action, params, env.ash_opts)
       card = fn -> field_action_detail(view, target, record_id, env) end
 
@@ -2725,7 +2732,7 @@ defmodule AshA2ui.ActionHandler do
   # Catalog 3.101: a switch runs its action with the value the person
   # turned it to (AshA2ui.Switch); any other field action with the field's
   # name alone.
-  defp field_action_input(view, field, record, context) do
+  defp field_action_input(view, field, action, record, context) do
     if AshA2ui.Switch.toggle?(field) do
       case AshA2ui.Switch.value(context) do
         {:ok, value} ->
@@ -2736,7 +2743,7 @@ defmodule AshA2ui.ActionHandler do
            [status(view, ~s(Malformed field_action: a switch's call carries no boolean "value".))]}
       end
     else
-      {:ok, field_action_params(record, field.field_action, field)}
+      {:ok, field_action_params(record, action, field)}
     end
   end
 
@@ -3228,23 +3235,34 @@ defmodule AshA2ui.ActionHandler do
     context = view.contexts[bar.context]
 
     loads =
-      if confirm.then_visible, do: then_loads(context.resource, confirm.then_visible), else: []
+      [confirm.then_visible | Keyword.keys(confirm.then_action_when || [])]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.flat_map(&then_loads(context.resource, &1))
+      |> Enum.uniq()
 
     unavailable = [status(view, unavailable_text(view, confirm.then_action))]
 
     case ContextRunner.fetch_selected(view, context, record_id, env.selected, ash_opts, loads) do
       {:ok, record} ->
-        if is_nil(confirm.then_visible) or Map.get(record, confirm.then_visible) == true,
-          do:
+        # 3.105: the action this record offers (`then_action_when`), or none.
+        case ResolvedView.then_action_for(confirm, record) do
+          nil ->
+            {:error, unavailable}
+
+          # Chosen on the record as the person was offered it, before the
+          # save: what the save writes may change a gate (marking the last
+          # value reviewed closes a review), and the choice they made stands.
+          action ->
             {:ok,
              %{
                resource: context.resource,
                record_id: record_id,
-               action: confirm.then_action,
+               action: action,
+               declared: confirm.then_action,
                context: context,
                loads: loads
-             }},
-          else: {:error, unavailable}
+             }}
+        end
 
       :not_found ->
         {:error, unavailable}
@@ -3415,15 +3433,25 @@ defmodule AshA2ui.ActionHandler do
       Map.get(edited, to_string(first))
   end
 
+  # 3.105: a then action chosen per record without its own `action` entity
+  # refreshes and reads as the declared then_action's.
+  defp saved_setting(_view, nil, action), do: action
+
+  defp saved_setting(view, then, action),
+    do: if(Map.has_key?(view.actions, action), do: action, else: then.declared)
+
   defp saved(view, bar, saves, then, env) do
     action =
       (then && then.action) ||
         (List.first(saves) && List.first(saves).action)
 
+    setting = saved_setting(view, then, action)
+
     env =
       env
       |> Map.put(:invoked, action)
-      |> Map.put(:setting, action && Map.get(view.actions, action))
+      |> Map.put(:refresh_as, setting)
+      |> Map.put(:setting, setting && Map.get(view.actions, setting))
       |> Map.put(:shown_fields, [])
 
     contexts =
@@ -3966,7 +3994,7 @@ defmodule AshA2ui.ActionHandler do
   end
 
   # The record a single-row invoke runs on, and what it says once done. An
-  # action whose `success_message` names its record (catalog 3.104) reads it
+  # action whose `success_message` names its record (catalog 3.106) reads it
   # once, before the call, and the call runs on that same read; any other
   # reads it when it runs, as before.
   defp fetch_and_done_text(view, action_name, record_id, ash_opts) do
@@ -3987,7 +4015,7 @@ defmodule AshA2ui.ActionHandler do
     end
   end
 
-  # Catalog 3.104: an action's `success_message`, filled from `record` as read
+  # Catalog 3.106: an action's `success_message`, filled from `record` as read
   # before the action ran (AshA2ui.ActionConfirmation), else the library's
   # words. The read that gave `record` loaded what the message names: a
   # table's or a card's loads carry it, and `done_loads/2` for the others.
@@ -4892,6 +4920,9 @@ defmodule AshA2ui.ActionHandler do
     form =
       view
       |> record_values(record, form_fields(view), &WireValue.input/2)
+      # 3.103: an action argument the record does not hold starts with its
+      # start value (AshA2ui.StartValue).
+      |> Map.merge(AshA2ui.StartValue.values(view, :edit, record))
       |> Map.merge(nested_row_values(view, record))
       |> Map.merge(Map.new(view.uploads, fn {name, _upload} -> {to_string(name), []} end))
 
@@ -5859,7 +5890,8 @@ defmodule AshA2ui.ActionHandler do
   end
 
   defp refresh_messages(%{view: view} = env),
-    do: tables_messages(refresh_targets(view, env[:invoked]), env.selected, env)
+    do:
+      tables_messages(refresh_targets(view, env[:refresh_as] || env[:invoked]), env.selected, env)
 
   # Re-reads `tables` under `selected`. A board's `counts_source` is asked
   # once for all of them (see AshA2ui.Board.Counts). Reading some cells of a

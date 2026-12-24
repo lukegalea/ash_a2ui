@@ -170,7 +170,8 @@ defmodule AshA2ui.Manifest do
   the submit control's text once the form is open on its last step (a
   stepped form's earlier steps show Next instead). A field's `widget`,
   `options`, `relationship` and `required` read as a prompt field's do
-  (`:file_upload` is a field that takes files, see `AshA2ui.Upload`);
+  (`:file_upload` is a field that takes files, see `AshA2ui.Upload`), and
+  a field the surface marks `required` (admin catalog 3.103) is required too;
   its `type` is `nil` for a calculation, which the form shows read-only, and
   a list argument's items' type.
 
@@ -899,7 +900,8 @@ defmodule AshA2ui.Manifest do
       label: field.label,
       type: type,
       widget: if(select, do: :select, else: field.widget),
-      required: required,
+      # 3.103: a field the surface marks required is one too.
+      required: required or field.required == true,
       options:
         if(field.widget == :choice_picker and is_nil(select),
           do: choices(AshA2ui.TypeMapper.choices(view.resource, name, view.l10n))

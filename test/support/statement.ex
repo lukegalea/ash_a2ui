@@ -36,6 +36,10 @@ defmodule AshA2ui.Test.Statement do
     attribute :due_on, :date, public?: true
     attribute :locked, :boolean, public?: true, default: false
     attribute :reviewed, :boolean, public?: true, default: false
+    # A statement a template filled: its review is its own write
+    # (`:finish_filled`, `then_action_when`, admin catalog 3.105).
+    attribute :filled, :boolean, public?: true, default: false
+    attribute :filled_finished, :boolean, public?: true, default: false
   end
 
   relationships do
@@ -76,6 +80,12 @@ defmodule AshA2ui.Test.Statement do
     update :review do
       accept []
       change set_attribute(:reviewed, true)
+    end
+
+    update :finish_filled do
+      accept []
+      validate attribute_equals(:filled, true)
+      change set_attribute(:filled_finished, true)
     end
   end
 
@@ -125,6 +135,7 @@ defmodule AshA2ui.Test.Statement do
               public?: true
 
     calculate :review_open, :boolean, expr(not reviewed), public?: true
+    calculate :filled_open, :boolean, expr(filled and not filled_finished), public?: true
     calculate :drafting, :boolean, expr(not reviewed), public?: true
     calculate :needs_approval, :boolean, expr(amount > 5000), public?: true
     calculate :unpriced, :boolean, expr(is_nil(amount)), public?: true

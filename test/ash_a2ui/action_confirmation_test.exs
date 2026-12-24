@@ -1,6 +1,6 @@
 defmodule AshA2ui.ActionConfirmationTest do
   @moduledoc """
-  Admin catalog 3.104: a row action, or a field action's button, that asks
+  Admin catalog 3.106: a row action, or a field action's button, that asks
   first in the host's words naming its record and says whom it reached
   (`AshA2ui.ActionConfirmation`), drawn as a link (`style :link`); a badge
   help with the row's values (`badge_help_values`); a `:detail` card left
@@ -332,7 +332,7 @@ defmodule AshA2ui.ActionConfirmationTest do
   end
 
   describe "a section of tables only" do
-    test "keeps its heading and its nav entry, as before 3.104", %{dossier: dossier} do
+    test "keeps its heading and its nav entry, as before 3.106", %{dossier: dossier} do
       [{module, _bytecode} | _] =
         Code.compile_string("""
         defmodule AshA2ui.ActionConfirmationTest.TablesOnlyUI do

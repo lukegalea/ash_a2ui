@@ -1,6 +1,6 @@
 defmodule AshA2ui.Test.DossierCloseUI do
   @moduledoc """
-  Standalone UI fixture for admin catalog 3.104: a table of dossiers whose
+  Standalone UI fixture for admin catalog 3.106: a table of dossiers whose
   "Close" row action asks first, naming the dossier, says which it closed,
   and is drawn as a link; `:reopen` keeps the library's words.
   """

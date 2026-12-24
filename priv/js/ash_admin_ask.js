@@ -1,5 +1,5 @@
 /**
- * The question an action's button asks first, in the host's words (3.104, `AshA2ui.ActionConfirmation`).
+ * The question an action's button asks first, in the host's words (3.106, `AshA2ui.ActionConfirmation`).
  *
  * A row action's entry, or a field action's, may carry `ask`: `{path, confirmLabel, cancelLabel}`. `path` is where its
  * record carries the question, `{title, body?}`, filled by the server from that record (row-relative in a table, a data

@@ -98,7 +98,7 @@ defmodule AshA2ui.RowLayout do
 
   @doc """
   What a read of `resource` loads for `layout`'s `badge_help_values`: the
-  calculations and aggregates they name (catalog 3.104), whether or not
+  calculations and aggregates they name (catalog 3.106), whether or not
   they are table fields.
   """
   @spec loads(module, t() | nil) :: [atom]
@@ -137,7 +137,7 @@ defmodule AshA2ui.RowLayout do
 
   @doc """
   `text` with each `{name}` of `values` (`name: field`) replaced by the
-  record's `field` as text (admin catalog 3.104's `badge_help_values`).
+  record's `field` as text (admin catalog 3.106's `badge_help_values`).
   A text that names a value the record has none of (`nil`, `""`, or one the
   reader may not see) is `""`: a help with a hole in it says less than no
   help. A `{name}` that is not one of `values` stays as written.

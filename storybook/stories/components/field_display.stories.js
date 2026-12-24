@@ -244,7 +244,7 @@ export const SwitchNotOffered = {
   parameters: {data: {detail: {contract: {id: "c1", remind: false, _switch_remind: false}}, context: {}}},
 };
 
-/** 3.104: a field action drawn as a link under the value, asking first in the card's record's words. */
+/** 3.106: a field action drawn as a link under the value, asking first in the card's record's words. */
 export const LinkThatAsks = {
   args: {
     label: "Next reminder",

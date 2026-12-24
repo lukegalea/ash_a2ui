@@ -1,4 +1,4 @@
-// 3.104: a row's action, a column's field action and a card's field action
+// 3.106: a row's action, a column's field action and a card's field action
 // that ask first, in the words their record carries (`ask`, ash_admin_ask.js),
 // drawn as a link (`style: "link"`); and an entityPage whose gated section and
 // nav entry follow their gates (`sectionGates`, a nav item's `gates`).

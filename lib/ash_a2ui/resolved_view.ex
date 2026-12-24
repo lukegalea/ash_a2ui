@@ -874,7 +874,7 @@ defmodule AshA2ui.ResolvedView do
 
   @doc """
   What a `:detail` record of `context` carries beside its fields (catalog
-  3.104): the questions of its fields' actions
+  3.106): the questions of its fields' actions
   (`AshA2ui.ActionConfirmation.data/3`), and, when a card of the context is
   `hide_when_empty`, `_record_shown`, a one-item list the card is templated
   over (a context with no record is written as `%{}`, which has none, so the
@@ -1094,8 +1094,8 @@ defmodule AshA2ui.ResolvedView do
 
     refusals =
       for %{context: ^context, actions: acts} <- [view.page_header, view.pinned_acts],
-          %{run: run, refusals: rules} <- acts,
-          do: {run, rules}
+          %{refusals: rules} = act <- acts,
+          do: {AshA2ui.PageHeader.Action.act(act), rules}
 
     header
     |> Map.merge(pinned)
@@ -1103,6 +1103,7 @@ defmodule AshA2ui.ResolvedView do
     |> Map.merge(AshA2ui.ReviewSummary.data(view, context, record, opts))
     |> Map.merge(record_name_data(view, context, record))
     |> Map.merge(AshA2ui.Switch.data(view, context, record, opts))
+    |> Map.merge(AshA2ui.SaveBar.then_data(view.save_bar, context, record))
   end
 
   @doc """
@@ -1247,14 +1248,59 @@ defmodule AshA2ui.ResolvedView do
   end
 
   @doc """
-  Whether a field's `field_action` is offered on `record`: always without a
-  `field_action_visible`, else only when that field of the record is `true`.
+  Whether a field's `field_action` is offered on `record`: when a field of
+  its `field_action_when` is `true` on the record (3.105); else always
+  without a `field_action_visible`, and only when that field of the record
+  is `true` with one.
   """
   @spec field_action_offered?(AshA2ui.Field.t(), struct()) :: boolean
-  def field_action_offered?(%AshA2ui.Field{field_action_visible: nil}, _record), do: true
+  def field_action_offered?(%AshA2ui.Field{} = field, record),
+    do: field_action_alternative(field, record) != nil or field_action_visible?(field, record)
 
-  def field_action_offered?(%AshA2ui.Field{field_action_visible: visible}, record),
+  defp field_action_visible?(%AshA2ui.Field{field_action_visible: nil}, _record), do: true
+
+  defp field_action_visible?(%AshA2ui.Field{field_action_visible: visible}, record),
     do: Map.get(record, visible) == true
+
+  @doc """
+  The update action a field's button runs on `record` (3.105): the action
+  of the first `field_action_when` pair whose field is `true` on the record,
+  else its `field_action`.
+  """
+  @spec field_action_for(AshA2ui.Field.t(), struct()) :: atom | nil
+  def field_action_for(%AshA2ui.Field{} = field, record),
+    do: field_action_alternative(field, record) || field.field_action
+
+  defp field_action_alternative(%AshA2ui.Field{field_action_when: pairs}, record)
+       when is_list(pairs),
+       do: first_true(pairs, record)
+
+  defp field_action_alternative(_field, _record), do: nil
+
+  @doc """
+  The update action a save bar confirm's `then` choice runs on `record`, or
+  `nil` when the record does not offer it (3.105): the action of the first
+  `then_action_when` pair whose field is `true` on the record; else its
+  `then_action`, always without a `then_visible` and only when that field
+  of the record is `true` with one.
+  """
+  @spec then_action_for(AshA2ui.SaveBar.Confirm.t(), struct() | map) :: atom | nil
+  def then_action_for(%AshA2ui.SaveBar.Confirm{then_action: nil}, _record), do: nil
+
+  def then_action_for(%AshA2ui.SaveBar.Confirm{} = confirm, record) do
+    cond do
+      action = first_true(confirm.then_action_when || [], record) -> action
+      is_nil(confirm.then_visible) -> confirm.then_action
+      Map.get(record, confirm.then_visible) == true -> confirm.then_action
+      true -> nil
+    end
+  end
+
+  defp first_true(pairs, record) do
+    Enum.find_value(pairs, fn {field, action} ->
+      if Map.get(record, field) == true, do: action
+    end)
+  end
 
   # `source` fields read through the loaded relationship path (nil-safe: a nil
   # or unloaded relationship is ""), plain fields the record's own key. A
@@ -1394,14 +1440,20 @@ defmodule AshA2ui.ResolvedView do
   end
 
   @doc """
-  The initial (and post-success) `/form` value: empty, except nested-form
-  arguments start as stable empty row arrays so their List templates and
-  `"rows"` context bindings always have a value, and so does every upload
-  field (its chosen files' descriptions).
+  The initial (and post-success) `/form` value: each field's start value
+  (admin catalog 3.103, `AshA2ui.StartValue`: a declared `default`, else the
+  action's own default when it is a value), and otherwise empty, except
+  nested-form arguments start as stable empty row arrays so their List
+  templates and `"rows"` context bindings always have a value, and so does
+  every upload field (its chosen files' descriptions).
   """
   @spec initial_form(t()) :: map
   def initial_form(%__MODULE__{} = view) do
-    Map.new(view.nested_forms, fn {name, _nested} -> {to_string(name), []} end)
+    mode = if view.create_action, do: :create, else: :edit
+
+    view
+    |> AshA2ui.StartValue.values(mode)
+    |> Map.merge(Map.new(view.nested_forms, fn {name, _nested} -> {to_string(name), []} end))
     |> Map.merge(Map.new(view.uploads, fn {name, _upload} -> {to_string(name), []} end))
   end
 
@@ -1420,7 +1472,8 @@ defmodule AshA2ui.ResolvedView do
     nested_loads =
       for {_name, %{relationship: relationship}} <- view.nested_forms, do: relationship
 
-    Enum.uniq(select_loads ++ nested_loads)
+    # 3.103: the fields an argument's input starts from (`default_from`).
+    Enum.uniq(select_loads ++ nested_loads ++ AshA2ui.StartValue.loads(view))
   end
 
   # --- nested forms -------------------------------------------------------------
@@ -1871,7 +1924,7 @@ defmodule AshA2ui.ResolvedView do
     end)
   end
 
-  # Catalog 3.104: the values a `:detail` badge's help names
+  # Catalog 3.106: the values a `:detail` badge's help names
   # (`badge_help_values`) are loaded with the card's record.
   defp detail_badge_loads(resource, detail_fields, fields) do
     for name <- detail_fields,
@@ -2037,14 +2090,17 @@ defmodule AshA2ui.ResolvedView do
   # Catalog 3.11: a save bar's confirm reads whether its then_action is
   # offered with the bar's record, as a page header reads its fields; 3.14:
   # so does the field gating `show_while_waiting`, 3.93 the one gating
-  # `show_always`, and 3.98 the fields choosing the message after a save.
+  # `show_always`, 3.98 the fields choosing the message after a save, and
+  # 3.105 those choosing the `then` choice's action.
   defp resolve_save_bar_reads(%AshA2ui.SaveBar{context: context} = bar, contexts, fields) do
     reads =
       ([
          bar.confirm && bar.confirm.then_visible,
          AshA2ui.SaveBar.show_field(bar),
          AshA2ui.SaveBar.always_field(bar)
-       ] ++ AshA2ui.SaveBar.saved_fields(bar))
+       ] ++
+         AshA2ui.SaveBar.saved_fields(bar) ++
+         AshA2ui.SaveBar.then_fields(bar))
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq()
 
@@ -2217,18 +2273,20 @@ defmodule AshA2ui.ResolvedView do
 
   # The buttons of the page header or of the pinned acts, each with the rules that
   # refuse its action on the record of the context, and the conditions on that record its
-  # `action` entity shows under.
+  # `action` entity shows under. A link that leads to an action (3.102) takes that
+  # action's, and no preview of it: following the link runs nothing.
   defp page_acts(%{context: context, actions: acts}, actions, contexts, l10n) do
     resource = Enum.find_value(contexts, &(&1.name == context && &1.resource))
 
     for act <- acts do
-      refusals = if resource, do: AshA2ui.Refusal.rules(resource, act.run), else: []
-      setting = act.run && actions[act.run]
+      name = AshA2ui.PageHeader.Action.act(act)
+      refusals = if resource, do: AshA2ui.Refusal.rules(resource, name), else: []
+      setting = name && actions[name]
 
       %{
         translate_header_action(act, actions, l10n)
         | refusals: refusals,
-          effects: setting && setting.effects,
+          effects: act.run && setting && setting.effects,
           visible_when: (setting && setting.visible_when) || []
       }
     end
@@ -2254,7 +2312,9 @@ defmodule AshA2ui.ResolvedView do
   defp header_action_label(%{label: label}, _actions, l10n) when is_binary(label),
     do: Label.translate(l10n, label)
 
-  defp header_action_label(%{run: run, name: name}, actions, l10n) do
+  defp header_action_label(%{name: name} = action, actions, l10n) do
+    run = AshA2ui.PageHeader.Action.act(action)
+
     case run && Map.get(actions, run) do
       %{label: label} when is_binary(label) -> Label.translate(l10n, label)
       _none -> Label.resolve(l10n, nil, run || name)
@@ -2262,8 +2322,8 @@ defmodule AshA2ui.ResolvedView do
   end
 
   # Catalog 3.59: a button that runs an action is drawn in its tone.
-  defp header_action_tone(%{run: run}, actions) do
-    case run && Map.get(actions, run) do
+  defp header_action_tone(action, actions) do
+    case (run = AshA2ui.PageHeader.Action.act(action)) && Map.get(actions, run) do
       %{tone: tone} -> tone
       _none -> nil
     end
@@ -2603,12 +2663,17 @@ defmodule AshA2ui.ResolvedView do
           calculation_or_aggregate?(resource, review),
           do: review
 
-    # A field action's per-record gate is loaded with the record it gates.
+    # A field action's per-record gates (its `field_action_visible`, and the
+    # fields choosing another action, 3.105) are loaded with the record they
+    # gate.
     action_loads =
       for name <- field_names,
-          %{field_action_visible: visible} when not is_nil(visible) <- [fields[name]],
-          calculation_or_aggregate?(resource, visible),
-          do: visible
+          %AshA2ui.Field{} = field <- [fields[name]],
+          gate <- [field.field_action_visible | Keyword.keys(field.field_action_when || [])],
+          not is_nil(gate),
+          calculation_or_aggregate?(resource, gate),
+          uniq: true,
+          do: gate
 
     receipt_loads =
       for {_field, source} <- AshA2ui.Receipt.sources(fields, field_names, layout),
@@ -2759,7 +2824,10 @@ defmodule AshA2ui.ResolvedView do
           label: argument.label,
           widget: argument.widget,
           max_length: argument.max_length,
-          help: argument.help
+          help: argument.help,
+          default: argument.default,
+          default_from: argument.default_from,
+          required: argument.required
         }
 
       _undeclared ->

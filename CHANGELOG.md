@@ -8,7 +8,7 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
-### Added: a row's action that asks first in its record's words, a link, and parts that follow their record (admin catalog 3.104.0)
+### Added: a row's action that asks first in its record's words, a link, and parts that follow their record (admin catalog 3.106.0)
 
 - `action` gains a `confirmation` entity (`title`, `body`, `confirm_label`, `cancel_label`) and `success_message`. Their
   `%{field}`s are any public attribute, calculation or aggregate of the record the action runs on, filled by the server
@@ -29,9 +29,74 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
   `badge_help_values` name with no `{name}` in a help (or the other way round), a row action that asks or is a link on
   a table that draws plain buttons (`display :board`, `:calendar`, `:timeline` or `:matrix`, `sections`, `editable`),
   and a card's `hide_when_empty` with `lead`, `no_record_text` or `world :live`.
-- Admin catalog 3.104.0 adds the optional `ask` and `style` to a `dataGrid` row action, a column's `action` and
+- Admin catalog 3.106.0 adds the optional `ask` and `style` to a `dataGrid` row action, a column's `action` and
   `pairAction`, and `fieldDisplay`'s `action`; `sectionGates` to `entityPage`; and `gates` to its nav items. Each is
   sent only when declared, so every other payload is unchanged.
+- Admin catalog 3.106.0. It was 3.104.0 while unmerged; 3.105.0 merged first, so this takes the next number.
+
+### Added: a field's button and a save bar's then choice run the action the record chooses (admin catalog 3.105.0)
+
+- `field_action_when` on `field` and `then_action_when` on a save bar's `confirm`: `field: action` pairs, as an
+  editable card's `update_action_when`. On a record where a pair's field is `true` (the first that is wins), the button
+  or the then choice is offered whatever `field_action_visible` or `then_visible` says, and runs that pair's update
+  action instead of `field_action` or `then_action`, under its own validations and policies. The field's name still
+  goes as `:field` (and a pairs item as `:item`) when the chosen action declares it; the chosen action's own `action`
+  entity, when declared, says what it refreshes and how its outcome reads. For records whose review of a value is not
+  the same write. See ADR 0069.
+- On the wire nothing changes for a renderer: a row's or a card's `_action_<field>` already says whether the record
+  offers the button, and a confirm that chooses per record names the bar's record's computed `_then_offered` as its
+  `thenVisible`.
+- The verifier refuses a pair that names no public field or no update action of the record, a `field_action_when` on
+  a `:switch` (turning it runs one action), a pairs field's chosen action without an `:item` argument, and a
+  `then_action_when` without a `then_action`. Dynamic specs do not carry either option, as they do not carry
+  `update_action_when`.
+- Admin catalog 3.105.0. 3.104.0 is claimed by an unmerged change; this one takes the next number.
+
+### Added: a form's inputs start with what they will send, and a form may mark a field required (admin catalog 3.103.0)
+
+- A form's input starts with a value (`AshA2ui.StartValue`): `default_from`, a public field of the record an edit form
+  edits (a calculation suggesting a value); a declared `default` on `field` or `argument`; or the default of the
+  form's action argument (on a create form, of the attribute) when it is a value. A switch over an argument that
+  defaults to `true` is drawn on, so an untouched submit sends what it shows. On an edit form a field whose attribute
+  holds a value always keeps it; a start never replaces it. Forms only: prompts, reports and editable documents
+  ignore `default`, `default_from` and `required`. The values go out in `/form`, as before; no new wire prop. A create form whose attributes
+  have value defaults now starts with them (a check box defaulting to `false` starts unticked and is sent `false`, a
+  status starts on its default), and so does the form after a success. The default now reaches the action as an
+  explicit value, so a change that fills an attribute only while it is nil sees it set. The anchors pin, the wizard baselines and the
+  probe recordings are recorded again for that; each differs only in `/form`.
+- `required true` on `field` or `argument` marks a form field required though its action takes it optional: with
+  `submit_while_empty false` the actionBar's `required` paths include it, and a text input's admin `TextField` gains
+  the optional `required` prop (no other input declares it; a check box or switch always holds a value, so it is never
+  held for) (an asterisk after the label, hidden from a screen reader, and `aria-required`). The action stays
+  the rule. The manifest reports the field as required. See ADR 0067.
+- Dynamic specs carry `required` and `default_from` on a field.
+- Admin catalog 3.103.0. 3.102.0 is claimed by an unmerged change (header_action disabled with a reason); this one
+  takes the next number.
+
+### Fixed: a form may name any argument of its actions
+
+- The verifier refused a `:form` field that is a plain argument of its create or update action ("references unknown
+  field"); only file arguments were let through, though the form drew any argument and the action took it.
+
+### Added: a link to an act is offered and refused as the act, and a column's detail line takes its value (admin catalog 3.102.0)
+
+- `leads_to` on a `header_action` or an `act` of `pinned_acts` that is a link (`href`) names the action the link's page
+  runs. The link is then offered as a button that runs it would be (its `visible`, the action's `visible_when` and
+  `Ash.can?/3`, at `_header_action_<name>` / `_pinned_act_<name>`), so an actor who may not run the action does not see
+  it. While the action's `AshA2ui.Refusal` rule gives a reason, the link is drawn as a button that is not available with
+  the reasons as its tooltip (as a refused button that runs the action is, 3.74), and is not followed; with nothing
+  against it, it is the link. Its words and tone default to the action's. A refused link needs no address. Only an update action has a rule, so a link
+  to a generic action is never drawn refused. Following it runs nothing. A surface pinned
+  to an instant leaves it out. The verifier refuses `leads_to` with `run`, without `href`, and on an action that is not
+  about the record. See ADR 0066.
+- `detail_value` on a `column` names the table field the renderer puts, as it is, in place of `{value}` in
+  `detail_text` ("{value} approved" reads "1 of 2 approved"), as `caption_text` takes its caption's value; the same
+  renderer function fills both. A row whose value is empty draws no detail line. The verifier refuses a `{value}`
+  without a `detail_value`, a `detail_value` without a `{value}`, and a `detail_value` without a `detail`. Dynamic
+  specs carry it.
+- Admin catalog 3.102.0: a column's `detail` gains `valuePath`; a header's and a pinned act's link may carry `refusal`
+  and a server-computed `visible` key. Theme tokens `--ash-admin-refused-tip-ground`, `-tip-ink`, `-tip-edge`,
+  `-tip-shadow` and `-tip-label` draw a refused act's reasons as a theme's tooltips. Every other payload is unchanged.
 
 ### Added: long text with a character limit, and a boolean drawn as a switch (admin catalog 3.101.0)
 

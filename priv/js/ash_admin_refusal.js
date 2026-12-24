@@ -203,11 +203,12 @@ export function refusals({html, css, nothing}) {
       max-height: calc(100vh - 16px);
       overflow: auto;
       padding: var(--am-space-s) var(--am-space-m);
-      border: var(--am-border-width) solid var(--am-border);
+      /* 3.102: a theme may draw the words as its tooltips are drawn. */
+      border: var(--am-border-width) solid var(--ash-admin-refused-tip-edge, var(--am-border));
       border-radius: var(--am-radius-m);
-      background: var(--am-surface, #fff);
-      color: var(--am-text);
-      box-shadow: var(--am-shadow-2);
+      background: var(--ash-admin-refused-tip-ground, var(--am-surface, #fff));
+      color: var(--ash-admin-refused-tip-ink, var(--am-text));
+      box-shadow: var(--ash-admin-refused-tip-shadow, var(--am-shadow-2));
       font-size: var(--am-font-size-s);
       font-weight: var(--am-font-weight-regular);
       line-height: 1.45;
@@ -221,6 +222,10 @@ export function refusals({html, css, nothing}) {
     }
     .am-why > [data-label] {
       font-weight: var(--am-font-weight-semibold);
+    }
+    /* 3.102: a theme whose tooltips say the reason alone leaves out the line over it. */
+    .am-why > [data-label] {
+      display: var(--ash-admin-refused-tip-label, block);
     }
     .am-why > span + span {
       margin-block-start: var(--am-space-2xs);
@@ -245,5 +250,38 @@ export function refusals({html, css, nothing}) {
     >`;
   };
 
-  return {styles, renderRefusable};
+  /**
+   * 3.102: a link that leads to an act (`leads_to`), drawn with `renderRefusable`. It is one `<a>` whether or not
+   * something speaks against the act, so that it keeps the focus when its reasons come or go: while it is refused it
+   * has no address, stays in the tab order, is `aria-disabled` and described by the reasons, and a press (a click,
+   * Enter or Space) shows them and follows nothing.
+   *
+   *   entry.className, entry.href, entry.title, entry.shortcut, entry.content   how the link is drawn
+   */
+  const renderRefusableLink = ({refusal, record, id, href, className, title, shortcut, content}) =>
+    renderRefusable({refusal, record, id}, ({unavailable = false, describedBy, onClick}) => {
+      const pressed = (event) => {
+        if (!unavailable) return;
+        if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        onClick(event);
+      };
+      return html`<a
+        class=${className}
+        data-am-button
+        ?data-unavailable=${unavailable}
+        href=${unavailable || !href ? nothing : href}
+        role=${unavailable ? "link" : nothing}
+        tabindex=${unavailable ? "0" : nothing}
+        aria-disabled=${unavailable ? "true" : nothing}
+        aria-describedby=${describedBy || nothing}
+        aria-keyshortcuts=${shortcut ? shortcut.toUpperCase() : nothing}
+        title=${title || nothing}
+        @click=${pressed}
+        @keydown=${pressed}
+        >${content}</a
+      >`;
+    });
+
+  return {styles, renderRefusable, renderRefusableLink};
 }

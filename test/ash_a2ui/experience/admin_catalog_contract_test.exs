@@ -45,7 +45,10 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
   defp changelog(catalog), do: contract(catalog)["changelog"]
 
   # The optional props the admin catalog adds to a basic kind it draws itself.
-  @admin_props %{"TextField" => ~w(maxLength counterLabel help), "CheckBox" => ~w(variant help)}
+  @admin_props %{
+    "TextField" => ~w(maxLength counterLabel help required),
+    "CheckBox" => ~w(variant help)
+  }
 
   defp without_admin_props(%{"allOf" => [checkable, own]} = definition, kind) do
     props = Map.drop(own["properties"], Map.get(@admin_props, kind, []))
@@ -231,8 +234,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.104.0"
-    assert Experience.admin_catalog_version() == "3.104.0"
+    assert contract(catalog)["version"] == "3.106.0"
+    assert Experience.admin_catalog_version() == "3.106.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -259,7 +262,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.104.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.106.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -408,9 +411,44 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     for purpose <- AshA2ui.Layout.purposes(), do: assert(purposes =~ to_string(purpose))
   end
 
-  test "catalog 3.104 is an action that asks first in its record's words, drawn as a link, and gated sections" do
+  test "catalog 3.102 is a detail line that takes its value, and a link that leads to an action" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
-    assert changelog(catalog)["3.104.0"] =~ "Additive"
+
+    assert changelog(catalog)["3.102.0"] =~ "Additive"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    columns = catalog["components"]["dataGrid"]["properties"]["columns"]["items"]["properties"]
+    assert columns["detail"]["properties"]["valuePath"]["type"] == "string"
+
+    header = catalog["components"]["entityPage"]["properties"]["header"]["properties"]
+    assert header["actions"]["description"] =~ "Since 3.102 a link that leads to an action"
+    assert catalog["components"]["pinnedActs"]["properties"]["actions"]["description"] =~ "3.102"
+  end
+
+  test "catalog 3.105 chooses a field's and a save bar's action per record, on the server" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.105.0"] =~ "Additive"
+    assert changelog(catalog)["3.105.0"] =~ "3.104.0"
+    assert changelog(catalog)["3.105.0"] =~ "_then_offered"
+    assert AshA2ui.SaveBar.then_offered_key() == "_then_offered"
+  end
+
+  test "catalog 3.103 marks a form's field required on its TextField" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+
+    assert changelog(catalog)["3.103.0"] =~ "Additive"
+    assert changelog(catalog)["3.103.0"] =~ "3.102.0"
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+
+    [_checkable, text] = catalog["components"]["TextField"]["allOf"]
+    assert text["properties"]["required"]["type"] == "boolean"
+    assert text["required"] == ~w(component label value)
+  end
+
+  test "catalog 3.106 is an action that asks first in its record's words, drawn as a link, and gated sections" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+    assert changelog(catalog)["3.106.0"] =~ "Additive"
 
     grid = catalog["components"]["dataGrid"]["properties"]
     column = grid["columns"]["items"]["properties"]

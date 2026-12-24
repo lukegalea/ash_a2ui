@@ -1730,8 +1730,12 @@ defmodule AshA2ui.Encoder do
         |> put_in(["action", "context", "place"], "pinned_acts")
         |> put_act_prompt(view.pinned_acts, act, view, "pinned_acts")
 
-      link ->
+      link when is_nil(act.leads_to) ->
         link
+
+      # 3.102: offered as its action is, under the bar's own key.
+      link ->
+        Map.put(link, "visible", AshA2ui.PinnedActs.key(act))
     end
   end
 
@@ -1806,7 +1810,7 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("helpLabel", item.help_label)
   end
 
-  defp header_action(%{run: nil} = action, _path, _view) do
+  defp header_action(%{run: nil} = action, _path, view) do
     %{
       "name" => to_string(action.name),
       "label" => action.label,
@@ -1814,7 +1818,7 @@ defmodule AshA2ui.Encoder do
     }
     |> put_tone(action.tone)
     |> maybe_put("href", action.href && to_string(action.href))
-    |> maybe_put("visible", action.visible && to_string(action.visible))
+    |> put_link_offer(action, view)
     |> maybe_put("title", action.title)
     |> maybe_put("key", action.key)
   end
@@ -1837,6 +1841,18 @@ defmodule AshA2ui.Encoder do
     |> put_tone(action.tone)
     |> maybe_put("title", action.title)
     |> maybe_put("key", action.key)
+  end
+
+  # Catalog 3.102: a link that leads to an action is offered as a button that runs
+  # it is (`_header_action_<name>`, which holds its `visible` field too) and says
+  # what refuses that action. Any other link shows by its own `visible` field.
+  defp put_link_offer(link, %{leads_to: nil} = action, _view),
+    do: maybe_put(link, "visible", action.visible && to_string(action.visible))
+
+  defp put_link_offer(link, action, view) do
+    link
+    |> Map.put("visible", "_header_action_#{action.name}")
+    |> put_refusal(action.leads_to, action.refusals, view)
   end
 
   # What a button sends of its record as the page shows it (`inputs`): each field is
@@ -1898,7 +1914,7 @@ defmodule AshA2ui.Encoder do
 
   # Catalog 3.5: the section nav (`section_nav`), each entry naming the
   # section wrapper it reaches (`section_<component>`) and its #anchor.
-  # 3.104: an entry whose section is gated carries its `gates`: it is shown
+  # 3.106: an entry whose section is gated carries its `gates`: it is shown
   # while the section is.
   defp put_section_nav(root, %{section_nav: nil}, _runs), do: root
 
@@ -2711,6 +2727,7 @@ defmodule AshA2ui.Encoder do
 
     %{"path" => "_detail_#{name}"}
     |> maybe_put("datePath", cells.detail_date && to_string(cells.detail_date))
+    |> maybe_put("valuePath", (value = Map.get(cells, :detail_value)) && to_string(value))
     |> maybe_put("iconPath", if(icons?, do: "_detail_icon_#{name}"))
     |> maybe_put("iconTonePath", if(icons?, do: "_detail_icon_tone_#{name}"))
     |> maybe_put("helpPath", if(Map.get(cells, :detail_help), do: "_detail_help_#{name}"))
@@ -2836,7 +2853,7 @@ defmodule AshA2ui.Encoder do
 
   defp select_entries(view, table), do: select_context_entries(view, table)
 
-  # Catalog 3.104: the question a button asks first, in the host's words
+  # Catalog 3.106: the question a button asks first, in the host's words
   # naming its record: `path` is where the record carries it (row-relative
   # in a table, under `base` on a card), with the dialog's choices.
   defp put_ask(entry, view, action, base) do
@@ -2852,7 +2869,7 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  # Catalog 3.104: a button drawn as a text link.
+  # Catalog 3.106: a button drawn as a text link.
   defp put_style(entry, %AshA2ui.Action{style: :link}), do: Map.put(entry, "style", "link")
   defp put_style(entry, _setting), do: entry
 
@@ -3889,8 +3906,15 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("messageOne", confirm.message_one)
     |> maybe_put("thenLabel", confirm.then_action && confirm.then_label)
     |> maybe_put("then", if(confirm.then_action, do: true))
-    |> maybe_put("thenVisible", confirm.then_visible && to_string(confirm.then_visible))
+    |> maybe_put("thenVisible", then_visible(confirm))
   end
+
+  # 3.105: a confirm choosing its action per record names the record's
+  # computed offer, so a renderer reads it as a declared `then_visible`.
+  defp then_visible(%{then_action: action, then_action_when: [_ | _]}) when action != nil,
+    do: AshA2ui.SaveBar.then_offered_key()
+
+  defp then_visible(confirm), do: confirm.then_visible && to_string(confirm.then_visible)
 
   defp put_badge_bindings(display, %{name: field, badge_tones: tones, badge_help: help}, base) do
     display
@@ -4028,7 +4052,7 @@ defmodule AshA2ui.Encoder do
 
   defp component_root_children(_view, _form), do: []
 
-  # Catalog 3.104: a `hide_when_empty` card sits in a zero-or-one List over
+  # Catalog 3.106: a `hide_when_empty` card sits in a zero-or-one List over
   # its record's `_record_shown`, so it leaves the surface while its context
   # has no record, in every catalog, as a table's gate does.
   defp detail_root_id(%{hide_when_empty: true} = component),
@@ -4054,7 +4078,7 @@ defmodule AshA2ui.Encoder do
   defp detail_gate_path(detail),
     do: "#{detail.detail_path}/#{ResolvedView.record_shown_key()}"
 
-  # Catalog 3.104: the path a component's gate is templated over, or nil
+  # Catalog 3.106: the path a component's gate is templated over, or nil
   # for a component that is always drawn.
   defp gate_path(view, %{name: :table, hide_when_empty: true} = component) do
     case Enum.find(view.tables, &(&1.component == component)) do
@@ -4072,7 +4096,7 @@ defmodule AshA2ui.Encoder do
 
   defp gate_path(_view, _component), do: nil
 
-  # Catalog 3.104: a run of components that share a section (or one without
+  # Catalog 3.106: a run of components that share a section (or one without
   # a section), and the gates of its components when every one of them has
   # one and one of them is a card: the section is shown while any is open. `nil` for a run with a
   # component that is always drawn.
@@ -4093,7 +4117,7 @@ defmodule AshA2ui.Encoder do
     end)
   end
 
-  # Only a run with a card that follows its record (3.104) is gated, so a
+  # Only a run with a card that follows its record (3.106) is gated, so a
   # section of tables declaring `hide_when_empty` keeps its heading as it
   # did before.
   defp gates(view, components) do
@@ -8799,6 +8823,7 @@ defmodule AshA2ui.Encoder do
         |> maybe_put("placeholder", argument_placeholder(view, field_name))
         |> put_text_limit(view, field)
         |> put_input_help(view, field)
+        |> put_required(view, field)
 
       :file_upload ->
         file_upload(view, field_name, base)
@@ -8822,6 +8847,7 @@ defmodule AshA2ui.Encoder do
           |> maybe_put("placeholder", argument_placeholder(view, field_name))
           |> put_text_limit(view, field)
           |> put_input_help(view, field)
+          |> put_required(view, field)
 
         if numeric?(view.resource, field_name) do
           Map.put(text_field, "variant", "number")
@@ -8830,6 +8856,15 @@ defmodule AshA2ui.Encoder do
         end
     end
   end
+
+  # Catalog 3.103: a text field the surface marks `required` says so on its
+  # input (the admin TextField marks its label); sent only when declared, and
+  # only on a TextField, the one input whose admin schema has the prop. Any
+  # other input marked required is held for by the actionBar all the same.
+  defp put_required(component, view, %{required: true}),
+    do: put_admin(component, view, "required", true)
+
+  defp put_required(component, _view, _field), do: component
 
   # Catalog 3.101: a prop only the admin catalog declares (the basic
   # inputs' schemas are strict).
