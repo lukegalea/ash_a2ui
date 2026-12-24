@@ -234,8 +234,8 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     basic = "priv/a2ui/v1_0/catalogs/basic/v1/catalog.json" |> File.read!() |> Jason.decode!()
 
-    assert contract(catalog)["version"] == "3.105.0"
-    assert Experience.admin_catalog_version() == "3.105.0"
+    assert contract(catalog)["version"] == "3.106.0"
+    assert Experience.admin_catalog_version() == "3.106.0"
     assert changelog(catalog)["3.0.0"] =~ "Breaking"
     assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
     assert catalog["$id"] == catalog["catalogId"]
@@ -262,7 +262,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     inputs = Regex.scan(~r/"(\w+)"/, list, capture: :all_but_first) |> List.flatten()
     assert Enum.sort(inputs ++ ["Modal"]) == Enum.sort(owned)
     assert source =~ "export const ADMIN_BASIC_KINDS = [...INPUT_OVERRIDE_KINDS, \"Modal\"]"
-    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.105.0")
+    assert source =~ ~s(export const ADMIN_CATALOG_VERSION = "3.106.0")
 
     # the functions state who may call them
     for {name, function} <- catalog["functions"],
@@ -292,7 +292,7 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert action["required"] == ["label", "action", "context"]
 
     assert Map.keys(action["properties"]) |> Enum.sort() ==
-             ~w(action context icon label tone)
+             ~w(action ask context icon label style tone)
 
     visible = field["properties"]["actionVisible"]
     assert visible["$ref"] == "common_types.json#/$defs/DataBinding"
@@ -444,6 +444,32 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     [_checkable, text] = catalog["components"]["TextField"]["allOf"]
     assert text["properties"]["required"]["type"] == "boolean"
     assert text["required"] == ~w(component label value)
+  end
+
+  test "catalog 3.106 is an action that asks first in its record's words, drawn as a link, and gated sections" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+    assert changelog(catalog)["3.106.0"] =~ "Additive"
+
+    grid = catalog["components"]["dataGrid"]["properties"]
+    column = grid["columns"]["items"]["properties"]
+
+    actions = [
+      grid["rowActions"]["items"],
+      column["action"],
+      column["pairAction"],
+      catalog["components"]["fieldDisplay"]["properties"]["action"]
+    ]
+
+    for action <- actions do
+      assert action["properties"]["ask"]["required"] == ~w(path confirmLabel cancelLabel)
+      assert action["properties"]["style"]["enum"] == ["link"]
+      refute "ask" in action["required"]
+      refute "style" in action["required"]
+    end
+
+    page = catalog["components"]["entityPage"]["properties"]
+    assert page["sectionGates"]["additionalProperties"]["items"]["type"] == "string"
+    assert page["nav"]["properties"]["items"]["items"]["properties"]["gates"]["type"] == "array"
   end
 
   test "catalog 3.101 is long text with a character limit, and a boolean drawn as a switch" do

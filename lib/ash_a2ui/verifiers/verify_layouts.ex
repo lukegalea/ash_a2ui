@@ -29,7 +29,9 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
     * `hide_when_empty` appears only on `:table` components that are not a
       board or a calendar, declare no `sections` block, and read through no
       `query` with search, filters or presets (an empty search result would
-      hide its own search box).
+      hide its own search box), and on `:detail` components (3.106) that are
+      not `lead` (a lead card has `visible`), do not say there is no record
+      (`no_record_text`) and are not `world :live`.
 
   Field-membership checks run against the component's field list as filled
   in by `AshA2ui.Transformers.InferFields`; components whose fields could
@@ -154,8 +156,20 @@ defmodule AshA2ui.Verifiers.VerifyLayouts do
     end)
   end
 
+  defp hide_when_empty_conflict(%{name: :detail, lead: true}, _queries),
+    do: "with lead true: a lead card is gated by its visible field"
+
+  defp hide_when_empty_conflict(%{name: :detail, no_record_text: text}, _queries)
+       when not is_nil(text),
+       do: "with no_record_text: a card left out without a record says nothing about it"
+
+  defp hide_when_empty_conflict(%{name: :detail, world: :live}, _queries),
+    do: "with world :live: its record is the baseline's, not its context's"
+
+  defp hide_when_empty_conflict(%{name: :detail}, _queries), do: nil
+
   defp hide_when_empty_conflict(%{name: name}, _queries) when name != :table,
-    do: "but it is only valid on :table components"
+    do: "but it is only valid on :table and :detail components"
 
   defp hide_when_empty_conflict(%{display: display}, _queries)
        when display in [:board, :calendar],

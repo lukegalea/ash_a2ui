@@ -25,6 +25,7 @@ defmodule AshA2ui.RowLayout do
     badge_text: [],
     badge_tones: [],
     badge_help: [],
+    badge_help_values: [],
     trailing: [],
     expand: [],
     columns: 2,
@@ -52,6 +53,7 @@ defmodule AshA2ui.RowLayout do
           badge_text: keyword(String.t()),
           badge_tones: keyword(atom),
           badge_help: keyword(String.t()),
+          badge_help_values: keyword(atom),
           columns: pos_integer
         }
 
@@ -64,7 +66,9 @@ defmodule AshA2ui.RowLayout do
   and `""` for `nil`. Layouts declaring `badge_tones` add
   `"_badge_tone_<field>"`: the matching tone (`"neutral"` when unmatched).
   Layouts declaring `badge_help` add `"_badge_help_<field>"`: the matching
-  explanation, translated (`""` when unmatched).
+  explanation, translated (`""` when unmatched), each `{name}` of
+  `badge_help_values` filled with the record's value as text (`""` when one
+  of them has none, see `fill_values/3`).
   Empty for layout-less tables and badge-less layouts.
 
   Shared by the encoder and `AshA2ui.ActionHandler` so initial renders and
@@ -89,8 +93,25 @@ defmodule AshA2ui.RowLayout do
 
     if layout.badge_help == [],
       do: data,
-      else: Map.put(data, "_badge_help_#{badge}", badge_help(layout, value, l10n))
+      else: Map.put(data, "_badge_help_#{badge}", badge_help(layout, record, value, l10n))
   end
+
+  @doc """
+  What a read of `resource` loads for `layout`'s `badge_help_values`: the
+  calculations and aggregates they name (catalog 3.106), whether or not
+  they are table fields.
+  """
+  @spec loads(module, t() | nil) :: [atom]
+  def loads(_resource, nil), do: []
+
+  def loads(resource, %__MODULE__{badge_help_values: values}) do
+    for {_name, field} <- values,
+        AshA2ui.ResolvedView.calculation_or_aggregate?(resource, field),
+        uniq: true,
+        do: field
+  end
+
+  def loads(_resource, _beside), do: []
 
   @tones ~w(neutral info success warning danger accent pending gray)a
 
@@ -98,13 +119,60 @@ defmodule AshA2ui.RowLayout do
   @spec tones() :: [atom]
   def tones, do: @tones
 
-  defp badge_help(_layout, nil, _l10n), do: ""
+  defp badge_help(_layout, _record, nil, _l10n), do: ""
 
-  defp badge_help(layout, value, l10n) do
+  defp badge_help(layout, record, value, l10n) do
     case is_atom(value) && Keyword.get(layout.badge_help, value) do
-      text when is_binary(text) -> AshA2ui.Label.translate(l10n, text)
-      _unmatched -> ""
+      text when is_binary(text) ->
+        l10n
+        |> AshA2ui.Label.translate(text)
+        |> fill_values(layout.badge_help_values, record)
+
+      _unmatched ->
+        ""
     end
+  end
+
+  @placeholder ~r/\{(\w+)\}/
+
+  @doc """
+  `text` with each `{name}` of `values` (`name: field`) replaced by the
+  record's `field` as text (admin catalog 3.106's `badge_help_values`).
+  A text that names a value the record has none of (`nil`, `""`, or one the
+  reader may not see) is `""`: a help with a hole in it says less than no
+  help. A `{name}` that is not one of `values` stays as written.
+
+      iex> AshA2ui.RowLayout.fill_values("By {who}", [who: :owner], %{owner: "Ada"})
+      "By Ada"
+
+      iex> AshA2ui.RowLayout.fill_values("By {who}", [who: :owner], %{owner: nil})
+      ""
+  """
+  @spec fill_values(String.t(), keyword(atom), map) :: String.t()
+  def fill_values(text, [], _record), do: text
+
+  def fill_values(text, values, record) do
+    filled =
+      @placeholder
+      |> Regex.split(text, include_captures: true, trim: false)
+      |> Enum.map(&fill_part(&1, values, record))
+
+    if Enum.any?(filled, &is_nil/1), do: "", else: Enum.join(filled)
+  end
+
+  defp fill_part(part, values, record) do
+    with [_, name] <- Regex.run(@placeholder, part),
+         {_name, field} <- Enum.find(values, fn {key, _} -> Atom.to_string(key) == name end) do
+      AshA2ui.ActionConfirmation.text_value(Map.get(record, field))
+    else
+      _not_a_value -> part
+    end
+  end
+
+  @doc "The names in `text`'s `{name}` placeholders, in order, each once."
+  @spec value_names(String.t()) :: [String.t()]
+  def value_names(text) do
+    @placeholder |> Regex.scan(text, capture: :all_but_first) |> List.flatten() |> Enum.uniq()
   end
 
   defp badge_tone(_layout, nil), do: "neutral"

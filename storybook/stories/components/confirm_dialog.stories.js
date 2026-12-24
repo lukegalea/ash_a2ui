@@ -134,3 +134,41 @@ export const LongText = {
 };
 
 export const Narrow = {...gridStory(LONG, {width: 360}), play: LongText.play};
+
+// 3.106: a row action that asks in its row's own words (`ask`), drawn as a link. The row carries its question.
+const ASKING = {
+  label: "Send reminder now",
+  destructive: false,
+  style: "link",
+  ask: {path: "_ask_remind", confirmLabel: "Send reminder", cancelLabel: "Cancel"},
+  context: {action: "remind", recordId: {"@path": "id"}},
+};
+
+const askingData = {
+  rows: [
+    {
+      id: "r1",
+      title: "Tom Becker",
+      _ask_remind: {
+        title: "Send a reminder to Tom Becker now?",
+        body: "Tom Becker (ClearView Property Services) will get a reminder email now.",
+      },
+    },
+  ],
+};
+
+/** The question names the row; its button is a link; confirming sends the row's action. */
+export const AsksInTheRowsWords = {
+  ...gridStory(ASKING, {data: askingData}),
+  play: async ({canvasElement, args}) => {
+    const {dialog} = await openDialog(canvasElement);
+    await expect(textOf(dialog.renderRoot)).toContain("Send a reminder to Tom Becker now?");
+    await expect(dialog.destructive).toBe(false);
+    await expect(args.onAction).not.toHaveBeenCalled();
+    const confirm = [...dialog.renderRoot.querySelectorAll("button")].find(
+      (b) => b.textContent.trim() === "Send reminder",
+    );
+    await userEvent.click(confirm);
+    await waitFor(() => expect(args.onAction).toHaveBeenCalledTimes(1));
+  },
+};
