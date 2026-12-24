@@ -241,8 +241,9 @@ defmodule AshA2ui.ActionConfirmation do
   defp translate(l10n, text), do: AshA2ui.Label.translate(l10n, text)
 
   @doc false
-  # The names of `resource`'s public attributes, calculations and aggregates.
-  @spec public_fields(module) :: [atom]
+  # The names of `resource`'s public attributes, calculations and aggregates. A verifier
+  # passes the surface's own DSL state when the surface is the resource.
+  @spec public_fields(module | map) :: [atom]
   def public_fields(resource) do
     Enum.map(
       ResourceInfo.public_attributes(resource) ++
@@ -252,7 +253,7 @@ defmodule AshA2ui.ActionConfirmation do
   end
 
   # Whether `name` is a public attribute, calculation or aggregate of `resource`.
-  @spec field?(module, atom) :: boolean
+  @spec field?(module | map, atom) :: boolean
   def field?(resource, name) do
     match?(%{public?: true}, ResourceInfo.attribute(resource, name)) or
       match?(%{public?: true}, ResourceInfo.calculation(resource, name)) or
