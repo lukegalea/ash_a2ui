@@ -91,6 +91,7 @@ defmodule AshA2ui.Test.Domain do
     resource AshA2ui.Test.LeaseClaim
     resource AshA2ui.Test.ContestedLease
     resource AshA2ui.Test.Parcel
+    resource AshA2ui.Test.WrappedCrate
     resource AshA2ui.Test.ParcelBox
     resource AshA2ui.Test.ServiceVisit
     resource AshA2ui.Test.FilledAgreement
