@@ -23,6 +23,7 @@ msgstr ""
 #: test/support/dossier_lines_save_bar_ui.ex:1
 #: test/support/filled_agreement_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 msgid "%{count} to check"
 msgstr ""
 
@@ -161,11 +162,13 @@ msgstr ""
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_lines_save_bar_ui.ex:1
 #: test/support/finding_fields_ui.ex:1
+#: test/support/finding_fields_when_ui.ex:1
 #: test/support/links.ex:135
 #: test/support/links.ex:230
 #: test/support/links.ex:267
 #: test/support/links.ex:333
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 #: test/support/worlds.ex:368
 msgid "Amount"
@@ -1386,6 +1389,7 @@ msgstr ""
 #: test/support/dossier_review_ui.ex:1
 #: test/support/empty_reason.ex:54
 #: test/support/finding_fields_ui.ex:1
+#: test/support/finding_fields_when_ui.ex:1
 #: test/support/listing_edit_ui.ex:1
 #: test/support/marked_value.ex:235
 #: test/support/marked_value.ex:93
@@ -1396,6 +1400,7 @@ msgstr ""
 #: test/support/signed_value.ex:59
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 msgid "Facts"
 msgstr ""
@@ -1461,6 +1466,7 @@ msgid "Filling \"%{title}\"…"
 msgstr ""
 
 #: test/support/finding_fields_ui.ex:1
+#: test/support/finding_fields_when_ui.ex:1
 msgid "Finding"
 msgstr ""
 
@@ -2946,6 +2952,7 @@ msgid "Runs?"
 msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 msgid "Save and finish"
 msgstr ""
@@ -2955,10 +2962,12 @@ msgid "Save and finish?"
 msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 msgid "Save progress"
 msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 msgid "Save with %{count} values unchecked?"
 msgstr ""
 
@@ -2967,6 +2976,7 @@ msgid "Save with 1 value unchecked?"
 msgstr ""
 
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 msgid "Saved and finished."
 msgstr ""
 
@@ -3407,6 +3417,7 @@ msgstr ""
 
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 #: test/support/statement_term_edit_ui.ex:1
 msgid "Statement"
@@ -3745,6 +3756,7 @@ msgstr ""
 #: test/support/envelope.ex:186
 #: test/support/filled_draft_ui.ex:1
 #: test/support/finding_fields_ui.ex:1
+#: test/support/finding_fields_when_ui.ex:1
 #: test/support/grouped_bulk_tasks_ui.ex:1
 #: test/support/grouped_visits_ui.ex:1
 #: test/support/headed_visits_ui.ex:1
@@ -3781,6 +3793,7 @@ msgstr ""
 #: test/support/sort_only_ui.ex:1
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 #: test/support/statement_term_edit_ui.ex:1
 #: test/support/submission.ex:1
@@ -4139,6 +4152,7 @@ msgstr ""
 #: test/support/filled_agreement_ui.ex:1
 #: test/support/statement_draft_ui.ex:1
 #: test/support/statement_edit_ui.ex:1
+#: test/support/statement_filled_ui.ex:1
 #: test/support/statement_saved_message_ui.ex:1
 msgid "You have unsaved changes"
 msgstr ""

@@ -546,7 +546,7 @@ defmodule AshA2ui.Verifiers.VerifyFields do
             )
 
           true ->
-            nil
+            field_action_when_error(resource, field, module)
         end
 
       _other ->
@@ -554,6 +554,67 @@ defmodule AshA2ui.Verifiers.VerifyFields do
           "field_action names #{inspect(field.field_action)}, which is not an update action " <>
             "of #{inspect(resource)}"
         )
+    end
+  end
+
+  # 3.105: each `field_action_when` pair names a field of the record and an
+  # update action of it (taking the pairs item, on a pairs field); a switch
+  # turns one action only.
+  defp field_action_when_error(_resource, %AshA2ui.Field{field_action_when: []}, _module),
+    do: nil
+
+  defp field_action_when_error(resource, %AshA2ui.Field{name: name} = field, module) do
+    if AshA2ui.Switch.toggle?(field) do
+      {:error,
+       DslError.exception(
+         module: module,
+         path: [:a2ui, :field, name, :field_action_when],
+         message:
+           "field #{inspect(name)} is a :switch: turning it runs its field_action, so it " <>
+             "cannot choose another action per record (field_action_when)"
+       )}
+    else
+      Enum.find_value(
+        field.field_action_when,
+        &field_action_pair_error(resource, field, &1, module)
+      )
+    end
+  end
+
+  defp field_action_pair_error(resource, %AshA2ui.Field{name: name} = field, pair, module) do
+    message =
+      case pair do
+        {gate, action} when is_atom(gate) and is_atom(action) ->
+          field_action_pair_problem(resource, field, gate, action)
+
+        other ->
+          "expects `field: action` pairs, got #{inspect(other)}"
+      end
+
+    message &&
+      {:error,
+       DslError.exception(
+         module: module,
+         path: [:a2ui, :field, name, :field_action_when],
+         message: "field_action_when #{inspect([pair])} " <> message
+       )}
+  end
+
+  defp field_action_pair_problem(resource, field, gate, action) do
+    cond do
+      not MapSet.member?(known_field_names(resource), gate) ->
+        "names #{inspect(gate)}, which is not a public attribute, calculation or aggregate " <>
+          "of #{inspect(resource)}"
+
+      not match?(%{type: :update}, Info.action(resource, action)) ->
+        "names #{inspect(action)}, which is not an update action of #{inspect(resource)}"
+
+      field.pairs && not Enum.any?(Info.action(resource, action).arguments, &(&1.name == :item)) ->
+        "names #{inspect(action)}, which declares no :item argument, which receives the key " <>
+          "of the pairs item it runs for"
+
+      true ->
+        nil
     end
   end
 

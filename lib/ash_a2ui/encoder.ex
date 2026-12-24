@@ -3844,8 +3844,15 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("messageOne", confirm.message_one)
     |> maybe_put("thenLabel", confirm.then_action && confirm.then_label)
     |> maybe_put("then", if(confirm.then_action, do: true))
-    |> maybe_put("thenVisible", confirm.then_visible && to_string(confirm.then_visible))
+    |> maybe_put("thenVisible", then_visible(confirm))
   end
+
+  # 3.105: a confirm choosing its action per record names the record's
+  # computed offer, so a renderer reads it as a declared `then_visible`.
+  defp then_visible(%{then_action: action, then_action_when: [_ | _]}) when action != nil,
+    do: AshA2ui.SaveBar.then_offered_key()
+
+  defp then_visible(confirm), do: confirm.then_visible && to_string(confirm.then_visible)
 
   defp put_badge_bindings(display, %{name: field, badge_tones: tones, badge_help: help}, base) do
     display

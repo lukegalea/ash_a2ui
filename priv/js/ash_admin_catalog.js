@@ -724,7 +724,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.103.0";
+export const ADMIN_CATALOG_VERSION = "3.105.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no

@@ -2701,19 +2701,23 @@ defmodule AshA2ui.ActionHandler do
          {:ok, record_id} <- field_action_record_id(view, context),
          {:ok, record} <- field_action_record(view, target, field, record_id, env),
          {:ok, item} <- field_action_item(view, field, record, context),
-         {:ok, params} <- field_action_input(view, field, record, context) do
-      action = field.field_action
+         action = ResolvedView.field_action_for(field, record),
+         {:ok, params} <- field_action_input(view, field, action, record, context) do
+      # 3.105: the action chosen for this record (`field_action_when`); its
+      # own `action` entity, when declared, says what it refreshes and how
+      # its outcome reads, else the button's does.
+      setting = if Map.has_key?(view.actions, action), do: action, else: field.field_action
 
       env =
         env
         |> Map.put(:invoked, action)
-        |> Map.put(:setting, Map.get(view.actions, action))
+        |> Map.put(:setting, Map.get(view.actions, setting))
         |> Map.put(:shown_fields, [])
 
       params = put_item(params, item)
       result = update_record(record, action, params, env.ash_opts)
 
-      text = completed_text(view, action)
+      text = completed_text(view, setting)
       card = fn -> field_action_detail(view, target, record_id, env) end
 
       with {:ok, messages} <- after_write(result, env, text),
@@ -2724,7 +2728,7 @@ defmodule AshA2ui.ActionHandler do
   # Catalog 3.101: a switch runs its action with the value the person
   # turned it to (AshA2ui.Switch); any other field action with the field's
   # name alone.
-  defp field_action_input(view, field, record, context) do
+  defp field_action_input(view, field, action, record, context) do
     if AshA2ui.Switch.toggle?(field) do
       case AshA2ui.Switch.value(context) do
         {:ok, value} ->
@@ -2735,7 +2739,7 @@ defmodule AshA2ui.ActionHandler do
            [status(view, ~s(Malformed field_action: a switch's call carries no boolean "value".))]}
       end
     else
-      {:ok, field_action_params(record, field.field_action, field)}
+      {:ok, field_action_params(record, action, field)}
     end
   end
 
@@ -3227,23 +3231,30 @@ defmodule AshA2ui.ActionHandler do
     context = view.contexts[bar.context]
 
     loads =
-      if confirm.then_visible, do: then_loads(context.resource, confirm.then_visible), else: []
+      [confirm.then_visible | Keyword.keys(confirm.then_action_when || [])]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.flat_map(&then_loads(context.resource, &1))
+      |> Enum.uniq()
 
     unavailable = [status(view, unavailable_text(view, confirm.then_action))]
 
     case ContextRunner.fetch_selected(view, context, record_id, env.selected, ash_opts, loads) do
       {:ok, record} ->
-        if is_nil(confirm.then_visible) or Map.get(record, confirm.then_visible) == true,
-          do:
+        # 3.105: the action this record offers (`then_action_when`), or none.
+        case ResolvedView.then_action_for(confirm, record) do
+          nil ->
+            {:error, unavailable}
+
+          action ->
             {:ok,
              %{
                resource: context.resource,
                record_id: record_id,
-               action: confirm.then_action,
+               action: action,
                context: context,
                loads: loads
-             }},
-          else: {:error, unavailable}
+             }}
+        end
 
       :not_found ->
         {:error, unavailable}

@@ -896,9 +896,23 @@ end
   end
   ```
 
+- `field_action_when` (admin catalog 3.105) runs another update action on
+  some records, as `update_action_when` saves some records through another
+  action: `field_action_when filled_confirmable: :confirm_field` pairs a
+  boolean field of the record with an update action. On a record where a
+  pair's field is `true` (the first that is wins) the button is offered
+  whatever `field_action_visible` says, and choosing it runs that pair's
+  action, with the field's name as its `:field` (and a `pairs` item as its
+  `:item`) when it declares one, under its own validations and policies.
+  The button stays the one `field_action`'s `action` entity draws; the
+  chosen action's own `action` entity, when declared, gives what it
+  `refreshes` and the words of its outcome. Use it when one value is
+  reviewed by different writes on different records (a value an AI read
+  on some, one a template filled on others). Not on a `:switch`.
 - A `field_action` that is not an update action of the record of every
-  card or table drawing the field, or a `field_action_visible` that is not
-  a public field of that record, does not compile.
+  card or table drawing the field, a `field_action_visible` that is not
+  a public field of that record, or a `field_action_when` pair that names
+  no public field or no update action of it, does not compile.
 
 
 ## Editing a record in place (`editable` on a `:detail`, `save_bar`)
@@ -963,6 +977,16 @@ end
   sends `save_changes`; with a `confirm` and fields still waiting it asks
   first (Cancel / `save_label` / `then_label`). `then_when_clear` runs the
   `then_action` without asking once nothing waits.
+- `then_action_when` (admin catalog 3.105) runs another update action as
+  the `then` choice on some records: `then_action_when filled_open:
+  :finish_filled` pairs a boolean field of the bar's record with an update
+  action. On a record where a pair's field is `true` (the first that is
+  wins) the choice is offered whatever `then_visible` says and runs that
+  action, with no input, in the same transaction; elsewhere it is the
+  `then_action`, gated by `then_visible`. It needs a `then_action`. The
+  record carries `_then_offered`, whether the choice is offered there, and
+  the confirm names it as its `thenVisible`, so a renderer needs nothing
+  new.
 - `show_while_waiting` (admin catalog 3.14) keeps the bar up for the whole
   review: it also shows while fields under review wait, before anything
   changed, with `message_waiting`, the `status` tag and Save (Discard only

@@ -558,6 +558,26 @@ defmodule AshA2ui do
         it on. Without it the action is offered on every record.
         """
       ],
+      field_action_when: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        Records whose button runs another update action, as `field: action`
+        pairs (admin catalog 3.105, as an editable card's
+        `update_action_when`). On a record where `field` (a public boolean
+        attribute, calculation or aggregate) is `true`, the button is offered
+        whatever `field_action_visible` says, and choosing it runs `action`
+        instead of `field_action`; the first pair that holds wins. The button
+        is the same (`field_action`'s `action` entity gives its label and
+        icon); the chosen action's own `action` entity, when declared, gives
+        what it `refreshes` and the words of its outcome. `action` takes the
+        field's name as `:field` when it declares that argument, and a
+        `pairs` field's item as `:item`. The chosen action's policies and
+        validations decide, as for `field_action`. For records whose review
+        of a value is not the same write: a value an AI read on some, one a
+        template filled on others. Not on a `:switch`.
+        """
+      ],
       edit: [
         type: {:or, [:atom, {:list, :atom}]},
         doc: """
@@ -3553,6 +3573,20 @@ defmodule AshA2ui do
         A public attribute, calculation or aggregate of the bar's record
         saying whether `then_action` is offered on it: `true` offers it.
         Enforced on the server too. Without it it is always offered.
+        """
+      ],
+      then_action_when: [
+        type: :keyword_list,
+        default: [],
+        doc: """
+        Records on which the `then` choice runs another update action, as
+        `field: action` pairs (admin catalog 3.105, as an editable card's
+        `update_action_when`). On a record where `field` (a public boolean
+        attribute, calculation or aggregate of the bar's record) is `true`,
+        the choice is offered whatever `then_visible` says, and it runs
+        `action` instead of `then_action`, with no input, in the same
+        transaction; the first pair that holds wins. The choice's words stay
+        `then_label` and `then_saved_message`. Needs a `then_action`.
         """
       ],
       then_saved_message: [
