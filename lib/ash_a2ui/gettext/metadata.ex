@@ -98,6 +98,7 @@ defmodule AshA2ui.Gettext.Metadata do
       collect_mark_words(view)
       collect_value_words(view)
       collect_field_help(view)
+      collect_action_words(view)
       collect_form(view)
       collect_flow_progress(view.flow_progress, view.l10n)
       collect_step_bar(view.step_bar, view.l10n)
@@ -129,6 +130,20 @@ defmodule AshA2ui.Gettext.Metadata do
     for {_name, %{help: help}} <- Enum.sort(view.fields),
         is_binary(help),
         do: Label.translate(view.l10n, help)
+  end
+
+  # Catalog 3.106: an action's question and success message are filled per
+  # record, so no record-less render says them.
+  defp collect_action_words(view) do
+    for {_name, setting} <- Enum.sort(view.actions) do
+      for {_option, text} <- AshA2ui.ActionConfirmation.texts(setting),
+          do: AshA2ui.ActionConfirmation.fill(view.l10n, text, %{})
+
+      for %{} = confirmation <- [setting.confirmation],
+          text <- [confirmation.confirm_label, confirmation.cancel_label],
+          is_binary(text),
+          do: Label.translate(view.l10n, text)
+    end
   end
 
   # So are the names of the steps of an assurance, and the words of a matrix's signs.

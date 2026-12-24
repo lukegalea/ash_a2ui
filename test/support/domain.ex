@@ -60,6 +60,7 @@ defmodule AshA2ui.Test.Domain do
     resource AshA2ui.Test.Dossier
     resource AshA2ui.Test.DossierLine
     resource AshA2ui.Test.DossierNote
+    resource AshA2ui.Test.DossierApprover
     resource AshA2ui.Test.ExportContract
     resource AshA2ui.Test.ExportContractLine
     resource AshA2ui.Test.SecureClient

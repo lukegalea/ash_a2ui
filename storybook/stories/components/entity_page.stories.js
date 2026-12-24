@@ -189,6 +189,32 @@ export const SectionNav = {
   },
 };
 
+/** 3.106: a section whose components are all gated is left out while no gate is open, with its nav entry. */
+export const GatedSection = {
+  args: {
+    title: "Case 1042",
+    nav: {
+      label: "Sections",
+      items: [
+        {label: "Facts", anchor: "facts", target: "section_facts"},
+        {label: "Notes", anchor: "notes", target: "section_notes", gates: ["/detail/case/_record_shown"]},
+      ],
+    },
+    sectionGates: {section_notes: ["/detail/case/_record_shown"]},
+    children: ["section_facts", "section_notes"],
+  },
+  parameters: {children: [...facts, ...sections], data: {detail: {case: {...caseData}}}},
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const page = await find(surface, "ash-admin-entity-page");
+    const body = page.renderRoot.querySelector(".page-body");
+    await expect(textOf(body)).toContain("Annual review");
+    await expect(body.children.length).toBe(1);
+    const entry = await find(surface, "[data-a2ui-nav-item='1']");
+    await expect(entry.hidden).toBe(true);
+  },
+};
+
 /** The server refused something: the page shows its banner and the rest of the body stays. */
 export const Refused = {
   args: {title: "Case 1042", children: ["feedback", "facts_card"]},

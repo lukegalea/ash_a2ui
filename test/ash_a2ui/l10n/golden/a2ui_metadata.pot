@@ -35,6 +35,14 @@ msgstr ""
 msgid "%{count} values still wait."
 msgstr ""
 
+#: test/support/dossier_approvers_ui.ex:1
+msgid "%{name} (%{company}) will get a reminder email now."
+msgstr ""
+
+#: test/support/dossier_close_ui.ex:1
+msgid "%{name} is closed."
+msgstr ""
+
 #: test/support/agreement_document_ui.ex:401
 msgid "%{title} · Click any value to edit it"
 msgstr ""
@@ -270,6 +278,10 @@ msgstr ""
 
 #: test/support/bill_payee_edit_ui.ex:1
 msgid "Approver"
+msgstr ""
+
+#: test/support/dossier_approvers_ui.ex:1
+msgid "Approvers"
 msgstr ""
 
 #: test/support/host_word.ex:222
@@ -782,6 +794,7 @@ msgid "Clinic id"
 msgstr ""
 
 #: test/support/dossier_acts_ui.ex:1
+#: test/support/dossier_close_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
 #: test/support/dossier_step_bar_ui.ex:1
 #: test/support/host_word.ex:143
@@ -789,6 +802,10 @@ msgstr ""
 #: test/support/worlds.ex:436
 #: test/support/worlds.ex:695
 msgid "Close"
+msgstr ""
+
+#: test/support/dossier_close_ui.ex:1
+msgid "Close %{name}?"
 msgstr ""
 
 #: test/support/dossier_step_bar_ui.ex:1
@@ -805,6 +822,11 @@ msgstr ""
 #: test/support/ticket_tabs_ui.ex:338
 #: test/support/ticket_tabs_ui.ex:43
 #: test/support/ticket_tabs_ui.ex:77
+msgid "Closed"
+msgstr ""
+
+#: test/support/dossier_close_ui.ex:1
+msgctxt "one_of:state"
 msgid "Closed"
 msgstr ""
 
@@ -1055,6 +1077,10 @@ msgstr ""
 msgid "Decline the request"
 msgstr ""
 
+#: test/support/dossier_approvers_ui.ex:1
+msgid "Declined"
+msgstr ""
+
 #: test/support/leave_desk_ui.ex:1
 #: test/support/leave_request_page_ui.ex:1
 #: test/support/leave_requests_ui.ex:1
@@ -1063,6 +1089,7 @@ msgctxt "one_of:state"
 msgid "Declined"
 msgstr ""
 
+#: test/support/dossier_approvers_ui.ex:1
 #: test/support/referral.ex:1
 msgctxt "one_of:status"
 msgid "Declined"
@@ -1193,6 +1220,8 @@ msgstr ""
 
 #: test/support/dossier_acts_ui.ex:1
 #: test/support/dossier_ai_alert_ui.ex:1
+#: test/support/dossier_approvers_ui.ex:1
+#: test/support/dossier_close_ui.ex:1
 #: test/support/dossier_described_by_page_ui.ex:1
 #: test/support/dossier_described_page_ui.ex:1
 #: test/support/dossier_described_ui.ex:1
@@ -1411,6 +1440,7 @@ msgstr ""
 #: test/support/bill_payee_edit_ui.ex:1
 #: test/support/contested_lease.ex:149
 #: test/support/dossier_acts_ui.ex:1
+#: test/support/dossier_approvers_ui.ex:1
 #: test/support/dossier_described_page_ui.ex:1
 #: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
@@ -1706,6 +1736,10 @@ msgstr ""
 msgid "Items arrive on Monday."
 msgstr ""
 
+#: test/support/dossier_close_ui.ex:1
+msgid "Its owner, %{owner}, can open it again."
+msgstr ""
+
 #: test/support/parcel.ex:297
 msgid "Its page"
 msgstr ""
@@ -1759,6 +1793,10 @@ msgstr ""
 
 #: test/support/stock.ex:129
 msgid "Late"
+msgstr ""
+
+#: test/support/dossier_approvers_ui.ex:1
+msgid "Lead approver"
 msgstr ""
 
 #: test/support/contested_lease.ex:149
@@ -2009,6 +2047,8 @@ msgstr ""
 #: test/support/contested_lease.ex:149
 #: test/support/diff.ex:98
 #: test/support/dossier_acts_ui.ex:1
+#: test/support/dossier_approvers_ui.ex:1
+#: test/support/dossier_close_ui.ex:1
 #: test/support/dossier_described_by_page_ui.ex:1
 #: test/support/dossier_described_ui.ex:1
 #: test/support/dossier_flow_top_bar_ui.ex:1
@@ -2169,6 +2209,10 @@ msgstr ""
 msgid "Not booked yet"
 msgstr ""
 
+#: test/support/dossier_approvers_ui.ex:1
+msgid "Not decided yet"
+msgstr ""
+
 #: test/support/adoption.ex:243
 #: test/support/adoption.ex:356
 #: test/support/bulletin.ex:100
@@ -2277,6 +2321,7 @@ msgstr ""
 
 #: test/support/desk.ex:135
 #: test/support/desk.ex:209
+#: test/support/dossier_close_ui.ex:1
 #: test/support/stock.ex:129
 #: test/support/stock.ex:173
 #: test/support/stock.ex:99
@@ -2856,6 +2901,10 @@ msgstr ""
 msgid "Remind every 3 days"
 msgstr ""
 
+#: test/support/dossier_approvers_ui.ex:1
+msgid "Reminder sent to %{display_name}."
+msgstr ""
+
 #: test/support/envelope.ex:107
 msgid "Reminders"
 msgstr ""
@@ -2895,6 +2944,7 @@ msgid "Rent"
 msgstr ""
 
 #: test/support/dossier_acts_ui.ex:1
+#: test/support/dossier_close_ui.ex:1
 #: test/support/manifest_task.ex:1
 msgid "Reopen"
 msgstr ""
@@ -3091,6 +3141,7 @@ msgstr ""
 msgid "Search contracts or vendors"
 msgstr ""
 
+#: test/support/dossier_approvers_ui.ex:1
 #: test/support/dossier_lines_review_ui.ex:1
 #: test/support/dossier_notes_review_ui.ex:1
 #: test/support/dossier_page_ui.ex:1
@@ -3215,6 +3266,10 @@ msgstr ""
 msgid "Send"
 msgstr ""
 
+#: test/support/dossier_approvers_ui.ex:1
+msgid "Send a reminder to %{display_name} now?"
+msgstr ""
+
 #: test/support/leave_desk_ui.ex:1
 msgid "Send back"
 msgstr ""
@@ -3230,6 +3285,10 @@ msgstr ""
 
 #: test/support/sending.ex:89
 msgid "Send for signature?"
+msgstr ""
+
+#: test/support/dossier_approvers_ui.ex:1
+msgid "Send reminder"
 msgstr ""
 
 #: test/support/sending.ex:89
@@ -3311,8 +3370,22 @@ msgstr ""
 msgid "Show referral"
 msgstr ""
 
+#: test/support/dossier_approvers_ui.ex:1
 #: test/support/host_words.ex:1
 msgid "Signed"
+msgstr ""
+
+#: test/support/dossier_approvers_ui.ex:1
+msgctxt "one_of:status"
+msgid "Signed"
+msgstr ""
+
+#: test/support/dossier_approvers_ui.ex:1
+msgid "Signed by {who}"
+msgstr ""
+
+#: test/support/dossier_approvers_ui.ex:1
+msgid "Signed by {who} on {when}"
 msgstr ""
 
 #: test/support/signed_value.ex:59
@@ -3433,6 +3506,7 @@ msgstr ""
 #: test/support/desk.ex:135
 #: test/support/desk.ex:209
 #: test/support/dossier_acts_ui.ex:1
+#: test/support/dossier_close_ui.ex:1
 #: test/support/dossier_review_ui.ex:1
 #: test/support/host_word.ex:143
 #: test/support/inspect_surface_ui.ex:1
@@ -3500,6 +3574,7 @@ msgstr ""
 #: test/support/column_task.ex:1
 #: test/support/diagram_flow.ex:114
 #: test/support/document_visits_ui.ex:1
+#: test/support/dossier_approvers_ui.ex:1
 #: test/support/export_contract.ex:103
 #: test/support/export_contract.ex:164
 #: test/support/grouped_bulk_tasks_ui.ex:1
@@ -4062,6 +4137,10 @@ msgstr ""
 msgid "Visits in flight"
 msgstr ""
 
+#: test/support/dossier_approvers_ui.ex:1
+msgid "Waiting"
+msgstr ""
+
 #: test/support/leave_desk_ui.ex:1
 #: test/support/leave_request_page_ui.ex:1
 #: test/support/leave_requests_ui.ex:1
@@ -4071,6 +4150,7 @@ msgid "Waiting"
 msgstr ""
 
 #: test/support/diagram_flow.ex:114
+#: test/support/dossier_approvers_ui.ex:1
 msgctxt "one_of:status"
 msgid "Waiting"
 msgstr ""
@@ -4100,6 +4180,7 @@ msgid "What?"
 msgstr ""
 
 #: test/support/desk.ex:180
+#: test/support/dossier_approvers_ui.ex:1
 msgid "When"
 msgstr ""
 

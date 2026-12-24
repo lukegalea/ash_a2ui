@@ -10,6 +10,11 @@ defmodule AshA2ui.FormSubmit.Confirm do
   renderer fills it with the field's value as it stands
   (`"%{vendor_signer_name} and %{pmc_signer_name} will each get an
   email."`). See `AshA2ui.FormSubmit`.
+
+  An `action`'s `confirmation` (admin catalog 3.106) is the same question
+  before a row action or a field action's button runs: there `%{field}`
+  names a field of the record the action runs on, filled in by the server
+  for each record (`AshA2ui.ActionConfirmation`).
   """
 
   defstruct [:title, :body, :confirm_label, :cancel_label, __spark_metadata__: nil]

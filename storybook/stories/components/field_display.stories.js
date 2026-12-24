@@ -243,3 +243,40 @@ export const SwitchNotOffered = {
   args: Switch.args,
   parameters: {data: {detail: {contract: {id: "c1", remind: false, _switch_remind: false}}, context: {}}},
 };
+
+/** 3.106: a field action drawn as a link under the value, asking first in the card's record's words. */
+export const LinkThatAsks = {
+  args: {
+    label: "Next reminder",
+    value: at("/detail/request/next"),
+    action: {
+      label: "Send reminder now",
+      action: "field_action",
+      style: "link",
+      ask: {path: "/detail/request/_ask_remind", confirmLabel: "Send reminder", cancelLabel: "Cancel"},
+      context: {component: "request", field: "next", recordId: at("/detail/request/id"), contexts: at("/context")},
+    },
+    actionVisible: at("/detail/request/_action_next"),
+  },
+  parameters: {
+    data: {
+      detail: {
+        request: {
+          id: "q1",
+          next: "Oct 19",
+          _action_next: true,
+          _ask_remind: {title: "Send a reminder to Tom Becker now?", body: "He will get a reminder email now."},
+        },
+      },
+      context: {},
+    },
+  },
+  play: async ({canvasElement, args}) => {
+    const link = await find(canvasElement, "[data-a2ui-action='field_action'][data-style='link'] button");
+    await userEvent.click(link);
+    const dialog = await find(canvasElement, "ash-admin-confirm-dialog");
+    await dialog.updateComplete;
+    await expect(textOf(dialog.renderRoot)).toContain("Send a reminder to Tom Becker now?");
+    await expect(args.onAction).not.toHaveBeenCalled();
+  },
+};

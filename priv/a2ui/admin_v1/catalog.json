@@ -8,8 +8,9 @@
   "metadata": {
     "extensions": {
       "ash_a2ui": {
-        "version": "3.105.0",
+        "version": "3.106.0",
         "changelog": {
+          "3.106.0": "Additive: a row's or a card's action that asks first, naming its record, and is drawn as a link; a badge tooltip with the row's values; a card, a section and its nav entry that follow their record. A dataGrid rowActions entry, a column's action and pairAction, and fieldDisplay's action gain ask ({path, confirmLabel, cancelLabel}: the confirm dialog opens with the words the record carries at path, {title, body?}, filled by the server from that record, and its confirm sends the envelope for the record asked about) and style (link: a text link, a field action's on its own line under the value). entityPage gains sectionGates (per section wrapper, the gate paths of its components; the section is drawn while any holds a non-empty list) and its nav items gain gates (the entry follows its section). Server-side only: a badge's help may hold the row's values (badge_help_values), a detail card declaring hide_when_empty sits in a zero-or-one List over /detail/<context>/_record_shown, and a row or field action's success message may name its record. Each is sent only when declared, so every other payload is unchanged. A renderer that ignores ask runs the action at once, as the basic catalog does; one that ignores style draws a button; one that ignores sectionGates and gates keeps the section's heading and its entry. The catalogId is unchanged.",
           "3.105.0": "Additive, server-side: a field's button and a save bar confirm's then choice may run another update action per record (field_action_when, then_action_when: field: action pairs, as an editable card's update_action_when). A fieldDisplay's and a dataGrid column's action and actionVisible are unchanged: the record's _action_<field> is true when a pair holds there, and the server runs the action the record chooses. A confirm that chooses per record names the record's computed _then_offered as its thenVisible, a field of the record the bar binds like any other, so a renderer reads it as it reads a declared then_visible. Renderers need no change. 3.104.0 is claimed by an unmerged change; this one skips that number. The catalogId is unchanged.",
           "3.103.0": "Additive: a form's inputs start with a value, and a form may mark a field required. TextField gains required (a boolean, admin only, sent only for a field or argument declared required true): the renderer marks its label and sets aria-required, and with submit_while_empty false the actionBar's required paths include it, so the submit is held while it is empty though the action takes it optional. Server-side: /form starts with each field's start value (default_from, a field of the record an edit form edits; a declared default; or the action's own default when it is a value), so a switch shows what an untouched submit sends; and a form may name any argument of its actions (the verifier let only file arguments through). 3.102.0 is taken by an unmerged change (header_action disabled with a reason); this one skips that number. The catalogId is unchanged.",
           "3.102.0": "Additive: a column's detail gains valuePath, a row value put as it is in place of {value} in its text (as a caption's text takes its value), so a line can say \"1 of 2 approved\". A page header's link and a pinned act's link (href) may carry a refusal, for the action the link leads to (leads_to), and a visible key the server computes as for a button that runs that action (_header_action_<name>, _pinned_act_<name>): while the action's rule gives a reason the link is drawn as a button that is not available, with the reasons, and is not followed. Every other payload is unchanged. Theme tokens --ash-admin-refused-tip-ground, -tip-ink, -tip-edge, -tip-shadow and -tip-label draw the reasons as a theme's tooltips.",
@@ -338,6 +339,7 @@
           },
           "description": "Optional (3.5): per lead id, the data-model path of a boolean; that lead component is drawn only while it is true."
         },
+        "sectionGates": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "3.106, optional: per body child (a section wrapper whose components all declare hide_when_empty), the data-model paths of their gates, each a list that is non-empty while its component is shown (a table's _rows_visible, a card's /detail/<context>/_record_shown). The child is drawn while any is non-empty, and left out, heading included, while none is. Static: the page reads the paths itself."},
         "nav": {
           "type": "object",
           "description": "Optional (3.5): a sticky section nav beside the children: {label, id?, items: [{label, anchor, target, id?}]}. target is the id of the section a choice scrolls to the line the nav starts on (outlined for three seconds); anchor its #anchor, which a link anywhere on the page or the address on arrival also goes to, once the section is drawn. The entry of the section in view is marked selected.",
@@ -364,7 +366,8 @@
                   },
                   "id": {
                     "type": "string"
-                  }
+                  },
+                  "gates": {"type": "array", "items": {"type": "string"}, "description": "3.106, optional: the data-model paths of the gates of the entry's section (each a list, non-empty while open). The entry is shown while any is open, and left out with its section while none is."}
                 },
                 "required": [
                   "label",
@@ -562,7 +565,9 @@
                     "type": "string",
                     "enum": ["danger"],
                     "description": "Optional (3.59): danger draws the button as one that refuses, removes or stops. It asks for nothing."
-                  }
+                  },
+                  "ask": {"type": "object", "properties": {"path": {"type": "string"}, "confirmLabel": {"type": "string"}, "cancelLabel": {"type": "string"}}, "required": ["path", "confirmLabel", "cancelLabel"], "additionalProperties": false, "description": "3.106, optional: the question the button asks before it runs, in the host's words naming its row: path is where the row carries it (row-relative, _ask_<action>: {title, body?}, filled by the server from the row), confirmLabel and cancelLabel the dialog's choices (translated). Pressing the button opens the confirm dialog with those words; confirm sends the envelope for the row it was asked about, and cancel, Escape and the backdrop send nothing. A row that carries no words is asked with the entry's label. Present only for an action declaring a confirmation."},
+                  "style": {"type": "string", "enum": ["link"], "description": "3.106, optional: link draws the button as a text link (its label in the link colour, no frame and no icon); a field action's link sits on its own line under the value. It runs as the button does."}
                 },
                 "required": [
                   "label",
@@ -919,7 +924,9 @@
                     "type": "string",
                     "enum": ["danger"],
                     "description": "Optional (3.59): danger draws the button as one that refuses, removes or stops. It asks for nothing."
-                  }
+                  },
+                  "ask": {"type": "object", "properties": {"path": {"type": "string"}, "confirmLabel": {"type": "string"}, "cancelLabel": {"type": "string"}}, "required": ["path", "confirmLabel", "cancelLabel"], "additionalProperties": false, "description": "3.106, optional: the question the button asks before it runs, in the host's words naming its row: path is where the row carries it (row-relative, _ask_<action>: {title, body?}, filled by the server from the row), confirmLabel and cancelLabel the dialog's choices (translated). Pressing the button opens the confirm dialog with those words; confirm sends the envelope for the row it was asked about, and cancel, Escape and the backdrop send nothing. A row that carries no words is asked with the entry's label. Present only for an action declaring a confirmation."},
+                  "style": {"type": "string", "enum": ["link"], "description": "3.106, optional: link draws the button as a text link (its label in the link colour, no frame and no icon); a field action's link sits on its own line under the value. It runs as the button does."}
                 },
                 "required": [
                   "label",
@@ -1083,6 +1090,8 @@
                 "enum": ["danger"],
                 "description": "Optional (3.59): danger draws the entry's button, and its prompt's Confirm, as ones that refuse, remove or stop. It asks for nothing: destructive is what asks, through the ConfirmDialog."
               },
+              "ask": {"type": "object", "properties": {"path": {"type": "string"}, "confirmLabel": {"type": "string"}, "cancelLabel": {"type": "string"}}, "required": ["path", "confirmLabel", "cancelLabel"], "additionalProperties": false, "description": "3.106, optional: the question the button asks before it runs, in the host's words naming its row: path is where the row carries it (row-relative, _ask_<action>: {title, body?}, filled by the server from the row), confirmLabel and cancelLabel the dialog's choices (translated). Pressing the button opens the confirm dialog with those words; confirm sends the envelope for the row it was asked about, and cancel, Escape and the backdrop send nothing. A row that carries no words is asked with the entry's label. Present only for an action declaring a confirmation."},
+              "style": {"type": "string", "enum": ["link"], "description": "3.106, optional: link draws the button as a text link (its label in the link colour, no frame and no icon); a field action's link sits on its own line under the value. It runs as the button does."},
               "confirmTitle": {
                 "type": "string",
                 "description": "Optional (3.13): the ConfirmDialog heading of a destructive entry, translated. Absent, the renderer heads the dialog with the entry's label."
@@ -1627,7 +1636,9 @@
               "type": "string",
               "enum": ["danger"],
               "description": "Optional (3.59): danger draws the button as one that refuses, removes or stops. It asks for nothing."
-            }
+            },
+            "ask": {"type": "object", "properties": {"path": {"type": "string"}, "confirmLabel": {"type": "string"}, "cancelLabel": {"type": "string"}}, "required": ["path", "confirmLabel", "cancelLabel"], "additionalProperties": false, "description": "3.106, optional: the question the button asks before it runs, in the host's words naming the card's record: path is the data-model path of its words (/detail/<context>/_ask_<action>: {title, body?}, filled by the server from the record), confirmLabel and cancelLabel the dialog's choices (translated). Confirm sends the envelope; cancel, Escape and the backdrop send nothing. Present only for an action declaring a confirmation."},
+            "style": {"type": "string", "enum": ["link"], "description": "3.106, optional: link draws the button as a text link (its label in the link colour, no frame and no icon); a field action's link sits on its own line under the value. It runs as the button does."}
           },
           "required": [
             "label",

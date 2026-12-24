@@ -263,6 +263,41 @@ end
   actions, or on none; the compiler refuses one of two.
 - The save bar, inline edits and a click on a row have no tone.
 
+## Asking first in the record's words, a success message, a link (catalog 3.106)
+
+```elixir
+action :send_reminder do
+  label "Send reminder now"
+  style :link                                   # a text link, not a button
+  success_message "Reminder sent to %{display_name}."
+
+  confirmation do
+    title "Send a reminder to %{display_name} now?"
+    body "%{display_name} (%{company_name}) will get an email now."
+    confirm_label "Send reminder"               # default: the action's label
+  end
+end
+```
+
+- For an action run on one record: a `row_actions` entry, or a column's or a
+  card's `field_action` (a related table has no row actions: use a column's
+  `field_action`). The compiler refuses them on an action nothing runs that way,
+  and on a table drawn as a board, calendar, timeline, matrix, with `sections`
+  or `editable`, whose row buttons do not ask.
+- `%{field}` is any public attribute, calculation or aggregate of the record,
+  loaded with the rows. The server fills the words per record (`_ask_<action>`
+  on the row, `/detail/<context>/_ask_<action>` on a card); a missing value is
+  put in as nothing. The words are translated as metadata, placeholders kept.
+- The admin grid and card open the confirm dialog (not red; `confirm
+  :destructive` is still the one for harm). Confirm runs it; cancel sends
+  nothing. The basic catalog runs it at once.
+- `success_message` replaces "<label>: done." in the surface's feedback,
+  filled from the record as read before the action ran. A failure keeps the
+  failure's words.
+- Not with `prompt_fields`, `effects` or `optimistic`: they have their own step.
+- `style :link` reaches a host's `renderActionButton` as `tone: "link"`; map it
+  to the host's link variant.
+
 ## Prompts and conditional visibility on `action` entities
 
 ```elixir
