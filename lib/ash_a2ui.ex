@@ -2636,6 +2636,13 @@ defmodule AshA2ui do
       end
       """,
       """
+      column :status do
+        detail :status
+        detail_value :signed_summary
+        detail_text sent: "{value} signed"
+      end
+      """,
+      """
       column :title do
         tag :status
         tag_labels awarded: "Awarded", open: "Open", closed: "Closed"
@@ -2752,13 +2759,24 @@ defmodule AshA2ui do
         `{date}` in the detail text, formatted in the reader's locale.
         """
       ],
+      detail_value: [
+        type: :atom,
+        doc: """
+        A table field whose value the renderer puts, as it is, in place of
+        `{value}` in the detail text, as `caption_text` does with its
+        caption (admin catalog 3.102), e.g. `detail_value :signed_summary`
+        with `detail_text sent: "{value} signed"`. The column's detail
+        carries `"valuePath"`. Needs a `{value}` in a `detail_text` entry.
+        """
+      ],
       detail_text: [
         type: :keyword_list,
         default: [],
         doc: """
         The detail text per `detail` value, e.g.
         `detail_text overdue: "Overdue since {date}"`. A value without an
-        entry gets no detail line.
+        entry gets no detail line. `{date}` is filled from `detail_date` and
+        `{value}` from `detail_value`, which a `{value}` needs.
         """
       ],
       detail_icon_names: [
@@ -4481,6 +4499,13 @@ defmodule AshA2ui do
     on the server when chosen (the `page_action` handler action). When that
     action's `action` entity declares `prompt_fields`, the button asks for
     them first, in the prompt a row action opens (admin catalog 3.91).
+
+    A button that `run`s an action whose rule says something against it now
+    (`AshA2ui.Refusal`) stays in its place, drawn as not available with the
+    rule's reasons as its tooltip, and pressing it only shows them. A link
+    that `leads_to` an action, such as one to the page where it is filled in
+    and sent, is offered and refused as a button that runs it would be
+    (admin catalog 3.102).
     """,
     examples: [
       """
@@ -4494,6 +4519,13 @@ defmodule AshA2ui do
       header_action :invoice do
         label "Open invoice"
         href :invoice_url
+      end
+      """,
+      """
+      header_action :send do
+        href :send_url
+        leads_to :send_for_approval
+        variant :primary
       end
       """
     ],
@@ -4535,6 +4567,25 @@ defmodule AshA2ui do
       href: [
         type: :atom,
         doc: "A field of the record holding the link's address."
+      ],
+      leads_to: [
+        type: :atom,
+        doc: """
+        The action of the record that the link's address is the place of: an
+        update action, or a generic action that takes the record's id as
+        `record_id`, as for `run` (admin catalog 3.102). The link is then
+        offered as a button that runs it would be: while `visible` holds, the
+        `visible_when` of its `action` entity holds on the record and
+        `Ash.can?/3` says the person may run it. While the action's
+        `AshA2ui.Refusal` rule gives a reason, the link is drawn as not
+        available with the reasons as its tooltip (without an address too),
+        and is not followed. Only an update action has such a rule: a link
+        to a generic action is offered by its conditions and policies and
+        never drawn as refused. Its words and tone default to the action's,
+        as for `run`. Following the link runs nothing: where the page at its
+        address runs the action, the rule refuses it there with the same
+        reasons. With `href` only.
+        """
       ],
       visible: [
         type: :atom,

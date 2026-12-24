@@ -745,6 +745,13 @@ on the server when chosen (the `page_action` handler action). When that
 action's `action` entity declares `prompt_fields`, the button asks for
 them first, in the prompt a row action opens (admin catalog 3.91).
 
+A button that `run`s an action whose rule says something against it now
+(`AshA2ui.Refusal`) stays in its place, drawn as not available with the
+rule's reasons as its tooltip, and pressing it only shows them. A link
+that `leads_to` an action, such as one to the page where it is filled in
+and sent, is offered and refused as a button that runs it would be
+(admin catalog 3.102).
+
 
 
 
@@ -766,6 +773,15 @@ end
 
 ```
 
+```
+header_action :send do
+  href :send_url
+  leads_to :send_for_approval
+  variant :primary
+end
+
+```
+
 
 
 ### Arguments
@@ -781,6 +797,7 @@ end
 | [`run`](#a2ui-page_header-header_action-run){: #a2ui-page_header-header_action-run } | `atom` |  | An update action of the header's context record, or a generic action of its resource that takes the record's id as `record_id`, run with no input other than its `inputs`, and the values of its prompt when its `action` entity declares `prompt_fields`. |
 | [`inputs`](#a2ui-page_header-header_action-inputs){: #a2ui-page_header-header_action-inputs } | `keyword` | `[]` | Arguments of the `run` action, each from a public field of the record as the page shows it: `inputs digest: :shown_digest`. The value is the one the person saw when they pressed the button, not the record's value when the action runs, so an action can refuse a record that has changed since it was shown. A value the client does not send is not sent to the action. With a prompt, they are read when the button opens it, and a value of the prompt never replaces one. With `run` only. |
 | [`href`](#a2ui-page_header-header_action-href){: #a2ui-page_header-header_action-href } | `atom` |  | A field of the record holding the link's address. |
+| [`leads_to`](#a2ui-page_header-header_action-leads_to){: #a2ui-page_header-header_action-leads_to } | `atom` |  | The action of the record that the link's address is the place of: an update action, or a generic action that takes the record's id as `record_id`, as for `run` (admin catalog 3.102). The link is then offered as a button that runs it would be: while `visible` holds, the `visible_when` of its `action` entity holds on the record and `Ash.can?/3` says the person may run it. While the action's `AshA2ui.Refusal` rule gives a reason, the link is drawn as not available with the reasons as its tooltip (without an address too), and is not followed. Only an update action has such a rule: a link to a generic action is offered by its conditions and policies and never drawn as refused. Its words and tone default to the action's, as for `run`. Following the link runs nothing: where the page at its address runs the action, the rule refuses it there with the same reasons. With `href` only. |
 | [`visible`](#a2ui-page_header-header_action-visible){: #a2ui-page_header-header_action-visible } | `atom` |  | A boolean field of the record: the button is offered only while it is `true`. Without it, a link shows while it has an address and an action while the person may run it. |
 | [`variant`](#a2ui-page_header-header_action-variant){: #a2ui-page_header-header_action-variant } | `:primary \| :secondary \| :quiet` | `:secondary` | The button's emphasis. |
 | [`tone`](#a2ui-page_header-header_action-tone){: #a2ui-page_header-header_action-tone } | `:danger` |  | `:danger` draws the button as one that refuses, removes or stops (an `action`'s `tone`, admin catalog 3.59). A button that `run`s an action takes the tone its `action` entity declares. |
@@ -883,6 +900,7 @@ end
 | [`run`](#a2ui-pinned_acts-act-run){: #a2ui-pinned_acts-act-run } | `atom` |  | An update action of the header's context record, or a generic action of its resource that takes the record's id as `record_id`, run with no input other than its `inputs`, and the values of its prompt when its `action` entity declares `prompt_fields`. |
 | [`inputs`](#a2ui-pinned_acts-act-inputs){: #a2ui-pinned_acts-act-inputs } | `keyword` | `[]` | Arguments of the `run` action, each from a public field of the record as the page shows it: `inputs digest: :shown_digest`. The value is the one the person saw when they pressed the button, not the record's value when the action runs, so an action can refuse a record that has changed since it was shown. A value the client does not send is not sent to the action. With a prompt, they are read when the button opens it, and a value of the prompt never replaces one. With `run` only. |
 | [`href`](#a2ui-pinned_acts-act-href){: #a2ui-pinned_acts-act-href } | `atom` |  | A field of the record holding the link's address. |
+| [`leads_to`](#a2ui-pinned_acts-act-leads_to){: #a2ui-pinned_acts-act-leads_to } | `atom` |  | The action of the record that the link's address is the place of: an update action, or a generic action that takes the record's id as `record_id`, as for `run` (admin catalog 3.102). The link is then offered as a button that runs it would be: while `visible` holds, the `visible_when` of its `action` entity holds on the record and `Ash.can?/3` says the person may run it. While the action's `AshA2ui.Refusal` rule gives a reason, the link is drawn as not available with the reasons as its tooltip (without an address too), and is not followed. Only an update action has such a rule: a link to a generic action is offered by its conditions and policies and never drawn as refused. Its words and tone default to the action's, as for `run`. Following the link runs nothing: where the page at its address runs the action, the rule refuses it there with the same reasons. With `href` only. |
 | [`visible`](#a2ui-pinned_acts-act-visible){: #a2ui-pinned_acts-act-visible } | `atom` |  | A boolean field of the record: the button is offered only while it is `true`. Without it, a link shows while it has an address and an action while the person may run it. |
 | [`variant`](#a2ui-pinned_acts-act-variant){: #a2ui-pinned_acts-act-variant } | `:primary \| :secondary \| :quiet` | `:secondary` | The button's emphasis. |
 | [`tone`](#a2ui-pinned_acts-act-tone){: #a2ui-pinned_acts-act-tone } | `:danger` |  | `:danger` draws the button as one that refuses, removes or stops (an `action`'s `tone`, admin catalog 3.59). A button that `run`s an action takes the tone its `action` entity declares. |
@@ -2820,6 +2838,15 @@ end
 ```
 
 ```
+column :status do
+  detail :status
+  detail_value :signed_summary
+  detail_text sent: "{value} signed"
+end
+
+```
+
+```
 column :title do
   tag :status
   tag_labels awarded: "Awarded", open: "Open", closed: "Closed"
@@ -2859,7 +2886,8 @@ end
 | [`more`](#a2ui-component-column-more){: #a2ui-component-column-more } | `atom` |  | A table field holding how many values the cell's field has (a `count` aggregate beside a `first` one): when it is 2 or more the grid adds a "+N more" tag, N being the count minus one. Rows carry the tag's text, translated and pluralized, at `_more_text_<column>` (the binding's `textPath`). |
 | [`detail`](#a2ui-component-column-detail){: #a2ui-component-column-detail } | `atom` |  | A table field whose value picks a detail line drawn under the value (`detail_text`). Rows carry the text at the reserved `_detail_<column>` key (`""` when the value has none). |
 | [`detail_date`](#a2ui-component-column-detail_date){: #a2ui-component-column-detail_date } | `atom` |  | A table field holding the date the renderer puts in place of `{date}` in the detail text, formatted in the reader's locale. |
-| [`detail_text`](#a2ui-component-column-detail_text){: #a2ui-component-column-detail_text } | `keyword` | `[]` | The detail text per `detail` value, e.g. `detail_text overdue: "Overdue since {date}"`. A value without an entry gets no detail line. |
+| [`detail_value`](#a2ui-component-column-detail_value){: #a2ui-component-column-detail_value } | `atom` |  | A table field whose value the renderer puts, as it is, in place of `{value}` in the detail text, as `caption_text` does with its caption (admin catalog 3.102), e.g. `detail_value :signed_summary` with `detail_text sent: "{value} signed"`. The column's detail carries `"valuePath"`. Needs a `{value}` in a `detail_text` entry. |
+| [`detail_text`](#a2ui-component-column-detail_text){: #a2ui-component-column-detail_text } | `keyword` | `[]` | The detail text per `detail` value, e.g. `detail_text overdue: "Overdue since {date}"`. A value without an entry gets no detail line. `{date}` is filled from `detail_date` and `{value}` from `detail_value`, which a `{value}` needs. |
 | [`detail_icon_names`](#a2ui-component-column-detail_icon_names){: #a2ui-component-column-detail_icon_names } | `keyword` | `[]` | The icon drawn before the detail line, per `detail` value, from `AshA2ui.Column.icons/0`. Decorative (the text says the same). Rows carry it at `_detail_icon_<column>`. |
 | [`detail_icon_tones`](#a2ui-component-column-detail_icon_tones){: #a2ui-component-column-detail_icon_tones } | `keyword` | `[]` | The tone of that icon per `detail` value, from the badge tone vocabulary. Unmatched values are `:neutral`. |
 | [`detail_help`](#a2ui-component-column-detail_help){: #a2ui-component-column-detail_help } | `atom` |  | A table field whose value explains the detail line, drawn as an info mark with a tooltip after it. Rows carry the text at the reserved `_detail_help_<column>` key (`""` when there is none). |

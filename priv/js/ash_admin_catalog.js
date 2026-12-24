@@ -210,7 +210,10 @@ import {definePresetTabsElement} from "./ash_admin_preset_tabs.js";
 // 3.78: the keys of acts, and the sheet that lists them.
 import {defineShortcutSheetElement, keyHolders, keyOf, press, shownKey} from "./ash_admin_keys.js";
 // 3.74: why an act cannot be done now.
-import {refusals} from "./ash_admin_refusal.js";
+import {readRefusal, refusals} from "./ash_admin_refusal.js";
+
+/** 3.102: a link that leads to an act which something speaks against now. */
+const refusedLink = (act) => !act.entry && act.refusal != null && readRefusal(act.refusal, act.record) !== null;
 // 3.75: what an act will do, before it is confirmed.
 import {createAsk} from "./ash_admin_effects.js";
 // 1.2 and 3.91: the prompt dialog of an action that declares prompt_fields.
@@ -724,7 +727,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.101.0";
+export const ADMIN_CATALOG_VERSION = "3.102.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -2214,7 +2217,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
   // 3.71: and what each source says of it.
   const {styles: claimStyles, renderClaims} = valueClaims({html, css, nothing});
   // 3.74: a button whose act may be refused.
-  const {styles: refusalStyles, renderRefusable} = refusals({html, css, nothing});
+  const {styles: refusalStyles, renderRefusable, renderRefusableLink} = refusals({html, css, nothing});
   // 1.2: the prompt of an action that asks for values first, a row's and (3.91) an act's.
   const promptDialog = createPrompt({lit, renderActionButton, isDanger, str, focusedIn, release: unsubscribeActionOutcomes});
   const promptDialogStyles = promptStyles(css);
@@ -2702,6 +2705,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
       isDanger,
       renderActionButton,
       renderRefusable,
+      renderRefusableLink,
       buttonLinkClass,
       renderKey,
       send(component, act) {
@@ -3215,7 +3219,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               offered: action.visible ? record[action.visible] === true : true,
               busy: this._amBusyAction === action.name,
             }))
-            .filter((action) => action.offered && (action.entry || action.href)),
+            // 3.102: a link that is refused is drawn without its address, so it needs none.
+            .filter((action) => action.offered && (action.entry || action.href || refusedLink(action))),
         };
       }
 
@@ -3348,7 +3353,20 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           ${model.actions.length > 0
             ? html`<div class="page-actions">
                 ${model.actions.map((action) =>
-                  action.href
+                  !action.entry && action.refusal
+                    ? // 3.102: a link that leads to an action is refused as a button that runs it.
+                      html`<span data-a2ui-action=${action.name}
+                        >${renderRefusableLink({
+                          refusal: action.refusal,
+                          record: action.record,
+                          id: action.name,
+                          href: action.href,
+                          className: buttonLinkClass(action.variant === "primary", action.danger),
+                          title: action.title,
+                          content: action.label,
+                        })}</span
+                      >`
+                    : action.href
                     ? html`<a
                         class=${buttonLinkClass(action.variant === "primary", action.danger)}
                         data-a2ui-action=${action.name}
@@ -5924,8 +5942,12 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             : null;
         const revealed = revealKey !== null && this._amRevealed?.has(revealKey) === true;
         const subtitle = at(column.subtitle);
+        const dateOf = (binding) => (binding.datePath ? getByPath(row, binding.datePath) : null);
         const detail = column.detail
-          ? detailText(at(column.detail), column.detail.datePath ? getByPath(row, column.detail.datePath) : null)
+          ? column.detail.valuePath
+            ? // 3.102: {value} filled from the row, as the caption's is.
+              detailText(at(column.detail), dateOf(column.detail), str(getByPath(row, column.detail.valuePath)))
+            : detailText(at(column.detail), dateOf(column.detail))
           : "";
         const detailIcon =
           detail && typeof column.detail.iconPath === "string"
@@ -5941,7 +5963,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           captionValue === null || captionValue === undefined || captionValue === ""
             ? ""
             : typeof column.caption.text === "string" && column.caption.text !== ""
-              ? detailText(column.caption.text.replaceAll("{value}", str(captionValue)), captionValue)
+              ? detailText(column.caption.text, captionValue, str(captionValue))
               : str(captionValue);
         // 1.10: a detail line's explanation, an info mark with a tooltip.
         const detailHelp =

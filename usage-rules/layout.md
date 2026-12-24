@@ -1251,6 +1251,25 @@ end
   `/detail/<context>`. A host that reloads its page afterwards catches that
   message in its own `handle_event("a2ui:message", ...)`. A pinned (`as_of`)
   surface offers none.
+- A `header_action` that is a link (`href`) to the page where an action is
+  done can say which (`leads_to :send_for_approval`, admin catalog 3.102).
+  It is then offered as a button that `run`s that action would be (its
+  `visible`, the action's `visible_when` and `Ash.can?/3`, at
+  `_header_action_<name>`), and while the action's `AshA2ui.Refusal` rule
+  gives a reason the link is drawn as a button that is not available, with
+  the reasons as its tooltip, and is not followed. Its words and tone default
+  to the action's. Not with `run`. A pinned (`as_of`) surface leaves it out,
+  as it does a button that runs an action. The same on an `act` of
+  `pinned_acts`.
+
+  ```elixir
+  header_action :send do
+    href :send_url
+    leads_to :send_for_approval
+    variant :primary
+  end
+  ```
+
 - A `header_action` whose `run` action needs input asks for it first
   (admin catalog 3.91): declare `prompt_fields` on that action's `action`
   entity, as for a row action. The button opens the grid's prompt dialog,
@@ -1463,8 +1482,9 @@ end
   `icon_labels`), `tag` (a status tag after the value, 3.38, below), `more`
   (a count field; 2 or more adds "+N more") and
   `detail` (a line under the value, its text per value in `detail_text`,
-  `{date}` filled from `detail_date`, after an optional icon per value in
-  `detail_icon_names` / `detail_icon_tones`):
+  `{date}` filled from `detail_date` and `{value}` from `detail_value`
+  (3.102, the value as it is, as `caption_text` takes its caption's), after
+  an optional icon per value in `detail_icon_names` / `detail_icon_tones`):
 
   ```elixir
   column :title do
@@ -1481,7 +1501,16 @@ end
     detail_icon_names overdue: :alert
     detail_icon_tones overdue: :danger
   end
+
+  column :state do
+    detail :stage
+    detail_value :approvals       # "1 of 2", computed in the reader's words
+    detail_text circulating: "{value} approved"
+  end
   ```
+
+- A `{value}` in `detail_text` needs a `detail_value`, and a `detail_value`
+  needs a `{value}`. A row whose value is empty draws no detail line.
 
 - Every field a column reads from must be a table field: rows carry it, and
   the grid draws it inside the column instead of as a column of its own. A

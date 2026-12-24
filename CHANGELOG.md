@@ -8,6 +8,26 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: a link to an act is offered and refused as the act, and a column's detail line takes its value (admin catalog 3.102.0)
+
+- `leads_to` on a `header_action` or an `act` of `pinned_acts` that is a link (`href`) names the action the link's page
+  runs. The link is then offered as a button that runs it would be (its `visible`, the action's `visible_when` and
+  `Ash.can?/3`, at `_header_action_<name>` / `_pinned_act_<name>`), so an actor who may not run the action does not see
+  it. While the action's `AshA2ui.Refusal` rule gives a reason, the link is drawn as a button that is not available with
+  the reasons as its tooltip (as a refused button that runs the action is, 3.74), and is not followed; with nothing
+  against it, it is the link. Its words and tone default to the action's. A refused link needs no address. Only an update action has a rule, so a link
+  to a generic action is never drawn refused. Following it runs nothing. A surface pinned
+  to an instant leaves it out. The verifier refuses `leads_to` with `run`, without `href`, and on an action that is not
+  about the record. See ADR 0066.
+- `detail_value` on a `column` names the table field the renderer puts, as it is, in place of `{value}` in
+  `detail_text` ("{value} approved" reads "1 of 2 approved"), as `caption_text` takes its caption's value; the same
+  renderer function fills both. A row whose value is empty draws no detail line. The verifier refuses a `{value}`
+  without a `detail_value`, a `detail_value` without a `{value}`, and a `detail_value` without a `detail`. Dynamic
+  specs carry it.
+- Admin catalog 3.102.0: a column's `detail` gains `valuePath`; a header's and a pinned act's link may carry `refusal`
+  and a server-computed `visible` key. Theme tokens `--ash-admin-refused-tip-ground`, `-tip-ink`, `-tip-edge`,
+  `-tip-shadow` and `-tip-label` draw a refused act's reasons as a theme's tooltips. Every other payload is unchanged.
+
 ### Added: long text with a character limit, and a boolean drawn as a switch (admin catalog 3.101.0)
 
 - `widget :text_area` draws a form field as a multiline input (the basic `TextField`'s `longText` variant).

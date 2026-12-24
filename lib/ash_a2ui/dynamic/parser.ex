@@ -822,6 +822,7 @@ defmodule AshA2ui.Dynamic.Parser do
     "more" => :more,
     "detail" => :detail,
     "detail_date" => :detail_date,
+    "detail_value" => :detail_value,
     "detail_text" => :detail_text,
     "detail_icon_names" => :detail_icon_names,
     "detail_icon_tones" => :detail_icon_tones
@@ -1649,6 +1650,7 @@ defmodule AshA2ui.Dynamic.Parser do
               :more,
               :detail,
               :detail_date,
+              :detail_value,
               :label_from,
               :value,
               :sort,

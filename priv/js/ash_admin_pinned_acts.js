@@ -17,6 +17,7 @@
  */
 
 import {keyHolders, keyOf, press, shownKey} from "./ash_admin_keys.js";
+import {readRefusal} from "./ash_admin_refusal.js";
 import {scrollFrame} from "./ash_admin_page.js";
 
 /** The part of its window that the bar may take and still be pinned. */
@@ -111,7 +112,7 @@ const around = (text, name) => {
 export function definePinnedActsElement({A2uiLitElement, A2uiController, apis, tag, bars, lit, styles, str, acts}) {
   if (customElements.get(tag)) return;
   const {html, css, nothing} = lit;
-  const {isDanger, renderActionButton, renderRefusable, buttonLinkClass, renderKey, send, settled, prompt} = acts;
+  const {isDanger, renderActionButton, renderRefusable, renderRefusableLink, buttonLinkClass, renderKey, send, settled, prompt} = acts;
 
   class AshAdminPinnedActs extends A2uiLitElement {
     static styles = [
@@ -235,7 +236,8 @@ export function definePinnedActsElement({A2uiLitElement, A2uiController, apis, t
           offered: act.visible ? record[act.visible] === true : true,
           busy: this._amBusyAction === act.name,
         }))
-        .filter((act) => act.offered && (act.entry || act.href));
+        // 3.102: a link that is refused is drawn without its address, so it needs none.
+        .filter((act) => act.offered && (act.entry || act.href || (act.refusal != null && readRefusal(act.refusal, record) !== null)));
       const name = read(props.label);
       if (name === "") return say("unnamed", {before: str(words.unnamed)}, actions);
       return say("chosen", around(str(actions.length > 0 ? words.on : words.idle), name), actions);
@@ -277,7 +279,16 @@ export function definePinnedActsElement({A2uiLitElement, A2uiController, apis, t
               ...opts,
             }),
           )
-        : html`<a class=${buttonLinkClass(primary, act.danger)} href=${act.href} aria-keyshortcuts=${shortcut?.toUpperCase() ?? nothing}>${act.label}${shortcut ? renderKey(shortcut) : nothing}</a>`;
+        : // 3.102: a link that leads to an action is refused as a button that runs it.
+          renderRefusableLink({
+            refusal: act.refusal,
+            record: act.record,
+            id: act.name,
+            href: act.href,
+            className: buttonLinkClass(primary, act.danger),
+            shortcut,
+            content: html`${act.label}${shortcut ? renderKey(shortcut) : nothing}`,
+          });
       return html`<span data-a2ui-action=${act.name} data-a2ui-key=${act.key ?? nothing} title=${act.title || nothing}>${body}</span>`;
     }
 

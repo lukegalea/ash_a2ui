@@ -300,6 +300,8 @@ paper the shapes are drawn as they are on a page.
 | `--ash-admin-pinned-ground` / `-ink` (3.73) | `surface` / `text` | the background and the words of the acts pinned to a page |
 | `--ash-admin-pinned-edge` / `-edge-color` (3.73) | `border-width` / `border` | the line over them |
 | `--ash-admin-refused-ink` / `-ground` / `-edge` (3.74) | `text-muted` / `transparent` / `border-strong` | the words, the background and the dashed line of a button whose act is refused now |
+| `--ash-admin-refused-tip-ground` / `-tip-ink` / `-tip-edge` / `-tip-shadow` (3.102) | `surface` / `text` / `border` / `shadow-2` | the reasons such a button shows on hover and focus, so that they can look like the theme's tooltips. Keep the ink's contrast at 4.5:1 on the ground |
+| `--ash-admin-refused-tip-label` (3.102) | `block` | `none` leaves out the "Not available now:" line over the reasons, for a theme whose tooltips say the reason alone |
 | `--ash-admin-effects-edge` (3.75) | `border-strong` | the line beside what an act will do, in the dialog that asks first |
 | `--ash-admin-effects-unknown-edge` (3.75) | `warning` | the same line where what it will do is not known |
 

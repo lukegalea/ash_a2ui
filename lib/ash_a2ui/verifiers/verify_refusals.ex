@@ -62,7 +62,9 @@ defmodule AshA2ui.Verifiers.VerifyRefusals do
     buttons =
       for %place{context: context, actions: actions} when place in [PageHeader, PinnedActs] <-
             entities,
-          %{run: run} = act when not is_nil(run) <- actions,
+          act <- actions,
+          run = PageHeader.Action.act(act),
+          not is_nil(run),
           resource = contexts[context],
           do: {[:a2ui, section(place), act.name], resource, run}
 
