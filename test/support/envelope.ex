@@ -56,6 +56,10 @@ defmodule AshA2ui.Test.Envelope do
       end
     end
 
+    update :rename do
+      accept [:title]
+    end
+
     update :send do
       require_atomic? false
       argument :signer_name, :string
@@ -142,8 +146,39 @@ defmodule AshA2ui.Test.EnvelopeSendUI do
       widget :text_area
     end
 
+    # 3.103: a switch marked required is held for, but carries no mark
+    # (only the admin TextField declares one).
     argument :reminders do
       widget :switch
+      required true
+    end
+  end
+end
+
+defmodule AshA2ui.Test.EnvelopeTableUI do
+  @moduledoc """
+  Envelopes in a table, opened and renamed in its form: the title's declared
+  default starts a new envelope, never a row being edited that has one.
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Envelope
+    surface_id "envelope_table"
+
+    component :table do
+      fields [:title]
+    end
+
+    component :form do
+      create_action :open
+      update_action :rename
+      fields [:title]
+    end
+
+    field :title do
+      default "Untitled envelope"
     end
   end
 end

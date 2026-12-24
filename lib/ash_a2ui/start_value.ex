@@ -17,9 +17,11 @@ defmodule AshA2ui.StartValue do
        starts empty);
 
   and empty otherwise. On an edit form a field whose attribute the record
-  holds a value for keeps that value, as before, unless the surface declares
-  a start (1 or 2): the action's default is for an argument the record does
-  not hold, or an attribute it holds no value for. Upload fields and nested
+  holds a value for always keeps that value, as before: a start is for an
+  argument the record does not hold, or an attribute it holds no value for.
+  `default_from` is read only on an edit form (a create form has no record).
+  Start values are a form's: prompts, reports and editable documents ignore
+  `default`, `default_from` and `required`. Upload fields and nested
   forms keep their own start (`AshA2ui.ResolvedView.initial_form/1`).
 
   The values go out as `/form/<field>` in the same shape as a record's
@@ -87,17 +89,17 @@ defmodule AshA2ui.StartValue do
   defp start(view, action, mode, record, name) do
     field = view.fields[name] || %{}
 
-    with :none <- from_record(record, Map.get(field, :default_from)),
-         :none <- declared(Map.get(field, :default)),
-         :none <- held(view, mode, record, action, name) do
+    with :none <- held(view, mode, record, action, name),
+         :none <- from_record(record, Map.get(field, :default_from)),
+         :none <- declared(Map.get(field, :default)) do
       action_default(view.resource, action, mode, name)
     end
   end
 
   # An edit form shows what the record holds: a field whose attribute has a
-  # value keeps it (sent by the form's own read), unless the surface declares
-  # a start. An empty one starts with the action's default, as an argument
-  # the record does not hold does.
+  # value keeps it (sent by the form's own read), whatever start the surface
+  # declares, so an untouched save never writes a start over real data. An
+  # empty one starts as an argument the record does not hold does.
   defp held(view, :edit, record, _action, name) do
     with %{} <- ResourceInfo.attribute(view.resource, name),
          %{} <- record,

@@ -86,8 +86,9 @@ defmodule AshA2ui do
         type: :any,
         doc: """
         The value a form's input starts with (admin catalog 3.103): on a
-        create form, and on an edit form for an action argument, which the
-        record does not hold. Without one the input starts with the default
+        create form, and on an edit form for an action argument or an
+        attribute the record holds no value for (a value it holds is never
+        replaced). Without one the input starts with the default
         of the form's action argument (or, on a create form, of the
         attribute) when that default is a value rather than a function, and
         empty otherwise. Sent in the form's own shape (`/form/<field>`), so
@@ -103,17 +104,20 @@ defmodule AshA2ui do
         (admin catalog 3.103), for an action argument the record does not
         hold: a calculation that works out a suggestion, for one. Read with
         the record, as the actor. Wins over `default` when the record has a
-        value for it. See `AshA2ui.StartValue`.
+        value for it. Edit forms only (a create form has no record); never
+        over a value the record holds. See `AshA2ui.StartValue`.
         """
       ],
       required: [
         type: :boolean,
         doc: """
-        The form treats the input as required (admin catalog 3.103) even
-        though its action takes it optional: the admin `TextField` marks its
-        label, and with `submit_while_empty false` the submit is held while
-        it is empty. The action stays the rule; the server refuses or takes
-        an empty value as the action says. See `AshA2ui.FormSubmit`.
+        A form treats the input as required (admin catalog 3.103) even
+        though its action takes it optional: with `submit_while_empty false`
+        the submit is held while it is empty, and a text input (the admin
+        `TextField`) marks its label. A check box or switch always holds a
+        value, so it is never held for. The action stays the rule; the server
+        refuses or takes an empty value as the action says. Forms only. See
+        `AshA2ui.FormSubmit`.
         """
       ],
       order: [
@@ -766,8 +770,9 @@ defmodule AshA2ui do
             type: :any,
             doc: """
             The value a form's input starts with (admin catalog 3.103): on a
-            create form, and on an edit form for an action argument, which the
-            record does not hold. Without one the input starts with the default
+            create form, and on an edit form for an action argument or an
+            attribute the record holds no value for (a value it holds is never
+            replaced). Without one the input starts with the default
             of the form's action argument (or, on a create form, of the
             attribute) when that default is a value rather than a function, and
             empty otherwise. Sent in the form's own shape (`/form/<field>`), so
@@ -783,17 +788,20 @@ defmodule AshA2ui do
             (admin catalog 3.103), for an action argument the record does not
             hold: a calculation that works out a suggestion, for one. Read with
             the record, as the actor. Wins over `default` when the record has a
-            value for it. See `AshA2ui.StartValue`.
+            value for it. Edit forms only (a create form has no record); never
+            over a value the record holds. See `AshA2ui.StartValue`.
             """
           ],
           required: [
             type: :boolean,
             doc: """
-            The form treats the input as required (admin catalog 3.103) even
-            though its action takes it optional: the admin `TextField` marks its
-            label, and with `submit_while_empty false` the submit is held while
-            it is empty. The action stays the rule; the server refuses or takes
-            an empty value as the action says. See `AshA2ui.FormSubmit`.
+            A form treats the input as required (admin catalog 3.103) even
+            though its action takes it optional: with `submit_while_empty false`
+            the submit is held while it is empty, and a text input (the admin
+            `TextField`) marks its label. A check box or switch always holds a
+            value, so it is never held for. The action stays the rule; the server
+            refuses or takes an empty value as the action says. Forms only. See
+            `AshA2ui.FormSubmit`.
             """
           ],
           accept: [

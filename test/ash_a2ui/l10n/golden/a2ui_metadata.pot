@@ -911,7 +911,7 @@ msgstr ""
 msgid "Contracts you add show here."
 msgstr ""
 
-#: test/support/envelope.ex:149
+#: test/support/envelope.ex:186
 msgid "Copies"
 msgstr ""
 
@@ -1247,7 +1247,7 @@ msgstr ""
 #: test/support/appointments_ui.ex:1
 #: test/support/enrollment.ex:1
 #: test/support/enrollment.ex:79
-#: test/support/envelope.ex:101
+#: test/support/envelope.ex:107
 #: test/support/owner_overview_ui.ex:1
 #: test/support/record_page_ui.ex:1
 msgid "Email"
@@ -1297,7 +1297,8 @@ msgstr ""
 msgid "Enum record"
 msgstr ""
 
-#: test/support/envelope.ex:101
+#: test/support/envelope.ex:107
+#: test/support/envelope.ex:158
 msgid "Envelope"
 msgstr ""
 
@@ -1495,7 +1496,7 @@ msgstr ""
 msgid "Flow"
 msgstr ""
 
-#: test/support/envelope.ex:101
+#: test/support/envelope.ex:107
 msgid "Full name"
 msgstr ""
 
@@ -1915,7 +1916,7 @@ msgctxt "enum:Elixir.AshA2ui.Test.Severity"
 msgid "Medium"
 msgstr ""
 
-#: test/support/envelope.ex:101
+#: test/support/envelope.ex:107
 #: test/support/sending.ex:89
 msgid "Message"
 msgstr ""
@@ -2808,7 +2809,7 @@ msgstr ""
 msgid "Remind every 3 days"
 msgstr ""
 
-#: test/support/envelope.ex:101
+#: test/support/envelope.ex:107
 msgid "Reminders"
 msgstr ""
 
@@ -3332,7 +3333,7 @@ msgid "Stage?"
 msgstr ""
 
 #: test/support/bulk_presets_ui.ex:1
-#: test/support/envelope.ex:149
+#: test/support/envelope.ex:186
 msgid "Stamp"
 msgstr ""
 
@@ -3740,7 +3741,8 @@ msgstr ""
 #: test/support/docket.ex:57
 #: test/support/document_visits_ui.ex:1
 #: test/support/dossier_notes_review_ui.ex:1
-#: test/support/envelope.ex:149
+#: test/support/envelope.ex:158
+#: test/support/envelope.ex:186
 #: test/support/filled_draft_ui.ex:1
 #: test/support/finding_fields_ui.ex:1
 #: test/support/grouped_bulk_tasks_ui.ex:1

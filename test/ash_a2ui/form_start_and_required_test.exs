@@ -11,7 +11,16 @@ defmodule AshA2ui.FormStartAndRequiredTest do
 
   alias Ash.DataLayer.Ets
   alias AshA2ui.{ActionHandler, ContextForm, ResolvedView}
-  alias AshA2ui.Test.{Envelope, EnvelopeOpenUI, EnvelopeSendUI, Messages, SchemaHelper, Warnings}
+
+  alias AshA2ui.Test.{
+    Envelope,
+    EnvelopeOpenUI,
+    EnvelopeSendUI,
+    EnvelopeTableUI,
+    Messages,
+    SchemaHelper,
+    Warnings
+  }
 
   setup do
     on_exit(fn -> Ets.stop(Envelope) end)
@@ -128,6 +137,26 @@ defmodule AshA2ui.FormStartAndRequiredTest do
       refute Map.has_key?(form, "stamp")
     end
 
+    test "an edit form never starts over a value the record holds", %{envelope: envelope} do
+      {:ok, messages} =
+        ActionHandler.handle(
+          EnvelopeTableUI,
+          Messages.call("start_edit", "envelope_table", %{"recordId" => envelope.id}),
+          authorize?: false
+        )
+
+      form =
+        Enum.find_value(messages, fn
+          %{"updateDataModel" => %{"path" => "/form", "value" => value}} -> value
+          _other -> nil
+        end)
+
+      assert form["title"] == "Lease"
+
+      [message] = AshA2ui.Info.build_surface(EnvelopeTableUI, authorize?: false)
+      assert message["createSurface"]["dataModel"]["form"]["title"] == "Untitled envelope"
+    end
+
     test "an untouched switch sends what it shows", %{envelope: envelope} do
       {_components, model} = send_surface(:admin_v1, envelope)
 
@@ -189,6 +218,8 @@ defmodule AshA2ui.FormStartAndRequiredTest do
       assert components["form_input_signer_name"]["required"] == true
       assert components["form_input_signer_email"]["required"] == true
       refute Map.has_key?(components["form_input_message"], "required")
+      # a switch marked required carries no mark: only TextField declares it
+      # (send_surface checks the payload against the catalogs' schemas)
       refute Map.has_key?(components["form_input_reminders"], "required")
 
       {basic, _model} = send_surface(:basic, envelope)

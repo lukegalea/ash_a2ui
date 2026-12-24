@@ -107,7 +107,7 @@ msgid_plural "%{count} more people viewing this surface"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/ash_a2ui/encoder.ex:8724
+#: lib/ash_a2ui/encoder.ex:8726
 msgid "%{count} of %{max} characters"
 msgstr ""
 

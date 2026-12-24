@@ -23,12 +23,13 @@ A host form over an update action's plain arguments (who signs, a message, wheth
 2. **The input starts with a value, in `/form`.** `AshA2ui.StartValue` works it out: `default_from` (a public field of
    the record an edit form edits, loaded with it as the actor), then a declared `default`, then the action argument's
    (or, on a create form, the attribute's) default when it is a value. A function or MFA default is the action's to
-   work out when it runs; the input starts empty. On an edit form a field whose attribute holds a value keeps it.
+   work out when it runs; the input starts empty. On an edit form a field whose attribute holds a value always keeps
+   it: a start never replaces data, so an untouched save writes nothing new.
    The value goes out in the shape a record's value does, so the renderer shows exactly what an untouched submit
    sends. There is no new wire prop: `/form` already carried the start.
 3. **Required is the form's hold, not a rule.** `required true` on a `field` or `argument` adds the field to the
    actionBar's `required` paths when `submit_while_empty false`, and sends `required: true` on the admin `TextField`
-   (3.103), which marks the label (an asterisk hidden from a screen reader) and sets `aria-required`. The action
+   (3.103; the only input that declares it), which marks the label (an asterisk hidden from a screen reader) and sets `aria-required`. The action
    stays the rule: the server takes or refuses an empty value as the action says.
 4. **Catalog 3.103.0.** 3.102.0 is claimed by an unmerged change (#431); this one takes the next number so both can
    land in either order.
@@ -36,7 +37,10 @@ A host form over an update action's plain arguments (who signs, a message, wheth
 ## Consequences
 
 - A host never writes `/form` itself to prefill a field; it declares the start.
-- `default_from` is checked at compile time against the resource's public fields.
+- `default_from` is checked at compile time against the resource's public fields; it is read only on an edit form.
+- A create action now gets a default as an explicit value: a change that fills an attribute only while it is nil
+  sees it set.
+- Start values and `required` are a form's: prompts, reports and editable documents ignore them.
 - The manifest's form field reports a marked field as `required`.
 - A declared `default` string is sent as written, not translated; a start value that is copy belongs in a calculation
   read with `default_from`, which can translate.

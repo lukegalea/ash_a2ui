@@ -14,13 +14,16 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
   edits (a calculation suggesting a value); a declared `default` on `field` or `argument`; or the default of the
   form's action argument (on a create form, of the attribute) when it is a value. A switch over an argument that
   defaults to `true` is drawn on, so an untouched submit sends what it shows. On an edit form a field whose attribute
-  holds a value keeps it. The values go out in `/form`, as before; no new wire prop. A create form whose attributes
+  holds a value always keeps it; a start never replaces it. Forms only: prompts, reports and editable documents
+  ignore `default`, `default_from` and `required`. The values go out in `/form`, as before; no new wire prop. A create form whose attributes
   have value defaults now starts with them (a check box defaulting to `false` starts unticked and is sent `false`, a
-  status starts on its default), and so does the form after a success. The anchors pin, the wizard baselines and the
+  status starts on its default), and so does the form after a success. The default now reaches the action as an
+  explicit value, so a change that fills an attribute only while it is nil sees it set. The anchors pin, the wizard baselines and the
   probe recordings are recorded again for that; each differs only in `/form`.
 - `required true` on `field` or `argument` marks a form field required though its action takes it optional: with
-  `submit_while_empty false` the actionBar's `required` paths include it, and the admin `TextField` gains the optional
-  `required` prop (an asterisk after the label, hidden from a screen reader, and `aria-required`). The action stays
+  `submit_while_empty false` the actionBar's `required` paths include it, and a text input's admin `TextField` gains
+  the optional `required` prop (no other input declares it; a check box or switch always holds a value, so it is never
+  held for) (an asterisk after the label, hidden from a screen reader, and `aria-required`). The action stays
   the rule. The manifest reports the field as required. See ADR 0067.
 - Dynamic specs carry `required` and `default_from` on a field.
 - Admin catalog 3.103.0. 3.102.0 is claimed by an unmerged change (header_action disabled with a reason); this one

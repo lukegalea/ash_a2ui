@@ -8644,9 +8644,7 @@ defmodule AshA2ui.Encoder do
     field = view.fields[field_name]
     binding = %{"@path" => "/form/#{field_name}"}
 
-    base =
-      %{"id" => "form_input_#{field_name}", "label" => field.label, "value" => binding}
-      |> put_required(view, field)
+    base = %{"id" => "form_input_#{field_name}", "label" => field.label, "value" => binding}
 
     case field.widget do
       :check_box ->
@@ -8669,6 +8667,7 @@ defmodule AshA2ui.Encoder do
         |> maybe_put("placeholder", argument_placeholder(view, field_name))
         |> put_text_limit(view, field)
         |> put_input_help(view, field)
+        |> put_required(view, field)
 
       :file_upload ->
         file_upload(view, field_name, base)
@@ -8692,6 +8691,7 @@ defmodule AshA2ui.Encoder do
           |> maybe_put("placeholder", argument_placeholder(view, field_name))
           |> put_text_limit(view, field)
           |> put_input_help(view, field)
+          |> put_required(view, field)
 
         if numeric?(view.resource, field_name) do
           Map.put(text_field, "variant", "number")
@@ -8701,8 +8701,10 @@ defmodule AshA2ui.Encoder do
     end
   end
 
-  # Catalog 3.103: a field the surface marks `required` says so on its
-  # input (the admin TextField marks its label); sent only when declared.
+  # Catalog 3.103: a text field the surface marks `required` says so on its
+  # input (the admin TextField marks its label); sent only when declared, and
+  # only on a TextField, the one input whose admin schema has the prop. Any
+  # other input marked required is held for by the actionBar all the same.
   defp put_required(component, view, %{required: true}),
     do: put_admin(component, view, "required", true)
 
