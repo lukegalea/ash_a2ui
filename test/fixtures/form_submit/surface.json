@@ -1,0 +1,301 @@
+{
+  "createSurface": {
+    "catalogId": "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3",
+    "components": [
+      {
+        "children": [
+          "record_panel",
+          "status_banner",
+          "action_result_panel"
+        ],
+        "component": "entityPage",
+        "id": "root",
+        "title": "Sending"
+      },
+      {
+        "children": [
+          "field_display_vendor_signer_name",
+          "field_display_vendor_signer_email",
+          "field_display_pmc_signer_name",
+          "field_display_message",
+          "form_section",
+          "action_bar"
+        ],
+        "component": "recordPanel",
+        "id": "record_panel",
+        "inline": true,
+        "mode": {
+          "@path": "/ui/panel/mode"
+        },
+        "recordId": {
+          "@path": "/ui/panel/record_id"
+        },
+        "title": {
+          "@path": "/ui/panel/title"
+        }
+      },
+      {
+        "component": "fieldDisplay",
+        "id": "field_display_vendor_signer_name",
+        "label": "Vendor signer name",
+        "value": {
+          "@path": "/ui/panel/record/vendor_signer_name"
+        }
+      },
+      {
+        "component": "fieldDisplay",
+        "id": "field_display_vendor_signer_email",
+        "label": "Vendor signer email",
+        "value": {
+          "@path": "/ui/panel/record/vendor_signer_email"
+        }
+      },
+      {
+        "component": "fieldDisplay",
+        "id": "field_display_pmc_signer_name",
+        "label": "Pmc signer name",
+        "value": {
+          "@path": "/ui/panel/record/pmc_signer_name"
+        }
+      },
+      {
+        "component": "fieldDisplay",
+        "id": "field_display_message",
+        "label": "Message",
+        "value": {
+          "@path": "/ui/panel/record/message"
+        }
+      },
+      {
+        "children": [
+          "form_input_vendor_signer_name",
+          "form_error_vendor_signer_name",
+          "form_input_vendor_signer_email",
+          "form_error_vendor_signer_email",
+          "form_input_pmc_signer_name",
+          "form_error_pmc_signer_name",
+          "form_input_message",
+          "form_error_message"
+        ],
+        "component": "formSection",
+        "id": "form_section"
+      },
+      {
+        "component": "TextField",
+        "id": "form_input_vendor_signer_name",
+        "label": "Vendor signer name",
+        "value": {
+          "@path": "/form/vendor_signer_name"
+        }
+      },
+      {
+        "component": "TextField",
+        "id": "form_input_vendor_signer_email",
+        "label": "Vendor signer email",
+        "value": {
+          "@path": "/form/vendor_signer_email"
+        }
+      },
+      {
+        "component": "TextField",
+        "id": "form_input_pmc_signer_name",
+        "label": "Pmc signer name",
+        "value": {
+          "@path": "/form/pmc_signer_name"
+        }
+      },
+      {
+        "component": "TextField",
+        "id": "form_input_message",
+        "label": "Message",
+        "value": {
+          "@path": "/form/message"
+        }
+      },
+      {
+        "@catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        "component": "Text",
+        "id": "form_error_vendor_signer_name",
+        "text": {
+          "@path": "/errors/vendor_signer_name"
+        },
+        "variant": "caption"
+      },
+      {
+        "@catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        "component": "Text",
+        "id": "form_error_vendor_signer_email",
+        "text": {
+          "@path": "/errors/vendor_signer_email"
+        },
+        "variant": "caption"
+      },
+      {
+        "@catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        "component": "Text",
+        "id": "form_error_pmc_signer_name",
+        "text": {
+          "@path": "/errors/pmc_signer_name"
+        },
+        "variant": "caption"
+      },
+      {
+        "@catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        "component": "Text",
+        "id": "form_error_message",
+        "text": {
+          "@path": "/errors/message"
+        },
+        "variant": "caption"
+      },
+      {
+        "action": {
+          "functionCall": {
+            "@call": "ashAction",
+            "args": {
+              "context": {
+                "contexts": {
+                  "@path": "/context"
+                },
+                "recordId": {
+                  "@path": "/form/id"
+                },
+                "values": {
+                  "@path": "/form"
+                }
+              },
+              "name": "submit_form",
+              "sourceComponentId": "action_bar"
+            },
+            "catalogId": "https://github.com/lukegalea/ash_a2ui/catalogs/ash_a2ui/v1"
+          }
+        },
+        "busy": false,
+        "cancel": {
+          "href": "/contracts",
+          "label": "Cancel",
+          "live": "navigate",
+          "pagePath": "/page/contract"
+        },
+        "children": [],
+        "component": "actionBar",
+        "confirm": {
+          "body": "%{vendor_signer_name} and %{pmc_signer_name} will each get an email to sign the contract.",
+          "cancelLabel": "Cancel",
+          "title": "Send for signature?"
+        },
+        "id": "action_bar",
+        "pinned": true,
+        "primaryLabel": {
+          "@path": "/ui/panel/primary_label"
+        },
+        "required": {
+          "@path": "/ui/panel/required"
+        },
+        "submitFailed": {
+          "backLabel": "Cancel",
+          "body": "Nothing was sent. Your signers and message are still here.",
+          "messagePath": "/ui/panel/failed_message",
+          "retryLabel": "Try again",
+          "title": "Couldn't send for signature"
+        },
+        "submitWorking": {
+          "body": "Sending the contract to %{vendor_signer_name} and %{pmc_signer_name}…",
+          "title": "Sending for signature"
+        }
+      },
+      {
+        "component": "statusBanner",
+        "id": "status_banner",
+        "kind": {
+          "@path": "/ui/feedback/kind"
+        },
+        "message": {
+          "@path": "/ui/feedback/message"
+        }
+      },
+      {
+        "@catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        "children": [
+          "action_result_text"
+        ],
+        "component": "Column",
+        "id": "action_result_panel"
+      },
+      {
+        "@catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        "component": "Text",
+        "id": "action_result_text",
+        "text": {
+          "@path": "/ui/feedback/resultText"
+        }
+      }
+    ],
+    "dataModel": {
+      "context": {
+        "sending": {
+          "label": "Window cleaning",
+          "search": "",
+          "value": "8d0e7a52-3c56-4b5f-9a43-2f1d8a0c7e11"
+        }
+      },
+      "errors": {},
+      "form": {
+        "id": "8d0e7a52-3c56-4b5f-9a43-2f1d8a0c7e11",
+        "message": null,
+        "pmc_signer_name": null,
+        "vendor_signer_email": null,
+        "vendor_signer_name": null
+      },
+      "options": {},
+      "page": {
+        "contract": "/contracts/42"
+      },
+      "records": [],
+      "ui": {
+        "feedback": {
+          "code": "",
+          "functionCallId": "",
+          "kind": "",
+          "message": "",
+          "result": {},
+          "resultText": ""
+        },
+        "feedback_text": {
+          "pending": "Working…",
+          "slow": "This is taking longer than usual. Still working…"
+        },
+        "intent": "edit",
+        "panel": {
+          "form_visible": [
+            {
+              "id": "on"
+            }
+          ],
+          "mode": "edit",
+          "primary_label": "Send for signature",
+          "record_id": "8d0e7a52-3c56-4b5f-9a43-2f1d8a0c7e11",
+          "required": [
+            "/form/vendor_signer_name",
+            "/form/vendor_signer_email",
+            "/form/pmc_signer_name"
+          ],
+          "submit_visible": [
+            {
+              "id": "on"
+            }
+          ],
+          "title": "Who needs to sign this contract?",
+          "view_visible": [],
+          "visible": [
+            {
+              "id": "on"
+            }
+          ]
+        }
+      }
+    },
+    "surfaceId": "sending"
+  },
+  "version": "1.0"
+}

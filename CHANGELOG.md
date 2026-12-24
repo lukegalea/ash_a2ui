@@ -38,6 +38,31 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 - The admin `fieldDisplay` had no `surface`, so the busy state of its field action's button never settled after the
   first press. It reads its surface as the other elements do.
 
+### Added: a form asks before it submits, shows it working, and offers a retry (admin catalog 3.100.0)
+
+- A `:form` takes the editable document's submit lifecycle (ADR 0064, building on 0014), each part optional:
+  `confirm_submit` (a question before the submit is sent; `title` and `body` may hold `%{field}` for any field of the
+  form, filled in from its values), `submit_working` (a blocking dialog while it runs), `submit_failed` (a dialog with
+  a retry of the same submit when it fails for no field's error; the failure's own words replace `body` when every
+  field-less message was written for the person, as 3.99 does for a document), `cancel_link` (a link out of the form,
+  `href` and/or `page`, `live`; it replaces the stock Cancel button) and `pin_action_bar true` (the bar at the foot of
+  the window). `submit_while_empty false` holds the submit, disabled, while a field the action refuses empty is empty:
+  the renderer reads the form's own values, the action stays the rule, and its errors still land on their fields.
+  See `AshA2ui.FormSubmit`.
+- The verifier refuses them on a component that is not a `:form`, and on a form with nested forms or steps (drawn
+  with the basic composition); a blank dialog title; a `%{name}` that is not a field of the form; a `cancel_link`
+  without an address; and `submit_while_empty false` on a form whose actions refuse none of its fields empty.
+- Admin catalog 3.100.0 adds the optional `confirm`, `submitWorking`, `submitFailed`, `cancel`, `pinned` and `required`
+  to `actionBar`. The dialogs take the editable document's wire shapes (`submitFailed` adds `messagePath`). A form that
+  holds its submit carries `required` (the `/form` paths) in `/ui/panel`; one with `submit_failed` gets
+  `/ui/panel/failed_message` on a failed submit. Sent only when declared, so every other payload is unchanged; a
+  renderer that ignores them submits at once with its busy button, as before.
+- The editable document and the form share the dialog helpers (`priv/js/ash_admin_submit_dialogs.js`:
+  `submitOutcome`, `workingTexts`, `failedTexts`, `fillPlaceholders`), and the prompt manifest and the form share
+  one rule for an input the action requires (`AshA2ui.RequiredInput`). No behaviour of either changed.
+- The `submit_failed` body of an editable document documents the 3.99 failure words; they had been documented on
+  `confirm_pending`'s body.
+
 ### Added: a failed submit's dialog says why (admin catalog 3.99.0)
 
 - When an editable document's submit fails for no value's error and every field-less message

@@ -431,6 +431,28 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     refute "switch" in field["required"]
   end
 
+  test "catalog 3.100 is a form's submit as the person goes through it, on actionBar" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+    bar = catalog["components"]["actionBar"]["properties"]
+
+    assert changelog(catalog)["3.100.0"] =~ "Additive"
+
+    for prop <- ~w(confirm submitWorking submitFailed cancel pinned required),
+        do: assert(Map.has_key?(bar, prop), "actionBar does not declare #{prop}")
+
+    # the dialogs take the editable document's wire shapes
+    document = catalog["components"]["editableDocument"]["properties"]
+    assert bar["submitWorking"]["properties"] == document["submitWorking"]["properties"]
+
+    assert Map.delete(bar["submitFailed"]["properties"], "messagePath") ==
+             document["submitFailed"]["properties"]
+
+    assert catalog["components"]["actionBar"]["required"] ==
+             ~w(component primaryLabel busy action children)
+
+    assert catalog["catalogId"] == "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3"
+  end
+
   test "catalog 3.99 is a failed submit's own words on the check, with no component or prop changed" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
 

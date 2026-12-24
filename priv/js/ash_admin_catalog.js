@@ -240,6 +240,9 @@ import {choiceOptions, defineEditableDocumentElement, searchSpec} from "./ash_ad
 import {defineFileUploadElement} from "./ash_admin_file_upload.js";
 // 3.93: the leave guard an editableDocument has (3.31), on a saveBar too.
 import {followLeave, leaveConfirm as leaveGuardTexts, syncConfirmDialog, watchLeaving} from "./ash_admin_leave_guard.js";
+// 3.100: the submit dialogs an editableDocument has (3.30), on a form's actionBar too.
+import {failedTexts, fillPlaceholders, submitOutcome as outcomeOfSubmit, workingTexts} from "./ash_admin_submit_dialogs.js";
+export {failedTexts, fillPlaceholders, workingTexts} from "./ash_admin_submit_dialogs.js";
 export {
   HOLE_ATTRIBUTE,
   HOLE_STATES,
@@ -1570,6 +1573,21 @@ export function buildSchemas(basicCatalog = null) {
       // its REF description).
       action: ActionSchema.optional(),
       children: ChildListSchema.optional(),
+      // 3.100: a form's submit as the person goes through it. `confirm`
+      // ({title, body?, confirmLabel?, cancelLabel}) asks before the submit;
+      // `submitWorking` ({title, body?}) holds a blocking dialog while it
+      // runs; `submitFailed` ({title, body?, retryLabel, backLabel,
+      // messagePath?}) offers a retry when it fails for no field's error.
+      // Each %{field} in their words is the form's value at /form/<field>.
+      confirm: RecordAny.optional(),
+      submitWorking: RecordAny.optional(),
+      submitFailed: RecordAny.optional(),
+      // 3.100: a link out of the form ({label, href?, pagePath?, live?}),
+      // before the submit; the bar pinned to the foot of the window; and
+      // the /form paths that hold the submit while any is empty.
+      cancel: RecordAny.optional(),
+      pinned: Bool.optional(),
+      required: DynamicValueSchema.nullable().optional(),
       weight: Num.optional(),
     }),
 
@@ -9080,6 +9098,11 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // model reports the action's outcome (see markActionBusy above).
         this._amOptimisticBusy = false;
         this._amSettleUnsubscribes = null;
+        // 3.100: the dialog open over the form: "confirm", "working",
+        // "failed", or null.
+        this._amDialog = null;
+        this._amDialogEl = null;
+        this._amWatched = null;
       }
 
       static styles = [
@@ -9089,6 +9112,13 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           :host {
             display: block;
           }
+          /* 3.100: pinned to the foot of the window while the form scrolls,
+           * over the acts pinned to the page (3.73), if it has any. */
+          :host([data-pinned]) {
+            position: sticky;
+            bottom: var(--am-pinned-height, 0px);
+            z-index: 30;
+          }
           .bar {
             display: flex;
             align-items: center;
@@ -9096,9 +9126,25 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
             flex-wrap: wrap;
             margin-top: var(--am-space-l);
           }
+          .bar[data-pinned] {
+            justify-content: space-between;
+            padding: var(--am-space-s) var(--am-space-m);
+            border-top: var(--am-border-width, 1px) solid var(--am-border);
+            background: var(--am-surface, #fff);
+          }
           /* The wrapper naming the submit (data-a2ui-action) takes no box. */
           .bar-primary {
             display: contents;
+          }
+          /* A pinned bar puts its way out first and its submit at the end. */
+          .bar[data-pinned] .bar-primary {
+            display: flex;
+            order: 2;
+          }
+          .bar .am-btn {
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: anywhere;
           }
           /* Quiet secondaries: custom properties pierce the basic Button's
            * shadow boundary, so its default chrome softens without touching
@@ -9127,16 +9173,111 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
 
       willUpdate(changedProperties) {
         super.willUpdate(changedProperties);
-        applyWeight(this, this.controller?.props);
+        const props = this.controller?.props;
+        applyWeight(this, props);
+        this.toggleAttribute("data-pinned", props?.pinned === true);
+        this.watchPaths(props);
+      }
+
+      updated(changedProperties) {
+        super.updated(changedProperties);
+        this.syncDialog();
+      }
+
+      // 3.100: a bar moved in the page watches its paths again (Lit does not
+      // render again on reconnect, and the watches go on disconnect).
+      connectedCallback() {
+        super.connectedCallback();
+        if (this.controller?.props) this.requestUpdate();
       }
 
       disconnectedCallback() {
         super.disconnectedCallback();
+        this.unwatchPaths();
         dropActionBusySubscriptions(this);
+        this._amDialog = null;
+        syncConfirmDialog(this, TAGS.confirmDialog, null);
+      }
+
+      read(path) {
+        const dataModel = this.surface?.dataModel;
+        return typeof path === "string" && dataModel ? dataModel.get(path) : undefined;
+      }
+
+      /** 3.100: the /form paths the submit waits on (`required`), resolved. */
+      requiredPaths() {
+        const required = this.controller?.props?.required;
+        return Array.isArray(required) ? required.filter((path) => typeof path === "string") : [];
+      }
+
+      /**
+       * 3.100: /page, the required paths and the form's values: static
+       * props the controller does not follow. The values are read when a
+       * dialog's words name them, so they are followed too.
+       */
+      watchPaths(props) {
+        const dataModel = this.surface?.dataModel;
+        if (!dataModel || typeof dataModel.subscribe !== "function") return;
+        const paths = this.requiredPaths();
+        if (props?.cancel?.pagePath) paths.push("/page");
+        const key = [...new Set(paths)].join("|");
+        if (this._amWatched?.key === key && this._amWatched.dataModel === dataModel) return;
+        this.unwatchPaths();
+        this._amWatched = {
+          key,
+          dataModel,
+          subscriptions: [...new Set(paths)].map((path) => dataModel.subscribe(path, () => this.requestUpdate())),
+        };
+      }
+
+      unwatchPaths() {
+        for (const subscription of this._amWatched?.subscriptions || []) {
+          try {
+            subscription.unsubscribe();
+          } catch {
+            // The data model may already be gone (surface torn down).
+          }
+        }
+        this._amWatched = null;
+      }
+
+      /**
+       * 3.100: whether the submit is held: a path it waits on (`required`)
+       * holds no value (nothing, blank text, an empty list).
+       */
+      held() {
+        return this.requiredPaths().some((path) => {
+          const value = this.read(path);
+          if (value === null || value === undefined) return true;
+          if (typeof value === "string") return value.trim() === "";
+          if (Array.isArray(value)) return value.length === 0;
+          return false;
+        });
+      }
+
+      /** 3.100: the way out ({label, href, live}), its address resolved now, or null. */
+      cancelLink() {
+        const cancel = this.controller?.props?.cancel;
+        if (!cancel || typeof cancel !== "object" || str(cancel.label) === "") return null;
+        const key = typeof cancel.pagePath === "string" ? cancel.pagePath.replace(/^\/page\//, "") : "";
+        const href = (key && str((this.read("/page") || {})[key])) || str(cancel.href);
+        return {
+          label: str(cancel.label),
+          href: href || null,
+          live: LIVE_LINK_KINDS.includes(cancel.live) ? cancel.live : null,
+        };
       }
 
       onActionSettled() {
         this._amOptimisticBusy = false;
+        // 3.100: the outcome batch lands synchronously; read it once it has.
+        if (!this._amDialog && !this.controller?.props?.submitFailed) return;
+        Promise.resolve().then(() => {
+          const outcome = outcomeOfSubmit(this.read("/ui/feedback"));
+          if (outcome === "failed" && this.controller?.props?.submitFailed) this._amDialog = "failed";
+          else if (this._amDialog === "working") this._amDialog = null;
+          this.requestUpdate();
+        });
       }
 
       render() {
@@ -9147,20 +9288,24 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const busy = this._amOptimisticBusy || props.busy === true;
         const destructive = props.destructive === true;
         const children = childRefs(props.children);
+        const cancel = this.cancelLink();
+        const pinned = props.pinned === true;
 
         return html`
-          <div class="bar" role="group" aria-label="Record actions">
+          <div class="bar" role="group" aria-label="Record actions" ?data-pinned=${pinned}>
             ${label !== ""
               ? html`<span class="bar-primary" data-a2ui-action="submit_form">${renderActionButton({
                   label,
                   tone: "primary",
                   destructive,
                   busy,
+                  disabled: this.held(),
                   onClick: () => this.submit(),
                 })}</span>`
               : nothing}
-            ${children.length > 0
+            ${children.length > 0 || cancel
               ? html`<div class="bar-secondary">
+                  ${cancel ? this.renderCancel(cancel) : nothing}
                   ${children.map((ref) => html`${this.renderNode(ref)}`)}
                 </div>`
               : nothing}
@@ -9168,19 +9313,61 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         `;
       }
 
+      renderCancel(cancel) {
+        const words = cancel.label;
+        if (!cancel.href) {
+          return html`<a class="am-btn" role="link" aria-disabled="true" data-a2ui-form-cancel>${words}</a>`;
+        }
+        return html`<a class="am-btn" href=${cancel.href} data-a2ui-live=${cancel.live || nothing} data-a2ui-form-cancel>${words}</a>`;
+      }
+
+      /**
+       * The submit: nothing while it runs, while a dialog is open or while
+       * it is held (3.100); with a `confirm`, opens the question instead.
+       */
+      submit() {
+        const props = this.controller?.props;
+        if (!props || this._amOptimisticBusy || this._amDialog || this.held()) return;
+        if (props.confirm && typeof props.confirm === "object") {
+          this.openDialog("confirm");
+          return;
+        }
+        this.sendSubmit();
+      }
+
+      /** 3.100: the question's confirm: sends the submit the button would have. */
+      confirmSubmit() {
+        if (this._amDialog !== "confirm") return;
+        this._amDialog = null;
+        // Closed even when the submit cannot be sent (no surface yet).
+        this.requestUpdate();
+        this.sendSubmit();
+      }
+
+      /** 3.100: the failed dialog's retry: the same submit again, the form's values as they stand. */
+      retrySubmit() {
+        if (this._amDialog !== "failed") return;
+        this._amDialog = null;
+        // Closed even when the submit cannot be sent (no surface yet).
+        this.requestUpdate();
+        this.sendSubmit();
+      }
+
       /**
        * Dispatches the existing `submit_form` envelope: the `action`
        * envelope prop the encoder emits (GenericBinder-resolved into a
        * callable, byte-exact) wins; otherwise the frozen context is
        * reconstructed from the data model's shape (matching the basic
-       * emission's `submit_button/2`).
+       * emission's `submit_button/2`). 3.100: holds the working dialog
+       * while it runs, when the bar declares one.
        */
-      submit() {
+      sendSubmit() {
         const props = this.controller?.props;
-        if (!props) return;
+        if (!props || this._amOptimisticBusy) return;
 
         if (typeof props.action === "function") {
           this._amOptimisticBusy = true;
+          if (props.submitWorking) this._amDialog = "working";
           markActionBusy(this);
           this.requestUpdate();
           props.action();
@@ -9203,10 +9390,87 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         // the browser — disabled + spinner now, settled by the outcome
         // write (or the encoder-driven `busy` prop) later.
         this._amOptimisticBusy = true;
+        if (props.submitWorking) this._amDialog = "working";
         markActionBusy(this, componentCallScope(this, spec));
         this.requestUpdate();
 
         dispatchActionSpec(context, spec);
+      }
+
+      // --- dialogs (3.100) -------------------------------------------------------
+
+      /** The dialog open over the form: "confirm", "working", "failed", or null. */
+      dialog() {
+        return this._amDialog ?? null;
+      }
+
+      openDialog(kind) {
+        this._amDialog = kind;
+        this.requestUpdate();
+      }
+
+      /** Closes the open dialog with nothing sent. The working dialog closes only on the outcome. */
+      closeDialog() {
+        if (!this._amDialog || this._amDialog === "working") return;
+        this._amDialog = null;
+        this.requestUpdate();
+      }
+
+      /** Each %{field} of `text` as the form's value at /form/<field>. */
+      fill(text) {
+        return fillPlaceholders(text, (name) => {
+          const value = this.read(`/form/${name}`);
+          return value === undefined ? null : value;
+        });
+      }
+
+      /**
+       * The open dialog's words for the catalog's confirm dialog: `{title,
+       * body, confirmLabel, cancelLabel, blocking?}`, or null for none. A
+       * swap drawing its own dialog reads this and calls `confirmSubmit`,
+       * `retrySubmit` or `closeDialog`; the working dialog closes itself.
+       */
+      dialogTexts() {
+        const props = this.controller?.props;
+        const fill = (text) => this.fill(text);
+        if (this._amDialog === "confirm" && props?.confirm && typeof props.confirm === "object") {
+          const confirm = props.confirm;
+          return {
+            title: fill(confirm.title),
+            body: fill(confirm.body),
+            confirmLabel: str(confirm.confirmLabel) || str(props.primaryLabel),
+            cancelLabel: str(confirm.cancelLabel),
+            destructive: props.destructive === true,
+          };
+        }
+        if (this._amDialog === "working") return workingTexts(props?.submitWorking, fill);
+        if (this._amDialog === "failed") {
+          const failed = props?.submitFailed;
+          // The failure's own words, when the server wrote some the person
+          // may read; the declared body otherwise.
+          return failedTexts(failed, this.read(failed?.messagePath), fill);
+        }
+        return null;
+      }
+
+      onDialogConfirm() {
+        if (this._amDialog === "confirm") this.confirmSubmit();
+        else if (this._amDialog === "failed") this.retrySubmit();
+      }
+
+      onDialogCancel() {
+        this.closeDialog();
+      }
+
+      /**
+       * Mounts the catalog's confirm dialog while a dialog is open, and
+       * removes it once none is (as the editable document does). Its focus
+       * trap, focus restore and Escape come with it.
+       */
+      syncDialog() {
+        const texts = this._amDialog ? this.dialogTexts() : null;
+        if (!texts && this._amDialog) this._amDialog = null;
+        if (syncConfirmDialog(this, TAGS.confirmDialog, texts)) this._amDialogEl.dataset.dialog = this._amDialog;
       }
     }
 

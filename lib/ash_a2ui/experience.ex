@@ -296,9 +296,13 @@ defmodule AshA2ui.Experience do
   3.97 a table named after the selected preset (`presetLabel` on dataGrid,
   from a preset's `table_label`); 3.98 a save bar's message after a save
   chosen by its record as saved (`saved_message_when`, server-side only: no
-  component or prop changed); and 3.101 long text with a character limit
-  and a boolean drawn as a switch, on a form and, running its field action,
-  on a card (`AshA2ui.LongText`, `AshA2ui.Switch`).
+  component or prop changed); 3.99 a failed document submit's own words
+  (`failedMessage` on its check); 3.100 a form's submit as the person
+  goes through it (`AshA2ui.FormSubmit`: the actionBar's `confirm`,
+  `submitWorking`, `submitFailed`, `cancel`, `pinned` and `required`);
+  and 3.101 long text with a character limit and a boolean drawn as a
+  switch, on a form and, running its field action, on a card
+  (`AshA2ui.LongText`, `AshA2ui.Switch`).
   """
   @spec admin_catalog_version() :: String.t()
   def admin_catalog_version, do: "3.101.0"
@@ -543,6 +547,11 @@ defmodule AshA2ui.Experience do
   panel content is either the editable form (create/edit) or the derived
   read-only display (view), never both.
 
+  A form that holds its submit while a required field is empty
+  (`submit_while_empty false`, catalog 3.100) also carries `"required"`,
+  the `/form` paths of the fields the mode's action refuses empty (`[]` in
+  view mode); any other form's panel has no such key.
+
   On a stepped form (see `AshA2ui.Wizard`) `step_index` is the current step:
   before the last step the create/edit primary label reads `"Next"` and the
   submit stays hidden (the wizard's Next button binds the label); on the
@@ -584,6 +593,20 @@ defmodule AshA2ui.Experience do
       "form_visible" => sentinel(mode in [:create, :edit]),
       "view_visible" => sentinel(mode == :view)
     }
+    |> put_required(view, mode)
+  end
+
+  # Catalog 3.100: a form that holds its submit while a field the action
+  # refuses empty is empty (`submit_while_empty false`) names those fields'
+  # `/form` paths for the mode; the admin actionBar reads them. Any other
+  # form's panel keeps its shape.
+  defp put_required(panel, view, mode) do
+    if AshA2ui.FormSubmit.holds_while_empty?(view) do
+      fields = if mode == :view, do: [], else: AshA2ui.FormSubmit.required_fields(view, mode)
+      Map.put(panel, "required", Enum.map(fields, &"/form/#{&1}"))
+    else
+      panel
+    end
   end
 
   @doc """

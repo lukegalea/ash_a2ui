@@ -72,6 +72,7 @@
  */
 
 import {followLeave, leaveConfirm, syncConfirmDialog, watchLeaving} from "./ash_admin_leave_guard.js";
+import {failedTexts, submitOutcome, workingTexts} from "./ash_admin_submit_dialogs.js";
 
 /** The states a value can be in. */
 export const HOLE_STATES = Object.freeze(["filled", "missing", "reviewed", "typed", "empty"]);
@@ -378,18 +379,9 @@ function titleBlockText(props) {
     .trim();
 }
 
-/**
- * 3.30: what a submit's outcome (the `/ui/feedback` value) means for the
- * document: "done" (a success), "values" (refused at the values: code
- * VALIDATION_FAILED, the messages sit on them), or "failed" (any other
- * error).
- */
-export function submitOutcome(feedback) {
-  const kind = str(obj(feedback).kind);
-  if (kind === "success") return "done";
-  if (str(obj(feedback).code) === "VALIDATION_FAILED") return "values";
-  return kind === "" ? "done" : "failed";
-}
+// 3.30: what a submit's outcome means, shared with the form's actionBar
+// (3.100).
+export {submitOutcome} from "./ash_admin_submit_dialogs.js";
 
 /**
  * 3.31: whether `draft` differs from `loaded` (the drafts as the source
@@ -1341,27 +1333,14 @@ export function defineEditableDocumentElement({
       if (this._amDialog === "confirm") {
         return pendingConfirm(props, pendingCount(props?.document, props?.draft));
       }
-      if (this._amDialog === "working" && props?.submitWorking) {
-        const working = obj(props.submitWorking);
-        return {
-          title: str(working.title),
-          body: str(working.body).replaceAll("%{title}", documentTitle(props)),
-          confirmLabel: "",
-          cancelLabel: "",
-          blocking: true,
-        };
+      if (this._amDialog === "working") {
+        // The title is the declared one; only the body names the document.
+        const working = workingTexts(props?.submitWorking);
+        return working && {...working, body: working.body.replaceAll("%{title}", documentTitle(props))};
       }
-      if (this._amDialog === "failed" && props?.submitFailed) {
-        const failed = obj(props.submitFailed);
-        return {
-          title: str(failed.title),
-          // 3.99: the failure's own words, when the server wrote some the
-          // person may read; the declared body otherwise.
-          body: this.failedMessage() || str(failed.body),
-          confirmLabel: str(failed.retryLabel),
-          cancelLabel: str(failed.backLabel),
-        };
-      }
+      // 3.99: the failure's own words, when the server wrote some the
+      // person may read; the declared body otherwise.
+      if (this._amDialog === "failed") return failedTexts(props?.submitFailed, this.failedMessage());
       return null;
     }
 

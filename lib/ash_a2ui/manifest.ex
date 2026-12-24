@@ -1504,18 +1504,14 @@ defmodule AshA2ui.Manifest do
 
   defp relationship(_field), do: nil
 
-  # The Ash type of a prompt field, and whether the action refuses it empty:
-  # an argument with `allow_nil? false`, or an accepted attribute the action
-  # requires (`require_attributes`, or a non-nil attribute without a default
-  # on a create).
+  # The Ash type of a prompt field, and whether the action refuses it empty
+  # (`AshA2ui.RequiredInput`).
   defp input_type(resource, ash_action, name) do
-    case Enum.find(ash_action.arguments, &(&1.name == name)) do
-      %{type: type, allow_nil?: allow_nil?} ->
-        {item_type(Ash.Type.get_type(type)), not allow_nil?}
+    required = AshA2ui.RequiredInput.required?(resource, ash_action, name)
 
-      nil ->
-        attribute = ResourceInfo.attribute(resource, name)
-        {Ash.Type.get_type(attribute.type), attribute_required?(ash_action, attribute)}
+    case Enum.find(ash_action.arguments, &(&1.name == name)) do
+      %{type: type} -> {item_type(Ash.Type.get_type(type)), required}
+      nil -> {Ash.Type.get_type(ResourceInfo.attribute(resource, name).type), required}
     end
   end
 
@@ -1523,14 +1519,6 @@ defmodule AshA2ui.Manifest do
   # manifest is plain data, and a tuple is not.
   defp item_type({:array, type}), do: item_type(Ash.Type.get_type(type))
   defp item_type(type), do: type
-
-  defp attribute_required?(ash_action, attribute) do
-    allow_nil_input = Map.get(ash_action, :allow_nil_input, [])
-
-    attribute.name in Map.get(ash_action, :require_attributes, []) or
-      (ash_action.type == :create and not attribute.allow_nil? and is_nil(attribute.default) and
-         attribute.name not in allow_nil_input)
-  end
 
   # --- conditions ---------------------------------------------------------------
 

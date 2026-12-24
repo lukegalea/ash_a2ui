@@ -3117,14 +3117,16 @@ defmodule AshA2ui.Encoder do
 
     errors = Enum.map(form.fields, &form_error/1)
 
-    action_bar = %{
-      "id" => "action_bar",
-      "component" => "actionBar",
-      "primaryLabel" => %{"@path" => "/ui/panel/primary_label"},
-      "busy" => false,
-      "action" => submit_action(view, "action_bar"),
-      "children" => cancel_ids(view)
-    }
+    action_bar =
+      %{
+        "id" => "action_bar",
+        "component" => "actionBar",
+        "primaryLabel" => %{"@path" => "/ui/panel/primary_label"},
+        "busy" => false,
+        "action" => submit_action(view, "action_bar"),
+        "children" => if(form.cancel_link, do: [], else: cancel_ids(view))
+      }
+      |> put_form_submit(view, form)
 
     # The bar's own prop: it paints the button and asks for nothing.
     action_bar =
@@ -3134,7 +3136,63 @@ defmodule AshA2ui.Encoder do
 
     field_displays ++
       [form_section | List.flatten(inputs) ++ errors ++ group_components(view, form)] ++
-      [action_bar | cancel_components(view)]
+      [action_bar | if(form.cancel_link, do: [], else: cancel_components(view))]
+  end
+
+  # Catalog 3.100: a form's submit as the person goes through it
+  # (AshA2ui.FormSubmit), each prop sent only when declared. The dialogs
+  # take the editable document's wire shapes; the renderer fills in each
+  # %{field} from /form, so the translation keeps it. A declared cancel link
+  # replaces the stock Cancel button.
+  defp put_form_submit(action_bar, view, form) do
+    l10n = view.l10n
+    fields = form.fields || []
+
+    action_bar
+    |> maybe_put("confirm", form_confirm(form.confirm_submit, l10n, fields))
+    |> maybe_put("submitWorking", submit_working(form.submit_working, l10n, fields))
+    |> maybe_put(
+      "submitFailed",
+      form.submit_failed &&
+        form.submit_failed
+        |> submit_failed(l10n, L10n.t(l10n, msg("Cancel")), fields)
+        |> Map.put("messagePath", "/ui/panel/failed_message")
+    )
+    |> maybe_put("cancel", form_cancel(form.cancel_link, l10n))
+    |> maybe_put("pinned", if(form.pin_action_bar, do: true))
+    |> maybe_put(
+      "required",
+      if(form.submit_while_empty == false, do: %{"@path" => "/ui/panel/required"})
+    )
+  end
+
+  defp form_confirm(nil, _l10n, _fields), do: nil
+
+  defp form_confirm(confirm, l10n, fields) do
+    %{
+      "title" => kept_fields(l10n, confirm.title, fields),
+      "cancelLabel" =>
+        translate_declared(l10n, confirm.cancel_label) || L10n.t(l10n, msg("Cancel"))
+    }
+    |> maybe_put("body", confirm.body && kept_fields(l10n, confirm.body, fields))
+    # Absent, the renderer says the bar's own submit label.
+    |> maybe_put("confirmLabel", translate_declared(l10n, confirm.confirm_label))
+  end
+
+  defp form_cancel(nil, _l10n), do: nil
+
+  defp form_cancel(link, l10n) do
+    %{"label" => translate_declared(l10n, link.label) || L10n.t(l10n, msg("Cancel"))}
+    |> maybe_put("href", link.href)
+    |> maybe_put("pagePath", link.page && "/page/#{link.page}")
+    |> maybe_put("live", link.live && Atom.to_string(link.live))
+  end
+
+  # A declared text translated in the metadata domain, each %{name} that
+  # names one of `fields` kept for the renderer to fill in.
+  defp kept_fields(l10n, text, fields) do
+    names = AshA2ui.FormSubmit.placeholders(text)
+    L10n.kept(l10n, text, Enum.filter(fields, &(to_string(&1) in names)))
   end
 
   defp admin_field_display(view, field) do
@@ -4975,10 +5033,12 @@ defmodule AshA2ui.Encoder do
   end
 
   # Catalog 3.30: the dialog shown while the submit runs; the element fills
-  # in %{title} (the document's title block as it stands).
-  defp submit_working(nil, _l10n), do: nil
+  # in %{title} (the document's title block as it stands). 3.100: a form's
+  # (`fields` given) fills in each %{field} of the form, in its title too.
+  defp submit_working(working, l10n, fields \\ nil)
+  defp submit_working(nil, _l10n, _fields), do: nil
 
-  defp submit_working(working, l10n) do
+  defp submit_working(working, l10n, nil) do
     maybe_put(
       %{"title" => translate_declared(l10n, working.title)},
       "body",
@@ -4986,20 +5046,36 @@ defmodule AshA2ui.Encoder do
     )
   end
 
-  # Catalog 3.30: the dialog shown when the submit fails for a reason that
-  # is not a value's error.
-  defp submit_failed(nil, _l10n), do: nil
+  defp submit_working(working, l10n, fields) do
+    maybe_put(
+      %{"title" => kept_fields(l10n, working.title, fields)},
+      "body",
+      working.body && kept_fields(l10n, working.body, fields)
+    )
+  end
 
-  defp submit_failed(failed, l10n) do
+  # Catalog 3.30: the dialog shown when the submit fails for a reason that
+  # is not a value's error. 3.100: a form's says "Cancel" for the way back
+  # and fills in each %{field} of the form.
+  defp submit_failed(failed, l10n, back \\ nil, fields \\ nil)
+  defp submit_failed(nil, _l10n, _back, _fields), do: nil
+
+  defp submit_failed(failed, l10n, back, fields) do
+    text = fn
+      nil -> nil
+      declared when is_nil(fields) -> translate_declared(l10n, declared)
+      declared -> kept_fields(l10n, declared, fields)
+    end
+
     %{
-      "title" => translate_declared(l10n, failed.title),
+      "title" => text.(failed.title),
       "retryLabel" =>
         translate_declared(l10n, failed.retry_label) || L10n.t(l10n, msg("Try again")),
       "backLabel" =>
-        translate_declared(l10n, failed.back_label) ||
+        translate_declared(l10n, failed.back_label) || back ||
           L10n.t(l10n, msg("Back to the document"))
     }
-    |> maybe_put("body", translate_declared(l10n, failed.body))
+    |> maybe_put("body", text.(failed.body))
   end
 
   # Catalog 3.31: the dialog a link out of the page opens while the drafts
