@@ -1882,6 +1882,21 @@ defmodule AshA2ui do
         is the authority.
         """
       ],
+      pending_as_one: [
+        type: {:list, :atom},
+        default: [],
+        doc: """
+        `rows` entities of the document that count as one value waiting for
+        review (admin catalog 3.107): one while any of their cells waits,
+        none when none does, in the pending status and in
+        `confirm_pending`'s `%{count}`. For a document whose reader reviews
+        a table as one value (every line of a price, say). Each cell still
+        waits, is drawn and is confirmed on its own; `pending_argument`
+        still names each cell, `submit_while_pending false` still waits for
+        every one, and `first_pending_label` still goes to the first cell
+        waiting. Each entry names a `rows` entity of the document.
+        """
+      ],
       submit_while_pending: [
         type: :boolean,
         default: true,

@@ -138,6 +138,22 @@ defmodule AshA2ui.EditableDocument do
         title "Submit with %{count} values not reviewed?"
       end
 
+  ## A table counted as one value
+
+  The pending status and `confirm_pending`'s `%{count}` count one per value
+  waiting, each rows cell included. `pending_as_one` (admin catalog 3.107)
+  names `rows` entities that count as one value instead: one while any of
+  their cells waits, none when none does. For a document whose reader
+  reviews a table as one value (every line of a price, say):
+
+      pending_as_one [:lines]
+
+  Only the count changes. Each cell still waits, is drawn and is confirmed
+  on its own; `pending_argument` still names each cell (`"lines.1.price"`),
+  so the action's errors land where they belong; `submit_while_pending
+  false` still waits for every cell; and `first_pending_label` still goes
+  to the first cell waiting.
+
   ## While the submit runs, and when it fails
 
   `submit_working` (admin catalog 3.30) shows a blocking dialog while the
@@ -260,6 +276,7 @@ defmodule AshA2ui.EditableDocument do
     :filled_help,
     :missing_help,
     submit_while_pending: true,
+    pending_as_one: [],
     fields: [],
     kinds: [],
     rows: [],
@@ -294,7 +311,8 @@ defmodule AshA2ui.EditableDocument do
           first_pending_label: String.t() | nil,
           filled_help: String.t() | nil,
           missing_help: String.t() | nil,
-          submit_while_pending: boolean
+          submit_while_pending: boolean,
+          pending_as_one: [atom]
         }
 
   @block_kinds ~w(title heading paragraph rows page_break)a

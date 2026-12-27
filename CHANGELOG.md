@@ -8,6 +8,18 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: an editable document may count a table as one value waiting (admin catalog 3.107.0)
+
+- `pending_as_one` on `editable_document` names `rows` entities that count as one value waiting for review: one while
+  any of their cells waits, none when none does, in the pending status and in `confirm_pending`'s `%{count}`. For a
+  host that reviews a table as one value, so the document's number matches the record page's. Each cell still waits,
+  is drawn and is confirmed on its own; `pending_argument` still names each cell, `submit_while_pending false` still
+  waits for every cell, and `first_pending_label` still goes to the first cell waiting. See ADR 0070.
+- On the wire: editableDocument's optional `pendingAsOne`, the rows fields by name, sent only when declared. A renderer
+  that ignores it counts every cell, as before. `pendingCount` takes the list as an optional third argument.
+- The verifier refuses an entry that names a field of the document or no rows entity.
+- Admin catalog 3.107.0.
+
 ### Fixed: a refusal rule that an extension wrapped is still read
 
 - `AshA2ui.Refusal` found an action's rule only as a validation. An extension that wraps every validation of an

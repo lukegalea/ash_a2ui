@@ -196,6 +196,40 @@ defmodule AshA2ui.Test.AgreementConfirmedUI do
   end
 end
 
+defmodule AshA2ui.Test.AgreementCountedUI do
+  @moduledoc """
+  The confirmed agreement's document whose pricing rows count as one value
+  waiting (admin catalog 3.107, `pending_as_one`).
+  """
+
+  use AshA2ui.Standalone
+
+  a2ui do
+    for_resource AshA2ui.Test.Agreement
+    surface_id "agreement_counted"
+
+    editable_document :agreement do
+      source AshA2ui.Test.AgreementDocument
+      action :generate
+      fields [:starts_on, :ends_on, :client, :renewal, :notice_days, :sites, :fee]
+      kinds fee: :money
+      submit_label "Generate"
+      pending_argument :pending
+      pending_as_one [:lines]
+
+      confirm_pending do
+        argument :accept_unreviewed
+        title "Generate with %{count} values not reviewed?"
+        title_one "Generate with 1 value not reviewed?"
+      end
+
+      rows :lines do
+        columns [:site, :service, :price]
+      end
+    end
+  end
+end
+
 defmodule AshA2ui.Test.AgreementStatesUI do
   @moduledoc """
   The agreement's document with the host's words for its submit (admin
@@ -460,7 +494,8 @@ defmodule AshA2ui.Test.AgreementStepUI do
   @moduledoc """
   The agreement's document as a step of a flow (admin catalog 3.40): its
   Next carries the drafts to a later page, `AshA2ui.Test.AgreementCarriedUI`,
-  whose submit runs `:generate`, confirmed while values wait.
+  whose submit runs `:generate`, confirmed while values wait. Its rows count
+  as one value waiting (3.107).
   """
 
   use AshA2ui.Standalone
@@ -476,6 +511,8 @@ defmodule AshA2ui.Test.AgreementStepUI do
       kinds fee: :money
       submit_label "Generate"
       pending_argument :pending
+      # 3.107: a carried page counts as its document declares.
+      pending_as_one [:lines]
 
       confirm_pending do
         argument :accept_unreviewed

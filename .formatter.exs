@@ -264,6 +264,7 @@ spark_locals_without_parens = [
   params: 1,
   path_filters: 1,
   pending_argument: 1,
+  pending_as_one: 1,
   pending_status: 1,
   pending_status_one: 1,
   picker: 1,

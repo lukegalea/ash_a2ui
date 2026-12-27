@@ -5157,6 +5157,9 @@ defmodule AshA2ui.Encoder do
     # 3.25: the submit waits until no value does. Sent only when declared,
     # so a document that lets the submit through keeps its 3.22 wire.
     |> maybe_put("submitWhilePending", if(document.submit_while_pending, do: nil, else: false))
+    # 3.107: rows fields counted as one value waiting. Sent only when
+    # declared, so every other document keeps its wire.
+    |> maybe_put("pendingAsOne", pending_as_one(document.pending_as_one))
     |> maybe_put("confirmPending", confirm_pending(document.confirm_pending, l10n, submit_label))
     |> maybe_put("submitWorking", submit_working(document.submit_working, l10n))
     |> maybe_put("submitFailed", submit_failed(document.submit_failed, l10n))
@@ -5169,6 +5172,9 @@ defmodule AshA2ui.Encoder do
     |> maybe_put("stateHelp", state_help(document, l10n))
     |> put_record_choice_props(view, document)
   end
+
+  defp pending_as_one([]), do: nil
+  defp pending_as_one(names), do: Enum.map(names, &Atom.to_string/1)
 
   # Catalog 3.30: the confirmation a submit asks for while values wait. The
   # element fills in %{count}; it adds `confirmed: true` to the submit it

@@ -41,6 +41,10 @@
  * and focuses it; and `stateHelp`, a waiting value's help by its state.
  * 3.36: the secondary action's words can follow a host page value
  * (`labelPagePath`, picking one of `labels`).
+ * 3.107: `pendingAsOne` names rows fields that count as one value waiting
+ * while any of their cells does, in the pending tag and in the
+ * confirmation's `%{count}`; each cell still waits and is confirmed on its
+ * own, and the jump to the first value waiting still goes to a cell.
  * 3.40: the document as a step of a flow. With `nextStep`, the bar's
  * primary button goes to the next page instead of submitting: it keeps the
  * document, the drafts and the check in the tab's session storage under
@@ -205,9 +209,30 @@ export function secondaryAction(props, read = () => null) {
   };
 }
 
-/** How many values still wait for a person (filled or missing). */
-export function pendingCount(document, draft) {
-  return holeOrder(document, draft).filter((address) => pendingHole(holeOf(draft, address))).length;
+/**
+ * How many values still wait for a person (filled or missing). 3.107: a
+ * rows field named in `asOne` (the element's `pendingAsOne`) counts as one
+ * value while any of its cells waits, and as none when none does; its
+ * cells still wait, and are confirmed, one by one.
+ */
+export function pendingCount(document, draft, asOne = []) {
+  const one = new Set(list(asOne).map(str));
+  const counted = new Set();
+  let count = 0;
+  for (const address of holeOrder(document, draft)) {
+    if (!pendingHole(holeOf(draft, address))) continue;
+    if (address.rows !== undefined && one.has(address.rows)) {
+      if (counted.has(address.rows)) continue;
+      counted.add(address.rows);
+    }
+    count += 1;
+  }
+  return count;
+}
+
+/** 3.107: the pending count of the element's props (`pendingAsOne` applied). */
+function propsPendingCount(props) {
+  return pendingCount(props?.document, props?.draft, props?.pendingAsOne);
 }
 
 /**
@@ -624,7 +649,7 @@ export function documentView(props, editing = null, {read} = {}) {
     }
   }
 
-  const pending = pendingCount(document, draft);
+  const pending = pendingCount(document, draft, props?.pendingAsOne);
   const one = props?.pendingStatusOne;
   const pendingText =
     pending === 0 ? "" : str(pending === 1 && one ? one : props?.pendingStatus).replaceAll("%{count}", String(pending));
@@ -886,7 +911,7 @@ export function defineEditableDocumentElement({
       if (this._amSubmitBusy || this._amDialog) return false;
       const props = this.controller?.props;
       const step = nextStep(props, (path) => this.surface?.dataModel?.get?.(path));
-      if (!step || submitBlocked(props, pendingCount(props?.document, props?.draft))) return false;
+      if (!step || submitBlocked(props, propsPendingCount(props))) return false;
       carriedStore.write(this.carryKey(), {document: props.document, draft: props.draft, check: props.check ?? null});
       this._amCarrying = true;
       this.follow(step);
@@ -1165,7 +1190,7 @@ export function defineEditableDocumentElement({
     submit() {
       if (this._amSubmitBusy || this._amDialog) return;
       const props = this.controller?.props;
-      const pending = pendingCount(props?.document, props?.draft);
+      const pending = propsPendingCount(props);
       if (submitBlocked(props, pending)) return;
       if (pendingConfirm(props, pending)) {
         this.openDialog("confirm");
@@ -1331,7 +1356,7 @@ export function defineEditableDocumentElement({
       const props = this.controller?.props;
       if (this._amDialog === "leave") return leaveConfirm(props);
       if (this._amDialog === "confirm") {
-        return pendingConfirm(props, pendingCount(props?.document, props?.draft));
+        return pendingConfirm(props, propsPendingCount(props));
       }
       if (this._amDialog === "working") {
         // The title is the declared one; only the body names the document.

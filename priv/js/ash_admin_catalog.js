@@ -729,7 +729,7 @@ import {
 const ADMIN_CATALOG_ID = "https://github.com/lukegalea/ash_a2ui/catalogs/admin/v3";
 
 /** The admin catalog contract version (minor versions are additive). */
-export const ADMIN_CATALOG_VERSION = "3.106.0";
+export const ADMIN_CATALOG_VERSION = "3.107.0";
 
 /**
  * The DOM event a reference-link activation raises when the host passed no
@@ -1834,6 +1834,9 @@ export function buildSchemas(basicCatalog = null) {
       removeRowLabel: Str.optional(),
       // 3.25: false disables the submit while any value waits for review.
       submitWhilePending: Bool.optional(),
+      // 3.107: the rows fields that count as one value waiting while any
+      // of their cells does (the pending status and the confirmation's count).
+      pendingAsOne: ArrayOf(Str).optional(),
       // 3.30: the confirmation a submit asks for while values wait.
       confirmPending: RecordAny.optional(),
       // 3.30: the dialogs while the submit runs and when it fails.
