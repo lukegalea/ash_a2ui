@@ -7,6 +7,9 @@ messages, routes renderer messages (`callAgentFunction`, `action`) back into Ash
 enforces authorization. Read the docs before assuming prior knowledge — the
 DSL is small and these rules cover most decisions.
 
+`mix igniter.install ash_a2ui` adds the package and runs `mix ash_a2ui.install`, which sets up `mix format` for the
+`a2ui` DSL (`import_deps` and the `Spark.Formatter` plugin). It writes no surface and no hook.
+
 Sub-rules (addressable as `ash_a2ui:<name>`):
 
 - `ash_a2ui:actions` — routing renderer messages through
