@@ -23,12 +23,16 @@ export MIX_ENV=test
 
 # Compile first: the Spark formatter plugin loads the compiled extensions.
 all=(compile format credo spark-formatter cheat-sheets unused-deps)
-push=("${all[@]}" iron-laws adr-register)
+push=("${all[@]}" iron-laws adr-register usage-rules)
 
 step() {
   case "$1" in
     compile) mix compile --warnings-as-errors ;;
     format) mix format --check-formatted ;;
+    # A module or task the usage rules name must exist, and a change to what lib/
+    # offers its callers comes with a change to usage-rules.md, or a commit
+    # trailer saying why not. A copy of lukegalea/ci-kit usage-rules-check: fix it there.
+    usage-rules) scripts/check-usage-rules ;;
     credo) mix credo --strict ;;
     spark-formatter) mix spark.formatter --check ;;
     cheat-sheets) mix spark.cheat_sheets --check ;;
