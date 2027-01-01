@@ -525,6 +525,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     use Phoenix.Component
 
     alias AshA2ui.LiveRenderer.Scheduler
+    alias AshA2ui.TaskWrapper
 
     import Phoenix.LiveView,
       only: [
@@ -934,7 +935,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       fun = retained_surface_fun(name, surface.ui, config.data_model_fn, opts)
 
       {scheduler, starts} =
-        Scheduler.push(socket.assigns.ash_a2ui_scheduler, :model, key, name, bind_task(fun))
+        Scheduler.push(
+          socket.assigns.ash_a2ui_scheduler,
+          :model,
+          key,
+          name,
+          TaskWrapper.bind(fun)
+        )
 
       socket
       |> assign(ash_a2ui_scheduler: scheduler, ash_a2ui_job: n)
@@ -950,11 +957,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       assign(socket, :ash_a2ui_surfaces, Map.put(socket.assigns.ash_a2ui_surfaces, name, state))
     end
 
-    # Every task the renderer starts goes through here, so a host can carry what the process
-    # holds into it: `config :ash_a2ui, :task_wrapper, {Module, :function}` (or a 1-arity
-    # function) is called with the task's function, in the process that starts the task, and
-    # returns the function to run. Without it the task runs as it is — and an OpenTelemetry
-    # context, a correlation id or a logger's metadata does not cross into it.
+    # Every task the renderer starts goes through here, so that a host's
+    # `:task_wrapper` binds it (`AshA2ui.TaskWrapper`).
     #
     # A job the scheduler holds may start long after the event that asked for it: from the
     # message that frees its lane. So a job is a function of no arguments, built when it is
@@ -962,15 +966,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     # of the job whose delivery frees its lane. It returns `{inputs, payload}`: its inputs, for
     # a read that has to run again, and what it found.
     defp async_task(socket, key, fun) do
-      start_async(socket, key, bind_task(fun))
-    end
-
-    defp bind_task(fun) do
-      case ScopedEnv.get_env(:ash_a2ui, :task_wrapper) do
-        nil -> fun
-        {module, function} -> apply(module, function, [fun])
-        wrapper when is_function(wrapper, 1) -> wrapper.(fun)
-      end
+      start_async(socket, key, TaskWrapper.bind(fun))
     end
 
     defp update_surface_state(socket, name, fun) do
@@ -1456,7 +1452,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               :model,
               key,
               ctx,
-              bind_task(fun)
+              TaskWrapper.bind(fun)
             )
 
           socket =
@@ -1667,7 +1663,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               :read,
               rekey(key, socket),
               surface_name,
-              bind_task(fn -> {inputs, {ui, message, config.action_fn.(ui, message, inputs)}} end)
+              TaskWrapper.bind(fn ->
+                {inputs, {ui, message, config.action_fn.(ui, message, inputs)}}
+              end)
             )
 
           {:halt,
@@ -2022,7 +2020,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           lane,
           key,
           surface_name,
-          bind_task(fun)
+          TaskWrapper.bind(fun)
         )
 
       socket = assign(socket, ash_a2ui_scheduler: scheduler, ash_a2ui_job: n)
@@ -2451,7 +2449,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           :model,
           key,
           :refresh,
-          bind_task(fun)
+          TaskWrapper.bind(fun)
         )
 
       socket =

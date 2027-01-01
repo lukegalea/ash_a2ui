@@ -163,6 +163,27 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       refute has_element?(view, "#shell-dialog")
     end
 
+    # #406: the record lookup reads in a task of its own, which has to carry what the page holds.
+    test "a task_wrapper wraps the record lookup", %{actor: actor} do
+      test_pid = self()
+
+      ScopedEnv.Test.put_env(:ash_a2ui, :task_wrapper, fn fun ->
+        starter = self()
+
+        fn ->
+          send(test_pid, {:wrapped_task, starter})
+          fun.()
+        end
+      end)
+
+      contract!(actor, "Laundry")
+      view = actor |> launcher() |> find("T-2031")
+
+      assert has_element?(view, "#shell-item-0", "Laundry")
+      assert_received {:wrapped_task, starter}
+      assert starter == view.pid
+    end
+
     test "a record without a label is listed by what was typed", %{actor: actor} do
       contract!(actor, nil)
       view = actor |> launcher() |> find(" T-2031 ")
