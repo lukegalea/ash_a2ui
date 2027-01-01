@@ -461,6 +461,12 @@ defmodule AshA2ui.Experience.AdminCatalogContractTest do
     assert catalog["components"]["graphView"]["description"] =~ "a node may carry mark"
   end
 
+  test "catalog 3.108 lets a receipt fact link to its page" do
+    catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
+    assert changelog(catalog)["3.108.0"] =~ "Additive"
+    assert catalog["components"]["receiptDrawer"]["description"] =~ "href"
+  end
+
   test "catalog 3.106 is an action that asks first in its record's words, drawn as a link, and gated sections" do
     catalog = @admin_catalog_path |> File.read!() |> Jason.decode!()
     assert changelog(catalog)["3.106.0"] =~ "Additive"

@@ -77,4 +77,5 @@ A record is `proposed` until a human merges the pull request that adds it.
 | [0068](0068-an-action-asks-in-its-records-words.md) | A row's action asks first in its record's words; a card, a section and its nav entry follow their record | proposed |
 | [0069](0069-a-button-runs-the-action-its-record-chooses.md) | A field's button and a save bar's then choice run the action their record chooses | proposed |
 | [0070](0070-a-table-counts-as-one-value-waiting.md) | An editable document may count a table as one value waiting | proposed |
+| [0071](0071-a-receipt-fact-may-be-a-link.md) | A receipt fact may be a link to its page | proposed |
 | [0072](0072-a-graph-node-carries-a-mark.md) | A graph node carries a mark | proposed |

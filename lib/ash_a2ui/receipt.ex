@@ -61,7 +61,8 @@ defmodule AshA2ui.Receipt do
     `"none"`, `"masked"` or `"claims"`. After a value in that last state there is a
     row for each claim, with its source as the `label` and with its `value` and
     `when` (3.71), and one without a `value` for each thing there is to say of them
-    all;
+    all. A `fact` row may carry `href`, a page the fact names; the renderer draws
+    the fact's words as that link;
   * `cut`: the words of the last step of a receipt that was cut, or `""`.
   """
 
@@ -84,6 +85,10 @@ defmodule AshA2ui.Receipt do
   One step. `what` is required; every other key may be left out or `nil`.
   `value` is `{:value, term}`, `:masked`, or `nil` for a step that gives none, or
   `{:claims, [claim]}` for one that its sources disagree about.
+
+  `hrefs` names, by fact (`:at`, `:by`, `:on_behalf_of`, `:summary`, `:context`,
+  `:integrity`, `:activity`, `:correlation_id`), a page the fact opens. Only a
+  fact the source links carries one; a `:at` fact is never a link.
   """
   @type step :: %{
           required(:what) => String.t(),
@@ -99,7 +104,8 @@ defmodule AshA2ui.Receipt do
           optional(:context) => term,
           optional(:integrity) => term,
           optional(:activity) => term,
-          optional(:correlation_id) => term
+          optional(:correlation_id) => term,
+          optional(:hrefs) => %{optional(atom) => String.t() | nil}
         }
 
   @typedoc "Where a value came from, as a source answers it."
@@ -487,18 +493,33 @@ defmodule AshA2ui.Receipt do
             activity: msg("Activity"),
             correlation_id: msg("Correlation")
           ],
-          fact = fact(Map.get(step, key), label, l10n),
+          fact = fact(Map.get(step, key), label, l10n, href(step, key)),
           do: fact
 
     relation ++ value_rows(Map.get(step, :value), gap, l10n) ++ facts
   end
 
-  defp fact(%DateTime{} = at, label, l10n),
+  defp fact(%DateTime{} = at, label, l10n, _href),
     do: row("fact", label, Tape.format(at), l10n, %{"at" => AsOf.to_param(at)})
 
-  defp fact(term, label, l10n) do
-    if words = words(term, l10n), do: row("fact", label, words, l10n)
+  defp fact(term, label, l10n, href) do
+    if words = words(term, l10n) do
+      row("fact", label, words, l10n, if(href, do: %{"href" => href}, else: %{}))
+    end
   end
+
+  # A page the source names for a fact: a text that is not blank, else none.
+  defp href(_step, :at), do: nil
+
+  defp href(step, key) do
+    case step |> Map.get(:hrefs) |> links() |> Map.get(key) do
+      href when is_binary(href) -> if String.trim(href) != "", do: href
+      _other -> nil
+    end
+  end
+
+  defp links(hrefs) when is_map(hrefs), do: hrefs
+  defp links(_other), do: %{}
 
   # A gap says why there is no value, so one that is given beside it is not
   # drawn as if it were known. Without a gap the step says that it gives none.
