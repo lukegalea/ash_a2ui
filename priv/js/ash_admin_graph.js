@@ -60,6 +60,8 @@ export function readGraph(value) {
         tone: text(node.tone) || "neutral",
         // One that does not say is not drawn as one that is known.
         unresolved: node.unresolved !== false,
+        // 3.109: how far it is settled. One that is not resolved is unknown.
+        mark: node.unresolved !== false ? "unknown" : MARKS.includes(node.mark) ? node.mark : null,
         id: typeof select?.id === "string" ? select.id : null,
       };
     });
@@ -99,6 +101,7 @@ export function drawingElements(state, words) {
         id: node.key,
         label: [short(node.label, LABEL_LENGTH), short(node.said, SAID_LENGTH)].filter(Boolean).join("\n"),
         tone: node.tone,
+        ...(node.mark ? {mark: node.mark} : {}),
         ...(node.unresolved ? {parent: GROUP} : {}),
       },
       classes: node.unresolved ? "unresolved" : "",
@@ -129,6 +132,15 @@ export function edgesByEnds(edges) {
 
 const TONES = {success: "success", warning: "warning", danger: "error", info: "primary", accent: "primary"};
 
+/** The marks a node may carry (3.109). `authorized` and `observed` say their word only. */
+const MARKS = ["proposed", "observed", "admitted", "authorized", "unknown", "conflicting", "stale"];
+
+// Hatching means unknown and nothing else: diagonal lines in the muted colour, repeated.
+const hatch = (color) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><path d="M-2 2l4-4M0 8l8-8M6 10l4-4" stroke="${color}" stroke-width="1"/></svg>`,
+  )}`;
+
 function stylesheet(palette) {
   return [
     {
@@ -158,6 +170,28 @@ function stylesheet(palette) {
       style: {"border-width": 2.5, "border-color": palette[color]},
     })),
     {selector: "node.unresolved", style: {"border-style": "dashed", "border-width": 1.5, "border-color": palette.muted}},
+    {selector: 'node[mark = "admitted"]', style: {"border-style": "solid"}},
+    {selector: 'node[mark = "proposed"]', style: {"border-style": "dashed"}},
+    {selector: 'node[mark = "stale"]', style: {"border-style": "dotted"}},
+    {selector: 'node[mark = "conflicting"]', style: {"border-style": "double", "border-width": 4}},
+    {
+      selector: 'node[mark = "unknown"]',
+      style: {
+        "border-style": "dashed",
+        "border-width": 1.5,
+        "border-color": palette.muted,
+        "background-image": hatch(palette.muted),
+        "background-repeat": "repeat",
+        "background-fit": "none",
+        "background-width": 8,
+        "background-height": 8,
+        "background-image-opacity": 0.6,
+        // Words never lie on hatching: they sit on a solid chip.
+        "text-background-color": palette.surface,
+        "text-background-opacity": 1,
+        "text-background-padding": 2,
+      },
+    },
     {
       selector: "node.group",
       style: {

@@ -72,8 +72,8 @@ const JOBS = state(
     node("load", "Load invoices", "Job, In order", {tone: "success"}),
     node("match", "Match payments", "Job, Needs attention", {tone: "warning"}),
     node("monthly", "Monthly report", "Job, Problem", {tone: "danger"}),
-    node("ledger", "ledger_v2", "Table, Not resolved", {unresolved: true, select: []}),
-    node("archive", "archive", "Not resolved", {unresolved: true, select: []}),
+    node("ledger", "ledger_v2", "Unknown, Table, Not resolved", {unresolved: true, select: [], mark: "unknown"}),
+    node("archive", "archive", "Unknown, Not resolved", {unresolved: true, select: [], mark: "unknown"}),
   ],
   [
     contains("billing", "load"),
@@ -193,6 +193,44 @@ export const Choosing = {
   },
 };
 
+// 3.109: how far each node is settled, with its word first.
+const MARKED = state(
+  [
+    node("run", "Nightly run", "Admitted, Run, In order", {tone: "success", mark: "admitted"}),
+    node("load", "Load invoices", "Proposed, Job", {mark: "proposed"}),
+    node("match", "Match payments", "Conflicting, Job, Needs attention", {tone: "warning", mark: "conflicting"}),
+    node("report", "Monthly report", "Stale, Job", {mark: "stale"}),
+    node("ledger", "ledger_v2", "Unknown, Dataset, Not resolved", {unresolved: true, select: [], mark: "unknown"}),
+  ],
+  [
+    edge("run", "load", "Runs"),
+    edge("run", "match", "Runs"),
+    edge("load", "match", "Feeds"),
+    edge("match", "report", "Feeds"),
+    edge("ledger", "load", "Read by", false),
+  ],
+);
+
+/** Marked nodes: a solid, dashed, double or dotted outline, hatching for what is unknown, and always the word. */
+export const MarkedNodes = {
+  name: "Marked nodes",
+  ...story(MARKED),
+  play: async ({canvasElement}) => {
+    const cy = await picture(canvasElement);
+    await readable(cy, {lines: false});
+    const border = (id) => cy.getElementById(id).style("border-style");
+    await expect(["run", "load", "match", "report", "ledger"].map(border)).toEqual([
+      "solid",
+      "dashed",
+      "double",
+      "dotted",
+      "dashed",
+    ]);
+    await expect(cy.getElementById("ledger").style("background-image")).toContain("data:image/svg+xml");
+    await says("Proposed, Job", "Unknown, Dataset, Not resolved")({canvasElement});
+  },
+};
+
 // Without containment: placed by what feeds what, and round again.
 const FLOW = state(
   ["Read", "Check", "Enrich", "Store", "Publish"].map((label, index) => node(`n${index}`, label, "Step")),
@@ -259,7 +297,7 @@ const LONG = state(
   [
     node("a", WORDS, "A very long name for a kind of thing, Needs attention", {tone: "warning"}),
     node("b", "0123456789abcdef".repeat(6), "Job"),
-    node("c", WORDS.toUpperCase(), "Table, Not resolved", {unresolved: true, select: []}),
+    node("c", WORDS.toUpperCase(), "Unknown, Table, Not resolved", {unresolved: true, select: [], mark: "unknown"}),
   ],
   [edge("a", "b", WORDS), edge("b", "c", "Writes to", false)],
   {notices: [{text: "Only 500 of 602 nodes are shown."}]},

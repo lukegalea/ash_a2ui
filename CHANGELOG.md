@@ -8,6 +8,16 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: a graph node may carry a mark (admin catalog 3.109.0)
+
+- A `:graph` source's node may carry `mark`, how far it is settled. It is drawn with the mark's outline (hatched for
+  unknown, dashed for proposed, solid for admitted, double for conflicting, dotted for stale) and its word leads what
+  the node says, in the drawing and the outline. A node that could not be resolved is unknown whatever it says; a
+  value that is not a mark is none. See ADR 0072.
+- On the wire: graphView's node and outline entry carry an optional `mark`, sent only for a marked node. A graph
+  without marks is unchanged. A renderer that ignores it draws the node as before.
+- Admin catalog 3.109.0.
+
 ### Added: a receipt fact may link to its page (admin catalog 3.108.0)
 
 - A receipt step may carry `hrefs`, a page per fact (`:activity`, `:correlation_id`, …). The fact's words are drawn

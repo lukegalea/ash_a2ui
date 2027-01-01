@@ -170,8 +170,8 @@ defmodule AshA2ui.GraphTest do
                {"Billing", "System", "neutral", [%{"id" => "billing"}]},
                {"Load", "Job, In order, Assurance: 4 of 5", "success", [%{"id" => "load"}]},
                {"Report", "Job, Problem", "danger", [%{"id" => "report"}]},
-               {"Ledger", "Table, Not resolved", "neutral", []},
-               {"archive", "Not resolved", "neutral", []}
+               {"Ledger", "Unknown, Table, Not resolved", "neutral", []},
+               {"archive", "Unknown, Not resolved", "neutral", []}
              ]
 
       assert [%{"observed" => false, "contains" => true} | _rest] = state["edges"]
@@ -243,6 +243,72 @@ defmodule AshA2ui.GraphTest do
                state["outline"]["nodes"]
 
       refute inspect(state) =~ "javascript"
+    end
+  end
+
+  describe "a mark" do
+    defp marked(state), do: Enum.map(state["nodes"], &{&1["label"], &1["mark"], &1["said"]})
+
+    test "is unknown on a node that could not be resolved, whatever the source says" do
+      state =
+        state_of([node("a", %{kind: :job, unresolved: true, mark: :admitted})], [
+          edge("a", "gone")
+        ])
+
+      assert marked(state) == [
+               {"A", "unknown", "Unknown, Job, Not resolved"},
+               {"gone", "unknown", "Unknown, Not resolved"}
+             ]
+    end
+
+    test "is the source's, drawn with its word first, in the drawing and the outline" do
+      state =
+        state_of(
+          [
+            node("a", %{kind: :job, mark: :proposed}),
+            node("b", %{kind: :job, mark: :conflicting})
+          ],
+          []
+        )
+
+      assert marked(state) == [
+               {"A", "proposed", "Proposed, Job"},
+               {"B", "conflicting", "Conflicting, Job"}
+             ]
+
+      assert [
+               %{"mark" => "proposed", "badge" => %{"text" => "Proposed, Job"}},
+               %{"mark" => "conflicting", "badge" => %{"text" => "Conflicting, Job"}}
+             ] = state["outline"]["nodes"]
+    end
+
+    test "that is not one is none" do
+      for mark <- [:nonsense, "proposed", 3, nil] do
+        [node] = state_of([node("a", %{kind: :job, mark: mark})], [])["nodes"]
+        refute Map.has_key?(node, "mark"), inspect(mark)
+        assert node["said"] == "Job"
+      end
+    end
+
+    test "a graph without marks is what it was" do
+      unmarked = state_of([node("a"), node("b")], [edge("a", "b")])
+      nones = state_of([node("a", %{mark: nil}), node("b", %{mark: :nonsense})], [edge("a", "b")])
+      assert unmarked == nones
+
+      refute Enum.any?(
+               unmarked["nodes"] ++ unmarked["outline"]["nodes"],
+               &Map.has_key?(&1, "mark")
+             )
+    end
+
+    test "is written in the basic catalog's outline" do
+      state =
+        state({:ok, %{nodes: [node("a", %{kind: :job, mark: :stale})], edges: []}},
+          catalog: :basic
+        )
+
+      assert [%{"words" => [%{"text" => "Stale, Job"}], "mark" => "stale"}] =
+               state["outline"]["nodes"]
     end
   end
 

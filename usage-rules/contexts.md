@@ -401,6 +401,9 @@ end
   outline.
 - What could not be found out is part of the answer: `unresolved: true`, or an edge to an
   id that no node has. Such nodes are drawn in a group of their own. Do not filter them.
+- A node may carry `mark:`, how far it is settled (`AshA2ui.Mark.marks/0`). It is drawn
+  with the mark's outline (hatching for `:unknown`) and its word leads what the node says.
+  An unresolved node is `:unknown` whatever its `mark:`; a value that is not a mark is none.
 - At most 500 nodes and 1000 connections are drawn, and the page says what is left out.
   Answer with the part that matters for what is selected rather than with everything.
 - The admin catalog draws a `graphView`, with the outline beside it, and past 45

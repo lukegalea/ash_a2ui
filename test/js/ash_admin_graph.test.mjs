@@ -90,6 +90,27 @@ test("the engine is given every node, and the unresolved ones in a group that sa
   assert.equal(long.data.label.split("\n")[0], `${"x".repeat(20)}\u200b${"x".repeat(20)}\u200bxxx…`);
 });
 
+test("a node's mark is drawn when it is one, and an unresolved node is unknown whatever it says", () => {
+  const state = readGraph({
+    ...GRAPH,
+    nodes: [
+      node("a", {mark: "proposed"}),
+      node("b", {mark: "certain"}),
+      node("c"),
+      node("lost", {unresolved: true, mark: "admitted", select: []}),
+    ],
+    edges: [],
+  });
+  assert.deepEqual(
+    state.nodes.map((each) => [each.key, each.mark]),
+    [["a", "proposed"], ["b", null], ["c", null], ["lost", "unknown"]],
+  );
+  const [, a, b, , lost] = drawingElements(state, WORDS);
+  assert.equal(a.data.mark, "proposed");
+  assert.equal("mark" in b.data, false);
+  assert.equal(lost.data.mark, "unknown");
+});
+
 test("edges are found by their ends, however many there are", () => {
   const byEnds = edgesByEnds(readGraph({...GRAPH, edges: [edge("a", "b"), edge("a", "b"), edge("b", "a")]}).edges);
   assert.equal(byEnds.get("a").get("b").length, 2);

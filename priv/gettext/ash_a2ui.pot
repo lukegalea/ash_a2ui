@@ -39,7 +39,7 @@ msgstr ""
 msgid "%{claims}, %{count} withheld"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:473
+#: lib/ash_a2ui/graph.ex:497
 msgid "%{connection}, from"
 msgstr ""
 
@@ -267,7 +267,7 @@ msgstr ""
 msgid "A key works while its button is shown and can be pressed, and not while you type."
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:364
+#: lib/ash_a2ui/graph.ex:388
 msgid "A node that could not be read"
 msgstr ""
 
@@ -354,7 +354,7 @@ msgstr ""
 msgid "Another entry here has the same id, so this one cannot be opened or chosen."
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:369
+#: lib/ash_a2ui/graph.ex:393
 msgid "Another node has the same id, so this one cannot be chosen."
 msgstr ""
 
@@ -499,19 +499,19 @@ msgstr ""
 msgid "Conflicting"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:404
+#: lib/ash_a2ui/graph.ex:428
 msgid "Connected"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:203
+#: lib/ash_a2ui/graph.ex:207
 msgid "Connections left out because a node of theirs is not shown: %{count}"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:214
+#: lib/ash_a2ui/graph.ex:218
 msgid "Connections that could not be read: %{count}"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:521
+#: lib/ash_a2ui/graph.ex:545
 msgid "Contains"
 msgstr ""
 
@@ -555,7 +555,7 @@ msgstr ""
 msgid "Debug"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:520
+#: lib/ash_a2ui/graph.ex:544
 msgid "Declared, not observed"
 msgstr ""
 
@@ -585,7 +585,7 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:523
+#: lib/ash_a2ui/graph.ex:547
 msgid "Drawing"
 msgstr ""
 
@@ -653,7 +653,7 @@ msgstr ""
 msgid "False"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:525
+#: lib/ash_a2ui/graph.ex:549
 msgid "From"
 msgstr ""
 
@@ -661,16 +661,16 @@ msgstr ""
 msgid "Hidden"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:390
+#: lib/ash_a2ui/graph.ex:414
 msgid "Highlighted"
 msgstr ""
 
 #: lib/ash_a2ui/diff.ex:410
-#: lib/ash_a2ui/graph.ex:522
+#: lib/ash_a2ui/graph.ex:546
 msgid "How it is drawn"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:387
+#: lib/ash_a2ui/graph.ex:411
 msgid "In order"
 msgstr ""
 
@@ -776,7 +776,7 @@ msgstr ""
 msgid "Move through time"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:388
+#: lib/ash_a2ui/graph.ex:412
 msgid "Needs attention"
 msgstr ""
 
@@ -871,7 +871,7 @@ msgstr ""
 msgid "No value"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:226
+#: lib/ash_a2ui/graph.ex:230
 msgid "Nodes: %{nodes}, connections: %{edges}, not resolved: %{unresolved}"
 msgstr ""
 
@@ -905,12 +905,12 @@ msgstr ""
 msgid "Not recorded"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:372
-#: lib/ash_a2ui/graph.ex:518
+#: lib/ash_a2ui/graph.ex:396
+#: lib/ash_a2ui/graph.ex:542
 msgid "Not resolved"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:505
+#: lib/ash_a2ui/graph.ex:529
 msgid "Not resolved: %{count}"
 msgstr ""
 
@@ -972,7 +972,7 @@ msgid "Now"
 msgstr ""
 
 #: lib/ash_a2ui/evidence.ex:84
-#: lib/ash_a2ui/graph.ex:519
+#: lib/ash_a2ui/graph.ex:543
 #: lib/ash_a2ui/mark.ex:190
 msgid "Observed"
 msgstr ""
@@ -1003,7 +1003,7 @@ msgid_plural "Only %{count} files can be attached."
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/ash_a2ui/graph.ex:196
+#: lib/ash_a2ui/graph.ex:200
 msgid "Only %{shown} of %{count} nodes are shown."
 msgstr ""
 
@@ -1011,7 +1011,7 @@ msgstr ""
 msgid "Only the first %{count} characters of this line are shown."
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:209
+#: lib/ash_a2ui/graph.ex:213
 msgid "Only the first %{shown} of %{count} connections are shown."
 msgstr ""
 
@@ -1116,7 +1116,7 @@ msgstr ""
 msgid "Previous page"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:389
+#: lib/ash_a2ui/graph.ex:413
 msgid "Problem"
 msgstr ""
 
@@ -1269,7 +1269,7 @@ msgstr ""
 msgid "Show all moments"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:529
+#: lib/ash_a2ui/graph.ex:553
 msgid "Show all of it"
 msgstr ""
 
@@ -1361,7 +1361,7 @@ msgstr ""
 msgid "Synthetic set"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:524
+#: lib/ash_a2ui/graph.ex:548
 msgid "Table"
 msgstr ""
 
@@ -1422,7 +1422,7 @@ msgstr[1] ""
 msgid "The stretch of time this covers could not be read."
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:281
+#: lib/ash_a2ui/graph.ex:286
 msgid "The table has the first %{count} rows and columns. The outline has everything."
 msgstr ""
 
@@ -1454,7 +1454,7 @@ msgstr ""
 msgid "There is nothing below this."
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:178
+#: lib/ash_a2ui/graph.ex:182
 #: lib/ash_a2ui/tree.ex:217
 msgid "There is nothing here."
 msgstr ""
@@ -1521,8 +1521,8 @@ msgstr ""
 msgid "This file type isn't accepted."
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:112
-#: lib/ash_a2ui/graph.ex:517
+#: lib/ash_a2ui/graph.ex:116
+#: lib/ash_a2ui/graph.ex:541
 msgid "This graph could not be read."
 msgstr ""
 
@@ -1617,11 +1617,11 @@ msgstr ""
 msgid "Time travel"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:526
+#: lib/ash_a2ui/graph.ex:550
 msgid "To"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:386
+#: lib/ash_a2ui/graph.ex:410
 msgid "To note"
 msgstr ""
 
@@ -1802,12 +1802,12 @@ msgid "You do not have access to this value."
 msgstr ""
 
 #: lib/ash_a2ui/document_pane.ex:300
-#: lib/ash_a2ui/graph.ex:527
+#: lib/ash_a2ui/graph.ex:551
 msgid "Zoom in"
 msgstr ""
 
 #: lib/ash_a2ui/document_pane.ex:301
-#: lib/ash_a2ui/graph.ex:528
+#: lib/ash_a2ui/graph.ex:552
 msgid "Zoom out"
 msgstr ""
 
@@ -1823,7 +1823,7 @@ msgstr ""
 msgid "before this window"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:417
+#: lib/ash_a2ui/graph.ex:441
 msgid "declared, not observed"
 msgstr ""
 
@@ -1868,7 +1868,7 @@ msgstr ""
 msgid "no limit"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:418
+#: lib/ash_a2ui/graph.ex:442
 msgid "not known whether it was observed"
 msgstr ""
 
@@ -1880,7 +1880,7 @@ msgstr ""
 msgid "not recorded"
 msgstr ""
 
-#: lib/ash_a2ui/graph.ex:416
+#: lib/ash_a2ui/graph.ex:440
 msgid "observed"
 msgstr ""
 

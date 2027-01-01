@@ -41,7 +41,11 @@ defmodule AshA2ui.Graph do
     * `notices`: `[%{"text" => words}]`, and `counts`, how many there are, in words;
     * `nodes`: `[%{"key", "label", "said", "tone", "unresolved", "select"}]`. `said` is
       everything else the drawing shows of the node, in words. `select` is
-      `[%{"id" => id}]`, or `[]` for a node that cannot be chosen;
+      `[%{"id" => id}]`, or `[]` for a node that cannot be chosen. A node may carry
+      `mark`, how far it is settled (one of `AshA2ui.Mark.marks/0`, as text): the
+      source's, except that a node that could not be resolved is `"unknown"` whatever
+      it says. The mark's word leads `said` and the outline entry's badge, which carries
+      the same `mark`;
     * `edges`: `[%{"from", "to", "label", "said", "contains", "observed"}]`, where `from` and
       `to` are keys of nodes and `said` is the label with whether it was observed;
     * `matrix`: `%{"rows", "columns", "notices"}`, keys of nodes, all empty for a graph
@@ -54,7 +58,7 @@ defmodule AshA2ui.Graph do
 
   import AshA2ui.Gettext, only: [msg: 1]
 
-  alias AshA2ui.{Component, L10n, Label, ResolvedView, RowLayout, Tree, World, Written}
+  alias AshA2ui.{Component, L10n, Label, Mark, ResolvedView, RowLayout, Tree, World, Written}
 
   require Logger
 
@@ -253,6 +257,7 @@ defmodule AshA2ui.Graph do
             "unresolved" => node.unresolved,
             "select" => entry["select"]
           }
+          |> put_mark(entry["mark"])
         end,
       "edges" =>
         for edge <- edges do
@@ -345,7 +350,13 @@ defmodule AshA2ui.Graph do
   defp entry(%{node: node} = read, %{l10n: l10n} = written) do
     tone = Map.get(node, :tone)
     tone = if tone in RowLayout.tones(), do: tone, else: :neutral
-    said = [words_of(Map.get(node, :kind), l10n), tone_words(tone, l10n)]
+    mark = mark(read, node)
+
+    said = [
+      mark && Mark.label(mark, l10n),
+      words_of(Map.get(node, :kind), l10n),
+      tone_words(tone, l10n)
+    ]
 
     %{
       id: read.id,
@@ -357,8 +368,21 @@ defmodule AshA2ui.Graph do
     }
     |> Tree.entry([read.key], written)
     |> Map.merge(%{"state" => "leaf", "notes" => notes(read, written)})
+    |> put_mark(mark && Atom.to_string(mark))
     |> name(read, l10n)
   end
+
+  # How far a node is settled: one that could not be resolved is unknown, whatever its
+  # source says; any other is the source's mark when it is one.
+  defp mark(%{unresolved: true}, _node), do: :unknown
+
+  defp mark(_read, node) do
+    mark = Map.get(node, :mark)
+    if Mark.valid?(mark), do: mark
+  end
+
+  defp put_mark(map, nil), do: map
+  defp put_mark(map, mark), do: Map.put(map, "mark", mark)
 
   defp name(entry, %{id: nil, twice?: false}, l10n),
     do: %{entry | "label" => L10n.t(l10n, msg("A node that could not be read"))}

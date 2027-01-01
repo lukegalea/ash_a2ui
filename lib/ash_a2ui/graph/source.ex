@@ -56,6 +56,8 @@ defmodule AshA2ui.Graph.Source do
     * `assurance`: how far it is assured, 0 to 5, `nil` when that is not a question
       here.
     * `href`: a page about it.
+    * `mark`: how far it is settled, drawn with the mark's outline and said in words. A
+      node that could not be resolved is `unknown`, whatever it says.
     * `unresolved`: whether it could not be found out what this is. Such a node is drawn
       in a group of its own, and cannot be chosen.
   """
@@ -66,6 +68,7 @@ defmodule AshA2ui.Graph.Source do
           optional(:tone) => atom,
           optional(:assurance) => 0..5 | nil,
           optional(:href) => String.t() | nil,
+          optional(:mark) => AshA2ui.Mark.mark() | nil,
           optional(:unresolved) => boolean
         }
 
