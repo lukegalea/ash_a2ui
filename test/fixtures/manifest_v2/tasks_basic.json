@@ -187,7 +187,7 @@
       "visible_when": [],
       "ash_action": "annotate",
       "action_type": "update",
-      "confirm_label": "Confirm",
+      "confirm_label": "Add note",
       "selector": "[data-a2ui-action=\"annotate\"]"
     },
     {

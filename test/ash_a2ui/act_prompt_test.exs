@@ -57,6 +57,7 @@ defmodule AshA2ui.ActPromptTest.HeaderUI do
       title :name
 
       header_action :call_off do
+        label "Call off"
         run :dismiss
         visible :planned?
       end
@@ -248,7 +249,7 @@ defmodule AshA2ui.ActPromptTest do
       assert act["prompt"] == %{
                "content" => "pinned_acts_dismiss_prompt",
                "title" => "Dismiss the visit",
-               "confirmLabel" => "Confirm",
+               "confirmLabel" => "Dismiss",
                "cancelLabel" => "Cancel",
                "open" => %{
                  "action" => "prompt",
@@ -284,6 +285,9 @@ defmodule AshA2ui.ActPromptTest do
       components = surface(HeaderUI, visit)
       [button] = components["root"]["header"]["actions"]
 
+      # #395: the act's own words, and not the name of the action it runs.
+      assert button["label"] == "Call off"
+      assert button["prompt"]["confirmLabel"] == "Call off"
       assert button["prompt"]["content"] == "page_header_call_off_prompt"
       assert button["prompt"]["open"]["context"]["place"] == "page_header"
       assert button["prompt"]["open"]["context"]["action"] == "call_off"
@@ -295,6 +299,12 @@ defmodule AshA2ui.ActPromptTest do
 
       refute Map.has_key?(button["action"]["context"], "place")
       assert components["page_header_call_off_prompt"]["component"] == "Column"
+    end
+
+    test "is in the manifest with the words of a header act of another name" do
+      [act] = Manifest.for_surface(HeaderUI, catalog: :admin_v1).page_header.actions
+
+      assert %{confirm: :prompt, confirm_label: "Call off"} = act
     end
 
     test "is not drawn by the basic catalog, nor are its inputs" do
@@ -356,7 +366,7 @@ defmodule AshA2ui.ActPromptTest do
     test "is in the manifest as one that asks for its fields" do
       [act] = Manifest.for_surface(PinnedUI, catalog: :admin_v1).pinned_acts.actions
 
-      assert %{confirm: :prompt, confirm_label: "Confirm", prompt_title: "Dismiss the visit"} =
+      assert %{confirm: :prompt, confirm_label: "Dismiss", prompt_title: "Dismiss the visit"} =
                act
 
       assert Enum.map(act.prompt_fields, &{&1.name, &1.required}) == [

@@ -1772,7 +1772,7 @@ defmodule AshA2ui.Encoder do
         Map.put(button, "prompt", %{
           "content" => "#{place}_#{act.name}_prompt",
           "title" => prompt_title(view, act.run, setting),
-          "confirmLabel" => t(view, msg("Confirm")),
+          "confirmLabel" => button["label"],
           "cancelLabel" => t(view, msg("Cancel")),
           "open" => %{"action" => "prompt", "context" => open},
           "confirm" => put_in(envelope, ["context", "values"], values)
@@ -2966,7 +2966,7 @@ defmodule AshA2ui.Encoder do
     Map.put(entry, "prompt", %{
       "content" => "row_action#{sfx}_#{action}_prompt",
       "title" => prompt_title(view, action, setting),
-      "confirmLabel" => t(view, msg("Confirm")),
+      "confirmLabel" => ResolvedView.action_label(view, action),
       "cancelLabel" => t(view, msg("Cancel")),
       "open" => %{
         "action" => "prompt",
@@ -4524,7 +4524,7 @@ defmodule AshA2ui.Encoder do
               %{
                 "id" => "#{base}_confirm_text",
                 "component" => "Text",
-                "text" => t(view, msg("Confirm"))
+                "text" => label
               }
             ]
 
@@ -6626,7 +6626,7 @@ defmodule AshA2ui.Encoder do
         %{
           "id" => "#{base}_confirm_text",
           "component" => "Text",
-          "text" => t(view, msg("Confirm"))
+          "text" => ResolvedView.action_label(view, action)
         }
       ]
   end
