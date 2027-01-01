@@ -2279,6 +2279,8 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
      *   the lanes scroll (default 18rem).
      * - `--a2ui-board-lane-max-width`: the widest a lane gets (default
      *   none — lanes share the board's width).
+     * - `--a2ui-board-scroll-shadow`: the shade over an edge that has more
+     *   lanes past it (default the text colour, thinned).
      *
      * Swimlaned boards (`board_<template>_lanes` is a Column of the
      * `board_<template>_stages` Row and one `swimlane_<swimlane>` Column per
@@ -2306,6 +2308,44 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
         min-width: 0;
         max-width: 100%;
         padding-bottom: var(--a2ui-spacing-s, 0.5rem);
+      }
+      /* An edge with more lanes past it is shaded, so that a lane out of view is not one that a reader never knows of:
+         a scrollbar may be hidden until it is used. Drawn over the lanes, and in the way of no pointer. */
+      .board-frame {
+        position: relative;
+        min-width: 0;
+        max-width: 100%;
+        --board-shade: var(
+          --a2ui-board-scroll-shadow,
+          color-mix(in srgb, var(--a2ui-color-on-background, #333) 28%, transparent)
+        );
+      }
+      .board-frame::before,
+      .board-frame::after {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        width: 2rem;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .board-frame::before {
+        inset-inline-start: 0;
+        background: linear-gradient(to right, var(--board-shade), transparent);
+      }
+      .board-frame::after {
+        inset-inline-end: 0;
+        background: linear-gradient(to left, var(--board-shade), transparent);
+      }
+      .board-frame:dir(rtl)::before {
+        background: linear-gradient(to left, var(--board-shade), transparent);
+      }
+      .board-frame:dir(rtl)::after {
+        background: linear-gradient(to right, var(--board-shade), transparent);
+      }
+      .board-frame[data-more-start]::before,
+      .board-frame[data-more-end]::after {
+        opacity: 1;
       }
       .board-lanes:focus-visible {
         outline: 2px solid var(--a2ui-color-border, #141414);
@@ -2608,7 +2648,8 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
     // A board's lanes that do not fit their frame are a tab stop, so the
     // keyboard can scroll to the lanes out of view: their cards may hold
     // nothing that takes focus. Lanes that fit are none, which is why this is
-    // measured and not declared (the data grid's frame does the same).
+    // measured and not declared (the data grid's frame does the same). An
+    // edge with lanes past it is shaded.
     watchLanesFrame() {
       const frame = this.renderRoot?.querySelector(".board-lanes");
       if (!frame) {
@@ -2628,6 +2669,7 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
       const frame = this.renderRoot?.querySelector(".board-lanes");
       if (!frame) return;
       const scrolls = frame.scrollWidth > frame.clientWidth + 1;
+      this.syncLanesCue();
       if (scrolls === (frame.tabIndex === 0)) return;
       frame.tabIndex = scrolls ? 0 : -1;
       if (scrolls) {
@@ -2637,6 +2679,17 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
         frame.removeAttribute("role");
         frame.removeAttribute("aria-label");
       }
+    }
+
+    // How far the frame is from each end of its lanes (negative to the left of
+    // the start in a right-to-left page, hence the size of it).
+    syncLanesCue() {
+      const frame = this.renderRoot?.querySelector(".board-lanes");
+      if (!frame) return;
+      const scrolled = Math.abs(frame.scrollLeft);
+      const room = frame.scrollWidth - frame.clientWidth;
+      frame.parentElement.toggleAttribute("data-more-start", room > 1 && scrolled > 1);
+      frame.parentElement.toggleAttribute("data-more-end", room > 1 && scrolled < room - 1);
     }
 
     teardownPicker() {
@@ -2697,7 +2750,9 @@ function defineColumnElement({A2uiLitElement, A2uiController, ColumnApi, lit}) {
       return html`${children.map((child) => {
         const childId = childRefId(child);
         if (lanesId !== null && childId === lanesId) {
-          return html`<div class="board-lanes" part="board-lanes">${this.renderNode(child)}</div>`;
+          return html`<div class="board-frame">
+            <div class="board-lanes" part="board-lanes" @scroll=${() => this.syncLanesCue()}>${this.renderNode(child)}</div>
+          </div>`;
         }
         if (stagesId !== null && childId === stagesId) {
           return html`<div class="board-stages" part="board-stages">${this.renderNode(child)}</div>`;

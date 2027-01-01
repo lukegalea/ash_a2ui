@@ -27,7 +27,8 @@ export function pageFlowStyles(css) {
     :host([data-flow]) {
       --ash-admin-grid-max-height: none;
       --ash-admin-matrix-height: none;
-      --ash-admin-graph-height: none;
+      /* The graph's lists and not its drawing, which is nothing that scrolls and is nothing without a height. */
+      --ash-admin-graph-scroll-height: none;
       --ash-admin-log-height: none;
     }
     @media not print {

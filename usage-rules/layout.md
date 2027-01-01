@@ -1272,7 +1272,9 @@ end
 
 - Header items and buttons are words the host computes (a calculation per
   value, translated by the host); the tag's `tone` is a field holding one
-  of the tone names. An empty value hides its item.
+  of the tone names. An empty value hides its item. With no record to name
+  (none chosen, or an id that has none) the admin catalog heads the page
+  with the surface's title, in the heading and the last breadcrumb step.
 - A `header_action` with `run` is offered while its `visible` field is
   `true`, the `visible_when` of the `action` it runs holds on the record,
   and `Ash.can?/3` lets the person run it (`maybe_is: false`); the
@@ -1795,7 +1797,8 @@ end
 - Lanes are a `Row` of lane Columns at `weight` 1: they share the board's
   width instead of sizing to their cards. The merged catalog scrolls them
   inside the board below `--a2ui-board-lane-min-width` (default 18rem) —
-  theme that token rather than styling lane widths per host.
+  theme that token rather than styling lane widths per host. An edge with
+  more lanes past it is shaded (`--a2ui-board-scroll-shadow`).
 - `select_context :<context>` on a board puts the "Select <context>"
   control on every card (master/detail: the card fills the context's
   `:detail` components). Prefer it to deep-linking away from the board.

@@ -3204,6 +3204,8 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
         const record = this.read(header.path) || {};
         const page = this.read("/page") || {};
         const value = (field) => (field ? str(record[field]) : "");
+        // With no record to name (none chosen, or an id that has none) the page's own title heads it.
+        const title = value(header.title) || str(this.controller?.props?.title);
 
         const item = (entry, kind) => ({
           kind,
@@ -3228,9 +3230,9 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
               href: pageValue(crumb.pagePath) || str(crumb.href) || null,
               live: LIVE_LINK_KINDS.includes(crumb.live) ? crumb.live : null,
             })),
-            {label: value(header.title), href: null, current: true},
+            {label: title, href: null, current: true},
           ],
-          title: value(header.title),
+          title,
           eyebrow: str(this.controller?.props?.eyebrow),
           description: this.pageDescription(this.controller?.props),
           tags: (header.tags || []).map((entry) => item(entry, "tag")).filter((entry) => entry.text !== ""),
@@ -3365,7 +3367,7 @@ function defineAdminElements(deps, {adminApis, inputSchemas = {}}) {
           <div>
             ${this.renderBreadcrumb(model)}
             ${this.renderEyebrow(model.eyebrow)}
-            <h1 class="page-title">${model.title}</h1>
+            ${model.title ? html`<h1 class="page-title">${model.title}</h1>` : nothing}
             ${this.renderDescription(model.description)}
             ${model.tags.length + model.meta.length > 0
               ? html`<div class="page-meta">

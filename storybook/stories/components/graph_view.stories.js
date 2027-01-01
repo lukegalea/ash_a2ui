@@ -175,6 +175,22 @@ export const Default = story(JOBS, {
   },
 });
 
+// A page with a flow lets nothing scroll inside it. The drawing is not something that scrolls: it keeps its height.
+const flowing = (flow) =>
+  story(JOBS, {
+    wrap: [{component: "entityPage", title: "Case", flow}],
+    play: async ({canvasElement}) => {
+      const cy = await picture(canvasElement);
+      await expect(view(canvasElement).renderRoot.querySelector(".drawing").clientHeight).toBeGreaterThan(300);
+      await waitFor(() => expect(cy.height()).toBeGreaterThan(300));
+      const outline = view(canvasElement).renderRoot.querySelector(".outline");
+      await expect(getComputedStyle(outline).maxHeight).toBe("none");
+    },
+  });
+
+export const InAFlowingPage = flowing("page");
+export const InAFittedPage = flowing("fit");
+
 /** Choosing a node in the picture, and in the outline. */
 export const Choosing = {
   ...story(JOBS, {args: {onAction: fn()}}),

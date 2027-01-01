@@ -422,7 +422,7 @@ export function defineGraphElement({
         }
         .table {
           position: relative;
-          max-height: var(--ash-admin-graph-height, 30rem);
+          max-height: var(--ash-admin-graph-scroll-height, var(--ash-admin-graph-height, 30rem));
           border: var(--am-border-width) solid var(--am-border);
           border-radius: var(--am-radius-s);
           overflow: auto;
@@ -462,7 +462,7 @@ export function defineGraphElement({
         }
         @container (min-width: 48rem) {
           :host .body[data-drawn="true"] .outline {
-            max-height: calc(var(--ash-admin-graph-height, 30rem) + 2rem);
+            max-height: calc(var(--ash-admin-graph-scroll-height, var(--ash-admin-graph-height, 30rem)) + 2rem);
             overflow: auto;
           }
         }
