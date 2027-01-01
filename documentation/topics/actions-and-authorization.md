@@ -148,7 +148,8 @@ basic-catalog `Modal` instead of a bare button:
   pre-fills only the others, so Confirm sends what the dialog shows,
 - the Modal `content` is a Column with a title, one input per prompt
   field bound to `/prompt/values/decline/<field>`, a per-field error `Text`
-  bound to `/errors/<field>`, and a **Confirm** button,
+  bound to `/errors/<field>`, and the confirm button, which reads as the act
+  does (the action's `label`, else the humanized name),
 - Confirm dispatches a regular `"invoke"` whose context carries
   `"values": {"@path": "/prompt/values/decline"}` alongside
   `"action"`/`"recordId"`.

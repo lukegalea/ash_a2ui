@@ -266,6 +266,22 @@ defmodule AshA2ui.ActionToneTest do
       assert components["row_action_decline_confirm_button"]["@metadata"] == @danger
     end
 
+    # #395: a red "Confirm" on a rejection said the opposite of the act.
+    test "names its confirm button after the action, on both catalogs" do
+      basic = components(PageUI, :basic)
+      assert basic["row_action_decline_confirm_text"]["text"] == "Decline"
+
+      grid = components(PageUI, :admin_v1)["data_grid"]
+
+      entry =
+        Enum.find(grid["rowActions"], &(&1["context"]["action"] == "decline"))
+
+      assert entry["prompt"]["confirmLabel"] == "Decline"
+
+      bulk = components(BulkUI, :basic)
+      assert bulk["bulk_action_decline_confirm_text"]["text"] == "Decline"
+    end
+
     test "does so in a bulk toolbar, on both catalogs" do
       for catalog <- [:basic, :admin_v1] do
         toned = for {id, %{"@metadata" => @danger}} <- components(BulkUI, catalog), do: id

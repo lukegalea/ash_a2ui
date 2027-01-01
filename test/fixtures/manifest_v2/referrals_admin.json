@@ -182,7 +182,7 @@
       ],
       "ash_action": "decline",
       "action_type": "update",
-      "confirm_label": "Confirm",
+      "confirm_label": "Decline",
       "selector": "[data-a2ui-action=\"decline\"]"
     },
     {

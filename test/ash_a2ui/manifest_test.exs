@@ -176,7 +176,7 @@ defmodule AshA2ui.ManifestTest do
                via: false,
                prompt_title: "Annotate task",
                confirm: :prompt,
-               confirm_label: "Confirm",
+               confirm_label: "Add note",
                selector: ~s([data-a2ui-action="annotate"])
              } = annotate
 
@@ -323,7 +323,7 @@ defmodule AshA2ui.ManifestTest do
       annotate = Enum.find(manifest.row_actions, &(&1.ash_action == :annotate))
 
       assert annotate.label == "⟦Add note⟧"
-      assert annotate.confirm_label == "⟦Confirm⟧"
+      assert annotate.confirm_label == "⟦Add note⟧"
       assert annotate.prompt_title == "⟦Annotate task⟧"
       assert hd(manifest.tables).query.preset_picker_label == "⟦View⟧"
     end
