@@ -121,6 +121,27 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       refute Map.has_key?(assigns, :a2ui_actor)
     end
 
+    # #406: the roster is read in a task, which has to carry what the page holds.
+    test "a task_wrapper wraps the roster read", %{conn: conn} do
+      roster("Ada")
+      test_pid = self()
+
+      ScopedEnv.Test.put_env(:ash_a2ui, :task_wrapper, fn fun ->
+        starter = self()
+
+        fn ->
+          send(test_pid, {:wrapped_task, starter})
+          fun.()
+        end
+      end)
+
+      {:ok, view, _html} = live(conn, "/acting-as/shared")
+
+      assert await_stream(view, "Ada")
+      assert_received {:wrapped_task, starter}
+      assert starter == view.pid
+    end
+
     test "the picker works without host actor configuration", %{conn: conn} do
       Application.put_env(:ash_a2ui, :actor, nil)
 

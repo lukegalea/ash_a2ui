@@ -177,11 +177,11 @@ msgstr ""
 msgid "%{instant}, before this window"
 msgstr ""
 
-#: lib/ash_a2ui/shell/component.ex:572
+#: lib/ash_a2ui/shell/component.ex:576
 msgid "%{key} commands"
 msgstr ""
 
-#: lib/ash_a2ui/shell/component.ex:571
+#: lib/ash_a2ui/shell/component.ex:575
 msgid "%{key} surfaces"
 msgstr ""
 
@@ -476,7 +476,7 @@ msgid "Close"
 msgstr ""
 
 #: lib/ash_a2ui/shell.ex:481
-#: lib/ash_a2ui/shell/component.ex:575
+#: lib/ash_a2ui/shell/component.ex:579
 msgid "Commands"
 msgstr ""
 
@@ -737,7 +737,7 @@ msgstr ""
 msgid "Loading"
 msgstr ""
 
-#: lib/ash_a2ui/shell/component.ex:569
+#: lib/ash_a2ui/shell/component.ex:573
 msgid "Look again"
 msgstr ""
 
@@ -861,7 +861,7 @@ msgstr ""
 msgid "No steps are recorded."
 msgstr ""
 
-#: lib/ash_a2ui/shell/component.ex:586
+#: lib/ash_a2ui/shell/component.ex:590
 msgid "No surface matches."
 msgstr ""
 
@@ -952,7 +952,7 @@ msgstr ""
 msgid "Nothing is selected to show the log of."
 msgstr ""
 
-#: lib/ash_a2ui/shell/component.ex:587
+#: lib/ash_a2ui/shell/component.ex:591
 msgid "Nothing matches."
 msgstr ""
 
@@ -1048,7 +1048,7 @@ msgstr ""
 msgid "Open %{surface}, row %{row}"
 msgstr ""
 
-#: lib/ash_a2ui/shell/component.ex:574
+#: lib/ash_a2ui/shell/component.ex:578
 msgid "Open a surface"
 msgstr ""
 
@@ -1648,15 +1648,15 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
-#: lib/ash_a2ui/shell/component.ex:584
+#: lib/ash_a2ui/shell/component.ex:588
 msgid "Type a command, /open <surface>, or ask the agent"
 msgstr ""
 
-#: lib/ash_a2ui/shell/component.ex:581
+#: lib/ash_a2ui/shell/component.ex:585
 msgid "Type to filter your surfaces"
 msgstr ""
 
-#: lib/ash_a2ui/shell/component.ex:578
+#: lib/ash_a2ui/shell/component.ex:582
 msgid "Type to filter your surfaces, or the reference of a record"
 msgstr ""
 
@@ -1827,7 +1827,7 @@ msgstr ""
 msgid "declared, not observed"
 msgstr ""
 
-#: lib/ash_a2ui/shell/component.ex:570
+#: lib/ash_a2ui/shell/component.ex:574
 msgid "enter runs · ↑ ↓ move · esc closes"
 msgstr ""
 
