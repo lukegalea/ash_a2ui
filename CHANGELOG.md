@@ -19,6 +19,13 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 - A browser test that clicks "Confirm" by name has to use the manifest's `confirm_label`, and to look for it inside the
   dialog, since the button that opened the dialog has the same words.
 
+### Fixed: every task the package starts goes through `:task_wrapper`
+
+- The shell palette's record lookup (`AshA2ui.Shell.Component`) and `AshA2ui.ActorPickerLive`'s roster read started
+  their tasks without the host's `config :ash_a2ui, :task_wrapper`, so those reads had none of the page's trace context,
+  correlation id or acting user. Both are bound now, as the renderer's tasks are. The palette's pause only sleeps and is
+  not wrapped. Without the setting nothing changes.
+
 ### Added: a graph node may carry a mark (admin catalog 3.109.0)
 
 - A `:graph` source's node may carry `mark`, how far it is settled. It is drawn with the mark's outline (hatched for

@@ -48,7 +48,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
       socket =
         if connected?(socket) do
-          start_async(socket, :actors, &AshA2ui.Actor.list/0)
+          start_async(socket, :actors, AshA2ui.TaskWrapper.bind(&AshA2ui.Actor.list/0))
         else
           socket
         end

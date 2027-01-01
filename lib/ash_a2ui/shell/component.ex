@@ -84,7 +84,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     import AshA2ui.Gettext, only: [msg: 1]
 
-    alias AshA2ui.{L10n, Shell}
+    alias AshA2ui.{L10n, Shell, TaskWrapper}
     alias AshA2ui.Shell.Records
     alias Phoenix.LiveView.JS
 
@@ -211,7 +211,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       case ensure_searched(socket) do
         %{assigns: %{searched: {[_ | _] = entries, opts}}} = socket ->
           {:noreply,
-           start_async(socket, {:records, ref}, fn -> Records.find(text, entries, opts) end)}
+           start_async(
+             socket,
+             {:records, ref},
+             TaskWrapper.bind(fn -> Records.find(text, entries, opts) end)
+           )}
 
         # There is nothing this person may look in, so nothing is said of it.
         socket ->
