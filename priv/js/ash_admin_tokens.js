@@ -127,9 +127,11 @@
  *              pane-<purpose>-edge-color (border), for a column whose purpose is
  *              act, evidence or watch. fit-min-width 48rem · fit-min-height 24rem:
  *              a page that fits its window scrolls in a smaller one. log-height
- *              24rem, how high a log gets before it scrolls. A page with a flow
- *              sets grid-max-height, matrix-height, graph-height and log-height
- *              to none in itself.
+ *              24rem, how high a log gets before it scrolls. graph-height 30rem,
+ *              how high a graph's drawing is. graph-scroll-height (graph-height),
+ *              how high a graph's lists get before they scroll. A page with a
+ *              flow sets grid-max-height, matrix-height, graph-scroll-height and
+ *              log-height to none in itself.
  * Acts (3.73)  pinned-ground surface · pinned-ink text · pinned-edge
  *              border-width (the line over the bar) · pinned-edge-color border,
  *              for the acts pinned to the bottom of a page.

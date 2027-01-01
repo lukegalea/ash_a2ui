@@ -299,6 +299,8 @@ paper the shapes are drawn as they are on a page.
 | `--ash-admin-pane-<purpose>-edge` / `-edge-color` | `0px` / `border` | the line round it: its width and its colour |
 | `--ash-admin-fit-min-width` / `-min-height` | `48rem` / `24rem` | the least window that a page with `page_flow :fit` fills: in a smaller one it scrolls. In `rem` or `px` |
 | `--ash-admin-log-height` | `24rem` | how high a log gets before it scrolls |
+| `--ash-admin-graph-height` | `30rem` | how high a graph's drawing is, and how high its two lists, the table and the outline, get before they scroll |
+| `--ash-admin-graph-scroll-height` | `--ash-admin-graph-height` | that cap for the two lists alone, leaving the drawing's height. The box round the outline is `2rem` higher |
 | `--ash-admin-pinned-ground` / `-ink` (3.73) | `surface` / `text` | the background and the words of the acts pinned to a page |
 | `--ash-admin-pinned-edge` / `-edge-color` (3.73) | `border-width` / `border` | the line over them |
 | `--ash-admin-refused-ink` / `-ground` / `-edge` (3.74) | `text-muted` / `transparent` / `border-strong` | the words, the background and the dashed line of a button whose act is refused now |
@@ -307,8 +309,8 @@ paper the shapes are drawn as they are on a page.
 | `--ash-admin-effects-edge` (3.75) | `border-strong` | the line beside what an act will do, in the dialog that asks first |
 | `--ash-admin-effects-unknown-edge` (3.75) | `warning` | the same line where what it will do is not known |
 
-A page with a `page_flow` sets `--ash-admin-grid-max-height`, `-matrix-height`, `-graph-height` and `-log-height` to
-`none` in itself.
+A page with a `page_flow` sets `--ash-admin-grid-max-height`, `-matrix-height`, `-graph-scroll-height` and
+`-log-height` to `none` in itself. A graph's drawing keeps `--ash-admin-graph-height`.
 
 ### Meters
 
