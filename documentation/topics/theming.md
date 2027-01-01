@@ -106,7 +106,9 @@ function except:
   a horizontal scroll frame: the weighted lanes share the board's width
   down to `--a2ui-board-lane-min-width` (default 18rem), then scroll
   inside the board rather than widening the page
-  (`--a2ui-board-lane-max-width` caps a lane; default none).
+  (`--a2ui-board-lane-max-width` caps a lane; default none). An edge with
+  more lanes past it is shaded (`--a2ui-board-scroll-shadow` is the
+  shade's colour).
 - **Button** (the reference-link tier) → a `<value id>_link` borderless
   Button wrapping its value Text (what `link_buttons: true` emits, see
   [Relationships](relationships.md)) renders as a link: the surrounding

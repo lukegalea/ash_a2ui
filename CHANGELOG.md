@@ -8,6 +8,17 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Fixed: a graph in a flowing page, a record page with no record, and a board wider than its column
+
+- A `:graph` in a page with `page_flow` drew no canvas: the page lifted the graph's height cap, and the drawing's
+  height with it. The drawing keeps `--ash-admin-graph-height` (default 30rem) and only the graph's lists lose their
+  cap.
+- A `page_header` with no record to name drew an empty `<h1>` and an empty last breadcrumb step (axe `empty-heading`).
+  Both now read the surface's title. A host's `renderHeader` override gets it as `model.title`.
+- A board whose lanes do not fit shades each edge that has lanes past it. The token `--a2ui-board-scroll-shadow` is the
+  shade's colour. Lanes still shrink to `--a2ui-board-lane-min-width` first.
+- No wire or catalog change.
+
 ### Added: a graph node may carry a mark (admin catalog 3.109.0)
 
 - A `:graph` source's node may carry `mark`, how far it is settled. It is drawn with the mark's outline (hatched for

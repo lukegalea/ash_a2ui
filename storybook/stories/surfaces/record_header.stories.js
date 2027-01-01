@@ -33,7 +33,7 @@ const ACCOUNT = {
   _header_action_close: true,
 };
 
-const story = (account, play, {actions = ACTIONS, width} = {}) => ({
+const story = (account, play, {actions = ACTIONS, width, breadcrumb = [], detail} = {}) => ({
   args: {onAction: fn()},
   render: ({onAction}) =>
     renderMessages(
@@ -49,7 +49,7 @@ const story = (account, play, {actions = ACTIONS, width} = {}) => ({
               path: "/detail/account",
               title: "name",
               breadcrumbLabel: "Breadcrumb",
-              breadcrumb: [],
+              breadcrumb,
               tags: [{field: "state", tone: "state_tone"}],
               meta: [{field: "steward"}],
               actions,
@@ -60,7 +60,7 @@ const story = (account, play, {actions = ACTIONS, width} = {}) => ({
           basic("fields", "Column", {children: ["state"]}),
           {id: "state", component: "fieldDisplay", label: "State", value: at("/detail/account/state")},
         ],
-        {detail: {account: {...ACCOUNT, ...account}}},
+        {detail: detail ?? {account: {...ACCOUNT, ...account}}},
       ),
       {onAction, width},
     ),
@@ -116,3 +116,14 @@ export const HiddenName = story({name: "Hidden", _masked: {name: true}}, ({heade
   expect(header.querySelector("h1").textContent).toBe("Hidden");
   expect(textOf(header)).not.toContain(ACCOUNT.id);
 });
+
+/** A page with no record to name (none chosen, or an id that has none) is headed with the page's own title. */
+export const NoRecord = story(
+  {},
+  ({header}) => {
+    expect(header.querySelector("h1").textContent).toBe("Account");
+    expect(header.querySelector("[aria-current=page]").textContent).toBe("Account");
+    expect(names(header)).toEqual([]);
+  },
+  {detail: {}, breadcrumb: [{label: "Accounts", href: "/accounts"}]},
+);
