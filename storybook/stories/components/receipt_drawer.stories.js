@@ -121,6 +121,29 @@ export const Conflicting = {
   },
 };
 
+const LINKED = step("Risk score", "admitted", [
+  value("72"),
+  when("2026-10-17T12:30:00Z", "Oct 17, 2026, 12:30:00 UTC"),
+  row("fact", "By", "Ana Silva"),
+  row("fact", "Activity", "Review approved", {href: "/audit?ctx%5Bentry%5D=e-77"}),
+  row("fact", "Correlation", "6a1f0c2e-4b7d-4e1a-9c55-0f3e2d1b8a90", {href: "/runs?ctx%5Brun%5D=6a1f0c2e"}),
+]);
+
+/** A fact its source links (3.108): the words are a live link to that page; a moment never is. */
+export const FactThatLinks = {
+  name: "A fact that links",
+  ...story(receipt({steps: [LINKED, RULE]})),
+  play: async ({canvasElement}) => {
+    const surface = await drawn(canvasElement);
+    const links = deepElements(steps(surface)[0]).filter((element) => element.matches("dd a"));
+    await expect(links.map((link) => [textOf(link), link.getAttribute("href"), link.dataset.a2uiLive])).toEqual([
+      ["Review approved", "/audit?ctx%5Bentry%5D=e-77", "navigate"],
+      ["6a1f0c2e-4b7d-4e1a-9c55-0f3e2d1b8a90", "/runs?ctx%5Brun%5D=6a1f0c2e", "navigate"],
+    ]);
+    await expect(deepElements(steps(surface)[0]).some((element) => element.matches("dd time"))).toBe(true);
+  },
+};
+
 /** Over the page, where the layout has no place for it. */
 export const Drawer = {
   ...story(receipt(), {args: {presentation: "drawer"}}),

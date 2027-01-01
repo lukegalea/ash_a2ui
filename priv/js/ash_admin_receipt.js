@@ -60,6 +60,7 @@ export function readReceipt(value) {
           state: row.state,
           at: text(row.at),
           ...(row.kind === "claim" ? {value: text(row.value), when: text(row.when)} : {}),
+          ...(row.kind === "fact" && text(row.href) !== "" ? {href: text(row.href)} : {}),
         }))
         .filter((row) => row.text !== ""),
     })),
@@ -474,10 +475,14 @@ export function defineReceiptElement({
       </li>`;
     }
 
-    // A moment is read in the reader's own time, with the zone.
+    // A moment is read in the reader's own time, with the zone. A fact the
+    // source links (3.108) is its words as a live link to that page.
     renderFact(fact) {
       const date = new Date(fact.at || NaN);
-      if (Number.isNaN(date.getTime())) return fact.text;
+      if (Number.isNaN(date.getTime())) {
+        if (fact.href) return html`<a class="am-link" href=${fact.href} data-a2ui-live="navigate">${fact.text}</a>`;
+        return fact.text;
+      }
       const said = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "long"}).format(date);
       return html`<time datetime=${fact.at}>${said}</time>`;
     }
