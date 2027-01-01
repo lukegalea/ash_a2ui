@@ -111,7 +111,7 @@ msgstr[1] ""
 msgid "%{count} of %{max} characters"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:335
+#: lib/ash_a2ui/receipt.ex:341
 msgid "%{count} of %{total} steps is unknown."
 msgid_plural "%{count} of %{total} steps are unknown."
 msgstr[0] ""
@@ -241,11 +241,11 @@ msgstr ""
 msgid "%{value} (%{source}, %{when})"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:590
+#: lib/ash_a2ui/receipt.ex:611
 msgid "(a value that cannot be shown)"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:385
+#: lib/ash_a2ui/receipt.ex:391
 msgid "(not given)"
 msgstr ""
 
@@ -291,7 +291,7 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:487
+#: lib/ash_a2ui/receipt.ex:493
 msgid "Activity"
 msgstr ""
 
@@ -317,7 +317,7 @@ msgid "Added"
 msgstr ""
 
 #: lib/ash_a2ui/mark.ex:191
-#: lib/ash_a2ui/receipt.ex:444
+#: lib/ash_a2ui/receipt.ex:450
 msgid "Admitted"
 msgstr ""
 
@@ -409,7 +409,7 @@ msgstr ""
 msgid "Back to the document"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:482
+#: lib/ash_a2ui/receipt.ex:488
 msgid "By"
 msgstr ""
 
@@ -446,7 +446,7 @@ msgstr ""
 msgid "Choose a file"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:227
+#: lib/ash_a2ui/receipt.ex:233
 msgid "Choose a value to see where it came from."
 msgstr ""
 
@@ -495,7 +495,7 @@ msgstr ""
 
 #: lib/ash_a2ui/evidence.ex:90
 #: lib/ash_a2ui/mark.ex:194
-#: lib/ash_a2ui/receipt.ex:447
+#: lib/ash_a2ui/receipt.ex:453
 msgid "Conflicting"
 msgstr ""
 
@@ -515,11 +515,11 @@ msgstr ""
 msgid "Contains"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:485
+#: lib/ash_a2ui/receipt.ex:491
 msgid "Context"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:488
+#: lib/ash_a2ui/receipt.ex:494
 msgid "Correlation"
 msgstr ""
 
@@ -607,7 +607,7 @@ msgstr ""
 msgid "Emergency"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:542
+#: lib/ash_a2ui/receipt.ex:563
 msgid "Empty"
 msgstr ""
 
@@ -682,7 +682,7 @@ msgstr ""
 msgid "Info"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:486
+#: lib/ash_a2ui/receipt.ex:492
 msgid "Integrity"
 msgstr ""
 
@@ -690,7 +690,7 @@ msgstr ""
 msgid "It depends on something that you do not have access to."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:369
+#: lib/ash_a2ui/receipt.ex:375
 msgid "It is not known whether there is more than this."
 msgstr ""
 
@@ -716,7 +716,7 @@ msgstr ""
 msgid "Left side"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:375
+#: lib/ash_a2ui/receipt.ex:381
 msgid "Levels: %{count} of at most %{limit}."
 msgstr ""
 
@@ -857,7 +857,7 @@ msgstr ""
 msgid "No records are shown."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:331
+#: lib/ash_a2ui/receipt.ex:337
 msgid "No steps are recorded."
 msgstr ""
 
@@ -977,7 +977,7 @@ msgstr ""
 msgid "Observed"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:483
+#: lib/ash_a2ui/receipt.ex:489
 msgid "On behalf of"
 msgstr ""
 
@@ -1121,7 +1121,7 @@ msgid "Problem"
 msgstr ""
 
 #: lib/ash_a2ui/mark.ex:189
-#: lib/ash_a2ui/receipt.ex:445
+#: lib/ash_a2ui/receipt.ex:451
 msgid "Proposed"
 msgstr ""
 
@@ -1129,7 +1129,7 @@ msgstr ""
 msgid "Reading"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:459
+#: lib/ash_a2ui/receipt.ex:465
 msgid "Reading this step failed."
 msgstr ""
 
@@ -1149,7 +1149,7 @@ msgstr ""
 msgid "Records could not be searched."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:476
+#: lib/ash_a2ui/receipt.ex:482
 msgid "Relation"
 msgstr ""
 
@@ -1319,11 +1319,11 @@ msgstr ""
 msgid "Stale"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:450
+#: lib/ash_a2ui/receipt.ex:456
 msgid "Status"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:395
+#: lib/ash_a2ui/receipt.ex:401
 msgid "Step %{number}"
 msgstr ""
 
@@ -1331,11 +1331,11 @@ msgstr ""
 msgid "Step %{number} of %{count}"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:597
+#: lib/ash_a2ui/receipt.ex:618
 msgid "Steps"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:374
+#: lib/ash_a2ui/receipt.ex:380
 msgid "Steps: %{count} of at most %{limit}."
 msgstr ""
 
@@ -1347,7 +1347,7 @@ msgstr ""
 msgid "Submitted"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:484
+#: lib/ash_a2ui/receipt.ex:490
 msgid "Summary"
 msgstr ""
 
@@ -1396,7 +1396,7 @@ msgstr ""
 msgid "The new world was made."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:360
+#: lib/ash_a2ui/receipt.ex:366
 msgid "The receipt stops here. There is more that is not shown."
 msgstr ""
 
@@ -1412,7 +1412,7 @@ msgstr ""
 msgid "The selected option was not found."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:341
+#: lib/ash_a2ui/receipt.ex:347
 msgid "The sources of %{count} of %{total} steps disagree."
 msgid_plural "The sources of %{count} of %{total} steps disagree."
 msgstr[0] ""
@@ -1530,7 +1530,7 @@ msgstr ""
 msgid "This is taking longer than usual. Still working…"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:327
+#: lib/ash_a2ui/receipt.ex:333
 msgid "This is the receipt of another value than the one asked for."
 msgstr ""
 
@@ -1551,12 +1551,12 @@ msgstr ""
 msgid "This part could not be read."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:306
+#: lib/ash_a2ui/receipt.ex:312
 msgid "This receipt could not be read in full."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:290
-#: lib/ash_a2ui/receipt.ex:598
+#: lib/ash_a2ui/receipt.ex:296
+#: lib/ash_a2ui/receipt.ex:619
 msgid "This receipt could not be read."
 msgstr ""
 
@@ -1564,23 +1564,23 @@ msgstr ""
 msgid "This record is no longer available, so what was open on it is closed."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:458
+#: lib/ash_a2ui/receipt.ex:464
 msgid "This step cannot be read."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:535
+#: lib/ash_a2ui/receipt.ex:556
 msgid "This step gives no value."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:462
+#: lib/ash_a2ui/receipt.ex:468
 msgid "This step has been archived."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:460
+#: lib/ash_a2ui/receipt.ex:466
 msgid "This step has been erased."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:461
+#: lib/ash_a2ui/receipt.ex:467
 msgid "This step was not recorded."
 msgstr ""
 
@@ -1661,8 +1661,8 @@ msgid "Type to filter your surfaces, or the reference of a record"
 msgstr ""
 
 #: lib/ash_a2ui/mark.ex:193
-#: lib/ash_a2ui/receipt.ex:446
-#: lib/ash_a2ui/receipt.ex:599
+#: lib/ash_a2ui/receipt.ex:452
+#: lib/ash_a2ui/receipt.ex:620
 msgid "Unknown"
 msgstr ""
 
@@ -1693,8 +1693,8 @@ msgstr ""
 msgid "Validation failed. Please review the field errors."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:526
-#: lib/ash_a2ui/receipt.ex:532
+#: lib/ash_a2ui/receipt.ex:547
+#: lib/ash_a2ui/receipt.ex:553
 msgid "Value"
 msgstr ""
 
@@ -1756,7 +1756,7 @@ msgstr ""
 msgid "What this does:"
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:481
+#: lib/ash_a2ui/receipt.ex:487
 msgid "When"
 msgstr ""
 
@@ -1768,7 +1768,7 @@ msgstr ""
 msgid "Whether this can be done now is not known."
 msgstr ""
 
-#: lib/ash_a2ui/receipt.ex:470
+#: lib/ash_a2ui/receipt.ex:476
 msgid "Why it is unknown"
 msgstr ""
 

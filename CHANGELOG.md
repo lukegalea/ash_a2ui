@@ -8,6 +8,15 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Added: a receipt fact may link to its page (admin catalog 3.108.0)
+
+- A receipt step may carry `hrefs`, a page per fact (`:activity`, `:correlation_id`, …). The fact's words are drawn
+  as a link to it, followed inside the LiveView. Only a non-empty text is passed, and never for `:at`. A link gives no
+  right to read: the page it opens asks again, as the reader. See ADR 0071.
+- On the wire: a `fact` row's optional `href`, sent only for a fact the source links. A receipt that links nothing is
+  unchanged. A renderer that ignores it draws the text as before.
+- Admin catalog 3.108.0.
+
 ### Added: an editable document may count a table as one value waiting (admin catalog 3.107.0)
 
 - `pending_as_one` on `editable_document` names `rows` entities that count as one value waiting for review: one while

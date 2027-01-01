@@ -143,6 +143,62 @@ defmodule AshA2ui.ReceiptTest do
     end
   end
 
+  describe "a fact that links" do
+    @step %{
+      what: "Score",
+      mark: :admitted,
+      at: ~U[2026-01-02 03:04:05.000006Z],
+      by: "Ana",
+      activity: "approve",
+      correlation_id: "c-1"
+    }
+
+    defp links(step), do: for(%{"href" => href} = row <- step["rows"], do: {row["label"], href})
+
+    test "carries the page its source names" do
+      step = one(Map.put(@step, :hrefs, %{correlation_id: "/x?ctx%5Brun%5D=1"}))
+
+      assert links(step) == [{"Correlation", "/x?ctx%5Brun%5D=1"}]
+
+      assert %{"kind" => "fact", "text" => "c-1"} =
+               Enum.find(step["rows"], &(&1["label"] == "Correlation"))
+    end
+
+    test "a moment is never a link" do
+      step = one(Map.put(@step, :hrefs, %{at: "/x"}))
+
+      assert links(step) == []
+
+      assert %{"at" => "2026-01-02T03:04:05.000006Z"} =
+               Enum.find(step["rows"], &(&1["label"] == "When"))
+    end
+
+    test "a blank page, one that is not a text, or none, is no link" do
+      for hrefs <- [
+            %{activity: ""},
+            %{activity: "  "},
+            %{activity: 7},
+            %{activity: nil},
+            "/x",
+            nil
+          ] do
+        assert links(one(Map.put(@step, :hrefs, hrefs))) == [], inspect(hrefs)
+      end
+
+      assert links(one(@step)) == []
+    end
+
+    test "a link to a fact the step does not give is not drawn" do
+      assert links(one(Map.put(@step, :hrefs, %{summary: "/x"}))) == []
+    end
+
+    test "a receipt whose steps link nothing is the same as one without hrefs" do
+      unlinked = Map.put(@step, :hrefs, %{at: "/x", activity: "", by: 7})
+
+      assert why(with_steps([@step])) == why(with_steps([unlinked]))
+    end
+  end
+
   describe "what is not known" do
     test "a step with a gap is unknown, whatever its mark says" do
       reasons = %{
