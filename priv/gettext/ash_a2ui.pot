@@ -484,15 +484,6 @@ msgstr ""
 msgid "Complete"
 msgstr ""
 
-#: lib/ash_a2ui/encoder.ex:1775
-#: lib/ash_a2ui/encoder.ex:2969
-#: lib/ash_a2ui/encoder.ex:4527
-#: lib/ash_a2ui/encoder.ex:6629
-#: lib/ash_a2ui/manifest.ex:1015
-#: lib/ash_a2ui/manifest.ex:1432
-msgid "Confirm"
-msgstr ""
-
 #: lib/ash_a2ui/evidence.ex:90
 #: lib/ash_a2ui/mark.ex:194
 #: lib/ash_a2ui/receipt.ex:453

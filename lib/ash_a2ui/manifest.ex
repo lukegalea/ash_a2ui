@@ -114,7 +114,7 @@ defmodule AshA2ui.Manifest do
         prompt_fields: [%{name: :notes, label: "Notes", type: Ash.Type.String,
                           widget: :text_field, required: true, options: nil}],
         confirm: :prompt,                 # :prompt | :destructive | nil
-        confirm_label: "Confirm",         # the confirm control's text, nil without one
+        confirm_label: "Decline",         # the confirm control's text, nil without one
         selector: ~s([data-a2ui-action="decline"])
       }
 
@@ -1012,7 +1012,7 @@ defmodule AshA2ui.Manifest do
       setting ->
         %{
           confirm: :prompt,
-          confirm_label: L10n.t(view.l10n, msg("Confirm")),
+          confirm_label: action.label,
           prompt_title: prompt_title(view, run, setting),
           prompt_fields: prompt_fields(view, ResourceInfo.action(view.resource, run), run)
         }
@@ -1424,12 +1424,11 @@ defmodule AshA2ui.Manifest do
 
   defp row_action_id(table, name), do: "#{table.name}.#{name}"
 
-  # The prompt's confirm button (both catalogs, the encoder's "Confirm"); the
-  # admin grid's destructive ConfirmDialog, for a destroy or an action
-  # declaring `confirm :destructive`, whose confirm button reads the action's
-  # label (ash_admin_catalog.js syncConfirmDialog); else none.
-  defp confirm(view, _ash_action, _setting, true, _name),
-    do: {:prompt, L10n.t(view.l10n, msg("Confirm"))}
+  # The prompt's confirm button (both catalogs), and the admin grid's destructive
+  # ConfirmDialog, for a destroy or an action declaring `confirm :destructive`
+  # (ash_admin_catalog.js syncConfirmDialog), both read the action's label; else none.
+  defp confirm(view, _ash_action, _setting, true, name),
+    do: {:prompt, ResolvedView.action_label(view, name)}
 
   defp confirm(view, ash_action, setting, false, name) do
     destructive? =

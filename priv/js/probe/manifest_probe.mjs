@@ -319,7 +319,8 @@ async function checkRowsAndActions(page, caseName, {narrow = false} = {}) {
             expect(await input.count(), 1, `prompt input "${field.label}"`);
             if (field.selector) await expectFound(page, manifest, field.selector);
           }
-          await page.getByRole("button", {name: action.confirm_label, exact: true}).filter({visible: true}).click();
+          // The confirm reads as the act does (#395), so it is looked for in the dialog and not on the page behind it.
+          await page.getByRole("dialog").getByRole("button", {name: action.confirm_label, exact: true}).filter({visible: true}).click();
           await page.waitForTimeout(200);
         } else if (action.confirm === "destructive") {
           await page.getByRole("button", {name: action.confirm_label, exact: true}).filter({visible: true}).last().click();

@@ -8,6 +8,17 @@ This changelog is managed by [git_ops](https://hex.pm/packages/git_ops).
 
 ## Unreleased
 
+### Fixed: a prompt's confirm button reads as the act does
+
+- A prompt's confirm button was always "Confirm", so a rejection asked under a red "Confirm". It now takes the act's
+  own words: the action's `label`, else its humanized name, and for a header or pinned act the words of its button.
+  Both catalogs, row, bulk, header and pinned prompts.
+- On the wire: `prompt.confirmLabel` (admin) and the text of `*_confirm_text` (basic) change; no shape changes. The
+  manifest's `confirm_label` of a prompt changes with them. The library string "Confirm" is gone from
+  `priv/gettext/ash_a2ui.pot`: the words are the action's labels, translated as labels are.
+- A browser test that clicks "Confirm" by name has to use the manifest's `confirm_label`, and to look for it inside the
+  dialog, since the button that opened the dialog has the same words.
+
 ### Added: a graph node may carry a mark (admin catalog 3.109.0)
 
 - A `:graph` source's node may carry `mark`, how far it is settled. It is drawn with the mark's outline (hatched for

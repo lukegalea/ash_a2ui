@@ -241,7 +241,7 @@ async function main() {
       await page.evaluate(() => {
         window.__dispatched.length = 0;
         [...window.__dialog().querySelectorAll("button")]
-          .find((b) => b.textContent.trim() === "Confirm")
+          .find((b) => b.textContent.trim() === "Annotate")
           .click();
       });
       await page.waitForTimeout(200);
@@ -265,7 +265,7 @@ async function main() {
     await check("admin: a successful confirm closes the dialog", async () => {
       await page.evaluate(() => {
         [...window.__dialog().querySelectorAll("button")]
-          .find((b) => b.textContent.trim() === "Confirm")
+          .find((b) => b.textContent.trim() === "Annotate")
           .click();
       });
       await feed(page, "adoption_admin_annotate_ok");
@@ -307,13 +307,13 @@ async function main() {
         });
       expect(await focused(), "heading", "focus starts on the heading");
       await page.keyboard.press("Shift+Tab");
-      expect(await focused(), "Confirm", "Shift+Tab from the heading wraps to the last button");
+      expect(await focused(), "Annotate", "Shift+Tab from the heading wraps to the last button");
       await page.keyboard.press("Tab");
       expect(await focused(), "heading", "Tab from the last button wraps to the heading");
       await page.keyboard.press("Tab");
       expect(await focused(), "inside", "Tab from the heading reaches the input");
       await page.keyboard.press("Shift+Tab");
-      expect(await focused(), "Confirm", "Shift+Tab from the first input wraps to the last button");
+      expect(await focused(), "Annotate", "Shift+Tab from the first input wraps to the last button");
       await page.evaluate(() => {
         [...window.__dialog().querySelectorAll("button")]
           .find((b) => b.textContent.trim() === "Cancel")
@@ -570,7 +570,7 @@ async function main() {
           window.__dispatched.length = 0;
         });
         const box = await page.evaluate(() => {
-          const rect = window.__modalButton("Confirm").getBoundingClientRect();
+          const rect = window.__modalButton("Annotate").getBoundingClientRect();
           return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
         });
         await page.mouse.click(box.x, box.y);

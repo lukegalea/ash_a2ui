@@ -322,7 +322,12 @@ end
 - `prompt_fields` renders the row action as a Modal (trigger button +
   inputs + Confirm; under the admin catalog, a dialog the dataGrid opens
   from the entry's `prompt`) and freezes the `prompt`/`invoke "values"`
-  wire contract above. Keep prompts to the action's real arguments — the
+  wire contract above. The button that sends it, called Confirm in these
+  rules, reads as the act does (`label`, else the humanized name; for a
+  header or pinned act, the words of its button), so a rejection never asks
+  under the word "Confirm". A test finds it by the manifest's
+  `confirm_label`, inside the dialog: the button that opened the dialog has
+  the same words. Keep prompts to the action's real arguments — the
   handler filters everything else out anyway.
 - A `header_action` or an `act` of `pinned_acts` that `run`s the action, on
   a context of the surface's resource, asks for the same `prompt_fields`
